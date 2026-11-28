@@ -32,7 +32,6 @@ TYPE_CHECKS = {
 PENDING_EXAMPLES = {
     "depth-estimator",
     "detection-to-vlm-assistant",
-    "efficientsam3-promptable-segmenter",
     "face-detector",
     "face-recognizer",
     "image-classification-explorer",
@@ -42,11 +41,8 @@ PENDING_EXAMPLES = {
     "multi-stream-pose-estimator",
     "multi-stream-tracker",
     "neat-genai-studio",
-    "pcb-defect-detector",
     "pcie-high-density-multi-stream-object-detector",
     "single-stream-instance-segmenter",
-    "single-stream-thermal-face-detector",
-    "ssd-mobilenet-object-detector",
 }
 
 
