@@ -45,7 +45,6 @@ PENDING_EXAMPLES = {
     "patchcore-anomaly-detector",
     "pcie-high-density-multi-stream-object-detector",
     "single-stream-instance-segmenter",
-    "single-stream-thermal-face-detector",
 }
 
 
