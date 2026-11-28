@@ -85,9 +85,8 @@ setup belongs to the Insight documentation or the installed Insight skill.
   `3000%`: scale it to 0 to 1 before sending.
 - Insight holds the video back by a sync buffer and drops each overlay whose metadata arrives
   after its frame was shown, with a `Metadata late` badge on the channel. The badge shows how
-  late the metadata is and offers a larger buffer for that channel. Scoring on the host can need
-  it: on a Modalix DevKit, the PatchCore example's regions arrived about 240 ms after their
-  frame, and Insight suggested a 600 ms buffer.
+  late the metadata is and offers a larger buffer for that channel. An application that scores
+  frames on the host after the model can need the larger buffer.
 
 ### Track overlay payload
 

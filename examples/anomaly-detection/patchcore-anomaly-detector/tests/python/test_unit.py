@@ -50,10 +50,12 @@ def test_shipped_calibration_settings_are_in_range():
     assert config.number("app.threshold_margin") >= 1.0
     nominal = APPS_ROOT / config.string("app.nominal_images_dir")
     assert len(main_module.image_paths(nominal)) >= main_module.THRESHOLD_EVERY
-    # Outlined images written among the nominal images would be calibrated on next time.
-    bank_dir = Path(config.string("app.memory_bank_dir")).resolve()
-    output_dir = Path(config.string("output.dir")).resolve()
-    assert nominal.resolve() not in (bank_dir, output_dir)
+    # Outlined images written among the nominal images would be calibrated on next time. The
+    # example runs from the Apps root, so every path resolves from there.
+    written = {
+        (APPS_ROOT / config.string(key)).resolve() for key in ("app.memory_bank_dir", "output.dir")
+    }
+    assert nominal.resolve() not in written
 
 
 def test_anomaly_map_covers_the_frame_and_keeps_the_peak_in_place():

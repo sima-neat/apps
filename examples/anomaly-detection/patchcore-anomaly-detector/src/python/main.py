@@ -320,13 +320,17 @@ def send_regions(
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("features", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
-                raise RuntimeError(f"patch_features output closed: {run.last_error()}")
+            # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+            # output. With one output, can_pull() tells them apart on a Core with core#1431.
+            if run.last_error() or not run.running() or not run.can_pull():
+                detail = run.last_error()
+                raise RuntimeError(
+                    "features output closed unexpectedly" + (f": {detail}" if detail else "")
+                )
             continue
         score, regions = defect_regions(bank, sample_features(sample), threshold, options)
-        # A normal frame sends no segments, which clears the last outline. A nonblocking send
-        # drops the message while the socket buffer is full; the drops are counted in the
-        # sender's stats and reported when the run ends. Any other failure raises.
+        # A normal frame sends no segments, which clears the last outline. A full socket buffer
+        # drops the message, counted in the sender's stats; any other failure raises.
         metadata_sender.send_metadata(
             "segmentation",
             anomaly_regions.segments_json(regions),

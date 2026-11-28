@@ -41,15 +41,15 @@ route, C++ has `stages::BoxDecode`; see [decoding.md](decoding.md).
 
 C++, from
 [`patchcore-anomaly-detector/src/cpp/main.cpp`](../../../examples/anomaly-detection/patchcore-anomaly-detector/src/cpp/main.cpp)
-(`features_graph` and `run_app`, de-indented). The model's default route takes
+(`features_graph`, de-indented). The model's default route takes
 the decoder's NV12 frames, and a named output after it is where the
-application pulls the patch features:
+application pulls the patch features. `Latest()` keeps only the newest
+features, so a host slower than the stream skips frames:
 
 ```cpp
-neat::Graph extractor("extractor");
-extractor.add(model.graph());
-extractor.add(neat::nodes::Output("features"));
-graph.connect(decoder, extractor);
+neat::Graph graph("extractor");
+graph.add(model.graph());
+graph.add(neat::nodes::Output("features", neat::OutputOptions::Latest()));
 ```
 
 Python, from

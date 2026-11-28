@@ -2,12 +2,8 @@
 
 #include <opencv2/core/mat.hpp>
 
-/// PatchCore memory-bank storage, coreset construction, and nearest-neighbor
-/// anomaly scoring -- non-parametric, so it runs host-side rather than in
-/// the compiled graph. On-disk pair: `memory_bank.npy` (float32 (N,
-/// embed_dim) coreset, numpy.save layout) and `bank_meta.json` (model hash,
-/// calibration params, threshold). utils/memory_bank.py is the Python
-/// implementation of the same format.
+/// The PatchCore memory bank on the host, as utils/memory_bank.py is in Python: memory_bank.npy
+/// holds the coreset, and bank_meta.json pins it to the model it was built for.
 
 #include <cstddef>
 #include <cstdint>
@@ -17,9 +13,7 @@
 
 namespace patchcore {
 
-/// Lowercase hex SHA-256 digest of a file's contents, used to pin a bank's
-/// bank_meta.json to the model/bank files it was built against (not for any
-/// security-sensitive purpose). Throws if the file cannot be opened.
+/// The file's SHA-256 in lowercase hex, which pins bank_meta.json to its model and bank files.
 std::string sha256_file(const std::filesystem::path& path);
 
 /// A dense (H, W, C) tensor of patch-feature embeddings, row-major with C fastest.
@@ -34,9 +28,8 @@ struct PatchEmbeddings {
   }
 };
 
-/// Normalizes a raw model output buffer to (H, W, C); `shape` is the
-/// tensor's shape (channel axis detected at runtime, not assumed), `flat`
-/// its row-major float32 payload.
+/// The model output as (H, W, C), finding the channel axis in `shape` so an NCHW output reads
+/// too.
 PatchEmbeddings extract_hwc(const std::vector<int64_t>& shape, std::vector<float> flat,
                             int embed_dim);
 
@@ -46,9 +39,8 @@ struct AnomalyResult {
   float image_score = 0.0f;     // PatchCore-reweighted image-level anomaly score
 };
 
-/// Greedy k-center (farthest-point) coreset selection in the full
-/// `embed_dim` space. `vectors` is a row-major (n, embed_dim) pool; returns the selected row
-/// indices, sized `max(1, round(n * ratio))`.
+/// The row indices of a greedy farthest-point coreset of the (n, embed_dim) `vectors`,
+/// max(1, round(n * ratio)) of them, chosen in the full embedding space.
 std::vector<std::size_t> greedy_coreset_indices(const std::vector<float>& vectors,
                                                 std::size_t embed_dim, double ratio,
                                                 std::uint64_t seed);
@@ -61,15 +53,12 @@ public:
   static MemoryBank load(const std::filesystem::path& path);
   void save(const std::filesystem::path& path) const;
 
-  /// Pools every patch from every reference image, then greedily subsamples the
-  /// pool down to `coreset_ratio` of its size (see `greedy_coreset_indices`).
+  /// Pool every patch of every image, then keep a coreset of `coreset_ratio` of them.
   static MemoryBank build(const std::vector<PatchEmbeddings>& per_image_embeddings,
                           double coreset_ratio, std::uint64_t seed);
 
-  /// Per-patch nearest-neighbor L2 distance to the bank (`score_map`), and
-  /// the image-level score with the PatchCore paper's neighborhood-
-  /// reweighting term (Eq. 7-8, Roth et al., CVPR 2022). `num_neighbors` <=
-  /// 1 falls back to the plain max-of-score-map image score.
+  /// Each patch's nearest-bank distance, and the image score reweighted as the paper's Eq. 7-8
+  /// do. With `num_neighbors` <= 1, the image score is the map's maximum.
   [[nodiscard]] AnomalyResult score(const PatchEmbeddings& embeddings, int num_neighbors) const;
   [[nodiscard]] AnomalyResult score(const cv::Mat& patches, int num_neighbors) const;
 
@@ -97,8 +86,7 @@ float percentile_threshold(std::vector<float> scores, double percentile);
 /// calibrated threshold, 1 at twice the threshold or more.
 double confidence(double score, double threshold);
 
-/// The `bank_meta.json` sidecar: everything a scoring run needs to trust and
-/// interpret `memory_bank.npy` without hard-coding it in application source.
+/// bank_meta.json: what a scoring run needs to trust and read memory_bank.npy.
 struct BankMeta {
   std::string model_sha256;
   // Pins this metadata to the memory_bank.npy its threshold was derived from.
@@ -140,8 +128,8 @@ std::string current_utc_timestamp();
 /// of `model_path`.
 void verify_bank_matches_model(const BankMeta& meta, const std::filesystem::path& model_path);
 
-/// Throws `std::runtime_error` if `meta.bank_sha256` is set and does not match
-/// the sha256 of `bank_path`, i.e. the bank is not the one the threshold came from.
+/// Throws when `meta.bank_sha256` is set and `bank_path` is not the bank the threshold came
+/// from.
 void verify_bank_hash(const BankMeta& meta, const std::filesystem::path& bank_path);
 
 } // namespace patchcore

@@ -1,14 +1,5 @@
-"""Host-side PatchCore memory bank: coreset build, calibration, and anomaly
-scoring -- non-parametric, so it runs as plain numpy rather than in the
-compiled graph, following Roth et al., "Towards Total Recall in Industrial
-Anomaly Detection" (CVPR 2022). Mirrors utils/memory_bank.h in C++.
-
-Two on-disk artifacts travel together: `memory_bank.npy` (the coreset, a
-float32 (N, embed_dim) array) and `bank_meta.json` (model hash, calibration
-params, and decision threshold). The pinned model hash makes a bank pointed
-at the wrong compiled package fail loudly at load time instead of silently
-producing meaningless scores.
-"""
+"""The PatchCore memory bank on the host (Roth et al., CVPR 2022), as utils/memory_bank.h is in
+C++: memory_bank.npy holds the coreset, and bank_meta.json pins it to the model it was built for."""
 from __future__ import annotations
 
 import hashlib
@@ -34,11 +25,7 @@ def sha256_file(path: str | Path) -> str:
 
 
 def extract_hwc(embedding: np.ndarray, embed_dim: int = EMBED_DIM) -> np.ndarray:
-    """Normalizes a raw model output array to (H, W, C).
-
-    The MLA compiles tensors NHWC-native, but the channel axis is detected at
-    runtime instead of assumed, so this also tolerates an NCHW-shaped output.
-    """
+    """The model output as (H, W, C), finding the channel axis so an NCHW output reads too."""
     arr = np.squeeze(embedding)
     if arr.ndim != 3:
         raise ValueError(
@@ -52,19 +39,15 @@ def extract_hwc(embedding: np.ndarray, embed_dim: int = EMBED_DIM) -> np.ndarray
 
 
 def nearest_neighbors(query: np.ndarray, bank: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """query: (N, C), bank: (M, C), both float32 -> (distance, bank index) of each
-    query row's nearest bank row. OpenCV's batchDistance sums squared differences
-    directly (no BLAS matmul), the same computation as the C++ implementation."""
+    """The distance to, and the index of, each query row's nearest bank row. batchDistance sums
+    squared differences as the C++ code does, so both languages score the same."""
     dist, idx = cv2.batchDistance(query, bank, cv2.CV_32F, normType=cv2.NORM_L2, K=1)
     return dist[:, 0], idx[:, 0]
 
 
 def greedy_coreset_indices(vectors: np.ndarray, ratio: float, seed: int) -> np.ndarray:
-    """Greedy k-center (farthest-point) coreset selection, matching the
-    PatchCore paper's subsampling strategy, but in the full `embed_dim`-
-    dimensional space rather than a random low-dimensional projection
-    (simpler, at the cost of build time on very large nominal sets). Returns
-    row indices into `vectors`, not the vectors themselves."""
+    """The row indices of a greedy farthest-point coreset of `vectors`, chosen in the full
+    embedding space rather than the paper's random projection."""
     n = vectors.shape[0]
     k = max(1, int(round(n * ratio)))
     if k >= n:
@@ -107,8 +90,7 @@ class MemoryBank:
 
     @classmethod
     def build(cls, per_image_embeddings: list[np.ndarray], coreset_ratio: float, seed: int) -> "MemoryBank":
-        """Pools every patch from every reference image, then greedily subsamples
-        the pool down to `coreset_ratio` of its size."""
+        """Pool every patch of every image, then keep a coreset of `coreset_ratio` of them."""
         if not per_image_embeddings:
             raise ValueError("no reference ('normal') images given to build the memory bank")
         pooled = np.concatenate([img.reshape(-1, img.shape[-1]) for img in per_image_embeddings], axis=0)
@@ -124,15 +106,8 @@ class MemoryBank:
         return cls(np.load(path))
 
     def score(self, patch_embeddings: np.ndarray, num_neighbors: int) -> ScoredImage:
-        """patch_embeddings: (H, W, C). Returns the per-patch nearest-neighbor score
-        map and the PatchCore-reweighted image-level score.
-
-        Reweighting follows the paper's Eq. 7-8 (and anomalib's reference
-        implementation): downweight the image score when the memory-bank
-        neighborhood around the best-matching reference patch is itself diverse
-        (a well-covered, typical normal region), and leave it near full weight
-        when that match is comparatively isolated in the bank.
-        """
+        """Each patch's nearest-bank distance, and the image score reweighted as the paper's
+        Eq. 7-8 do: lower when the best match sits in a dense part of the bank."""
         h, w, c = patch_embeddings.shape
         if c != self.embed_dim:
             raise ValueError(f"patch embedding dim {c} does not match memory bank dim {self.embed_dim}")
@@ -236,8 +211,7 @@ def save_bank_meta(path: str | Path, meta: dict) -> None:
 
 
 def verify_bank_matches_model(meta: dict, model_path: str | Path) -> None:
-    """Raises RuntimeError if the bank's pinned model hash doesn't match the
-    configured model -- a mismatched bank otherwise silently scores wrong."""
+    """Raise when the bank was built for another model, which would score wrong silently."""
     actual = sha256_file(model_path)
     expected = meta.get("model_sha256")
     if expected != actual:
@@ -249,8 +223,7 @@ def verify_bank_matches_model(meta: dict, model_path: str | Path) -> None:
 
 
 def verify_bank_hash(meta: dict, bank_path: str | Path) -> None:
-    """Raises RuntimeError if the bank file's contents don't match the hash
-    bank_meta.json was saved with. Skipped when `bank_sha256` is absent."""
+    """Raise when memory_bank.npy is not the file bank_meta.json was saved with, if it names one."""
     expected = meta.get("bank_sha256")
     if expected is None:
         return

@@ -185,7 +185,7 @@ processed=5 flagged=4 output=sandbox/patchcore-anomaly-detector
 - `input.type: unknown value '<type>' (expected image_dir, rtsp)` or `input.codec: unknown value '<codec>' (expected h264, h265, mjpeg)` names a value this example does not support.
 - `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
 - `failed to probe RTSP frame size: <url>` appears when the source is unreachable from the board or does not report its size. Verify the URL from the board itself, or set `input.width`, `input.height`, and `input.fps`.
-- Insight shows `Metadata late` and no outlines: the defect regions arrive after their video frame was shown. Open the badge and raise the channel's video sync buffer to the value it suggests.
+- Insight shows `Metadata late` and no outlines: the defect regions arrive after their video frame was shown. Open the badge and raise the channel's video sync buffer to the value it suggests. On a Modalix DevKit the regions arrived about 240 ms after their frame, and Insight suggested 600 ms.
 - Every frame of a new camera is anomalous: calibrate on known-good images from that camera, at the framing you run with. PatchCore expects a fixed camera and a steady scene; camera motion and lighting changes raise every score.
 
 ## Source Files
