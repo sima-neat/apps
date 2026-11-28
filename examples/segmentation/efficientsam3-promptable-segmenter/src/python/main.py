@@ -192,8 +192,13 @@ def segment_frames(
                 in_flight.append(sample.pts_ns // 1_000_000)
                 continue
             if not in_flight:
-                if run.last_error() or not run.running():
-                    raise RuntimeError(f"frames output closed: {run.last_error()}")
+                # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+                # output. With one output, can_pull() tells them apart on a Core with core#1431.
+                if run.last_error() or not run.running() or not run.can_pull():
+                    detail = run.last_error()
+                    raise RuntimeError(
+                        "frames output closed unexpectedly" + (f": {detail}" if detail else "")
+                    )
                 continue
 
         result = segmenter.pull()
