@@ -122,8 +122,13 @@ def send_faces(
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("detections", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
-                raise RuntimeError(f"detections output closed: {run.last_error()}")
+            # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+            # output. With one output, can_pull() tells them apart on a Core with core#1431.
+            if run.last_error() or not run.running() or not run.can_pull():
+                detail = run.last_error()
+                raise RuntimeError(
+                    "detections output closed unexpectedly" + (f": {detail}" if detail else "")
+                )
             continue
         faces = yolov5_face.decode_faces(split_heads(sample), min_score, nms_iou, max_detections)
         faces = yolov5_face.to_frame(faces, letterbox, stream.width, stream.height)
