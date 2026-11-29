@@ -170,8 +170,9 @@ def send_segments(
     while not stop.is_set() and (frames == 0 or sent < frames):
         sample = run.pull("segments", PULL_TIMEOUT_MS)
         if sample is None:
-            # Core gap: Python's pull returns None both on a timeout and on a closed output.
-            if run.last_error() or not run.running():
+            # Core gap: Python's pull returns None both on a timeout and on a closed output. With
+            # one output, can_pull() tells them apart on a Core with core#1431.
+            if run.last_error() or not run.running() or not run.can_pull():
                 raise RuntimeError(f"segments output closed: {run.last_error()}")
             continue
         data, dropped = segments_json(sample, labels, stream, max_detections)
