@@ -61,6 +61,18 @@ share one model:
 - `queue_depth` on the link is reserved. A latest-by-stream link always keeps one pending frame
   per stream.
 
+## Several runs on one host thread
+
+When one host thread pulls from several runs in turn, such as one run per camera, pull each with
+a timeout of 0 and wait on one run only after a round that found no new sample. A timeout on
+every pull waits once for each run that has no new sample, so the waits add up across runs. On a
+Modalix DevKit, a thread that pulled four 25 fps RTSP camera runs with a 5 ms timeout each
+reached about 19 fps per camera; with a timeout of 0 it kept 25 fps at the same CPU time.
+
+Build independent runs on separate threads, since each `build` waits for its own pipeline to
+start. On a Modalix DevKit, four RTSP camera runs took 1.2 to 2.2 s each to build one after
+another, and about 2 s together on four threads.
+
 ## Queues, buffers, and placement
 
 Change these only after a measurement points at them, one at a time:
