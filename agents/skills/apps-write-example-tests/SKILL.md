@@ -49,3 +49,11 @@ the example's own logic maps to a unit test, and every test was seen failing.
 - Argument parsing, `--help`, and exit codes for a missing file need no test of their own: an
   end-to-end test runs them.
 - Test helpers are exercised by the tests that use them.
+
+## C++ pitfalls
+
+- Parse a metadata payload into a named `nlohmann::json` before you loop over a member of it.
+  `for (const auto& entry : nlohmann::json::parse(text).at("data").at("segments"))` keeps only
+  the reference `at()` returns, into a parse result destroyed before the loop, so the loop reads
+  freed memory and can see no entries: a test written that way reported "no frame carried a
+  segment" while the example sent segments.

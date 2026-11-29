@@ -43,7 +43,6 @@ PENDING_EXAMPLES = {
     "neat-genai-studio",
     "patchcore-anomaly-detector",
     "pcie-high-density-multi-stream-object-detector",
-    "single-stream-instance-segmenter",
 }
 
 

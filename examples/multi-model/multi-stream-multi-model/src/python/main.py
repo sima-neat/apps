@@ -24,6 +24,7 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
+from sima_examples import segmentation_egress
 from sima_examples.config import Config
 from sima_examples.labels import load_labels
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
@@ -275,9 +276,7 @@ def metadata_entries(sample: pyneat.Sample, stream: Stream, max_detections: int)
         for item in pyneat.decode_segmentation(
             tensors, clamp_to=(width, height), top_k=max_detections, strict=True
         ):
-            entries += insight_metadata.segments(
-                item.boxes.to_numpy(), item.masks.to_numpy(), stream.labels, width, height
-            )
+            entries += segmentation_egress.decoded_segments(item, stream.labels, width, height)
         return entries
     for item in pyneat.decode_pose(
         tensors, clamp_to=(width, height), top_k=max_detections, strict=True
@@ -319,7 +318,7 @@ def send_results(
             if sample is None:
                 continue
             pulled = True
-            data, left_out = insight_metadata.data_json(
+            data, left_out = segmentation_egress.data_json(
                 DATA_KEYS[stream.metadata_type],
                 metadata_entries(sample, stream, max_detections),
             )
