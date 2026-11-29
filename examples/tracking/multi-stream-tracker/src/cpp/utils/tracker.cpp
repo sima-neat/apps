@@ -1,13 +1,8 @@
-#include "examples/tracking/multi-stream-tracker/src/cpp/utils/tracker_api.cpp"
+#include "tracker.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
-#include <fstream>
 #include <limits>
-#include <set>
-#include <stdexcept>
-#include <unordered_set>
 
 // The Kalman filter follows ByteTrack's constant-velocity model over
 // (center_x, center_y, aspect, height). Its matrices keep each coordinate
@@ -78,7 +73,9 @@ public:
     }
   }
 
-  void freeze_height_velocity() { vel_[3] = 0.0; }
+  void freeze_height_velocity() {
+    vel_[3] = 0.0;
+  }
 
   BBox box() const {
     const double w = pos_[2] * pos_[3];
@@ -145,179 +142,7 @@ MatchResult match(const std::vector<Track*>& tracks, const std::vector<Candidate
   return result;
 }
 
-std::string trim(const std::string& value) {
-  const auto start = value.find_first_not_of(" \t\r");
-  if (start == std::string::npos)
-    return {};
-  const auto end = value.find_last_not_of(" \t\r");
-  return value.substr(start, end - start + 1);
-}
-
-std::string lower_trim(const std::string& value) {
-  std::string out = trim(value);
-  std::transform(out.begin(), out.end(), out.begin(),
-                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-  return out;
-}
-
-bool parse_number(const std::string& value, double& out) {
-  try {
-    std::size_t index = 0;
-    out = std::stod(value, &index);
-    return index == value.size();
-  } catch (const std::exception&) {
-    return false;
-  }
-}
-
 } // namespace
-
-std::vector<std::string> load_labels(const std::string& labels_path) {
-  std::ifstream input(labels_path);
-  if (!input.is_open()) {
-    throw std::runtime_error("labels file does not exist: " + labels_path);
-  }
-  std::vector<std::string> labels;
-  std::string line;
-  while (std::getline(input, line)) {
-    const std::string label = trim(line);
-    if (!label.empty()) {
-      labels.push_back(label);
-    }
-  }
-  if (labels.empty()) {
-    throw std::runtime_error("labels file is empty: " + labels_path);
-  }
-  return labels;
-}
-
-std::pair<int, std::string> resolve_class(const std::string& value,
-                                          const std::vector<std::string>& labels) {
-  const std::string name = lower_trim(value);
-  if (!name.empty() && std::all_of(name.begin(), name.end(), [](unsigned char c) {
-        return std::isdigit(c) != 0;
-      })) {
-    std::size_t id = labels.size();
-    try {
-      id = std::stoul(name);
-    } catch (const std::exception&) {
-      id = labels.size(); // Out of range below, with the same message as any other bad id.
-    }
-    if (id >= labels.size()) {
-      throw std::runtime_error("unsupported class id " + name + "; expected 0.." +
-                               std::to_string(labels.size() - 1));
-    }
-    return {static_cast<int>(id), labels[id]};
-  }
-  for (std::size_t id = 0; id < labels.size(); ++id) {
-    if (lower_trim(labels[id]) == name) {
-      return {static_cast<int>(id), labels[id]};
-    }
-  }
-  throw std::runtime_error("unsupported class: '" + value +
-                           "'; use a class name or id from the labels file");
-}
-
-void ClassTrackerConfig::validate() const {
-  const std::string name = "tracking.classes[" + label + "]";
-  const std::pair<const char*, double> unit_values[] = {
-      {"high_score_threshold", high_score_threshold},
-      {"low_score_threshold", low_score_threshold},
-      {"new_track_threshold", new_track_threshold},
-      {"match_iou_threshold", match_iou_threshold},
-      {"low_match_iou_threshold", low_match_iou_threshold},
-  };
-  for (const auto& [key, value] : unit_values) {
-    if (!std::isfinite(value) || value < 0.0 || value > 1.0) {
-      throw std::runtime_error(name + "." + key + " must be between 0 and 1");
-    }
-  }
-  if (low_score_threshold > high_score_threshold) {
-    throw std::runtime_error(name + ".low_score_threshold must be <= high_score_threshold");
-  }
-  if (new_track_threshold < high_score_threshold) {
-    throw std::runtime_error(name + ".new_track_threshold must be >= high_score_threshold");
-  }
-  if (max_missing_frames < 0) {
-    throw std::runtime_error(name + ".max_missing_frames must be >= 0");
-  }
-  if (min_confirmed_hits < 1) {
-    throw std::runtime_error(name + ".min_confirmed_hits must be >= 1");
-  }
-  const std::pair<const char*, double> noise_values[] = {
-      {"position_noise", position_noise},
-      {"velocity_noise", velocity_noise},
-  };
-  for (const auto& [key, value] : noise_values) {
-    if (!std::isfinite(value) || value <= 0.0) {
-      throw std::runtime_error(name + "." + key + " must be > 0");
-    }
-  }
-}
-
-std::vector<ClassTrackerConfig> parse_class_configs(const std::vector<ClassEntry>& entries,
-                                                    const std::vector<std::string>& labels) {
-  if (entries.empty() || entries.size() > kMaxClasses) {
-    throw std::runtime_error("tracking.classes must list 1 to " + std::to_string(kMaxClasses) +
-                             " classes");
-  }
-  std::vector<ClassTrackerConfig> configs;
-  std::set<int> seen;
-  for (std::size_t index = 0; index < entries.size(); ++index) {
-    const std::string prefix = "tracking.classes[" + std::to_string(index) + "]";
-    const auto class_it =
-        std::find_if(entries[index].begin(), entries[index].end(),
-                     [](const auto& item) { return item.first == "class"; });
-    if (class_it == entries[index].end()) {
-      throw std::runtime_error(prefix + " must be a mapping with a 'class' key");
-    }
-    ClassTrackerConfig config;
-    std::tie(config.class_id, config.label) = resolve_class(class_it->second, labels);
-    if (!seen.insert(config.class_id).second) {
-      throw std::runtime_error(prefix + ": duplicate class '" + config.label + "'");
-    }
-    for (const auto& [key, value] : entries[index]) {
-      if (key == "class")
-        continue;
-      double number = 0.0;
-      const bool is_integer_key = key == "max_missing_frames" || key == "min_confirmed_hits";
-      if (key != "high_score_threshold" && key != "low_score_threshold" &&
-          key != "new_track_threshold" && key != "match_iou_threshold" &&
-          key != "low_match_iou_threshold" && key != "position_noise" &&
-          key != "velocity_noise" && !is_integer_key) {
-        throw std::runtime_error(prefix + ": unknown key '" + key + "'");
-      }
-      if (!parse_number(value, number)) {
-        throw std::runtime_error(prefix + "." + key + " must be numeric");
-      }
-      if (is_integer_key && (value.find_first_of(".eE") != std::string::npos ||
-                             std::floor(number) != number)) {
-        throw std::runtime_error(prefix + "." + key + " must be an integer");
-      }
-      if (key == "high_score_threshold")
-        config.high_score_threshold = number;
-      else if (key == "low_score_threshold")
-        config.low_score_threshold = number;
-      else if (key == "new_track_threshold")
-        config.new_track_threshold = number;
-      else if (key == "match_iou_threshold")
-        config.match_iou_threshold = number;
-      else if (key == "low_match_iou_threshold")
-        config.low_match_iou_threshold = number;
-      else if (key == "position_noise")
-        config.position_noise = number;
-      else if (key == "velocity_noise")
-        config.velocity_noise = number;
-      else if (key == "max_missing_frames")
-        config.max_missing_frames = static_cast<int>(number);
-      else
-        config.min_confirmed_hits = static_cast<int>(number);
-    }
-    config.validate();
-    configs.push_back(config);
-  }
-  return configs;
-}
 
 std::vector<std::pair<int, int>> linear_assignment(const std::vector<std::vector<double>>& cost,
                                                    double max_cost) {
@@ -395,24 +220,18 @@ struct ByteTracker::Impl {
   std::vector<std::unique_ptr<Track>> tracks;
 };
 
-ByteTracker::ByteTracker(ClassTrackerConfig config, std::shared_ptr<int> next_track_id)
-    : config_(std::move(config)),
+ByteTracker::ByteTracker(ClassSettings settings, std::shared_ptr<int> next_track_id)
+    : settings_(settings),
       next_track_id_(next_track_id ? std::move(next_track_id) : std::make_shared<int>(1)),
-      impl_(std::make_unique<Impl>()) {
-  config_.validate();
-}
+      impl_(std::make_unique<Impl>()) {}
 
 ByteTracker::~ByteTracker() = default;
 ByteTracker::ByteTracker(ByteTracker&&) noexcept = default;
 ByteTracker& ByteTracker::operator=(ByteTracker&&) noexcept = default;
 
-int ByteTracker::active_track_count() const {
-  return static_cast<int>(impl_->tracks.size());
-}
-
-std::vector<TrackedDetection> ByteTracker::update(const std::vector<Detection>& detections,
+std::vector<TrackedDetection> ByteTracker::update(const std::vector<simaai::neat::Box>& detections,
                                                   int frame_index) {
-  const ClassTrackerConfig& cfg = config_;
+  const ClassSettings& cfg = settings_;
   std::vector<Candidate> high;
   std::vector<Candidate> low;
   for (const auto& det : detections) {
@@ -529,7 +348,6 @@ std::vector<TrackedDetection> ByteTracker::update(const std::vector<Detection>& 
         static_cast<float>(box[3]),
         static_cast<float>(track->score),
         cfg.class_id,
-        cfg.label,
     });
   }
   std::sort(output.begin(), output.end(),
@@ -537,24 +355,16 @@ std::vector<TrackedDetection> ByteTracker::update(const std::vector<Detection>& 
   return output;
 }
 
-MultiClassTracker::MultiClassTracker(const std::vector<ClassTrackerConfig>& configs) {
+MultiClassTracker::MultiClassTracker(const std::vector<ClassSettings>& settings) {
   auto next_track_id = std::make_shared<int>(1);
-  trackers_.reserve(configs.size());
-  for (const auto& config : configs) {
-    trackers_.emplace_back(config, next_track_id);
+  trackers_.reserve(settings.size());
+  for (const auto& class_settings : settings) {
+    trackers_.emplace_back(class_settings, next_track_id);
   }
 }
 
-int MultiClassTracker::active_track_count() const {
-  int count = 0;
-  for (const auto& tracker : trackers_) {
-    count += tracker.active_track_count();
-  }
-  return count;
-}
-
-std::vector<TrackedDetection> MultiClassTracker::update(const std::vector<Detection>& detections,
-                                                        int frame_index) {
+std::vector<TrackedDetection>
+MultiClassTracker::update(const std::vector<simaai::neat::Box>& detections, int frame_index) {
   std::vector<TrackedDetection> tracked;
   for (auto& tracker : trackers_) {
     auto class_tracks = tracker.update(detections, frame_index);
