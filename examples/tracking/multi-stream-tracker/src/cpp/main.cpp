@@ -72,11 +72,17 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-neat::Model::Options model_options(const sima_examples::Config& config, int max_detections) {
+// YOLO26 on the decoded NV12 frames of every stream, which all have the size of `stream`.
+neat::Model::Options model_options(const sima_examples::Config& config,
+                                   const sima_examples::RtspStreamInfo& stream,
+                                   int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
   options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
+  // Lets streams above Core's 1920x1080 default in.
+  options.preprocess.input_max_width = stream.width;
+  options.preprocess.input_max_height = stream.height;
   options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
   options.decode_type = neat::BoxDecodeType::YoloV26;
   options.score_threshold = config.number("inference.min_score");
@@ -275,7 +281,7 @@ int run_app(const fs::path& config_path) {
   // Used by both the model and the box decode.
   const int max_detections = config.integer("inference.max_detections");
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
-  neat::Model model(model_path.string(), model_options(config, max_detections));
+  neat::Model model(model_path.string(), model_options(config, streams.front(), max_detections));
   const neat::Graph detector = detector_graph(model);
 
   neat::Graph graph;

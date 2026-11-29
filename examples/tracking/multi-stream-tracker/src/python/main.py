@@ -42,11 +42,17 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def model_options(config: Config, max_detections: int) -> pyneat.ModelOptions:
+def model_options(
+    config: Config, stream: RtspStreamInfo, max_detections: int
+) -> pyneat.ModelOptions:
+    """YOLO26 on the decoded NV12 frames of every stream, which all have the size of `stream`."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
+    # Lets streams above Core's 1920x1080 default in.
+    options.preprocess.input_max_width = stream.width
+    options.preprocess.input_max_height = stream.height
     options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
     options.decode_type = pyneat.BoxDecodeType.YoloV26
     options.score_threshold = config.number("inference.min_score")
@@ -249,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     model_path = args.config.resolve().parent / config.string("model.path")
     # Used by both the model and the box decode.
     max_detections = config.integer("inference.max_detections")
-    model = pyneat.Model(str(model_path), model_options(config, max_detections))
+    model = pyneat.Model(str(model_path), model_options(config, streams[0], max_detections))
     detector = detector_graph(model)
 
     graph = pyneat.Graph()
