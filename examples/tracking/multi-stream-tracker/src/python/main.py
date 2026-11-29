@@ -120,13 +120,6 @@ def detector_link(config: Config, index: int) -> pyneat.GraphLinkOptions:
     return link
 
 
-def video_link() -> pyneat.GraphLinkOptions:
-    """Drops the oldest encoded frame instead of slowing the source when Insight lags."""
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
-
-
 def video_options(config: Config, index: int) -> pyneat.VideoSenderOptions:
     """Send the encoded stream to Insight unchanged, on video port base + index."""
     options = pyneat.VideoSenderOptions.passthrough(config.choice("input.codec", RTSP_CODECS))
@@ -267,11 +260,9 @@ def main(argv: list[str] | None = None) -> int:
         graph.connect(rtsp, decoder)
         graph.connect(decoder, detector, detector_link(config, index))
         if config.boolean("output.video_enabled"):
-            graph.connect(
-                rtsp,
-                pyneat.groups.video_sender(video_options(config, index)),
-                video_link(),
-            )
+            # A plain link sends every encoded frame, so each tracking message has its frame in
+            # Insight; a realtime link would drop frames in a burst and leave their tracks unshown.
+            graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
         metadata_senders.append(pyneat.MetadataSender(metadata_options(config, index)))
     # One tracker set per stream, so track IDs are unique within a stream.
     trackers = [tracker.MultiClassTracker(settings) for _ in sources]

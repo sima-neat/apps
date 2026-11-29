@@ -21,7 +21,7 @@ How does a frame move through multi-stream-tracker?
 
 ╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
 ┆ RUN                                                                       ┆
-┆  ┌──────────────────────────┐  latest/stream      ┌──────────────────┐    ┆
+┆  ┌──────────────────────────┐  encoded frames     ┌──────────────────┐    ┆
 ┆  │ RtspEncodedInput × N     │────────────────────►│ VideoSender × N  │────┼─────┐
 ┆  └──────────────────────────┘                     └──────────────────┘    ┆     │
 ┆             │ encoded frames                                              ┆     │
@@ -53,7 +53,9 @@ How does a frame move through multi-stream-tracker?
 ```
 
 Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
-The links to the model and to the video sender keep the latest frames of each stream, so a stream that falls behind drops frames instead of slowing the others.
+The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.
+The link to the video sender sends every encoded frame, so each tracking message has its frame in Insight.
+A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
 `inference.max_inflight_per_stream` and `inference.max_inflight_total` bound the frames the model holds at once.
 The application pulls each frame's boxes, and the stream's tracker gives every object of a configured class an ID that lasts across frames.
 Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
