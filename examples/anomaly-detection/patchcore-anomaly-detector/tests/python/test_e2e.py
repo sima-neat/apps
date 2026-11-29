@@ -9,6 +9,7 @@ import re
 import socket
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import cv2
@@ -30,8 +31,8 @@ def _env_int(name: str, default: int) -> int:
     return int(value) if value else default
 
 
-def _run(config_path: Path, *args: str, timeout_s: float) -> subprocess.CompletedProcess:
-    result = subprocess.run(
+def _launch(config_path: Path, *args: str, timeout_s: float) -> subprocess.CompletedProcess:
+    return subprocess.run(
         [sys.executable, str(MAIN_PY), "--config", str(config_path), *args],
         capture_output=True,
         text=True,
@@ -39,10 +40,41 @@ def _run(config_path: Path, *args: str, timeout_s: float) -> subprocess.Complete
         cwd=str(APPS_ROOT),
         check=False,
     )
+
+
+def _checked(result: subprocess.CompletedProcess) -> subprocess.CompletedProcess:
     assert result.returncode == 0, (
         f"exited with {result.returncode}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     )
     return result
+
+
+def _run(config_path: Path, *args: str, timeout_s: float) -> subprocess.CompletedProcess:
+    return _checked(_launch(config_path, *args, timeout_s=timeout_s))
+
+
+def _run_reading_metadata(
+    config_path: Path, listener: MetadataJsonListener, timeout_s: float
+) -> tuple[subprocess.CompletedProcess, list, list[str]]:
+    """Run the example and read its metadata meanwhile, so no message waits long enough to
+    overflow the socket buffer. Returns the run, every message, and each listener error."""
+    runs: list[subprocess.CompletedProcess] = []
+    runner = threading.Thread(target=lambda: runs.append(_launch(config_path, timeout_s=timeout_s)))
+    runner.start()
+    messages, errors = [], []
+    while runner.is_alive():
+        received = listener.wait_for_messages(0.2)
+        messages += received.messages
+        if received.error and not received.timed_out:
+            errors.append(received.error)
+    runner.join()
+    # The rest of the run's messages, so the checks below see every frame it sent.
+    rest = listener.drain_pending()
+    messages += rest.messages
+    if rest.error:
+        errors.append(rest.error)
+    assert runs, "the example did not finish"
+    return _checked(runs[0]), messages, errors
 
 
 def _config(e2e_config_writer, e2e_model_path, tmp_output_dir: Path, overrides: dict) -> Path:
@@ -138,19 +170,19 @@ def test_publishes_insight_video_and_regions(
     ):
         video.bind(("127.0.0.1", video_port))
         video.settimeout(5.0)
-        result = _run(config_path, timeout_s=test_timeout_ms / 1000)
-        metadata = listener.wait_for_messages(5.0)
-        rest = listener.drain_pending()
+        result, messages, errors = _run_reading_metadata(
+            config_path, listener, timeout_s=test_timeout_ms / 1000
+        )
         video_packet = video.recv(65536)
 
     flagged = int(re.search(rf"processed={FRAMES} flagged=(\d+) ", result.stdout).group(1))
     # The test streams show no part from the nominal set, so the model flags them.
     assert flagged > 0, result.stdout
-    assert metadata.success, metadata.error
+    assert not errors, errors
     width, height = (int(value) for value in re.search(r"stream=(\d+)x(\d+)@", result.stdout).groups())
     segments = [
         segment
-        for message in metadata.messages + rest.messages
+        for message in messages
         for segment in json.loads(message.payload)["data"]["segments"]
     ]
     assert segments, "no frame carried a defect region"

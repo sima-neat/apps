@@ -18,12 +18,14 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <regex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -203,24 +205,38 @@ int run_codec_case(const std::string& binary, const std::string& model_path,
     std::cerr << "[FAIL] could not bind Insight video port\n";
     return 1;
   }
+  // Read the metadata while the example runs, so no message waits long enough to overflow the
+  // socket buffer.
+  MetadataJsonListenerResult metadata;
+  std::atomic<bool> stop{false};
+  std::thread read_metadata([&] {
+    while (!stop) {
+      // Wait up to 100 ms for a datagram, then read every one already queued: MetadataSender
+      // sends a message above 1200 bytes, such as a frame's polygons, as several chunks.
+      (void)listener.poll_messages(metadata, 100);
+      listener.read_ready(metadata);
+    }
+  });
   const bool ran = run_ok(binary, {"--config", config_path.string()}, label, result);
+  stop = true;
+  read_metadata.join();
+  // The rest of the run's messages, so the checks below see every frame it sent.
+  const auto rest = listener.drain_pending();
   const auto header = first_video_header(video_socket);
   ::close(video_socket);
   remove_dir(output_dir);
   if (!ran) {
     return 1;
   }
-  const auto metadata = listener.wait_for_messages();
-  const auto rest = listener.drain_pending();
   std::smatch stream;
   std::smatch summary;
-  if (!metadata.success ||
+  if (!metadata.error.empty() || !rest.error.empty() ||
       !std::regex_search(result.stdout_text, stream, std::regex(R"(stream=(\d+)x(\d+)@)")) ||
       !std::regex_search(
           result.stdout_text, summary,
           std::regex("processed=" + std::to_string(kFrames) + R"( flagged=(\d+) )"))) {
-    std::cerr << "[FAIL] " << label << " sent no segmentation metadata: " << metadata.error
-              << "\nstdout:\n"
+    std::cerr << "[FAIL] " << label << " sent invalid segmentation metadata: " << metadata.error
+              << rest.error << "\nstdout:\n"
               << result.stdout_text << "\n";
     return 1;
   }
