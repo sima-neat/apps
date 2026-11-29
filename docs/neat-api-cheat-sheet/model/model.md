@@ -327,7 +327,7 @@ These calls ask a loaded model about itself. All of them except
   [DETR Object Detector](../../../examples/object-detection/detr-object-detector/),
   [PCB Defect Detector](../../../examples/object-detection/pcb-defect-detector/),
   [Multi-Stream BlazePose 3D](../../../examples/pose-estimation/multi-stream-blazepose3d/)
-  (YOLO26 and BlazePose, each one runner for every camera)
+  (one BlazePose runner for every camera, and one YOLO26 runner per input frame size)
 - `Model` inside a `Graph`: most streaming examples; see [routes.md](routes.md).
 
 ## Source
