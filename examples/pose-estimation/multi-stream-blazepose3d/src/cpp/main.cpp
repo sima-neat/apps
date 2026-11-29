@@ -48,6 +48,9 @@ namespace {
 // How long a round with no new frame waits on one camera before it polls them all again.
 constexpr int kIdleWaitMs = 5;
 constexpr int kMaxDetections = 100; // Boxes YOLO26 keeps per frame, before the person filter.
+// How long one model call may wait; past it, run() throws and the application stops instead of
+// hanging.
+constexpr int kInferenceTimeoutMs = 5000;
 
 const std::map<std::string, groups::RtspCodec> kRtspCodecs = {
     {"h264", groups::RtspCodec::H264},
@@ -210,10 +213,10 @@ std::vector<pose::Pose> estimate_poses(const neat::Tensor& frame, pose::RoiTrack
   const auto nv12 = frame.map_nv12_read();
   const auto now = pose::RoiTracker::Clock::now();
   if (tracker.needs_detection(now)) {
-    const auto boxes =
-        neat::decode_bbox_tensor(detector.run(neat::TensorList{frame}).at(0), nv12->view.width,
-                                 nv12->view.height, kMaxDetections, /*strict=*/true)
-            .boxes;
+    const auto boxes = neat::decode_bbox_tensor(
+                           detector.run(neat::TensorList{frame}, kInferenceTimeoutMs).at(0),
+                           nv12->view.width, nv12->view.height, kMaxDetections, /*strict=*/true)
+                           .boxes;
     tracker.detected(pose::people(boxes, max_people), now);
   }
 
@@ -222,9 +225,12 @@ std::vector<pose::Pose> estimate_poses(const neat::Tensor& frame, pose::RoiTrack
   for (int index = 0; index < static_cast<int>(people.size()); ++index) {
     const auto& person = people[static_cast<std::size_t>(index)];
     const pose::Roi roi = pose::square_roi(person, config.number("app.roi_scale"));
-    const auto outputs = blazepose.run(neat::TensorList{neat::Tensor::from_cv_mat(
-        pose::crop_rgb(nv12->view, roi), neat::ImageSpec::PixelFormat::RGB)});
-    // The model's last layer is a sigmoid, so presence is already a probability.
+    const auto outputs =
+        blazepose.run(neat::TensorList{neat::Tensor::from_cv_mat(
+                          pose::crop_rgb(nv12->view, roi), neat::ImageSpec::PixelFormat::RGB)},
+                      kInferenceTimeoutMs);
+    // The model's last layer is a sigmoid, so presence is already a probability. The comparison
+    // also drops a NaN presence, which JSON cannot carry.
     const float presence = floats(outputs.at(1)).at(0);
     if (!(presence >= config.number("app.presence_threshold"))) {
       continue;
@@ -278,7 +284,8 @@ std::vector<int> send_poses(std::vector<std::optional<neat::Run>>& runs,
   std::vector<pose::RoiTracker> trackers(runs.size());
   std::vector<pose::PoseSmoother> smoothers(runs.size());
   std::vector<int> sent(runs.size(), 0);
-  std::optional<neat::Model::Runner> detector;
+  // A runner keeps the input size it was built with, so cameras of another size get their own.
+  std::map<std::pair<int, int>, neat::Model::Runner> detectors;
   bool idle = true; // The last round found no new frame.
   while (!stop) {
     bool active = false;
@@ -305,12 +312,14 @@ std::vector<int> send_poses(std::vector<std::optional<neat::Run>>& runs,
       }
       found = true;
       const neat::Tensor frame = frame_tensor(*sample);
-      if (!detector) {
-        // The first frame plans YOLO26 for decoded NV12 input.
-        detector.emplace(detector_model.build(neat::TensorList{frame}));
+      const std::pair<int, int> size{frame.width(), frame.height()};
+      auto detector = detectors.find(size);
+      if (detector == detectors.end()) {
+        // The first frame of each size plans YOLO26 for decoded NV12 input.
+        detector = detectors.emplace(size, detector_model.build(neat::TensorList{frame})).first;
       }
       const auto poses = smoothers[index].smooth(
-          estimate_poses(frame, trackers[index], *detector, blazepose, config));
+          estimate_poses(frame, trackers[index], detector->second, blazepose, config));
       send_frame(metadata_senders[index],
                  pose::pose_message(poses, stream_id(static_cast<int>(index))), *sample);
       ++sent[index];
@@ -320,8 +329,8 @@ std::vector<int> send_poses(std::vector<std::optional<neat::Run>>& runs,
     }
     idle = !found;
   }
-  if (detector) {
-    detector->close();
+  for (auto& [size, detector] : detectors) {
+    detector.close();
   }
   return sent;
 }

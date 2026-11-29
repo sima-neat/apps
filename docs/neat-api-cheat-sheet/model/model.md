@@ -277,7 +277,10 @@ These calls ask a loaded model about itself. All of them except
   decompress archive`.
 - **The default timeout waits forever.** `timeout_ms = -1` blocks until a
   result arrives. Pass a timeout, such as the 2000 ms the Core docs use, when a
-  stuck pipeline must not hang your application.
+  stuck pipeline must not hang your application. A runner's `run` then throws
+  when the timeout passes, from the strict pull behind it
+  (`src/pipeline/runtime/RunPull.cpp`, `Run::run`); it never returns an empty
+  result.
 - **`verbose` does not silence the build.** With
   `verbose = VerboseOptions::quiet()` the `Model loaded` line disappears, but
   `build` and the first `run` still print `[1/4] Initializing runtime...` to

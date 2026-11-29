@@ -37,6 +37,9 @@ DECODE_TYPES = {"h264": pyneat.SimaDecodeType.H264, "h265": pyneat.SimaDecodeTyp
 # How long a round with no new frame waits on one camera before it polls them all again.
 IDLE_WAIT_MS = 5
 MAX_DETECTIONS = 100  # Boxes YOLO26 keeps per frame, before the person filter.
+# How long one model call may wait; past it, run() raises and the application stops instead of
+# hanging.
+INFERENCE_TIMEOUT_MS = 5000
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -174,7 +177,11 @@ def estimate_poses(
     now_s = time.monotonic()
     if tracker.needs_detection(now_s):
         boxes = pyneat.detections.decode_bbox_tensor(
-            detector.run([frame])[0], frame.width(), frame.height(), MAX_DETECTIONS, strict=True
+            detector.run([frame], timeout_ms=INFERENCE_TIMEOUT_MS)[0],
+            frame.width(),
+            frame.height(),
+            MAX_DETECTIONS,
+            strict=True,
         ).boxes
         tracker.detected(pose.people(boxes, max_people), now_s)
     if not tracker.people:
@@ -188,10 +195,12 @@ def estimate_poses(
             pose.crop_rgb(y, uv, roi), image_format=pyneat.PixelFormat.RGB
         )
         landmarks, presence, world = (
-            tensor.to_numpy(copy=True).reshape(-1) for tensor in blazepose.run([crop])
+            tensor.to_numpy(copy=True).reshape(-1)
+            for tensor in blazepose.run([crop], timeout_ms=INFERENCE_TIMEOUT_MS)
         )
-        # The model's last layer is a sigmoid, so presence is already a probability.
-        if presence[0] < config.number("app.presence_threshold"):
+        # The model's last layer is a sigmoid, so presence is already a probability. The
+        # comparison also drops a NaN presence, which JSON cannot carry.
+        if not presence[0] >= config.number("app.presence_threshold"):
             continue
         found = pose.decode_pose(landmarks, world, float(presence[0]), roi, person, index)
         if found is not None:
@@ -215,7 +224,8 @@ def send_poses(
     trackers = [pose.RoiTracker() for _ in runs]
     smoothers = [pose.PoseSmoother() for _ in runs]
     sent = [0] * len(runs)
-    detector = None
+    # A runner keeps the input size it was built with, so cameras of another size get their own.
+    detectors: dict[tuple[int, int], pyneat.ModelRunner] = {}
     idle = True  # The last round found no new frame.
     try:
         while not stop.is_set():
@@ -240,17 +250,18 @@ def send_poses(
                     continue
                 found = True
                 frame = frame_tensor(sample)
-                if detector is None:
-                    # The first frame plans YOLO26 for decoded NV12 input.
-                    detector = detector_model.build([frame])
+                size = (frame.width(), frame.height())
+                if size not in detectors:
+                    # The first frame of each size plans YOLO26 for decoded NV12 input.
+                    detectors[size] = detector_model.build([frame])
                 poses = smoothers[index].smooth(
-                    estimate_poses(frame, trackers[index], detector, blazepose, config)
+                    estimate_poses(frame, trackers[index], detectors[size], blazepose, config)
                 )
                 send_frame(metadata_senders[index], pose.pose_message(poses, stream_id(index)), sample)
                 sent[index] += 1
             idle = not found
     finally:
-        if detector is not None:
+        for detector in detectors.values():
             detector.close()
     return sent
 
