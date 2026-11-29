@@ -198,9 +198,10 @@ def estimate_poses(
             tensor.to_numpy(copy=True).reshape(-1)
             for tensor in blazepose.run([crop], timeout_ms=INFERENCE_TIMEOUT_MS)
         )
-        # The model's last layer is a sigmoid, so presence is already a probability. The
-        # comparison also drops a NaN presence, which JSON cannot carry.
-        if not presence[0] >= config.number("app.presence_threshold"):
+        # The model's last layer is a sigmoid, so presence is already a probability. A NaN or
+        # infinite presence is dropped, because JSON cannot carry it.
+        threshold = config.number("app.presence_threshold")
+        if not (np.isfinite(presence[0]) and presence[0] >= threshold):
             continue
         found = pose.decode_pose(landmarks, world, float(presence[0]), roi, person, index)
         if found is not None:

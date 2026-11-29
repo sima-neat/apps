@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -229,10 +230,10 @@ std::vector<pose::Pose> estimate_poses(const neat::Tensor& frame, pose::RoiTrack
         blazepose.run(neat::TensorList{neat::Tensor::from_cv_mat(
                           pose::crop_rgb(nv12->view, roi), neat::ImageSpec::PixelFormat::RGB)},
                       kInferenceTimeoutMs);
-    // The model's last layer is a sigmoid, so presence is already a probability. The comparison
-    // also drops a NaN presence, which JSON cannot carry.
+    // The model's last layer is a sigmoid, so presence is already a probability. A NaN or
+    // infinite presence is dropped, because JSON cannot carry it.
     const float presence = floats(outputs.at(1)).at(0);
-    if (!(presence >= config.number("app.presence_threshold"))) {
+    if (!(std::isfinite(presence) && presence >= config.number("app.presence_threshold"))) {
       continue;
     }
     if (auto found = pose::decode_pose(floats(outputs.at(0)), floats(outputs.at(2)), presence, roi,
