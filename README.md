@@ -145,7 +145,8 @@ APP_DIR=examples/<category>/<example>
 
 The script installs neither the Neat Library nor Insight. `deps/neat-core.json`
 in the folder names the Core version the example needs. The script checks the
-bundle's SHA-256 before it extracts anything. The folder has the
+SHA-256 that the published index lists before it extracts anything. A bundle that
+`NEAT_APPS_ARCHIVE_URL` names skips the index, so it gets no check. The folder has the
 `prebuilt-apps/` layout, so the commands after Install Apps in the example's
 README run from it. It holds the example and the `assets/datasets/` folders the
 example names. It also holds `support/`, `deps/`, which names the Apps ref and
