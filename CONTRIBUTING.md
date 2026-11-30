@@ -238,6 +238,19 @@ When changing layout, commands, models, or tests, inspect `build.sh`,
 `scripts/ci/package-apps.sh`, `tests/test.sh`, `tests/utils/test_scope.py`,
 README validation, catalog generation, and affected CI workflows.
 
+### Run one example's tests
+
+To test one example, name it. CMake registers its C++ tests as `<example>.unit` and
+`<example>.e2e` or `<example>.metadata_json_e2e`. Build in the Palette SDK first, then run
+both commands on the DevKit from the repository root:
+
+```bash
+ctest --test-dir build -R '^<example>\.' --output-on-failure
+python3 -m pytest -c tests/pytest.ini examples/<category>/<example>/tests/python
+```
+
+Add `-L unit` and `-m unit` to run only the unit tests.
+
 ## Installed Layout
 
 | Path | Purpose |
@@ -308,13 +321,6 @@ retain the update path. CI uses the same Scheduler policy with the shared
 compatibility resolver to select and verify DevKit firmware before
 installation, then shards tests using its resolved labels.
 
-## Review Checklist
+## Review
 
-- Installed README commands match the packaged runtime.
-- Default and supported models match the implementation and configuration.
-- Every model has an accurate acquisition path.
-- `tests/test-scope.yaml` matches enabled coverage.
-- Disabled e2e paths explain why.
-- Portal examples include their preview asset.
-- Source changes build successfully.
-- README validation and catalog generation pass.
+Reviews follow [`apps-review-pr`](agents/skills/apps-review-pr/SKILL.md).

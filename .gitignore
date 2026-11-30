@@ -24,4 +24,5 @@ portal/public/example-assets/
 neat-apps-runtime/
 prebuilt-apps/
 docs/*
+!/docs/neat-api-cheat-sheet/
 .vscode/*
