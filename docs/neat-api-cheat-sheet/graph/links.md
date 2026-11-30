@@ -147,30 +147,23 @@ None. Python has every field and both policy values.
     that holds the run's resolved queue depth. When that queue is full, Core
     drops its oldest frame (`src/pipeline/graph/GraphBuildInput.cpp`).
   - A camera source drops frames the same way unless the run's overflow policy
-    is `Block`. With `Block`, the camera stalls. The `Realtime` preset resolves
-    the policy to `KeepLatest` (`src/pipeline/runtime/RunCore.h`).
+    is `Block`. With `Block`, the camera stalls.
+  - [Run](../run/run.md) gives each preset's queue depth and the overflow
+    policy `Auto` resolves to, and its Pitfalls say why a `queue_depth` of 4
+    counts as unset.
   - To check fusion, call `describe_backend()` on the graph. A fused sender's
-    segment and its source's segment show `consumed_by_fused_realtime=true`.
-    When several streams' decoders feed one shared model over
-    `RealtimeLatestByStream` links, the model's segment shows
-    `fused_realtime_branches=<N>`. Otherwise the decoder's segment starts with
-    the source's nodes and lists an `EncodedVideoSenderTee` node.
+    segment shows `consumed_by_fused_realtime=true`.
   - A `FromRaw` sender on a plain link can hold the run's resolved queue depth
-    in raw frames, plus the sender pipeline's own buffers. A
-    `RunOptions::queue_depth` left unset resolves to the preset default: 2 for
-    `Realtime`, 4 for `Balanced`, and 8 for `Reliable`. Core treats a
-    `queue_depth` of 4, the field's default, as unset
-    (`src/pipeline/graph/GraphBuildInput.cpp`). Give the source pool that
-    headroom. For a decoder, raise
+    in raw frames, plus the sender pipeline's own buffers. Give the source pool
+    that headroom. For a decoder, raise
     `SimaDecodeOptions::num_buffers`. For a camera on a platform whose
     `libcamerasrc` has the `buffer-count` property, use C++
     `CameraInputWithCaptureBuffers` or Python
     `camera_input(..., capture_buffer_count=...)`. Platform 3.0's
     `libcamerasrc` has no such property, so there is no capture-buffer lever
     (see [cameras](../inputs/cameras.md)). There, set a small
-    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. A value of 4
-    counts as unset and resolves to the preset default. This case was not
-    measured.
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. This case was
+    not measured.
 
   Symptom: the model's rate drops when Insight or the network lags. Fix: check
   fusion with `describe_backend()`, and give a `FromRaw` sender headroom.
@@ -200,7 +193,6 @@ None. Python has every field and both policy values.
 ## Used in
 
 - [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/) (`stream_id`, `max_inflight_per_stream`, `max_inflight_total`)
-- [multi-stream-blazepose3d](../../../examples/pose-estimation/multi-stream-blazepose3d/)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one realtime link into each stream's model)
 - [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`stream_id`, `max_inflight_total`)
 

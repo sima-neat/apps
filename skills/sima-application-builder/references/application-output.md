@@ -58,11 +58,8 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - A camera source drops frames the same way unless the run's overflow policy is `Block`.
     With `Block`, the camera stalls. The `Realtime` preset resolves the policy to
     `KeepLatest`.
-  - To check fusion, call `Graph::describe_backend()`. A fused sender's segment and its
-    source's segment show `consumed_by_fused_realtime=true`. When several streams' decoders
-    feed one shared model over `RealtimeLatestByStream` links, the model's segment shows
-    `fused_realtime_branches=<N>`. Otherwise the decoder's segment starts with the source's
-    nodes and lists an `EncodedVideoSenderTee` node.
+  - To check fusion, call `Graph::describe_backend()`. A fused sender's segment shows
+    `consumed_by_fused_realtime=true`.
 - **Raw frames encoded:** connect the camera, the decoder, or the pushed `Input` to a `FromRaw`
   sender. It runs in its own segment.
   - On a plain link, the sender can hold the run's resolved queue depth in raw frames, plus
@@ -76,8 +73,7 @@ setup belongs to the Insight documentation or the installed Insight skill.
     platform whose camera stack accepts a capture buffer count.
   - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
     buffers") says, so there is no capture-buffer lever. There, set a small
-    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. A value of 4 counts as unset
-    and resolves to the preset default.
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
   - This case was not measured. Re-encode decoded video only when the source codec is one
     Insight cannot play.
 
