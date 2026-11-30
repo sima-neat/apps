@@ -42,10 +42,10 @@ constexpr const char* kExampleName = "multi-stream-multi-model";
 constexpr int kFrames = 150;
 // Above the shipped 0.30, so the results show that the example applies inference.min_score.
 constexpr double kMinScore = 0.35;
-// The detector reports faint people that the pose model drops, so poses are required only after
-// several confident person detections on the same URL.
-constexpr double kPersonConfidence = 0.6;
-constexpr int kPersonDetections = 5;
+// On a source with only low-confidence people the pose model may send no poses, so poses are
+// required only after kMinPersonDetections detections at kMinPersonConfidence or more.
+constexpr double kMinPersonConfidence = 0.6;
+constexpr int kMinPersonDetections = 5;
 // A floor that catches a stream falling far behind, not a slow source. Whether the app keeps up
 // with its sources is measured on a board, not here.
 constexpr double kMinResultsPerS = 19.5;
@@ -411,7 +411,7 @@ int run_case(const std::string& binary, const std::string& models_dir,
       problems.push_back("metadata listener: " + error);
     }
   }
-  int stream_0_people = 0;
+  int stream_0_person_detections = 0;
   for (int index = 0; index < streams; ++index) {
     const auto& stream_case = kStreams[static_cast<std::size_t>(index)];
     const std::string stream = "stream " + std::to_string(index);
@@ -478,8 +478,8 @@ int run_case(const std::string& binary, const std::string& models_dir,
           problems.push_back(stream + " frame " + message.frame_id + ": " + problem);
         }
         if (index == 0 && entry.at("label") == "person" &&
-            entry.at("confidence").get<double>() >= kPersonConfidence) {
-          ++stream_0_people;
+            entry.at("confidence").get<double>() >= kMinPersonConfidence) {
+          ++stream_0_person_detections;
         }
         ++entries;
       }
@@ -497,12 +497,19 @@ int run_case(const std::string& binary, const std::string& models_dir,
     if (stream_case.metadata_type != "pose-estimation" && entries == 0) {
       problems.push_back(stream + " sent no " + stream_case.key);
     }
-    if (stream_case.metadata_type == "pose-estimation" && entries == 0 &&
-        stream_0_people >= kPersonDetections &&
-        sources[static_cast<std::size_t>(index)] == sources.front()) {
-      problems.push_back(stream + " sent no poses while stream 0 saw " +
-                         std::to_string(stream_0_people) + " people at confidence " +
-                         std::to_string(kPersonConfidence) + " or more");
+    std::string pose_note;
+    if (stream_case.metadata_type == "pose-estimation") {
+      std::ostringstream detections;
+      detections << stream_0_person_detections << " person detections at confidence "
+                 << kMinPersonConfidence << " or more";
+      pose_note = ", stream 0: " + detections.str();
+      if (sources[static_cast<std::size_t>(index)] != sources.front()) {
+        pose_note += ", pose check skipped: stream 0 reads another URL";
+      } else if (stream_0_person_detections < kMinPersonDetections) {
+        pose_note += ", pose check skipped: fewer than " + std::to_string(kMinPersonDetections);
+      } else if (entries == 0) {
+        problems.push_back(stream + " sent no poses while stream 0 had " + detections.str());
+      }
     }
     // A frame in a gap of the RTP sequence was lost between the sender and this test, so its
     // message counts against the frames received, up to 5%, not against the app's timestamps.
@@ -536,7 +543,7 @@ int run_case(const std::string& binary, const std::string& models_dir,
     const double results_per_s = static_cast<double>(times.size() - first - 1) / seconds;
     std::cout << label << " " << stream << ": " << messages << " messages, " << results_per_s
               << " results/s of " << stream_fps << " fps, " << entries << " " << stream_case.key
-              << "\n";
+              << pose_note << "\n";
     if (results_per_s < kMinResultsPerS) {
       problems.push_back(stream + ": " + std::to_string(results_per_s) + " results/s, below " +
                          std::to_string(kMinResultsPerS));
