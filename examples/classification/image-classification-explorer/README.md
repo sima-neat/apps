@@ -55,7 +55,7 @@ How does an image move through image-classification-explorer?
 
 ## Preview
 
-![Image classification explorer goldfish input](../../../portal/assets/examples/classification/image-classification-explorer/image.jpeg)
+![Image classification explorer: one image, four models, one verdict](../../../portal/assets/examples/classification/image-classification-explorer/image.png)
 
 ## Prerequisites
 
