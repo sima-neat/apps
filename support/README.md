@@ -33,7 +33,7 @@ A module in both columns has the same file name, function names, and behavior in
 | `pull_status` | Reads the status of one `Run::pull`: a sample arrived, or the pull timed out and the loop tries again. A closed output or a pull error throws with the reason | | `pull_status.h` |
 | `example_utils` | Converts tensors to OpenCV images and float vectors, and other small C++ helpers | | `example_utils.h` |
 | `obj_detection_utils` | Parses and draws bounding boxes from a box tensor | | `obj_detection_utils.h` |
-| `asset_utils` | Downloads sample files | | `asset_utils.h` |
+| `asset_utils` | `shell_quote` quotes a string for a shell command. No example calls it | | `asset_utils.h` |
 
 Test helpers live in `support/cpp/sima_examples/testing/` for C++ and `tests/utils/` for
 Python. C++ `write_e2e_config` writes an e2e config from the shipped one: its scalars, and

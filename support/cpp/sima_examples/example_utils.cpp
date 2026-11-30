@@ -16,7 +16,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
-#include <numeric>
 #include <stdexcept>
 
 using json = nlohmann::json;
@@ -131,38 +130,6 @@ std::vector<float> tensor_to_floats(const simaai::neat::Tensor& t) {
   const size_t elems = bytes / sizeof(float);
   std::vector<float> out(elems);
   std::memcpy(out.data(), raw.data(), elems * sizeof(float));
-  return out;
-}
-
-std::vector<ScoredIndex> topk_with_softmax(const std::vector<float>& v, int k) {
-  if (v.empty() || k <= 0)
-    return {};
-  const int n = static_cast<int>(v.size());
-  k = std::min(k, n);
-
-  std::vector<int> idx(n);
-  std::iota(idx.begin(), idx.end(), 0);
-  // Tie-break by ascending index so equal scores resolve deterministically and
-  // identically to the Python implementation's np.lexsort((arange(n), -scores)).
-  std::partial_sort(idx.begin(), idx.begin() + k, idx.end(), [&v](int a, int b) {
-    if (v[a] != v[b])
-      return v[a] > v[b];
-    return a < b;
-  });
-
-  const float maxv = *std::max_element(v.begin(), v.end());
-  double sum = 0.0;
-  for (float x : v) {
-    sum += std::exp(static_cast<double>(x - maxv));
-  }
-
-  std::vector<ScoredIndex> out;
-  out.reserve(k);
-  for (int i = 0; i < k; ++i) {
-    const int id = idx[i];
-    const double prob = std::exp(static_cast<double>(v[id] - maxv)) / sum;
-    out.push_back(ScoredIndex{id, v[id], static_cast<float>(prob)});
-  }
   return out;
 }
 
