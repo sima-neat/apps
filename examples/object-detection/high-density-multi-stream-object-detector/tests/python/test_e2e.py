@@ -15,23 +15,26 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from received_metadata_tracker import ReceivedMetadataTracker
-from som_floor import mem_total_kb, som_memory_gib, throughput_floors
+from som_floor import is_16_gib_som, mem_total_kb, throughput_floors
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 LABELS = set((APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().splitlines())
 STREAMS = 20
+# Unique metadata frames each stream delivers before the measured window starts.
+WARMUP_PER_STREAM = 100
+MEASUREMENT_WINDOW_S = 9
 
 
-def read_som():
-    """Return MemTotal in kB and the SOM memory size in GiB. Fail when /proc/meminfo has neither."""
+def read_is_16_gib_som():
+    """Return whether the DevKit has a 16 GiB SOM. Fail when /proc/meminfo has no MemTotal."""
     try:
         total_kb = mem_total_kb(Path("/proc/meminfo").read_text())
     except OSError as error:
         pytest.fail(f"cannot read /proc/meminfo to choose the SOM's floor: {error}")
     if total_kb is None:
         pytest.fail("/proc/meminfo has no MemTotal line to choose the SOM's floor")
-    return total_kb, som_memory_gib(total_kb)
+    return is_16_gib_som(total_kb)
 
 
 def select_source(urls, codec):
@@ -83,7 +86,7 @@ def validate_metadata_message(message, base_port):
 def test_metadata_throughput(
     codec, request, e2e_model_path, e2e_config_writer, test_timeout_ms
 ):
-    total_kb, som_gib = read_som()
+    sixteen_gib = read_is_16_gib_som()
     url = select_source(request.getfixturevalue(f"rtsp_{codec}_urls"), codec)
     port = int(os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", "9100"))
     config = e2e_config_writer(
@@ -102,14 +105,10 @@ def test_metadata_throughput(
         }
     )
     start = time.monotonic()
-    warmup_per_stream = int(
-        os.environ.get("SIMANEAT_APPS_HIGH_DENSITY_WARMUP_PER_STREAM", "100")
-    )
-    window_s = int(os.environ.get("SIMANEAT_APPS_HIGH_DENSITY_WINDOW_S", "9"))
     tracker = ReceivedMetadataTracker(
         STREAMS,
-        warmup_per_stream,
-        window_s,
+        WARMUP_PER_STREAM,
+        MEASUREMENT_WINDOW_S,
         int(
             os.environ.get(
                 "SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS", "90000"
@@ -203,20 +202,14 @@ def test_metadata_throughput(
     assert tracker.elapsed_s > 0
     aggregate_fps = tracker.total_measured / tracker.elapsed_s
     stream_fps = [count / tracker.elapsed_s for count in tracker.measured_frames]
-    aggregate_floor, stream_floor = throughput_floors(som_gib, STREAMS)
+    aggregate_floor, stream_floor = throughput_floors(sixteen_gib, STREAMS)
     summary = {
-        "mem_total_kb": total_kb,
-        "som_gib": som_gib,
-        "warmup_per_stream": warmup_per_stream,
-        "warmup_s": tracker.warmup_s,
-        "window_s": window_s,
-        "elapsed_s": tracker.elapsed_s,
-        "frames": tracker.total_measured,
-        "aggregate_fps": aggregate_fps,
+        "som_gib": 16 if sixteen_gib else 8,
         "minimum_aggregate_fps": aggregate_floor,
-        "per_stream_fps": stream_fps,
         "minimum_per_stream_fps": stream_floor,
-        "frames_per_second": tracker.frames_per_second,
+        "aggregate_fps": aggregate_fps,
+        "lowest_stream_fps": min(stream_fps),
+        "window_s": tracker.elapsed_s,
     }
     print(f"{codec}: {json.dumps(summary)}")
     assert aggregate_fps > aggregate_floor

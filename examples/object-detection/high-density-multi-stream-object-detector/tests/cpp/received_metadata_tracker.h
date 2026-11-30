@@ -21,7 +21,7 @@ public:
                           std::chrono::milliseconds initial_progress_timeout,
                           std::chrono::milliseconds stream_progress_timeout,
                           TimePoint start = Clock::now())
-      : warmup_per_stream_(warmup_per_stream), window_(window), start_(start),
+      : warmup_per_stream_(warmup_per_stream), window_(window),
         initial_progress_timeout_(initial_progress_timeout),
         stream_progress_timeout_(stream_progress_timeout), seen_(stream_count),
         warmup_frames_(stream_count), measured_frames_(stream_count),
@@ -48,12 +48,6 @@ public:
 
     last_progress_[stream_index] = now;
     useful_detection_[stream_index] = useful_detection_[stream_index] || has_objects;
-    const auto second = static_cast<std::size_t>(std::max<std::int64_t>(
-        0, std::chrono::duration_cast<std::chrono::seconds>(now - start_).count()));
-    if (second >= frames_per_second_.size()) {
-      frames_per_second_.resize(second + 1, 0);
-    }
-    ++frames_per_second_[second];
     if (!measurement_started_) {
       ++warmup_frames_[stream_index];
       return false;
@@ -115,13 +109,6 @@ public:
   [[nodiscard]] const std::vector<bool>& useful_detection() const {
     return useful_detection_;
   }
-  // Unique frames from all streams in each whole second since start, warm-up included.
-  [[nodiscard]] const std::vector<std::uint64_t>& frames_per_second() const {
-    return frames_per_second_;
-  }
-  [[nodiscard]] double warmup_seconds() const {
-    return std::chrono::duration<double>(measurement_start_ - start_).count();
-  }
   [[nodiscard]] double elapsed_seconds() const {
     if (!complete_) {
       return 0.0;
@@ -132,14 +119,12 @@ public:
 private:
   std::uint64_t warmup_per_stream_;
   std::chrono::milliseconds window_;
-  TimePoint start_;
   std::chrono::milliseconds initial_progress_timeout_;
   std::chrono::milliseconds stream_progress_timeout_;
   std::vector<std::unordered_set<std::string>> seen_;
   std::vector<std::uint64_t> warmup_frames_;
   std::vector<std::uint64_t> measured_frames_;
   std::vector<bool> useful_detection_;
-  std::vector<std::uint64_t> frames_per_second_;
   std::vector<TimePoint> last_progress_;
   bool measurement_started_ = false;
   bool complete_ = false;

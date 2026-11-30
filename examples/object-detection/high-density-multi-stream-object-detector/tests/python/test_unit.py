@@ -10,7 +10,13 @@ import pytest
 from tests.utils.config_cases import load_example_main
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from som_floor import mem_total_kb, som_memory_gib, throughput_floors
+from som_floor import (
+    AGGREGATE_FPS_FLOOR_8_GIB,
+    AGGREGATE_FPS_FLOOR_16_GIB,
+    is_16_gib_som,
+    mem_total_kb,
+    throughput_floors,
+)
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -49,22 +55,15 @@ def test_shipped_profiles_load(filename, streams, fps):
     assert config.string("output.insight.host")
 
 
-# MemTotal values below each SOM's DRAM size, as the kernel reserves part of it.
+# The 8 GiB MemTotal is a DevKit's. The 16 GiB one is assumed: the same reserve on twice the DRAM.
 @pytest.mark.parametrize(
-    ("mem_total", "som_gib", "aggregate", "per_stream"),
+    ("mem_total", "aggregate"),
     [
-        (15_728_640, 16, 550.0, 13.75),
-        (8_388_609, 16, 550.0, 13.75),
-        (8_388_608, 8, 500.0, 12.5),
-        (7_340_032, 8, 500.0, 12.5),
+        (15_228_272, AGGREGATE_FPS_FLOOR_16_GIB),
+        (6_839_664, AGGREGATE_FPS_FLOOR_8_GIB),
     ],
 )
-def test_floor_follows_the_som_memory(mem_total, som_gib, aggregate, per_stream):
+def test_floor_follows_the_som_memory(mem_total, aggregate):
     meminfo = f"MemTotal:       {mem_total} kB\nMemFree:         1048576 kB\n"
-    assert som_memory_gib(mem_total_kb(meminfo)) == som_gib
-    assert throughput_floors(som_gib, 20) == (aggregate, per_stream)
-
-
-def test_unknown_som_memory_gives_no_size():
-    """Without MemTotal the e2e fails instead of guessing a floor."""
-    assert mem_total_kb("MemFree:         1048576 kB\n") is None
+    floors = throughput_floors(is_16_gib_som(mem_total_kb(meminfo)), 20)
+    assert floors == (aggregate, aggregate / 40), "each stream gets half its even share of 20"

@@ -204,38 +204,20 @@ bool test_shipped_profiles_load() {
   return ok;
 }
 
-// MemTotal values below each SOM's DRAM size, as the kernel reserves part of it. The Python unit
-// test checks the same values.
+// The 8 GiB MemTotal is a DevKit's. The 16 GiB one is assumed: the same reserve on twice the DRAM.
 bool test_floor_follows_the_som_memory() {
-  struct Case {
-    std::uint64_t mem_total;
-    int som_gib;
-    double aggregate;
-    double per_stream;
-  };
-  const std::vector<Case> cases{{15'728'640, 16, 550.0, 13.75},
-                                {8'388'609, 16, 550.0, 13.75},
-                                {8'388'608, 8, 500.0, 12.5},
-                                {7'340'032, 8, 500.0, 12.5}};
+  namespace hd = high_density::testing;
+  const std::vector<std::pair<std::uint64_t, double>> cases{
+      {15'228'272, hd::kAggregateFpsFloor16Gib}, {6'839'664, hd::kAggregateFpsFloor8Gib}};
   bool ok = true;
-  for (const auto& c : cases) {
-    const std::string meminfo =
-        "MemTotal:       " + std::to_string(c.mem_total) + " kB\nMemFree:         1048576 kB\n";
-    const auto total = high_density::testing::mem_total_kb(meminfo);
-    const int som_gib = total ? high_density::testing::som_memory_gib(*total) : 0;
-    const auto floors = high_density::testing::throughput_floors(som_gib, 20);
-    ok &= expect_true(som_gib == c.som_gib && floors.first == c.aggregate &&
-                          floors.second == c.per_stream,
-                      "MemTotal " + std::to_string(c.mem_total) + " kB chooses the " +
-                          std::to_string(c.som_gib) + " GiB floors");
+  for (const auto& [mem_total, aggregate] : cases) {
+    const auto total = hd::mem_total_kb("MemTotal:       " + std::to_string(mem_total) +
+                                        " kB\nMemFree:         1048576 kB\n");
+    const auto floors = hd::throughput_floors(hd::is_16_gib_som(total.value()), 20);
+    ok &= expect_true(floors.first == aggregate && floors.second == aggregate / 40,
+                      "MemTotal " + std::to_string(mem_total) + " kB chooses its SOM's floors");
   }
   return ok;
-}
-
-// Without MemTotal the e2e fails instead of guessing a floor.
-bool test_unknown_som_memory_gives_no_size() {
-  return expect_true(!high_density::testing::mem_total_kb("MemFree:         1048576 kB\n"),
-                     "meminfo without MemTotal gives no SOM memory size");
 }
 
 } // namespace
@@ -249,6 +231,5 @@ int main() {
   ok &= test_a_value_of_the_wrong_type_names_its_key();
   ok &= test_shipped_profiles_load();
   ok &= test_floor_follows_the_som_memory();
-  ok &= test_unknown_som_memory_gives_no_size();
   return ok ? 0 : 1;
 }

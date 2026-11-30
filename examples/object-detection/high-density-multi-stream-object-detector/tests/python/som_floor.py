@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-# MemTotal is the SOM's DRAM minus the memory the kernel reserves. An 8 GiB SOM never reads more
-# than 8 GiB, and a 16 GiB SOM reads more unless it reserves over half its DRAM.
+# A MemTotal above 8 GiB means a 16 GiB SOM, because an 8 GiB SOM cannot report more.
 EIGHT_GIB_KB = 8 * 1024 * 1024
-# Aggregate received-metadata FPS for 20 streams of one 720p30 source, per SOM memory size in GiB.
-# Provisional until 30 s DevKit runs confirm them. CI's 9 s windows measured 509 to 596 FPS on
-# 16 GiB SOMs and 476 to 536 FPS on 8 GiB single-DRAM SOMs.
-AGGREGATE_FPS_FLOOR = {16: 550.0, 8: 500.0}
+# Aggregate received-metadata FPS for 20 streams of one 720p30 source.
+AGGREGATE_FPS_FLOOR_16_GIB = 550.0
+AGGREGATE_FPS_FLOOR_8_GIB = 500.0
 
 
 def mem_total_kb(meminfo: str) -> int | None:
@@ -20,13 +18,12 @@ def mem_total_kb(meminfo: str) -> int | None:
     return None
 
 
-def som_memory_gib(total_kb: int) -> int:
-    return 16 if total_kb > EIGHT_GIB_KB else 8
+def is_16_gib_som(total_kb: int) -> bool:
+    return total_kb > EIGHT_GIB_KB
 
 
-def throughput_floors(som_gib: int, streams: int) -> tuple[float, float]:
-    """Return the aggregate and the per-stream FPS floors for a SOM memory size."""
-    aggregate = AGGREGATE_FPS_FLOOR[som_gib]
-    # A stream below half its even share is starved. The aggregate floor cannot see that, and the
-    # normal spread between streams stays above it.
+def throughput_floors(sixteen_gib: bool, streams: int) -> tuple[float, float]:
+    """Return the aggregate and the per-stream FPS floors for the SOM."""
+    aggregate = AGGREGATE_FPS_FLOOR_16_GIB if sixteen_gib else AGGREGATE_FPS_FLOOR_8_GIB
+    # A stream below half its even share is starved, which the aggregate floor cannot see.
     return aggregate, aggregate / streams / 2

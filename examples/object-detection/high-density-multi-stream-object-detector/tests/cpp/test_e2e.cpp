@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -28,6 +29,9 @@ namespace fs = std::filesystem;
 namespace {
 constexpr const char* kExample = "high-density-multi-stream-object-detector";
 constexpr int kStreams = 20;
+// Unique metadata frames each stream delivers before the measured window starts.
+constexpr std::uint64_t kWarmupPerStream = 100;
+constexpr auto kMeasurementWindow = std::chrono::seconds(9);
 // Clean exit after SIGINT must take no longer than this, as in the Python E2E.
 constexpr long long kSigintExitLimitMs = 5000;
 
@@ -63,14 +67,14 @@ std::pair<int, json> validate_metadata_message(const MetadataJsonMessage& messag
   return {index, payload};
 }
 
-// MemTotal in kB and the SOM memory size in GiB. Fails when /proc/meminfo has neither.
-std::pair<std::uint64_t, int> read_som() {
+// Whether the DevKit has a 16 GiB SOM. Fails when /proc/meminfo has no MemTotal.
+bool read_is_16_gib_som() {
   std::ifstream file("/proc/meminfo");
   require(file.good(), "cannot read /proc/meminfo to choose the SOM's floor");
   const auto total_kb = high_density::testing::mem_total_kb(
       std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
   require(total_kb.has_value(), "/proc/meminfo has no MemTotal line to choose the SOM's floor");
-  return {*total_kb, high_density::testing::som_memory_gib(*total_kb)};
+  return high_density::testing::is_16_gib_som(*total_kb);
 }
 
 std::string select_source(const std::vector<std::string>& urls, const std::string& codec) {
@@ -103,7 +107,7 @@ std::string select_source(const std::vector<std::string>& urls, const std::strin
 
 void run_case(const std::string& binary, const std::string& model, const std::string& codec,
               const std::vector<std::string>& urls) {
-  const auto [total_kb, som_gib] = read_som();
+  const bool sixteen_gib = read_is_16_gib_som();
   const auto url = select_source(urls, codec);
   const auto output = create_test_output_dir(kExample, "metadata_throughput_" + codec);
   require(!output.empty(), "cannot create output directory");
@@ -132,12 +136,8 @@ void run_case(const std::string& binary, const std::string& model, const std::st
   MetadataJsonListener listener(options);
   require(listener.ok(), listener.error());
   using Tracker = high_density::testing::ReceivedMetadataTracker;
-  const int warmup_per_stream =
-      env_int_or_default("SIMANEAT_APPS_HIGH_DENSITY_WARMUP_PER_STREAM", 100);
-  const int window_s = env_int_or_default("SIMANEAT_APPS_HIGH_DENSITY_WINDOW_S", 9);
   const auto start = Tracker::Clock::now();
-  Tracker tracker(kStreams, static_cast<std::uint64_t>(std::max(warmup_per_stream, 0)),
-                  std::chrono::seconds(window_s),
+  Tracker tracker(kStreams, kWarmupPerStream, kMeasurementWindow,
                   std::chrono::milliseconds(env_int_or_default(
                       "SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS", 90000)),
                   std::chrono::milliseconds(env_int_or_default(
@@ -244,22 +244,17 @@ void run_case(const std::string& binary, const std::string& model, const std::st
   for (const auto count : tracker.measured_frames())
     stream_fps.push_back(static_cast<double>(count) / elapsed);
   const auto [aggregate_floor, stream_floor] =
-      high_density::testing::throughput_floors(som_gib, kStreams);
-  const json summary = {{"mem_total_kb", total_kb},
-                        {"som_gib", som_gib},
-                        {"warmup_per_stream", warmup_per_stream},
-                        {"warmup_s", tracker.warmup_seconds()},
-                        {"window_s", window_s},
-                        {"elapsed_s", elapsed},
-                        {"frames", tracker.total_measured()},
-                        {"aggregate_fps", fps},
+      high_density::testing::throughput_floors(sixteen_gib, kStreams);
+  const double lowest_stream_fps = *std::min_element(stream_fps.begin(), stream_fps.end());
+  const json summary = {{"som_gib", sixteen_gib ? 16 : 8},
                         {"minimum_aggregate_fps", aggregate_floor},
-                        {"per_stream_fps", stream_fps},
                         {"minimum_per_stream_fps", stream_floor},
-                        {"frames_per_second", tracker.frames_per_second()}};
+                        {"aggregate_fps", fps},
+                        {"lowest_stream_fps", lowest_stream_fps},
+                        {"window_s", elapsed}};
   std::cout << codec << ": " << summary.dump() << "\n";
   require(fps > aggregate_floor, "metadata throughput must exceed the aggregate FPS floor");
-  require(*std::min_element(stream_fps.begin(), stream_fps.end()) > stream_floor,
+  require(lowest_stream_fps > stream_floor,
           "per-stream throughput must exceed the per-stream FPS floor");
   remove_dir(output);
 }
