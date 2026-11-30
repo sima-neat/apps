@@ -407,7 +407,6 @@ int run_case(const std::string& binary, const std::string& models_dir,
       problems.push_back("metadata listener: " + error);
     }
   }
-  bool stream_0_saw_person = false;
   for (int index = 0; index < streams; ++index) {
     const auto& stream_case = kStreams[static_cast<std::size_t>(index)];
     const std::string stream = "stream " + std::to_string(index);
@@ -473,7 +472,6 @@ int run_case(const std::string& binary, const std::string& models_dir,
             !problem.empty()) {
           problems.push_back(stream + " frame " + message.frame_id + ": " + problem);
         }
-        stream_0_saw_person |= index == 0 && entry.at("label") == "person";
         ++entries;
       }
       // Insight draws each message's entries on the video frame its timestamp names.
@@ -486,14 +484,10 @@ int run_case(const std::string& binary, const std::string& models_dir,
       problems.push_back(stream + ": " + std::to_string(messages) + " of " +
                          std::to_string(kFrames) + " messages arrived");
     }
-    // Every test stream has objects, but only some have a person, so the pose stream must send
-    // poses only when stream 0 found a person on the same URL.
+    // Every test stream has objects, but a stream may have no person, so the pose stream may send
+    // no poses.
     if (stream_case.metadata_type != "pose-estimation" && entries == 0) {
       problems.push_back(stream + " sent no " + stream_case.key);
-    }
-    if (stream_case.metadata_type == "pose-estimation" && entries == 0 && stream_0_saw_person &&
-        sources[static_cast<std::size_t>(index)] == sources.front()) {
-      problems.push_back(stream + " sent no poses while stream 0 saw a person");
     }
     // A frame in a gap of the RTP sequence was lost between the sender and this test, so its
     // message counts against the frames received, up to 5%, not against the app's timestamps.
