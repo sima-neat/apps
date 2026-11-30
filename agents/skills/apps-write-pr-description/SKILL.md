@@ -17,9 +17,10 @@ it as [Writing](#writing) says, so the reviewer finds each point without reading
 3. For each changed example, draw its graph topology with
    `agents/references/flowgraph.md`: copy the graph from the example's README `Concept` and
    mark what changed, or draw it from its `main.py` and `main.cpp` at the
-   pushed commit.
-4. For each changed example, capture one screenshot of its result: the Insight view for a live
-   example, or the annotated output image for an offline one. Run it from the installed
+   pushed commit. Examples that share the same change form one group, as
+   [Rules](#rules) "Flowgraph" says.
+4. For each changed example or group, capture one screenshot of its result: the Insight view
+   for a live example, or the annotated output image for an offline one. Run it from the installed
    package or the branch build on a Modalix DevKit. GitHub's CLI cannot upload images, so save
    each image outside the repository, put `<!-- screenshot: <example> -->` where it goes, and
    ask the author to drag the file into that spot.
@@ -88,6 +89,9 @@ Refs #<issue>, #<issue>
   connects: inputs, decode, models, links and their policies, outputs, and senders. Mark parts
   `(new)`, `(changed)`, or `(removed)`. A pull request that changes no example's graph draws
   the graph of the files it rewires instead, or omits the graph.
+  When several examples get the same change to the same part, they form a group. Draw one
+  graph for it under `### <example name> and <N> more`, and list the others below it. A
+  group member whose graph differs in a way the reviewer must judge gets its own graph.
 - **Tests** has one row per test file or group the pull request adds, changes, or relies on as
   evidence. "Checks" is the assertion, such as "every channel gets at least 27 detection
   messages per second".
