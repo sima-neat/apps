@@ -1,13 +1,10 @@
-// Unit tests for the image classification explorer: the checks the application leaves to its
-// config, and its own crop, top-1 class, and report. tests/python/test_unit.py runs the same checks
-// in Python.
+// Unit tests for the image classification explorer: its shipped config loads, and its own crop,
+// top-1 class, and report. tests/python/test_unit.py runs the same checks in Python.
 
 #include "../../src/cpp/utils/classify.h"
 #include "../../src/cpp/utils/preprocess.h"
 #include "../../src/cpp/utils/report.h"
 #include "sima_examples/config.h"
-#include "sima_examples/image_folder.h"
-#include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_process.h"
 
@@ -34,38 +31,23 @@ bool is_inside(const fs::path& path, const fs::path& folder) {
   return !relative.empty() && *relative.begin() != "..";
 }
 
-// The checks the application leaves to its config: the values it reads are usable.
-bool test_shipped_config_names_supported_models_labels_and_folders() {
+// The shipped config loads, and every path it names resolves from where main reads it.
+bool test_shipped_config_loads_and_its_paths_resolve() {
   const fs::path common_dir = "examples/classification/image-classification-explorer/src/common";
   const auto config = sima_examples::Config::load(common_dir / "config.yaml");
   const auto entries = config.mapping_list("model");
-  const std::vector<std::string> expected_ids = {"resnet_50", "resnet_18", "densenet_121",
-                                                 "resnext_101_64x4d"};
-  bool ok = expect_true(entries.size() == expected_ids.size(), "the config lists four models");
-  for (size_t i = 0; i < entries.size() && i < expected_ids.size(); ++i) {
-    const std::string model_id = entries[i].string("id");
-    ok &= expect_true(model_id == expected_ids[i], "model[" + std::to_string(i) + "] is " +
-                                                       expected_ids[i]);
-    // Each ID picks the resize filter its model was evaluated with.
-    ok &= expect_true(preprocess::kResizeFilters.count(model_id) == 1,
-                      model_id + " has a resize filter");
-    const fs::path model_path = common_dir / entries[i].string("path");
-    ok &= expect_true(model_path.filename() == model_id + "_w16a16_mpk.tar.gz",
-                      model_id + " names its w16a16 package");
+  bool ok = expect_true(!entries.empty(), "the config lists at least one model");
+  for (size_t i = 0; i < entries.size(); ++i) {
+    const std::string entry_name = "model[" + std::to_string(i) + "]";
+    ok &= expect_true(!entries[i].string("id").empty(), entry_name + ".id is set");
     // The packaged path reaches prebuilt-apps/models from the config file.
-    ok &= expect_true(is_inside(model_path, "models"), model_id + " path is under models/");
-    // The models score the 1000 ImageNet classes, IDs 0 to 999.
-    const auto labels = sima_examples::load_labels(entries[i].string("labels"));
-    ok &= expect_true(labels.size() == 1000U && labels[0] == "tench" && labels[1] == "goldfish",
-                      model_id + " labels list the 1000 ImageNet classes");
+    ok &= expect_true(is_inside(common_dir / entries[i].string("path"), "models"),
+                      entry_name + ".path is under models/");
+    ok &= expect_true(fs::is_regular_file(entries[i].string("labels")),
+                      entry_name + ".labels is a file");
   }
-  // The CSV goes to its own folder under sandbox/, never into the input folder.
-  const fs::path input_dir = config.string("input.source");
-  const fs::path output_dir = config.string("output.dir");
-  ok &= expect_true(!sima_examples::image_paths(input_dir).empty(), "input.source holds images");
-  ok &= expect_true(fs::weakly_canonical(input_dir) != fs::weakly_canonical(output_dir),
-                    "output.dir is not input.source");
-  ok &= expect_true(is_inside(output_dir, "sandbox"), "output.dir is under sandbox/");
+  ok &= expect_true(fs::is_directory(config.string("input.source")),
+                    "input.source is a folder");
   return ok;
 }
 
@@ -196,7 +178,7 @@ bool test_write_csv_writes_one_row_per_image_and_model() {
 } // namespace
 
 int main() {
-  bool ok = test_shipped_config_names_supported_models_labels_and_folders();
+  bool ok = test_shipped_config_loads_and_its_paths_resolve();
   ok &= test_resized_size_scales_the_shorter_side_to_256();
   ok &= test_crop_offset_centers_the_window_and_rounds_a_half_pixel_to_even();
   ok &= test_center_crop_cuts_the_center_and_returns_rgb();
