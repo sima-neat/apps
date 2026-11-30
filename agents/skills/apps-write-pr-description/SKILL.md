@@ -36,7 +36,9 @@ and why, and every test and number in it traces to a file or a run.
 ```markdown
 ## Summary
 
-<What the pull request does and for whom, in one or two sentences. Name the issue.>
+<Why: the problem, who has it, and the issue, in one or two sentences.>
+
+<How: the approach in one or two sentences, naming the part that does the work.>
 
 - **<Outcome>.** <One line per main result a reviewer must know.>
 
@@ -79,8 +81,11 @@ Refs #<issue>, #<issue>
 
 ## Rules
 
-- **Summary** states outcomes, not mechanisms. Bad: "Refactored the config loader." Good:
-  "Every example reads the same config keys, and CI rejects a key outside the shared list."
+- **Summary** opens with why and how, then the outcomes. Why names the problem and who hits
+  it. How names the approach, so the reviewer knows what to look for in the diff. Bad:
+  "Refactored the config loader." Good: "Examples read keys with different names, so
+  customers could not move a config between them. A shared key list in
+  `examples/config-keys.yaml` now defines each key, and CI rejects any other."
 - **Risk** comes before any detail and names every failure the change can cause or exposes,
   including test failures seen during validation. Write `Risk: none` only when nothing applies.
 - **What Changed** adds only what the Summary leaves out. It names the user-visible effect first and the mechanism only when a reviewer
