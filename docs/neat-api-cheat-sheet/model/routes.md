@@ -279,8 +279,6 @@ change them.
   with route names and placement),
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
   (Python),
-  [Multi-Stream BlazePose 3D](../../../examples/pose-estimation/multi-stream-blazepose3d/)
-  (Python),
   [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/),
   [Single-Stream Thermal Face Detector](../../../examples/face-detection/single-stream-thermal-face-detector/)
 - A `Model` passed to `Graph::add` or `connect`:
