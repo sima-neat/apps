@@ -1,69 +1,25 @@
-# Image classification explorer configuration.
-#
-# `models` lists one or more model profiles. Every profile is self-contained:
-# artifact path, input size, resize and crop, preprocessing preset, output
-# interpretation, label mapping, and top-k. Nothing is inferred from the model
-# file name. Add a profile to compare an additional model against the ones
-# already listed.
+# Classify a folder of images with several ImageNet models and compare their top-1 classes.
+model:                          # One entry per model to compare, run in this order.
+  # id: resnet_50, resnet_18, densenet_121, or resnext_101_64x4d; picks the resize filter the
+  #   model was evaluated with.
+  # path: the compiled model package. A relative path starts at this file.
+  # labels: the 1000 ImageNet classes, one per line. A relative path starts at the working
+  #   directory.
+  - id: resnet_50
+    path: ../../../../../models/resnet_50/w16a16/resnet_50_w16a16_mpk.tar.gz
+    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
+  - id: resnet_18
+    path: ../../../../../models/resnet_18/w16a16/resnet_18_w16a16_mpk.tar.gz
+    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
+  - id: densenet_121
+    path: ../../../../../models/densenet_121/w16a16/densenet_121_w16a16_mpk.tar.gz
+    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
+  - id: resnext_101_64x4d
+    path: ../../../../../models/resnext_101_64x4d/w16a16/resnext_101_64x4d_w16a16_mpk.tar.gz
+    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
 
-io:                           # Input image settings.
-  input: null                 # Single image, or a directory read one level deep (subdirectories ignored).
-                              # null uses the fallback sample image.
-  fallback_image_url: https://raw.githubusercontent.com/EliSchwartz/imagenet-sample-images/master/n01443537_goldfish.JPEG
-  extensions: .jpg,.jpeg,.png,.bmp    # Recognized image extensions, comma separated.
-  output_dir: sandbox/report  # Dedicated directory for report.html/json/csv and thumbnails; replaced on each run.
-  output_format: [html]       # Which reports to write: any of html, json, csv. Thumbnails follow html.
+input:
+  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
 
-models:
-  resnet_50:
-    path: models/resnet_50/w16a16/resnet_50_w16a16_mpk.tar.gz
-    input_width: 224
-    input_height: 224
-    resize_shorter: 256       # Shorter image side before the centred input_width x input_height crop.
-    interpolation: bicubic    # Resize filter the model was evaluated with: bilinear or bicubic.
-    preprocess: imagenet      # Maps to pyneat/simaai NormalizePreset::ImageNet.
-    output: softmax           # Output interpretation: raw per-class scores; softmax is
-                               # applied and index i maps to label_map[i]. Only value implemented.
-    num_classes: 1000
-    label_map: src/common/imagenet_labels.txt   # One label per line; line index is the class id.
-    top_k: 5
-
-  resnet_18:
-    path: models/resnet_18/w16a16/resnet_18_w16a16_mpk.tar.gz
-    input_width: 224
-    input_height: 224
-    resize_shorter: 256
-    interpolation: bilinear
-    preprocess: imagenet
-    output: softmax
-    num_classes: 1000
-    label_map: src/common/imagenet_labels.txt
-    top_k: 5
-
-  densenet_121:
-    path: models/densenet_121/w16a16/densenet_121_w16a16_mpk.tar.gz
-    input_width: 224
-    input_height: 224
-    resize_shorter: 256
-    interpolation: bicubic
-    preprocess: imagenet
-    output: softmax
-    num_classes: 1000
-    label_map: src/common/imagenet_labels.txt
-    top_k: 5
-
-  resnext_101_64x4d:
-    path: models/resnext_101_64x4d/w16a16/resnext_101_64x4d_w16a16_mpk.tar.gz
-    input_width: 224
-    input_height: 224
-    resize_shorter: 256
-    interpolation: bilinear
-    preprocess: imagenet
-    output: softmax
-    num_classes: 1000
-    label_map: src/common/imagenet_labels.txt
-    top_k: 5
-
-validation:                   # Used by the bundled sample-image regression test, not normal runs.
-  expected_class_id: 1        # ImageNet class id for goldfish.
-  min_probability: 0.20
+output:
+  dir: sandbox/image-classification-explorer  # Folder for classifications.csv.
