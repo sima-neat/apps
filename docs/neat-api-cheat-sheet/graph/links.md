@@ -115,10 +115,11 @@ None. Python has every field and both policy values.
   a realtime link on this edge.
   [core#1612](https://github.com/sima-neat/core/pull/1612) removes it.
   - A Modalix DevKit with Neat Core 0.6.2 ran N RTSP H.264 streams, each
-    decoded into one shared model, with the sender fused. With 12 streams, the realtime link left
-    0.33 to 0.87% of metadata messages per run with no frame in Insight. With 20
-    streams, it left 2.09 to 2.95%. The plain link left none, at the same
-    detection rate. The optimizer skill's
+    decoded into one shared model, with the sender fused. With 12 streams, the
+    realtime link left 0.33 to 0.87% of metadata messages per run with no frame
+    in Insight. With 20 streams, it left 2.09 to 2.95%. The plain link left
+    none, at the same detection rate. With 20 streams, the network did not
+    deliver every stream at 30 frames per second. The optimizer skill's
     [tuning reference](../../../skills/sima-application-optimizer/references/tuning.md#send-every-frame-to-the-videosender)
     gives the full measurement and its conditions.
 - **What a plain link to a `VideoSender` costs depends on fusion.** Core runs the
@@ -140,10 +141,14 @@ None. Python has every field and both policy values.
     back the source and its decoder.
   - Any other sender runs in its own segment. When it is slow, Core waits until
     the sender takes the frame or the Run stops, and reports no error. The
-    fan-out is serial, so the decoder and the model wait too. An RTSP source
-    drops frames before the split meanwhile, and a camera source stalls. Core
-    gives the RTSP source's hand-off to the rest of the graph a one-frame queue,
-    and that queue discards the older frame when nothing takes it.
+    fan-out is serial, so the decoder and the model wait too. Meanwhile the
+    source drops frames before the split.
+  - An RTSP source hands its frames to the rest of the graph through a queue
+    that holds the run's resolved queue depth. When that queue is full, Core
+    drops its oldest frame (`src/pipeline/graph/GraphBuildInput.cpp`).
+  - A camera source drops frames the same way unless the run's overflow policy
+    is `Block`. With `Block`, the camera stalls. The `Realtime` preset resolves
+    the policy to `KeepLatest` (`src/pipeline/runtime/RunCore.h`).
   - To check fusion, call `describe_backend()` on the graph. A fused sender's
     segment and its source's segment show `consumed_by_fused_realtime=true`.
     When several streams' decoders feed one shared model over
@@ -151,21 +156,29 @@ None. Python has every field and both policy values.
     `fused_realtime_branches=<N>`. Otherwise the decoder's segment starts with
     the source's nodes and lists an `EncodedVideoSenderTee` node. With
     `SIMA_PIPELINE_STRING_DEBUG=1`, Core also prints each launch string as
-    `[PIPELINE:<label>]`. A fused sender then sits behind a `tee` named
-    `neat_encoded_tee_<...>` in the shared-model case, or
-    `n<N>_encoded_tee_<...>` otherwise.
+    `[PIPELINE:<label>]`. A fused sender then sits behind a
+    `tee name=neat_encoded_tee_…` in the shared-model case, or a
+    `tee name=n<N>_encoded_tee_…` otherwise. Search for `tee name=`, because
+    the payloader of an `n<N>_encoded_tee` is named `neat_encoded_tee_pay_<N>`.
   - A `FromRaw` sender on a plain link can hold the run's resolved queue depth
     in raw frames, plus the sender pipeline's own buffers. A
-    `RunOptions::queue_depth` left unset resolves to the preset default. Give
-    the source pool that headroom. For a decoder, raise
+    `RunOptions::queue_depth` left unset resolves to the preset default: 2 for
+    `Realtime`, 4 for `Balanced`, and 8 for `Reliable`. Core treats a
+    `queue_depth` of 4, the field's default, as unset
+    (`src/pipeline/graph/GraphBuildInput.cpp`). Give the source pool that
+    headroom. For a decoder, raise
     `SimaDecodeOptions::num_buffers`. For a camera on a platform whose
     `libcamerasrc` has the `buffer-count` property, use C++
     `CameraInputWithCaptureBuffers` or Python
     `camera_input(..., capture_buffer_count=...)`. Platform 3.0's
     `libcamerasrc` has no such property, so there is no capture-buffer lever
     (see [cameras](../inputs/cameras.md)). There, set a small
-    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. This case was
-    not measured.
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. A value of 4
+    counts as unset and resolves to the preset default. This case was not
+    measured.
+
+  Symptom: the model's rate drops when Insight or the network lags. Fix: check
+  fusion with `describe_backend()`, and give a `FromRaw` sender headroom.
 - **One-to-one links ignore names.** A fragment with one output connects to a
   fragment with one input even when the names differ. Adding a second output
   later turns the same `connect()` into a `cannot infer endpoints` error. Give

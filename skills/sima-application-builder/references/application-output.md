@@ -52,8 +52,12 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - A fused sender drops no frame, and a slow sender holds back the source and its decoder.
   - Any other sender runs in its own segment. When it is slow, Core waits until the sender
     takes the frame or the Run stops, and reports no error. The fan-out is serial, so the
-    decoder and the model wait too. An RTSP source drops frames before the split meanwhile,
-    and a camera source stalls.
+    decoder and the model wait too. Meanwhile the source drops frames before the split.
+  - An RTSP source hands its frames to the rest of the graph through a queue that holds the
+    run's resolved queue depth. When that queue is full, Core drops its oldest frame.
+  - A camera source drops frames the same way unless the run's overflow policy is `Block`.
+    With `Block`, the camera stalls. The `Realtime` preset resolves the policy to
+    `KeepLatest`.
   - To check fusion, call `Graph::describe_backend()`. A fused sender's segment and its
     source's segment show `consumed_by_fused_realtime=true`. When several streams' decoders
     feed one shared model over `RealtimeLatestByStream` links, the model's segment shows
@@ -62,15 +66,18 @@ setup belongs to the Insight documentation or the installed Insight skill.
 - **Raw frames encoded:** connect the camera, the decoder, or the pushed `Input` to a `FromRaw`
   sender. It runs in its own segment.
   - On a plain link, the sender can hold the run's resolved queue depth in raw frames, plus
-    the sender pipeline's own buffers. A `RunOptions::queue_depth` left unset resolves to the
-    preset default. Give the source pool that headroom.
+    the sender pipeline's own buffers. Give the source pool that headroom.
+  - A `RunOptions::queue_depth` left unset resolves to the preset default: 2 for `Realtime`,
+    4 for `Balanced`, and 8 for `Reliable`. Core treats a `queue_depth` of 4, the field's
+    default, as unset.
   - For a decoder, raise `SimaDecodeOptions::num_buffers`.
   - For a camera, use C++ `CameraInputWithCaptureBuffers` or Python
     `camera_input(..., capture_buffer_count=...)` (`include/nodes/io/CameraInput.h`), on a
     platform whose camera stack accepts a capture buffer count.
   - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
     buffers") says, so there is no capture-buffer lever. There, set a small
-    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. A value of 4 counts as unset
+    and resolves to the preset default.
   - This case was not measured. Re-encode decoded video only when the source codec is one
     Insight cannot play.
 

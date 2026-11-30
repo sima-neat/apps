@@ -40,11 +40,11 @@ processed, such as the link to a `VideoSender`.
 
 Connect the sender with a plain `connect`, as the builder's application output reference says.
 An A/B run on 30 Nov 2026 measured this on a Modalix DevKit. The DevKit had an 8 GiB
-single-DRAM SoM, Neat Core 0.6.2, and the MLA at 1 GHz. The application took N RTSP H.264 streams at 720p30 over TCP,
-each decoded into one shared model, with the sender fused. It sent its video and metadata to a
-receiver on the DevKit. Each link, language, and stream count ran three times for 100 s, in C++
-and in Python. A message counted as unpaired when its timestamp matched no RTP frame of its
-stream within 1 ms.
+single-DRAM SoM, Neat Core 0.6.2, and the MLA at 1 GHz. The application took N RTSP H.264
+streams at 720p30 over TCP, each decoded into one shared model, with the sender fused. It sent
+its video and metadata to a receiver on the DevKit. Each link, language, and stream count ran
+three times for 100 s, in C++ and in Python. A message counted as unpaired when its timestamp
+matched no RTP frame of its stream within 1 ms.
 
 | Streams | Link to the sender | Unpaired metadata per run | Worst stream | Detections per second, all streams |
 |---|---|---|---|---|
@@ -56,10 +56,13 @@ stream within 1 ms.
 - With 12 streams, every stream received 29.0 to 30.2 frames per second, and the model kept
   up.
 - With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream. The median
-  stream then got 25.2 to 26.0 detections per second.
+  stream received 29.2 to 29.9 frames per second and got 25.2 to 26.0 detections per second.
+  So the model limited detections, with either link.
 - With 20 streams, 6 to 11 of the 20 streams had a metadata gap over 1 s in each run, with
   either link. The longest gap in C++ was 3.23 s with the plain link and 2.22 s with the
-  realtime link. In Python it was 2.20 s and 2.34 s.
+  realtime link. In Python it was 2.20 s and 2.34 s. The gaps came from the input network: the
+  receiver saw no RTP loss, and each stream's longest video gap matched its longest metadata
+  gap within 0.1 s.
 - With 12 streams, 0 or 1 of the 12 streams had a gap over 1 s in each run, with either link.
   The longest gap in C++ was 1.06 s with the plain link and 1.21 s with the realtime link. In
   Python it was 1.04 s and 1.19 s.

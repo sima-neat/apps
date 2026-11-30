@@ -15,7 +15,8 @@ README's graph and adds change markers.
 - Name each box as the code names it. Fold the parts inside a Neat group into the group.
 - Label every arrow with what moves, in two to four words: "encoded frames", "NV12 frames",
   "BBOX tensor", "boxes as JSON". Label a link with its policy when it has one:
-  "latest per stream".
+  "latest per stream". Label the plain link to a `VideoSender` "every frame", so the reader
+  sees that it drops no frame.
 - For many identical streams, draw one stream and write the count on its input box:
   `RtspEncodedInput × N`.
 - Draw a boundary, `╭┄╮ ┆ ╰┄╯`, around what runs inside one `Run`, and leave host code and
@@ -27,7 +28,8 @@ README's graph and adds change markers.
 - Boxes use `┌ ┐ └ ┘ ─ │`, lines use `─ │`, joins use `┬ ┴ ├ ┤ ┼`, and arrowheads `► ◄ ▼ ▲`
   touch the box they point into. Use spaces only, no tabs, emoji, or ASCII `+-|` boxes.
 - Keep the graph at most 100 columns wide. Run top to bottom, inputs first.
-- Put change markers after the name: `VideoSender (new)`.
+- Put change markers after the name: `VideoSender (new)`. On a changed link, put the marker
+  after the link's label: "every frame (changed)".
 - Draw graphs of more than four boxes with a short script that places boxes by row and column,
   then check that every line has the same width inside each box.
 
@@ -69,6 +71,6 @@ How does a frame move through high-density-multi-stream-object-detector?
 - `RtspEncodedInput` feeds both `VideoSender`, which passes the encoded video to Insight
   unchanged, and `SimaDecode`, whose frames reach the one shared YOLO26 model.
 - The link into the model keeps only the latest frame per stream, so a slow stream cannot
-  block the others. The link to `VideoSender` is plain, so each metadata message has its
-  frame in Insight.
+  block the others. The link to `VideoSender` is plain. Core drops no frame before the sender,
+  so each metadata message has its frame in Insight unless the network loses the RTP packets.
 - The application pulls `detections` and sends each stream's boxes on its own `MetadataSender`.

@@ -2,19 +2,31 @@
 
 `docs/neat-api-cheat-sheet/graph/links.md` holds the rule and the reason (core#1587).
 
-A connect breaks the rule when it passes link options, as a third argument or an `options=`
-keyword, to a sender: a `VideoSender(` or `video_sender(` call, a call to a function of the
-same file that makes one, or a name or attribute the same file binds to one by assignment, by
-`x.add(sender)`, or by `x.connect(Input(...), sender)`. Names are file-wide. Python is read
-with `ast`, C++ with a small regex scan of the code with comments and strings blanked.
+A connect breaks the rule when it passes link options to a sender. The options are a third
+argument, an `options=` keyword, or `**` keywords. A sender is one of these:
+
+- a `VideoSender(` or `video_sender(` call
+- a call to a function of the same file that makes one
+- a name or attribute the same file binds to one by assignment, by `x.add(sender)`, or by
+  `x.connect(Input(...), sender)`
+
+Names are file-wide. Python is read with `ast`. C++ is read with a small regex scan of the
+code, with comments and strings blanked. The scan makes one pass, so it can miss a name bound
+from another bound name, or a helper that calls a helper defined after it.
 
 The guard: every example source file that makes a sender call must yield a sender connect
-whose source is not an `Input`, unless `EXEMPT` names the file with its reason. So a file whose
-sender connect the scan cannot see fails, and the contract is not vacuous.
+whose source is not an `Input`, unless `EXEMPT` names the file with its reason. The guard works
+per file. A file with several sender connects passes once the scan sees any one of them, as in
+single-stream-object-detector and single-stream-instance-segmenter. So the guard fails only a
+file in which the scan sees no sender connect.
 
-Limits: the scan does not follow a sender passed as a function argument, stored with `append`,
-`push_back`, or `emplace`, inside a lambda or a ternary, copied as `Graph sender(video)` in
-C++, or built by a helper in another file. Such a file fails the guard.
+The scan does not follow these forms:
+
+- a sender passed as a function argument, or wrapped in `std::move(...)`
+- a sender stored with `append`, `push_back`, or `emplace`, or read through a subscript
+- a sender inside a lambda or a ternary
+- a sender copied as `Graph sender(video)` in C++
+- a sender built by a helper in another file
 """
 
 from __future__ import annotations
@@ -86,18 +98,16 @@ def _cpp_scan(text: str) -> tuple[bool, list[Connect]]:
             end = _balanced_end(code, body.end() - 1)
             called = set(re.findall(r"(\w+)\s*\(", code[body.end() : end]))
             functions.append((match.group(1), called))
-    size = -1
-    while size != (size := len(factories) + len(names) + len(attributes)):
-        factories.update(name for name, called in functions if called & (SENDERS | factories))
-        for match in CPP_ASSIGN.finditer(code):
-            if is_sender(match.group(3)):
-                (attributes if match.group(1) else names).add(match.group(2))
-        for match in CPP_BUILD.finditer(code):
-            args = _arguments(code, match.end() - 1)
-            if any(map(is_sender, args)) if match.group(3) == "add" else (
-                len(args) >= 2 and CPP_INPUT.match(args[0]) and is_sender(args[1])
-            ):
-                (attributes if match.group(1) else names).add(match.group(2))
+    factories.update(name for name, called in functions if called & (SENDERS | factories))
+    for match in CPP_ASSIGN.finditer(code):
+        if is_sender(match.group(3)):
+            (attributes if match.group(1) else names).add(match.group(2))
+    for match in CPP_BUILD.finditer(code):
+        args = _arguments(code, match.end() - 1)
+        if any(map(is_sender, args)) if match.group(3) == "add" else (
+            len(args) >= 2 and CPP_INPUT.match(args[0]) and is_sender(args[1])
+        ):
+            (attributes if match.group(1) else names).add(match.group(2))
 
     connects = []
     for match in re.finditer(r"(?:\.|->)\s*connect\s*\(", code):
@@ -134,18 +144,16 @@ def _python_scan(text: str) -> tuple[bool, list[Connect]]:
 
     functions = [node for node in nodes if isinstance(node, ast.FunctionDef)]
     made = {f.name: {callee(n) for n in ast.walk(f) if isinstance(n, ast.Call)} for f in functions}
-    size = -1
-    while size != (size := len(factories) + len(names) + len(attributes)):
-        factories.update(name for name, calls in made.items() if calls & (SENDERS | factories))
-        for node in nodes:
-            if isinstance(node, (ast.Assign, ast.AnnAssign)) and is_sender(node.value):
-                for target in getattr(node, "targets", [getattr(node, "target", None)]):
-                    bind(target)
-        for call in calls:
-            args = call.args
-            builds = callee(call) == "connect" and len(args) >= 2 and is_input(args[0])
-            if callee(call) == "add" and any(map(is_sender, args)) or builds and is_sender(args[1]):
-                bind(getattr(call.func, "value", None))
+    factories.update(name for name, calls in made.items() if calls & (SENDERS | factories))
+    for node in nodes:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and is_sender(node.value):
+            for target in getattr(node, "targets", [getattr(node, "target", None)]):
+                bind(target)
+    for call in calls:
+        args = call.args
+        builds = callee(call) == "connect" and len(args) >= 2 and is_input(args[0])
+        if callee(call) == "add" and any(map(is_sender, args)) or builds and is_sender(args[1]):
+            bind(getattr(call.func, "value", None))
 
     connects = []
     for call in calls:
@@ -194,6 +202,13 @@ def test_every_file_that_makes_a_sender_has_a_sender_connect_the_scan_sees():
     )
 
 
+def test_every_exempt_file_exists_and_makes_a_sender():
+    scans = _scan_examples()
+    stale = [label for label in EXEMPT if not scans.get(label, (False, []))[0]]
+
+    assert not stale, f"EXEMPT names files that are gone or make no VideoSender: {stale}"
+
+
 CASES = {
     "direct.cpp": "void f() { graph.connect(rtsp, groups::VideoSender(o), video_link()); }",
     "pointer.cpp": "void f() { graph->connect(rtsp, groups::VideoSender(o), latest); }",
@@ -208,10 +223,19 @@ CASES = {
         "void f() { graph.connect(src, make_sender(cfg), latest); }"
     ),
     "attribute.cpp": "s.video = groups::VideoSender(o);\ng.connect(x, s.video, l);",
+    "dereference.cpp": "auto video = groups::VideoSender(o);\ng.connect(s, *video, l);",
     "direct.py": "g.connect(\n    rtsp,\n    pyneat.groups.video_sender(o),\n    link,\n)\n",
     "keyword.py": "graph.connect(src, pyneat.groups.video_sender(o), options=link)\n",
+    "keywords.py": "g.connect(from_graph=s, to_graph=pyneat.groups.video_sender(o), options=l)\n",
+    "unpacked.py": "graph.connect(src, pyneat.groups.video_sender(o), **link_keywords)\n",
+    "annotated.py": "video: pyneat.Graph = pyneat.groups.video_sender(o)\ng.connect(s, video, l)\n",
     "variable.py": "sender = pyneat.groups.video_sender(o)\ngraph.connect(rtsp, sender, link)\n",
     "add.py": "v = pyneat.Graph('v')\nv.add(pyneat.groups.video_sender(o))\ng.connect(s, v, l)\n",
+    "from_input.py": (
+        "v = pyneat.Graph('video')\n"
+        "v.connect(pyneat.nodes.input('video'), pyneat.groups.video_sender(o))\n"
+        "graph.connect(split, v, link)\n"
+    ),
     "helper_tuple.py": (
         "def build_video_graph(cfg):\n    graph = pyneat.Graph()\n"
         "    graph.connect(pyneat.nodes.input('video'), pyneat.groups.video_sender(o))\n"
@@ -239,3 +263,20 @@ def test_scan_passes_plain_connects_other_links_comments_and_strings():
     )
 
     assert scan("main.cpp", cpp) == scan("main.py", python) == (True, [(3, False, False)])
+
+
+def test_scan_marks_a_connect_from_an_input():
+    cpp = 'v.connect(nodes::Input("video"), groups::VideoSender(o));'
+    python = "v.connect(from_graph=pyneat.nodes.input('v'), to_graph=pyneat.groups.video_sender())"
+
+    assert scan("main.cpp", cpp) == scan("main.py", python) == (True, [(1, False, True)])
+
+
+def test_scan_takes_no_if_block_for_a_function_that_makes_a_sender():
+    cpp = (
+        "void f() {\n  if (on) { auto video = groups::VideoSender(o); g.connect(s, video); }\n"
+        "  g.connect(decoder, make_output(on), link);\n}\n"
+        'Graph make_output(bool a) { if (a) { return Output("a"); } return Output("b"); }\n'
+    )
+
+    assert scan("main.cpp", cpp) == (True, [(2, False, False)])
