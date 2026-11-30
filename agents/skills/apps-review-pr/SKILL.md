@@ -77,6 +77,9 @@ finding against the current diff.
   publication" says.
 - **Code owners:** flag changes to dependency pins, `build.sh`, `scripts/artifact-refs.sh`,
   `scripts/ci/package-apps.sh`, or `.github/workflows/vulcan-ci.yml` for code owner review.
+  When `deps/manifest.json` changes, name each changed entry with its value before and after,
+  and state that the pull request needs code owner approval before it merges. Report a
+  description whose Risk section does not open with that change.
 
 ## Evidence
 
