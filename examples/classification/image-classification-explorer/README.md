@@ -49,7 +49,7 @@ How does an image move through image-classification-explorer?
 ```
 
 - The models run one after another, in the order of the `model` entries, and only one is loaded at a time. Each classifies every image with `model.run`, which sends one image and waits for its scores.
-- The CPU prepares each image as the model was evaluated: it scales the shorter side to 256 pixels and cuts out the center 224 x 224. Shrinking averages areas; enlarging uses the model's own filter, bicubic for `resnet_50` and `densenet_121` and bilinear for the others, which the entry's `id` selects. Neat's center crop has no bicubic filter (sima-neat/core#1342), so the CPU does this step.
+- The CPU prepares each image as the model was evaluated: it scales the shorter side to 256 pixels and cuts out the center 224 x 224. Shrinking averages areas; enlarging uses the model's own filter, bicubic for `resnet_50` and `densenet_121` and bilinear for the others, which the entry's `id` selects. The CPU does this step because sima-neat/core#1342 describes Neat's `Crop` resize as not supporting `Bicubic`.
 - Neat normalizes the cropped image with the ImageNet mean and standard deviation and runs the model on the MLA.
 - The application takes each model's highest score, its softmax probability, and its label from `model[i].labels`. The models agree on an image when they all choose the same class ID.
 

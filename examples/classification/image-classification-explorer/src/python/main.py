@@ -54,7 +54,7 @@ def classify_images(
     """The model's top-1 class for each image, in image order."""
     predictions = []
     for path in paths:
-        # Cropped on the CPU: Neat's center crop has no bicubic filter (sima-neat/core#1342).
+        # Cropped on the CPU: sima-neat/core#1342 describes Crop as not supporting Bicubic.
         rgb = preprocess.center_crop(read_image(path), resize_filter)
         scores = model.run([image_tensor(rgb)])[0].to_numpy(copy=True)
         predictions.append(classify.top_prediction(np.ravel(scores), labels))

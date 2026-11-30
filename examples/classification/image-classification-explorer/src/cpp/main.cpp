@@ -72,7 +72,7 @@ std::vector<classify::Prediction> classify_images(neat::Model& model,
                                                   const std::vector<std::string>& labels) {
   std::vector<classify::Prediction> predictions;
   for (const fs::path& path : paths) {
-    // Cropped on the CPU: Neat's center crop has no bicubic filter (sima-neat/core#1342).
+    // Cropped on the CPU: sima-neat/core#1342 describes Crop as not supporting Bicubic.
     const cv::Mat rgb = preprocess::center_crop(sima_examples::read_image(path), resize_filter);
     const neat::TensorList outputs = model.run(neat::TensorList{image_tensor(rgb)});
     predictions.push_back(
