@@ -10,7 +10,8 @@ are built and gives the high-density example's starting values.
 
 The latest-only controls in the builder's graph topologies reference ("Keep every frame or the
 newest") lower latency by dropping stale frames. None of them raises the model's throughput.
-Use them for live views, and keep every-frame paths where every frame must be processed.
+Use them for live input to a model, and keep every-frame paths where every frame must be
+processed, such as the link to a `VideoSender`.
 
 ## Remove copies
 
@@ -34,6 +35,21 @@ Use them for live views, and keep every-frame paths where every frame must be pr
 - A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
   `TensorMemory` its first stage runs on: `EV74` for a model with preprocessing, `MLA` for
   direct model input, `CPU` for CPU work.
+
+## Send every frame to the VideoSender
+
+Connect the sender with a plain `connect`, as the builder's application output reference
+says. One A/B run measured this on Neat Core 0.6.2 with high-density-multi-stream-object-detector
+and 20 RTSP H.264 streams at 720p30. In that example, Core fuses each sender behind a `tee` in
+its source pipeline. A message counted as unpaired when its timestamp matched no RTP frame within 1 ms.
+
+| Link to the sender | Unpaired metadata per run | Worst stream | Detection throughput |
+|---|---|---|---|
+| `RealtimeLatestByStream` | 1.2 to 2.6% | 7.8% | the same |
+| plain `connect` | 0% | 0% | the same, and no stream held back |
+
+The run did not record the MLA clock or the rate per stream. A sender in its own segment, a
+`FromRaw` sender, and a slow network to Insight were not measured.
 
 ## Keep metadata small
 

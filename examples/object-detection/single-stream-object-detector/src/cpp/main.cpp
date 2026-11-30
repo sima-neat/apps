@@ -181,13 +181,6 @@ groups::VideoSenderOptions video_options(const sima_examples::Config& config,
   return options;
 }
 
-// Send the camera's newest JPEG, so a slow video sender cannot hold back the camera.
-neat::GraphLinkOptions camera_video_link() {
-  neat::GraphLinkOptions link;
-  link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
-  return link;
-}
-
 neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config) {
   neat::MetadataSenderOptions options;
   options.host = config.string("output.insight.host");
@@ -289,7 +282,7 @@ int run_app(const fs::path& config_path) {
     const neat::Graph source = camera_graph(*camera_options, *camera);
     frames = decoder_graph(codec, stream, frame_format);
     graph.connect(source, frames);
-    graph.connect(source, video, camera_video_link());
+    graph.connect(source, video);
   } else {
     const neat::Graph source = groups::RtspEncodedInput(rtsp_options(config, stream));
     frames = decoder_graph(codec, stream, frame_format);

@@ -18,25 +18,33 @@ setup belongs to the Insight documentation or the installed Insight skill.
   `VideoSender MJPEG: RTP/JPEG carries widths and heights in multiples of 8 up to 2040`. RTSP
   MJPEG input always fits, because the source sends RTP/JPEG too: a 1276x716 RTSP source
   reaches the application as 1280x720.
-- `VideoSenderOptions::FromRaw(SimaEncodeOptions{...})` encodes decoded frames at their input
-  resolution, as H.264 by default. It replaces the deprecated `H264RtpUdpFromRaw`.
+- `VideoSenderOptions::FromRaw(SimaEncodeOptions{...})` encodes raw frames, from a camera, a
+  decoder, or a push, at their input resolution, as H.264 by default. It replaces the deprecated
+  `H264RtpUdpFromRaw`.
 - Set `host`, `channel`, and `video_port_base`. The sender uses port `video_port_base + channel`,
   so give each stream its own channel.
+- **The link to the sender:** connect the sender with a plain `connect` and no
+  `GraphLinkOptions`, whatever feeds it.
+  - Why: a `RealtimeLatestByStream` link replaces its one pending frame, so a burst of frames
+    loses some, and their metadata has no frame in Insight.
+  - Core 0.6.2's `video_sender.md` still sets a realtime link on this edge. Use a plain connect
+    (https://github.com/sima-neat/core/issues/1587).
+  - The cost: where Core fuses the sender behind a `tee` in the source pipeline, a slow sender
+    holds back the source and its decoder. `Graph::describe_backend()` then shows
+    `neat_encoded_tee` or `n<N>_encoded_tee`. A sender behind a `Branch`, or a `FromRaw`
+    sender, runs in its own segment. There a slow sender makes an RTSP source drop frames
+    before the split, and a wait over 5 s stops the Run.
+  - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
+    measurement.
 - **Encoded passthrough beside inference:** connect the `RtspEncodedInput` graph to both the
   decoder and the `VideoSender`. With `VideoSenderOptions::async` left `false`, Core runs the
-  sender behind a `tee` in the source's pipeline. Choose the link to the sender:
-  - A `GraphLinkOptions` with `policy = GraphLinkPolicy::RealtimeLatestByStream` keeps at most
-    one pending encoded frame for the sender and replaces it with each newer one, so the
-    preview never holds back the decoder. A burst of encoded frames drops some even on a fast
-    network, and their metadata arrives with no frame to draw on. The high-density example uses it.
-  - A plain `connect` sends every encoded frame, and a slow sender can hold back the decoder.
-    Choose it when every metadata message must pair with its frame, such as a tracker's tracks.
-    The RF-DETR example uses it for H.264, H.265, and MJPEG, and the tiny-drone tracker for
-    its tracks.
-- **Decoded frames re-encoded:** connect the decoder to a `FromRaw` sender with a
-  `RealtimeLatestByStream` link and small `max_inflight_per_stream` and `max_inflight_total`,
-  so the encoder cannot hold the frames the decoder needs. Use it only when the source codec is
-  one Insight cannot play.
+  sender behind a `tee` in the source's pipeline.
+- **Raw frames encoded:** connect the camera, the decoder, or the pushed `Input` to a `FromRaw`
+  sender. On a plain link, the sender can hold up to `RunOptions::queue_depth` raw frames plus
+  the encoder's own buffers. Give the source pool that headroom with
+  `SimaDecodeOptions::num_buffers` or `CameraInputWithCaptureBuffers`
+  (`include/nodes/io/CameraInput.h`). This was not measured. Re-encode decoded video only when
+  the source codec is one Insight cannot play.
 
 ## Metadata to Insight
 

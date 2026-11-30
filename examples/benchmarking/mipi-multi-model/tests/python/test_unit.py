@@ -383,7 +383,7 @@ def test_graph_has_named_camera_route_and_manual_output(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_insight_graph_keeps_model_and_video_branches_realtime(tmp_path: Path) -> None:
+def test_insight_graph_keeps_model_branch_realtime_and_video_branch_plain(tmp_path: Path) -> None:
     module = load_module()
     package_path = tmp_path / "fixture_mpk.tar.gz"
     write_package(package_path)
@@ -455,7 +455,8 @@ def test_insight_graph_keeps_model_and_video_branches_realtime(tmp_path: Path) -
     assert graph.name == "mipi_segment_insight"
     assert len(connections) == 3
     assert connections[1][-1].policy == "latest"
-    assert connections[2][-1].policy == "latest"
+    # A plain link to the VideoSender, so a burst of frames reaches Insight whole.
+    assert connections[2][1].name == "insight_video" and len(connections[2]) == 2
 
 
 @pytest.mark.unit

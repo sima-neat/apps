@@ -1057,7 +1057,7 @@ def build_runtime(cfg: AppConfig) -> AppRuntime:
         decoder = make_decoder(stream.source_options)
         source_graph.connect(source, decoder)
         source_graph.connect(decoder, make_frame_output(stream), realtime_link(stream))
-        source_graph.connect(source, make_video_sender(cfg, stream), realtime_link(stream))
+        source_graph.connect(source, make_video_sender(cfg, stream))
         stream.source_graph = source_graph
         print(
             f"[stream {stream.config.id}] codec={stream.config.codec} "

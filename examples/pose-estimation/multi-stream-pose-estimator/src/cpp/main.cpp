@@ -603,13 +603,6 @@ simaai::neat::GraphLinkOptions realtime_link(int stream_index, int max_inflight_
   return link;
 }
 
-// Drops the oldest encoded frame instead of slowing the source when Insight lags.
-simaai::neat::GraphLinkOptions latest_link() {
-  simaai::neat::GraphLinkOptions link;
-  link.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
-  return link;
-}
-
 simaai::neat::nodes::groups::VideoSenderOptions make_video_options(const AppConfig& cfg,
                                                                    int stream_index) {
   auto video_options = simaai::neat::nodes::groups::VideoSenderOptions::Passthrough(cfg.codec);
@@ -780,7 +773,7 @@ simaai::neat::Graph build_graph(const AppConfig& cfg, const std::vector<StreamRu
     if (cfg.video_enabled) {
       simaai::neat::Graph video("video_sender");
       video.add(simaai::neat::nodes::groups::VideoSender(make_video_options(cfg, stream.index)));
-      graph.connect(source, video, latest_link());
+      graph.connect(source, video);
     }
     if (save_frames_enabled(cfg)) {
       simaai::neat::Graph frames("debug_frame");

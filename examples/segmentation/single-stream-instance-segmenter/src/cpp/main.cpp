@@ -1495,11 +1495,9 @@ PipelineRuntime build_pipeline(const AppConfig& cfg) {
     decode_graph.connect(
         simaai::neat::nodes::Input("decode"),
         simaai::neat::nodes::SimaDecode(make_usb_decode_options(cfg, decoded_format)));
-    simaai::neat::GraphLinkOptions video_link;
-    video_link.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
     auto split = simaai::neat::graphs::Branch("source", {"video", "decode"});
     runtime.graph.connect(source, split);
-    runtime.graph.connect(split, video_graph, video_link);
+    runtime.graph.connect(split, video_graph);
     runtime.graph.connect(split, decode_graph);
     runtime.graph.connect(decode_graph, branch);
   } else {

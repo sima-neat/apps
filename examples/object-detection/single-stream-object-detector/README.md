@@ -21,9 +21,9 @@ How does a frame move through single-stream-object-detector?
 
 ╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
 ┆ RUN, input.type rtsp                                                              ┆
-┆  ┌────────────────────────────────┐  H.264, H.265,      ┌──────────────────────┐  ┆
+┆  ┌────────────────────────────────┐  as received,       ┌──────────────────────┐  ┆
 ┆  │ RtspEncodedInput               │────────────────────►│ VideoSender          │──┼─────┐
-┆  └────────────────────────────────┘  MJPEG as received  └──────────────────────┘  ┆     │
+┆  └────────────────────────────────┘  every frame        └──────────────────────┘  ┆     │
 ┆             │ encoded frames                                                      ┆     │ video
 ┆             ▼                                                                     ┆     │
 ┆  ┌────────────────────────────────┐                                               ┆     │
@@ -49,14 +49,14 @@ With input.type http, one group receives and decodes the MJPEG stream:
 
  ┌────────────────────────────────┐  NV12 frames,       ┌──────────────────────┐
  │ HttpMjpegDecodedInput          │────────────────────►│ VideoSender          │
- └────────────────────────────────┘  encoded as H.264   └──────────────────────┘
+ └────────────────────────────────┘  every frame        └──────────────────────┘
             │ NV12 frames to the YOLO26 Model, as above
 
 With input.type usb, the camera's own JPEG goes to Insight:
 
  ┌────────────────────────────────┐  camera JPEG,       ┌──────────────────────┐
  │ UsbCameraInput                 │────────────────────►│ VideoSender          │
- └────────────────────────────────┘  latest             └──────────────────────┘
+ └────────────────────────────────┘  every frame        └──────────────────────┘
             │ camera JPEG
             ▼
  ┌────────────────────────────────┐

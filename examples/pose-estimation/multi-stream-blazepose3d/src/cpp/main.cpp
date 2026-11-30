@@ -1099,7 +1099,7 @@ void prepare_source_graphs(AppRuntime& app, const AppConfig& cfg) {
     const neat::Graph decoder = make_decoder(stream.source_options);
     stream.source_graph.connect(source, decoder);
     stream.source_graph.connect(decoder, make_frame_output(stream), realtime_link(stream));
-    stream.source_graph.connect(source, make_video_sender(cfg, stream), realtime_link(stream));
+    stream.source_graph.connect(source, make_video_sender(cfg, stream));
     std::cout << "[stream " << stream.config.id << "] codec=" << codec_name(stream.config.codec)
               << " source=" << stream.width << "x" << stream.height << "@" << stream.fps
               << " channel=" << stream.config.insight_channel

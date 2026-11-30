@@ -23,7 +23,7 @@ How does a frame move through high-density-multi-stream-object-detector?
 ┆ RUN                                                             ┆
 ┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
 ┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
-┆  └──────────────────────┘  latest/stream   └──────────────────┘ ┆    │
+┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
 ┆             │ encoded frames                                    ┆    │ video
 ┆             ▼                                                   ┆    │
 ┆  ┌──────────────────────┐                                       ┆    │
@@ -52,11 +52,11 @@ Each RTSP source is depacketized once, then Core fuses two branches into the sam
 
 ```text
 RTSP H.264/H.265
-  ├─ latest encoded edge ─> VideoSender ─> Insight video channel N
+  ├─ encoded edge ─> VideoSender ─> Insight video channel N
   └─ decode ─> shared YOLO26 detector ─> timestamped metadata ─> channel N
 ```
 
-The application expresses this fan-out with ordinary `Graph::connect()` and starts it with ordinary `Graph::build()`. Core fuses the eligible topology internally. `VideoSender` consumes the read-only encoded access unit before the decoder, so the application does not open a second RTSP session, copy a decoded EV buffer, run an encoder, or shuttle encoded frames through appsink/appsrc. The UDP sender uses `async=false` so its sink cannot hold the shared live pipeline in `PAUSED` while waiting for preroll from every stream. The encoded edge uses `RealtimeLatestByStream`; a congested Insight channel can drop stale encoded work without blocking that stream's decoder branch.
+The application expresses this fan-out with ordinary `Graph::connect()` and starts it with ordinary `Graph::build()`. Core fuses the eligible topology internally. `VideoSender` consumes the read-only encoded access unit before the decoder, so the application does not open a second RTSP session, copy a decoded EV buffer, run an encoder, or shuttle encoded frames through appsink/appsrc. The UDP sender uses `async=false` so its sink cannot hold the shared live pipeline in `PAUSED` while waiting for preroll from every stream. The encoded edge is a plain link, so each metadata message has its frame in Insight. A slow Insight channel can hold back that stream's decoder.
 
 `inference.max_inflight_per_stream` and `inference.max_inflight_total` bound raw decoder-backed frames admitted to the shared detector. The 20- and 60-stream profiles use a total limit of eight; the 30-stream profile uses 30 so one aggregate frame interval can be admitted without an unbounded queue. The realtime mux retains only the latest pending frame for each stream.
 
@@ -146,7 +146,7 @@ ffprobe -v error \
   <rtsp-url>
 ```
 
-The result must report the codec selected by `input.codec`, `1280x720`, the selected profile FPS, and no B-frames. Using a different source FPS changes the output rate and is not the documented profile. The encoded Insight edge retains the latest complete access unit under congestion, so a one-second-or-shorter IDR interval bounds receiver recovery if an older access unit is replaced.
+The result must report the codec selected by `input.codec`, `1280x720`, the selected profile FPS, and no B-frames. Using a different source FPS changes the output rate and is not the documented profile.
 
 ## Configure
 

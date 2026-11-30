@@ -23,29 +23,20 @@ output to a fragment that declares `nodes::Input("model")`.
 ## When to use it
 
 Pass `GraphLinkOptions` as the third argument of `connect()` when the link
-carries live video and a late frame is worthless: the branch that feeds a model
-from a camera, or the branch that sends video to Insight when no metadata must
-pair with every frame. With the default policy a slow branch holds back the
-source, and through the source every other branch.
+carries live video to a model and a late frame is worthless, such as the branch
+that feeds a model from a camera or a decoder. With the default policy a slow
+branch holds back the source, and through the source every other branch.
 
 Keep the default policy on a link that carries encoded H.264 or H.265 video
 into a decoder whose frames the application processes. Each encoded frame
 depends on the frames before it, so a frame dropped on such a link corrupts the
 decoded picture until the next keyframe (a frame that decodes on its own). The
 [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/)
-example keeps that link lossless for this reason, and still uses a realtime
-link for the encoded video it passes to Insight. There a dropped frame affects
-only what the viewer shows, unless metadata must pair with every frame.
+example keeps that link lossless for this reason.
 
-Keep the default policy on the link to a `VideoSender` when every metadata
-message must pair with its frame in Insight, as a tracker's tracks must. Core
-puts a queue of one encoded frame before the sender, and a realtime link makes
-that queue drop its pending frame for a newer one. A burst of encoded frames
-then loses some before Insight gets them, and their messages arrive with no
-frame to draw on. The default link drops none, but a slow sender holds back the
-source and its decoder. The
-[yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/)
-example keeps that link plain for this reason.
+Keep the default policy on every link to a `VideoSender`, whatever feeds it.
+Pitfalls says why, and what the plain link costs, which depends on whether Core
+fuses the sender into the source pipeline.
 
 Leave the options out when every sample must arrive: offline processing of
 files, or the link from a model to its `Output`.
@@ -55,37 +46,38 @@ fan-in). Core then switches those links to `RealtimeLatestByStream` by itself.
 
 ## Minimal example
 
-One live source split into a video branch and a model branch.
+One live source split into a video branch and a model branch. Only the model
+branch gets the realtime link.
 
 C++
 
 ```cpp
-simaai::neat::GraphLinkOptions live_link_options;
-live_link_options.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
+simaai::neat::GraphLinkOptions model_link_options;
+model_link_options.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
 runtime.graph.connect(source, branch);
-runtime.graph.connect(branch, video_graph, live_link_options);
-runtime.graph.connect(branch, model_graph, live_link_options);
+runtime.graph.connect(branch, video_graph);
+runtime.graph.connect(branch, model_graph, model_link_options);
 runtime.graph.connect(model_graph, detections_graph);
 ```
 
 Python
 
 ```python
-live_link_options = pyneat.GraphLinkOptions()
-live_link_options.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
+model_link_options = pyneat.GraphLinkOptions()
+model_link_options.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
 graph.connect(source, branch)
-graph.connect(branch, video_graph, live_link_options)
-graph.connect(branch, model_graph, live_link_options)
+graph.connect(branch, video_graph)
+graph.connect(branch, model_graph, model_link_options)
 graph.connect(model_graph, detections_graph)
 ```
 
-Complete flow, with the same policy on the encoded video and the decoded frames of each stream instead of a `Branch`: [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
+Complete flow, with the realtime link on each stream's decoded frames and a plain link on its encoded video instead of a `Branch`: [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
 
 ## Options
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
-| Policy | `policy` | `policy` | `GraphLinkPolicy::Default` | Chooses how the link behaves when the receiver is slow. See the next table | Set `RealtimeLatestByStream` on live video branches, unless metadata must pair with every frame the branch sends to Insight |
+| Policy | `policy` | `policy` | `GraphLinkPolicy::Default` | Chooses how the link behaves when the receiver is slow. See the next table | Set `RealtimeLatestByStream` on live video branches that feed a model. Keep `Default` on the link to a `VideoSender` |
 | Stream ID | `stream_id` | `stream_id` | `""` | Stable stream identity stamped on samples before realtime scheduling. Empty derives the identity from the source link. With one source, the pulled sample carries the decoder name instead (see Pitfalls) | Several cameras share a model and you need to tell their results apart, count drops per camera, or keep IDs stable across restarts |
 | Inflight per stream | `max_inflight_per_stream` | `max_inflight_per_stream` | `-1` (the framework default, 4) | Maximum decoded frames one stream may have in the graph at once. Applies only to realtime links that carry raw decoder frames. When a decoder feeds its own model graph, the limit may not hold; see Pitfalls | A stream must keep more frames in flight to reach its frame rate, or fewer to leave decoder buffers for others |
 | Inflight total | `max_inflight_total` | `max_inflight_total` | `-1` (the per-stream limits added up, at most 8) | Maximum decoded frames all streams together may have in the graph. Applies only to realtime links that carry raw decoder frames | More than two streams share one model: the default total of 8 caps them below their per-stream limits. The pose estimator sets 16 for four streams. The total counts the streams on one link (`src/pipeline/runtime/EdgeRouter.cpp`) |
@@ -97,8 +89,8 @@ still compiles. It has no effect, see Pitfalls.
 
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
-| Default | `GraphLinkPolicy::Default` | `pyneat.GraphLinkPolicy.Default` | Lossless. A slow receiver makes the sender wait (backpressure) | Offline work where no sample may be lost, and links after the model |
-| Realtime latest by stream | `GraphLinkPolicy::RealtimeLatestByStream` | `pyneat.GraphLinkPolicy.RealtimeLatestByStream` | The sender never waits. The link keeps only the newest sample per stream, replaces older ones, and serves ready streams fairly | Live video where a fresh frame matters more than every frame: model branches and video to Insight, including encoded video passed through to `VideoSender`, unless metadata must pair with every frame. Not on a link into a decoder whose frames you process |
+| Default | `GraphLinkPolicy::Default` | `pyneat.GraphLinkPolicy.Default` | Lossless. A slow receiver makes the sender wait (backpressure) | Offline work where no sample may be lost, links after the model, and every link to a `VideoSender` |
+| Realtime latest by stream | `GraphLinkPolicy::RealtimeLatestByStream` | `pyneat.GraphLinkPolicy.RealtimeLatestByStream` | The sender never waits. The link keeps only the newest sample per stream, replaces older ones, and serves ready streams fairly | Live video where a fresh frame matters more than every frame, such as the branch that feeds a model. Not on a link to a `VideoSender`, and not on a link into a decoder whose frames you process |
 
 ## Language differences
 
@@ -109,17 +101,42 @@ None. Python has every field and both policy values.
 - **One source ignores `stream_id`.** With a single source, the pulled `Sample.stream_id` is the
   decoder name, not the link's `stream_id`. An application that parses the ID as a stream index
   fails. Fix: route by position when there is one source.
-- **A slow video branch slows the model.** With `Default` on the branch that
-  sends video to Insight, a slow network makes the sender wait, which holds back
-  the shared source and the model branch with it. Symptom: model frame rate drops
-  whenever the viewer or the network lags. Fix: set `RealtimeLatestByStream` on
-  that branch, unless metadata must pair with every frame it sends.
-- **A realtime video link unpairs overlays.** With `RealtimeLatestByStream` on
-  the link to a `VideoSender`, a burst of encoded frames drops some before
-  Insight gets them. Symptom: tracks or boxes are missing from some frames in
-  Insight, with no RTP packet lost. On a DevKit, up to 29 of 150 tracking
-  messages per stream had no frame. Fix: connect the encoded source to the
-  `VideoSender` with a plain `connect`.
+- **A realtime link to a `VideoSender` loses frames.** `RealtimeLatestByStream`
+  keeps one pending frame per stream before the sender and replaces it with each
+  newer frame. A burst of frames, such as RTSP over TCP delivers, then loses some
+  even when the sender keeps up on average
+  ([core#1587](https://github.com/sima-neat/core/issues/1587)). Symptom: tracks
+  or boxes are missing from some frames in Insight, with no RTP packet lost. A
+  lost encoded frame also breaks the video until the next keyframe. Fix: connect
+  the sender with a plain `connect`, whatever feeds it. That is an encoded source
+  for `Passthrough`, or raw frames from a camera, a decoder, or a push for
+  `FromRaw`. Core 0.6.2's `video_sender.md` still sets a realtime link on this
+  edge.
+- **What a plain link to a `VideoSender` costs depends on fusion.** Core fuses
+  the sender behind a `tee` in the source pipeline when an `RtspEncodedInput` or
+  `UsbCameraInput` feeds only two graphs. One starts with a `SimaDecode` of the
+  same codec, over a plain link. The other holds only an encoded `VideoSender`
+  with `async = false` (`src/pipeline/runtime/ExecutionGraphCompiler.cpp`).
+  `describe_backend()` then shows `neat_encoded_tee` or `n<N>_encoded_tee`.
+  There the plain link drops no frame, and a slow sender holds back the source
+  and its decoder.
+  - A `Branch`, a `FromRaw` sender, or a third consumer of the source keeps the
+    sender in its own segment. A slow sender there makes Core wait to hand it a
+    frame. An RTSP source then drops frames before the split, so the decoder loses
+    them too. A wait longer than 5 s stops the Run with `pipeline input
+    backpressure timeout`.
+  - A `FromRaw` sender on a plain link can hold up to `RunOptions::queue_depth`
+    raw frames plus the encoder's own buffers. Give the source pool that headroom
+    with `SimaDecodeOptions::num_buffers` or `CameraInputWithCaptureBuffers`. This
+    case was not measured.
+  - One A/B run on 26 Nov 2026 measured the fused case on a Modalix DevKit with an
+    8 GiB single-DRAM SoM and Neat Core 0.6.2. The high-density example sent 20
+    RTSP H.264 streams at 720p30. A message counted as unpaired when its
+    timestamp matched no RTP frame within 1 ms. With `RealtimeLatestByStream` to
+    the sender, 1.2 to 2.6% of messages per run were unpaired, and 7.8% on the
+    worst stream. With a plain `connect`, none were. Detection throughput was the
+    same, and no stream was held back. The run did not record the MLA clock or the
+    rate per stream, and a slow network to Insight was not measured.
 - **One-to-one links ignore names.** A fragment with one output connects to a
   fragment with one input even when the names differ. Adding a second output
   later turns the same `connect()` into a `cannot infer endpoints` error. Give
@@ -149,7 +166,7 @@ None. Python has every field and both policy values.
 - [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/) (`stream_id`, `max_inflight_per_stream`, `max_inflight_total`)
 - [multi-stream-blazepose3d](../../../examples/pose-estimation/multi-stream-blazepose3d/)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one realtime link into each stream's model)
-- [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`stream_id`, `max_inflight_total`, plain link to `VideoSender`)
+- [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`stream_id`, `max_inflight_total`)
 
 ## Source
 
