@@ -22,10 +22,10 @@ output to a fragment that declares `nodes::Input("model")`.
 
 ## When to use it
 
-Pass `GraphLinkOptions` as the third argument of `connect()` when the link
-carries live video to a model and a late frame is worthless, such as the branch
-that feeds a model from a camera or a decoder. With the default policy a slow
-branch holds back the source, and through the source every other branch.
+Pass `GraphLinkOptions` as the third argument of `connect()` when a link
+carries live video to a model and a late frame is worthless. An example is the
+branch that feeds a model from a camera or a decoder. With the default policy a
+slow branch holds back the source, and through the source every other branch.
 
 Keep the default policy on a link that carries encoded H.264 or H.265 video
 into a decoder whose frames the application processes. Each encoded frame
@@ -110,46 +110,62 @@ None. Python has every field and both policy values.
   lost encoded frame also breaks the video until the next keyframe. Fix: connect
   the sender with a plain `connect`, whatever feeds it. That is an encoded source
   for `Passthrough`, or raw frames from a camera, a decoder, or a push for
-  `FromRaw`. Core 0.6.2's `video_sender.md` still sets a realtime link on this
-  edge.
-- **What a plain link to a `VideoSender` costs depends on fusion.** Core fuses
-  the sender behind a `tee` in the source pipeline when an `RtspEncodedInput` or
-  `UsbCameraInput` feeds only two graphs. One starts with a `SimaDecode` of the
-  same codec, over a plain link. The other holds only an encoded `VideoSender`
-  with `async = false` (`src/pipeline/runtime/ExecutionGraphCompiler.cpp`). The
-  link after the decoder does not matter. The pipeline the Run prints when it
-  starts then holds a `tee` named `neat_encoded_tee_<...>` or
-  `n<N>_encoded_tee_<...>` before the sender's payloader. `describe_backend()`
-  marks the sender's segment and the source's segment
-  `consumed_by_fused_realtime=true`. When the decoder feeds an `Output`, it also
-  lists an `EncodedVideoSenderTee` node in the source's segment.
-  There the plain link drops no frame, and a slow sender holds back the source
-  and its decoder.
-  - A `Branch`, a `FromRaw` sender, or a third consumer of the source keeps the
-    sender in its own segment. A slow sender there makes Core wait to hand it a
-    frame. An RTSP source then drops frames before the split, so the decoder loses
-    them too. A wait longer than 5 s stops the Run with `pipeline input
-    backpressure timeout`.
-  - A `FromRaw` sender on a plain link can hold up to `RunOptions::queue_depth`
-    raw frames plus the encoder's own buffers. Give the source pool that headroom
-    with `SimaDecodeOptions::num_buffers` or `CameraInputWithCaptureBuffers`. This
-    case was not measured.
-  - An A/B run on 30 Nov 2026 measured the fused case on a Modalix DevKit with an
-    8 GiB single-DRAM SoM, Neat Core 0.6.2, and the MLA at 1 GHz. The
-    high-density example received RTSP H.264 streams at 720p30 over TCP and sent
-    to a receiver on the DevKit, three 100 s runs per link, language, and stream
-    count, in C++ and Python. A message counted as unpaired when its timestamp
-    matched no RTP frame of its stream within 1 ms. With 12 streams, which
-    arrived at 29.0 to 30.2 frames per second, `RealtimeLatestByStream` to the
-    sender left 0.33 to 0.87% of messages per run unpaired, and 4.60% on the
-    worst stream. With 20 streams, where the network delivered 24.7 to 30.1
-    frames per second per stream, it left 2.09 to 2.95%, and 8.59% on the worst
-    stream. With a plain `connect`, none were unpaired, at the same detection
-    rate: 359 to 360 per second over 12 streams and 508 to 519 over 20. The
-    fused queue before the sender is a one-buffer `leaky=downstream` queue with
-    the realtime link, and a one-buffer queue that waits with the plain link.
-    With 2 streams, multi-stream-obb-detector paired every message with either
-    link. A slow network to Insight was not measured.
+  `FromRaw`. Core 0.6.2's
+  `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
+  a realtime link on this edge.
+  [core#1612](https://github.com/sima-neat/core/pull/1612) removes it.
+  - A Modalix DevKit with Neat Core 0.6.2 ran N RTSP H.264 streams, each
+    decoded into one shared model, with the sender fused. With 12 streams, the realtime link left
+    0.33 to 0.87% of metadata messages per run with no frame in Insight. With 20
+    streams, it left 2.09 to 2.95%. The plain link left none, at the same
+    detection rate. The optimizer skill's
+    [tuning reference](../../../skills/sima-application-optimizer/references/tuning.md#send-every-frame-to-the-videosender)
+    gives the full measurement and its conditions.
+- **What a plain link to a `VideoSender` costs depends on fusion.** Core runs the
+  sender inside the source's pipeline (fusion) only when all of these hold
+  (`src/pipeline/runtime/ExecutionGraphCompiler.cpp`):
+  - `VideoSenderOptions::async` is `false`, its default.
+  - The source graph feeds exactly two graphs and no third consumer, through
+    the fan-out Core generates for them.
+  - One of the two starts with a `SimaDecode` of the source's codec, over a
+    link with default options.
+  - The other holds only the sender, in 3 nodes or fewer as `describe_backend()`
+    lists them. A `Passthrough` sender fits, and a `FromRaw` sender does not.
+  - The codec is H.264 or H.265 from an `RtspEncodedInput`, or MJPEG from a
+    `UsbCameraInput`. MJPEG fuses only when the board has the `neatjpegudpsink`
+    element, which Core's `video_sender.md` describes. RTSP MJPEG never fuses.
+
+  The link after the decoder does not matter. What the plain link then costs:
+  - A fused sender drops no frame on the plain link, and a slow sender holds
+    back the source and its decoder.
+  - Any other sender runs in its own segment. When it is slow, Core waits until
+    the sender takes the frame or the Run stops, and reports no error. The
+    fan-out is serial, so the decoder and the model wait too. An RTSP source
+    drops frames before the split meanwhile, and a camera source stalls. Core
+    gives the RTSP source's hand-off to the rest of the graph a one-frame queue,
+    and that queue discards the older frame when nothing takes it.
+  - To check fusion, call `describe_backend()` on the graph. A fused sender's
+    segment and its source's segment show `consumed_by_fused_realtime=true`.
+    When several streams' decoders feed one shared model over
+    `RealtimeLatestByStream` links, the model's segment shows
+    `fused_realtime_branches=<N>`. Otherwise the decoder's segment starts with
+    the source's nodes and lists an `EncodedVideoSenderTee` node. With
+    `SIMA_PIPELINE_STRING_DEBUG=1`, Core also prints each launch string as
+    `[PIPELINE:<label>]`. A fused sender then sits behind a `tee` named
+    `neat_encoded_tee_<...>` in the shared-model case, or
+    `n<N>_encoded_tee_<...>` otherwise.
+  - A `FromRaw` sender on a plain link can hold the run's resolved queue depth
+    in raw frames, plus the sender pipeline's own buffers. A
+    `RunOptions::queue_depth` left unset resolves to the preset default. Give
+    the source pool that headroom. For a decoder, raise
+    `SimaDecodeOptions::num_buffers`. For a camera on a platform whose
+    `libcamerasrc` has the `buffer-count` property, use C++
+    `CameraInputWithCaptureBuffers` or Python
+    `camera_input(..., capture_buffer_count=...)`. Platform 3.0's
+    `libcamerasrc` has no such property, so there is no capture-buffer lever
+    (see [cameras](../inputs/cameras.md)). There, set a small
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. This case was
+    not measured.
 - **One-to-one links ignore names.** A fragment with one output connects to a
   fragment with one input even when the names differ. Adding a second output
   later turns the same `connect()` into a `cannot infer endpoints` error. Give
@@ -175,7 +191,6 @@ None. Python has every field and both policy values.
 
 ## Used in
 
-- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/)
 - [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/) (`stream_id`, `max_inflight_per_stream`, `max_inflight_total`)
 - [multi-stream-blazepose3d](../../../examples/pose-estimation/multi-stream-blazepose3d/)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one realtime link into each stream's model)

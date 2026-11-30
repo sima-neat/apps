@@ -270,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         source = pyneat.groups.rtsp_encoded_input(rtsp_options(config, stream))
         frames = decoder_graph(codec, stream, frame_format)
         graph.connect(source, frames)
-        # A plain link lets Core tee the encoded stream to the decoder and the video sender.
+        # Core tees H.264 or H.265 to the decoder and the video sender. RTSP MJPEG stays separate.
         graph.connect(source, video)
     graph.connect(frames, detector)
 

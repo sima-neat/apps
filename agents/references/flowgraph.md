@@ -15,8 +15,7 @@ README's graph and adds change markers.
 - Name each box as the code names it. Fold the parts inside a Neat group into the group.
 - Label every arrow with what moves, in two to four words: "encoded frames", "NV12 frames",
   "BBOX tensor", "boxes as JSON". Label a link with its policy when it has one:
-  "latest per stream". Label a plain link the application keeps on purpose, such as the one
-  to a `VideoSender`, "every frame".
+  "latest per stream".
 - For many identical streams, draw one stream and write the count on its input box:
   `RtspEncodedInput × N`.
 - Draw a boundary, `╭┄╮ ┆ ╰┄╯`, around what runs inside one `Run`, and leave host code and

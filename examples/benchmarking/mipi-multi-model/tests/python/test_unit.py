@@ -456,7 +456,8 @@ def test_insight_graph_keeps_model_branch_realtime_and_video_branch_plain(tmp_pa
     assert len(connections) == 3
     assert connections[1][-1].policy == "latest"
     # A plain link to the VideoSender, so a burst of frames reaches Insight whole.
-    assert connections[2][1].name == "insight_video" and len(connections[2]) == 2
+    assert connections[2][1].name == "insight_video"
+    assert len(connections[2]) == 2
 
 
 @pytest.mark.unit

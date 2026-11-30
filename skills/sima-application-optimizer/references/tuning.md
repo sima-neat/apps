@@ -38,13 +38,13 @@ processed, such as the link to a `VideoSender`.
 
 ## Send every frame to the VideoSender
 
-Connect the sender with a plain `connect`, as the builder's application output reference
-says. An A/B run on 30 Nov 2026 measured this on a Modalix DevKit with an 8 GiB single-DRAM
-SoM, Neat Core 0.6.2, and the MLA at 1 GHz. high-density-multi-stream-object-detector received
-RTSP H.264 streams at 720p30 over TCP and sent its video and metadata to a receiver on the
-DevKit. Each link, language, and stream count ran three times for 100 s, in C++ and in Python.
-In that example, Core fuses each sender behind a `tee` in its source pipeline. A message counted
-as unpaired when its timestamp matched no RTP frame of its stream within 1 ms.
+Connect the sender with a plain `connect`, as the builder's application output reference says.
+An A/B run on 30 Nov 2026 measured this on a Modalix DevKit. The DevKit had an 8 GiB
+single-DRAM SoM, Neat Core 0.6.2, and the MLA at 1 GHz. The application took N RTSP H.264 streams at 720p30 over TCP,
+each decoded into one shared model, with the sender fused. It sent its video and metadata to a
+receiver on the DevKit. Each link, language, and stream count ran three times for 100 s, in C++
+and in Python. A message counted as unpaired when its timestamp matched no RTP frame of its
+stream within 1 ms.
 
 | Streams | Link to the sender | Unpaired metadata per run | Worst stream | Detections per second, all streams |
 |---|---|---|---|---|
@@ -53,13 +53,22 @@ as unpaired when its timestamp matched no RTP frame of its stream within 1 ms.
 | 20 | `RealtimeLatestByStream` | 2.09 to 2.95% | 8.59% | 508 to 519 |
 | 20 | plain `connect` | 0% | 0% | 508 to 515 |
 
-With 12 streams, every stream received 29.0 to 30.2 frames per second and the model kept up.
-With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream, and the model
-limited each stream to about 26 detections per second. With `RealtimeLatestByStream`, the fused
-queue before the sender is a one-buffer `leaky=downstream` queue. With a plain `connect`, it is
-a one-buffer queue that waits. multi-stream-obb-detector with 2 streams paired every message
-with either link. A sender in its own segment, a `FromRaw` sender, and a slow network to
-Insight were not measured.
+- With 12 streams, every stream received 29.0 to 30.2 frames per second, and the model kept
+  up.
+- With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream. The median
+  stream then got 25.2 to 26.0 detections per second.
+- With 20 streams, 6 to 11 of the 20 streams had a metadata gap over 1 s in each run, with
+  either link. The longest gap in C++ was 3.23 s with the plain link and 2.22 s with the
+  realtime link. In Python it was 2.20 s and 2.34 s.
+- With 12 streams, 0 or 1 of the 12 streams had a gap over 1 s in each run, with either link.
+  The longest gap in C++ was 1.06 s with the plain link and 1.21 s with the realtime link. In
+  Python it was 1.04 s and 1.19 s.
+- With `RealtimeLatestByStream`, the fused queue before the sender holds one frame and drops the
+  older one for a newer one. With a plain `connect`, it holds one frame and waits.
+- With 2 RTSP H.264 streams, each decoded into one shared OBB model with the sender fused, both
+  links paired every message.
+- A sender in its own segment, a `FromRaw` sender, and a slow network to Insight were not
+  measured.
 
 ## Keep metadata small
 

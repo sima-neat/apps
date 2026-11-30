@@ -26,27 +26,53 @@ setup belongs to the Insight documentation or the installed Insight skill.
 - **The link to the sender:** connect the sender with a plain `connect` and no
   `GraphLinkOptions`, whatever feeds it.
   - Why: a `RealtimeLatestByStream` link replaces its one pending frame, so a burst of frames
-    loses some, and their metadata has no frame in Insight.
-  - Core 0.6.2's `video_sender.md` still sets a realtime link on this edge. Use a plain connect
+    loses some, and their metadata has no frame in Insight
     (https://github.com/sima-neat/core/issues/1587).
-  - The cost: where Core fuses the sender behind a `tee` in the source pipeline, a slow sender
-    holds back the source and its decoder. The pipeline the Run prints when it starts then
-    holds a `tee` named `neat_encoded_tee_<...>` or `n<N>_encoded_tee_<...>`, and
-    `Graph::describe_backend()` marks the source's and the sender's segments
-    `consumed_by_fused_realtime=true`. A sender behind a `Branch`, or a `FromRaw`
-    sender, runs in its own segment. There a slow sender makes an RTSP source drop frames
-    before the split, and a wait over 5 s stops the Run.
+  - Core 0.6.2's `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
+    a realtime link on this edge. core#1612 (https://github.com/sima-neat/core/pull/1612)
+    removes it.
   - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
     measurement.
-- **Encoded passthrough beside inference:** connect the `RtspEncodedInput` graph to both the
-  decoder and the `VideoSender`. With `VideoSenderOptions::async` left `false`, Core runs the
-  sender behind a `tee` in the source's pipeline.
+- **Encoded passthrough beside inference:** connect the `RtspEncodedInput` or
+  `UsbCameraInput` graph to both the decoder and the `VideoSender`. Core runs the sender inside
+  the source's pipeline (fusion) only when all of these hold:
+  - `VideoSenderOptions::async` is `false`, its default.
+  - The source graph feeds exactly two graphs and no third consumer, through
+    the fan-out Core generates for them.
+  - One of the two starts with a `SimaDecode` of the source's codec, over a
+    link with default options.
+  - The other holds only the sender, in 3 nodes or fewer as `describe_backend()`
+    lists them. A `Passthrough` sender fits, and a `FromRaw` sender does not.
+  - The codec is H.264 or H.265 from an `RtspEncodedInput`, or MJPEG from a
+    `UsbCameraInput`. MJPEG fuses only when the board has the `neatjpegudpsink`
+    element, which Core's `video_sender.md` describes. RTSP MJPEG never fuses.
+
+  The link after the decoder does not matter.
+- **What the plain link costs:**
+  - A fused sender drops no frame, and a slow sender holds back the source and its decoder.
+  - Any other sender runs in its own segment. When it is slow, Core waits until the sender
+    takes the frame or the Run stops, and reports no error. The fan-out is serial, so the
+    decoder and the model wait too. An RTSP source drops frames before the split meanwhile,
+    and a camera source stalls.
+  - To check fusion, call `Graph::describe_backend()`. A fused sender's segment and its
+    source's segment show `consumed_by_fused_realtime=true`. When several streams' decoders
+    feed one shared model over `RealtimeLatestByStream` links, the model's segment shows
+    `fused_realtime_branches=<N>`. Otherwise the decoder's segment starts with the source's
+    nodes and lists an `EncodedVideoSenderTee` node.
 - **Raw frames encoded:** connect the camera, the decoder, or the pushed `Input` to a `FromRaw`
-  sender. On a plain link, the sender can hold up to `RunOptions::queue_depth` raw frames plus
-  the encoder's own buffers. Give the source pool that headroom with
-  `SimaDecodeOptions::num_buffers` or `CameraInputWithCaptureBuffers`
-  (`include/nodes/io/CameraInput.h`). This was not measured. Re-encode decoded video only when
-  the source codec is one Insight cannot play.
+  sender. It runs in its own segment.
+  - On a plain link, the sender can hold the run's resolved queue depth in raw frames, plus
+    the sender pipeline's own buffers. A `RunOptions::queue_depth` left unset resolves to the
+    preset default. Give the source pool that headroom.
+  - For a decoder, raise `SimaDecodeOptions::num_buffers`.
+  - For a camera, use C++ `CameraInputWithCaptureBuffers` or Python
+    `camera_input(..., capture_buffer_count=...)` (`include/nodes/io/CameraInput.h`), on a
+    platform whose camera stack accepts a capture buffer count.
+  - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
+    buffers") says, so there is no capture-buffer lever. There, set a small
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
+  - This case was not measured. Re-encode decoded video only when the source codec is one
+    Insight cannot play.
 
 ## Metadata to Insight
 
