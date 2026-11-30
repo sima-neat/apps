@@ -154,12 +154,7 @@ None. Python has every field and both policy values.
     When several streams' decoders feed one shared model over
     `RealtimeLatestByStream` links, the model's segment shows
     `fused_realtime_branches=<N>`. Otherwise the decoder's segment starts with
-    the source's nodes and lists an `EncodedVideoSenderTee` node. With
-    `SIMA_PIPELINE_STRING_DEBUG=1`, Core also prints each launch string as
-    `[PIPELINE:<label>]`. A fused sender then sits behind a
-    `tee name=neat_encoded_tee_…` in the shared-model case, or a
-    `tee name=n<N>_encoded_tee_…` otherwise. Search for `tee name=`, because
-    the payloader of an `n<N>_encoded_tee` is named `neat_encoded_tee_pay_<N>`.
+    the source's nodes and lists an `EncodedVideoSenderTee` node.
   - A `FromRaw` sender on a plain link can hold the run's resolved queue depth
     in raw frames, plus the sender pipeline's own buffers. A
     `RunOptions::queue_depth` left unset resolves to the preset default: 2 for
