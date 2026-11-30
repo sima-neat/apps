@@ -100,7 +100,7 @@ def select_fleet(runners, required, maximum, excluded_names=(), suites=()):
         ]
         if not candidates:
             break
-        best = min(
+        ranked = sorted(
             candidates,
             key=lambda c: (
                 c[0]["busy"],
@@ -110,10 +110,20 @@ def select_fleet(runners, required, maximum, excluded_names=(), suites=()):
                 c[0]["name"],
             ),
         )
+        best = ranked[0]
         if len(selected) == maximum:
-            spare = spare_shard(selected, needs, best, uncovered)
-            if spare is None:
+            # A lower-ranked runner may keep a set that the best one would lose, so try each.
+            swap = next(
+                (
+                    (c, spare)
+                    for c in ranked
+                    if (spare := spare_shard(selected, needs, c, uncovered)) is not None
+                ),
+                None,
+            )
+            if swap is None:
                 break
+            best, spare = swap
             selected.remove(spare)
         selected.append(best)
         # Each step covers more label sets than before, so the loop ends.

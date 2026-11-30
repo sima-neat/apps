@@ -844,6 +844,21 @@ def test_a_full_fleet_swaps_a_shard_when_the_incoming_runner_covers_more_sets(sc
     )
 
 
+def test_a_full_fleet_tries_the_next_runner_when_the_best_one_cannot_swap(scope):
+    scope = without_runner_labels(scope)
+    e2e = [s["id"] for s in planner.enumerate_suites(scope, {}) if ":e2e:" in s["id"]][:9]
+    for i, suite in enumerate(e2e):
+        language, _, example = suite.split(":", 2)
+        scope["examples"][example]["e2e"][language]["runner_labels"] = [f"label-{i}"]
+    fleet = [runner(f"runner-{i}", extra=(f"label-{i}",)) for i in range(8)]
+    # runner-p ranks first, as the more general selector, but every swap for it loses a set.
+    fleet.append(runner("runner-p", extra=("label-8",)))
+    fleet.append(runner("runner-q", extra=("label-0", "label-8")))
+    plan = planner.make_plan(scope, fleet, BASE_LABELS, {}, "abc")
+    assert sorted(candidates(plan)) == sorted([f"runner-{i}" for i in range(1, 8)] + ["runner-q"])
+    assert plan["unmet_runner_labels"] == {}
+
+
 @pytest.mark.parametrize("unavailable", ["unready", "offline"])
 def test_missing_16_gib_runner_falls_back_to_any_shard_and_records_it(constrained, unavailable):
     status = "offline" if unavailable == "offline" else "online"
