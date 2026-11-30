@@ -39,17 +39,27 @@ processed, such as the link to a `VideoSender`.
 ## Send every frame to the VideoSender
 
 Connect the sender with a plain `connect`, as the builder's application output reference
-says. One A/B run measured this on Neat Core 0.6.2 with high-density-multi-stream-object-detector
-and 20 RTSP H.264 streams at 720p30. In that example, Core fuses each sender behind a `tee` in
-its source pipeline. A message counted as unpaired when its timestamp matched no RTP frame within 1 ms.
+says. An A/B run on 30 Nov 2026 measured this on a Modalix DevKit with an 8 GiB single-DRAM
+SoM, Neat Core 0.6.2, and the MLA at 1 GHz. high-density-multi-stream-object-detector received
+RTSP H.264 streams at 720p30 over TCP and sent its video and metadata to a receiver on the
+DevKit. Each link, language, and stream count ran three times for 100 s, in C++ and in Python.
+In that example, Core fuses each sender behind a `tee` in its source pipeline. A message counted
+as unpaired when its timestamp matched no RTP frame of its stream within 1 ms.
 
-| Link to the sender | Unpaired metadata per run | Worst stream | Detection throughput |
-|---|---|---|---|
-| `RealtimeLatestByStream` | 1.2 to 2.6% | 7.8% | the same |
-| plain `connect` | 0% | 0% | the same, and no stream held back |
+| Streams | Link to the sender | Unpaired metadata per run | Worst stream | Detections per second, all streams |
+|---|---|---|---|---|
+| 12 | `RealtimeLatestByStream` | 0.33 to 0.87% | 4.60% | 359 to 360 |
+| 12 | plain `connect` | 0% | 0% | 359 to 360 |
+| 20 | `RealtimeLatestByStream` | 2.09 to 2.95% | 8.59% | 508 to 519 |
+| 20 | plain `connect` | 0% | 0% | 508 to 515 |
 
-The run did not record the MLA clock or the rate per stream. A sender in its own segment, a
-`FromRaw` sender, and a slow network to Insight were not measured.
+With 12 streams, every stream received 29.0 to 30.2 frames per second and the model kept up.
+With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream, and the model
+limited each stream to about 26 detections per second. With `RealtimeLatestByStream`, the fused
+queue before the sender is a one-buffer `leaky=downstream` queue. With a plain `connect`, it is
+a one-buffer queue that waits. multi-stream-obb-detector with 2 streams paired every message
+with either link. A sender in its own segment, a `FromRaw` sender, and a slow network to
+Insight were not measured.
 
 ## Keep metadata small
 

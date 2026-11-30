@@ -116,8 +116,13 @@ None. Python has every field and both policy values.
   the sender behind a `tee` in the source pipeline when an `RtspEncodedInput` or
   `UsbCameraInput` feeds only two graphs. One starts with a `SimaDecode` of the
   same codec, over a plain link. The other holds only an encoded `VideoSender`
-  with `async = false` (`src/pipeline/runtime/ExecutionGraphCompiler.cpp`).
-  `describe_backend()` then shows `neat_encoded_tee` or `n<N>_encoded_tee`.
+  with `async = false` (`src/pipeline/runtime/ExecutionGraphCompiler.cpp`). The
+  link after the decoder does not matter. The pipeline the Run prints when it
+  starts then holds a `tee` named `neat_encoded_tee_<...>` or
+  `n<N>_encoded_tee_<...>` before the sender's payloader. `describe_backend()`
+  marks the sender's segment and the source's segment
+  `consumed_by_fused_realtime=true`. When the decoder feeds an `Output`, it also
+  lists an `EncodedVideoSenderTee` node in the source's segment.
   There the plain link drops no frame, and a slow sender holds back the source
   and its decoder.
   - A `Branch`, a `FromRaw` sender, or a third consumer of the source keeps the
@@ -129,14 +134,22 @@ None. Python has every field and both policy values.
     raw frames plus the encoder's own buffers. Give the source pool that headroom
     with `SimaDecodeOptions::num_buffers` or `CameraInputWithCaptureBuffers`. This
     case was not measured.
-  - One A/B run on 26 Nov 2026 measured the fused case on a Modalix DevKit with an
-    8 GiB single-DRAM SoM and Neat Core 0.6.2. The high-density example sent 20
-    RTSP H.264 streams at 720p30. A message counted as unpaired when its
-    timestamp matched no RTP frame within 1 ms. With `RealtimeLatestByStream` to
-    the sender, 1.2 to 2.6% of messages per run were unpaired, and 7.8% on the
-    worst stream. With a plain `connect`, none were. Detection throughput was the
-    same, and no stream was held back. The run did not record the MLA clock or the
-    rate per stream, and a slow network to Insight was not measured.
+  - An A/B run on 30 Nov 2026 measured the fused case on a Modalix DevKit with an
+    8 GiB single-DRAM SoM, Neat Core 0.6.2, and the MLA at 1 GHz. The
+    high-density example received RTSP H.264 streams at 720p30 over TCP and sent
+    to a receiver on the DevKit, three 100 s runs per link, language, and stream
+    count, in C++ and Python. A message counted as unpaired when its timestamp
+    matched no RTP frame of its stream within 1 ms. With 12 streams, which
+    arrived at 29.0 to 30.2 frames per second, `RealtimeLatestByStream` to the
+    sender left 0.33 to 0.87% of messages per run unpaired, and 4.60% on the
+    worst stream. With 20 streams, where the network delivered 24.7 to 30.1
+    frames per second per stream, it left 2.09 to 2.95%, and 8.59% on the worst
+    stream. With a plain `connect`, none were unpaired, at the same detection
+    rate: 359 to 360 per second over 12 streams and 508 to 519 over 20. The
+    fused queue before the sender is a one-buffer `leaky=downstream` queue with
+    the realtime link, and a one-buffer queue that waits with the plain link.
+    With 2 streams, multi-stream-obb-detector paired every message with either
+    link. A slow network to Insight was not measured.
 - **One-to-one links ignore names.** A fragment with one output connects to a
   fragment with one input even when the names differ. Adding a second output
   later turns the same `connect()` into a `cannot infer endpoints` error. Give

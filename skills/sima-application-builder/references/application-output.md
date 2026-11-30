@@ -30,8 +30,10 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - Core 0.6.2's `video_sender.md` still sets a realtime link on this edge. Use a plain connect
     (https://github.com/sima-neat/core/issues/1587).
   - The cost: where Core fuses the sender behind a `tee` in the source pipeline, a slow sender
-    holds back the source and its decoder. `Graph::describe_backend()` then shows
-    `neat_encoded_tee` or `n<N>_encoded_tee`. A sender behind a `Branch`, or a `FromRaw`
+    holds back the source and its decoder. The pipeline the Run prints when it starts then
+    holds a `tee` named `neat_encoded_tee_<...>` or `n<N>_encoded_tee_<...>`, and
+    `Graph::describe_backend()` marks the source's and the sender's segments
+    `consumed_by_fused_realtime=true`. A sender behind a `Branch`, or a `FromRaw`
     sender, runs in its own segment. There a slow sender makes an RTSP source drop frames
     before the split, and a wait over 5 s stops the Run.
   - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
