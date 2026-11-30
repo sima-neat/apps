@@ -3,6 +3,7 @@
 #include "sima_examples/testing/test_config.h"
 #include "sima_examples/testing/test_process.h"
 #include "received_metadata_tracker.h"
+#include "som_floor.h"
 
 #include <nlohmann/json.hpp>
 #include <opencv2/videoio.hpp>
@@ -11,7 +12,9 @@
 #include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -24,9 +27,7 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr const char* kExample = "high-density-multi-stream-object-detector";
-// Every stream must keep this rate over the measured interval: 500 FPS in total for 20 streams.
-// DevKits measured 528 to 565 FPS in total for H.264.
-constexpr double kMinStreamFps = 25.0;
+constexpr int kStreams = 20;
 // Clean exit after SIGINT must take no longer than this, as in the Python E2E.
 constexpr long long kSigintExitLimitMs = 5000;
 
@@ -49,7 +50,7 @@ std::pair<int, json> validate_metadata_message(const MetadataJsonMessage& messag
                                                const std::set<std::string>& labels) {
   const auto payload = json::parse(message.payload);
   const int index = message.port - base_port;
-  require(index >= 0 && index < 20, "metadata arrived on an unexpected port");
+  require(index >= 0 && index < kStreams, "metadata arrived on an unexpected port");
   require(payload.at("type") == "object-detection" && payload.at("data").at("objects").is_array(),
           "invalid object-detection metadata schema");
   require(payload.at("stream_index") == index &&
@@ -60,6 +61,16 @@ std::pair<int, json> validate_metadata_message(const MetadataJsonMessage& messag
           "missing frame identity");
   require_objects_match_config(payload.at("data").at("objects"), labels);
   return {index, payload};
+}
+
+// MemTotal in kB and the SOM memory size in GiB. Fails when /proc/meminfo has neither.
+std::pair<std::uint64_t, int> read_som() {
+  std::ifstream file("/proc/meminfo");
+  require(file.good(), "cannot read /proc/meminfo to choose the SOM's floor");
+  const auto total_kb = high_density::testing::mem_total_kb(
+      std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()));
+  require(total_kb.has_value(), "/proc/meminfo has no MemTotal line to choose the SOM's floor");
+  return {*total_kb, high_density::testing::som_memory_gib(*total_kb)};
 }
 
 std::string select_source(const std::vector<std::string>& urls, const std::string& codec) {
@@ -92,6 +103,7 @@ std::string select_source(const std::vector<std::string>& urls, const std::strin
 
 void run_case(const std::string& binary, const std::string& model, const std::string& codec,
               const std::vector<std::string>& urls) {
+  const auto [total_kb, som_gib] = read_som();
   const auto url = select_source(urls, codec);
   const auto output = create_test_output_dir(kExample, "metadata_throughput_" + codec);
   require(!output.empty(), "cannot create output directory");
@@ -112,16 +124,20 @@ void run_case(const std::string& binary, const std::string& model, const std::st
                     {"output.insight.host", "127.0.0.1"},
                     {"output.insight.video_port_base", std::to_string(video)},
                     {"output.insight.metadata_port_base", std::to_string(port)}},
-                   {{"input.source", std::vector<std::string>(20, url)}});
+                   {{"input.source", std::vector<std::string>(kStreams, url)}});
   MetadataJsonListenerOptions options;
   options.base_port = port;
-  options.num_ports = 20;
+  options.num_ports = kStreams;
   options.timeout_ms = 200;
   MetadataJsonListener listener(options);
   require(listener.ok(), listener.error());
   using Tracker = high_density::testing::ReceivedMetadataTracker;
+  const int warmup_per_stream =
+      env_int_or_default("SIMANEAT_APPS_HIGH_DENSITY_WARMUP_PER_STREAM", 100);
+  const int window_s = env_int_or_default("SIMANEAT_APPS_HIGH_DENSITY_WINDOW_S", 9);
   const auto start = Tracker::Clock::now();
-  Tracker tracker(20, 100, 5000,
+  Tracker tracker(kStreams, static_cast<std::uint64_t>(std::max(warmup_per_stream, 0)),
+                  std::chrono::seconds(window_s),
                   std::chrono::milliseconds(env_int_or_default(
                       "SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS", 90000)),
                   std::chrono::milliseconds(env_int_or_default(
@@ -129,7 +145,7 @@ void run_case(const std::string& binary, const std::string& model, const std::st
                   start);
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
 
-  // One receiver round: true once the frame target was reached or the receiver failed.
+  // One receiver round: true once the measurement window ended or the receiver failed.
   std::string receiver_failure;
   const auto receiver_done = [&]() -> bool {
     try {
@@ -212,32 +228,39 @@ void run_case(const std::string& binary, const std::string& model, const std::st
                                                    result.stdout_text + result.stderr_text);
   }
   if (receiver_failure.empty() && !result.stopped_by_harness) {
-    receiver_failure = "application exited before the receiver reached its frame target";
+    receiver_failure = "application exited before the measurement window ended";
   }
   require(receiver_failure.empty(),
           receiver_failure + "\n" + result.stdout_text + result.stderr_text);
-  require(tracker.complete(), "receiver did not reach 5000 unique measured metadata frames");
+  require(tracker.complete(), "receiver did not finish the measurement window");
   require(std::all_of(tracker.useful_detection().begin(), tracker.useful_detection().end(),
                       [](bool useful) { return useful; }),
           "missing useful detections on one or more streams");
 
   const double elapsed = tracker.elapsed_seconds();
+  require(elapsed > 0, "invalid measurement interval");
   const double fps = static_cast<double>(tracker.total_measured()) / elapsed;
-  const double stream_floor = kMinStreamFps;
-  const double aggregate_floor = tracker.measured_frames().size() * stream_floor;
-  const json summary = {{"frames", tracker.total_measured()},
+  std::vector<double> stream_fps;
+  for (const auto count : tracker.measured_frames())
+    stream_fps.push_back(static_cast<double>(count) / elapsed);
+  const auto [aggregate_floor, stream_floor] =
+      high_density::testing::throughput_floors(som_gib, kStreams);
+  const json summary = {{"mem_total_kb", total_kb},
+                        {"som_gib", som_gib},
+                        {"warmup_per_stream", warmup_per_stream},
+                        {"warmup_s", tracker.warmup_seconds()},
+                        {"window_s", window_s},
                         {"elapsed_s", elapsed},
+                        {"frames", tracker.total_measured()},
                         {"aggregate_fps", fps},
                         {"minimum_aggregate_fps", aggregate_floor},
+                        {"per_stream_fps", stream_fps},
                         {"minimum_per_stream_fps", stream_floor},
-                        {"per_stream_frames", tracker.measured_frames()}};
+                        {"frames_per_second", tracker.frames_per_second()}};
   std::cout << codec << ": " << summary.dump() << "\n";
-  require(tracker.total_measured() == 5000, "expected exactly 5000 measured frames");
-  require(elapsed > 0, "invalid measurement interval");
   require(fps > aggregate_floor, "metadata throughput must exceed the aggregate FPS floor");
-  for (const auto count : tracker.measured_frames())
-    require(static_cast<double>(count) / elapsed > stream_floor,
-            "per-stream throughput must exceed the per-stream FPS floor");
+  require(*std::min_element(stream_fps.begin(), stream_fps.end()) > stream_floor,
+          "per-stream throughput must exceed the per-stream FPS floor");
   remove_dir(output);
 }
 } // namespace

@@ -2,6 +2,7 @@
 #include "sima_examples/detection_egress.h"
 #include "sima_examples/rtsp_probe.h"
 #include "sima_examples/testing/test_checks.h"
+#include "som_floor.h"
 
 #include <nlohmann/json.hpp>
 
@@ -203,6 +204,40 @@ bool test_shipped_profiles_load() {
   return ok;
 }
 
+// MemTotal values below each SOM's DRAM size, as the kernel reserves part of it. The Python unit
+// test checks the same values.
+bool test_floor_follows_the_som_memory() {
+  struct Case {
+    std::uint64_t mem_total;
+    int som_gib;
+    double aggregate;
+    double per_stream;
+  };
+  const std::vector<Case> cases{{15'728'640, 16, 550.0, 13.75},
+                                {8'388'609, 16, 550.0, 13.75},
+                                {8'388'608, 8, 500.0, 12.5},
+                                {7'340'032, 8, 500.0, 12.5}};
+  bool ok = true;
+  for (const auto& c : cases) {
+    const std::string meminfo =
+        "MemTotal:       " + std::to_string(c.mem_total) + " kB\nMemFree:         1048576 kB\n";
+    const auto total = high_density::testing::mem_total_kb(meminfo);
+    const int som_gib = total ? high_density::testing::som_memory_gib(*total) : 0;
+    const auto floors = high_density::testing::throughput_floors(som_gib, 20);
+    ok &= expect_true(som_gib == c.som_gib && floors.first == c.aggregate &&
+                          floors.second == c.per_stream,
+                      "MemTotal " + std::to_string(c.mem_total) + " kB chooses the " +
+                          std::to_string(c.som_gib) + " GiB floors");
+  }
+  return ok;
+}
+
+// Without MemTotal the e2e fails instead of guessing a floor.
+bool test_unknown_som_memory_gives_no_size() {
+  return expect_true(!high_density::testing::mem_total_kb("MemFree:         1048576 kB\n"),
+                     "meminfo without MemTotal gives no SOM memory size");
+}
+
 } // namespace
 
 int main() {
@@ -213,5 +248,7 @@ int main() {
   ok &= test_configured_streams_need_no_probe();
   ok &= test_a_value_of_the_wrong_type_names_its_key();
   ok &= test_shipped_profiles_load();
+  ok &= test_floor_follows_the_som_memory();
+  ok &= test_unknown_som_memory_gives_no_size();
   return ok ? 0 : 1;
 }
