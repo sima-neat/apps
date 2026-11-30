@@ -133,7 +133,8 @@ Classifying 21 images with resnet_50
 Classifying 21 images with resnet_18
 Classifying 21 images with densenet_121
 Classifying 21 images with resnext_101_64x4d
-[1/21] 000000081061.jpg: resnet_50 <class> (<p>), resnet_18 <class> (<p>), densenet_121 <class> (<p>), resnext_101_64x4d <class> (<p>) -> agree
+[1/21] 000000081061.jpg: resnet_50 studio couch (1.00), resnet_18 rocking chair (0.45), densenet_121 studio couch (0.38), resnext_101_64x4d studio couch (0.19) -> disagree
+[2/21] 000000116439.jpg: resnet_50 maypole (0.24), resnet_18 paddle (0.52), densenet_121 umbrella (0.13), resnext_101_64x4d paddle (0.08) -> disagree
 ...
 Done: 21 images, 4 models -> sandbox/image-classification-explorer/classifications.csv
 ```
@@ -142,7 +143,11 @@ Done: 21 images, 4 models -> sandbox/image-classification-explorer/classificatio
 
 ```text
 image,model,class_id,label,probability
-assets/datasets/coco/000000081061.jpg,resnet_50,<class id>,<class>,<p>
+assets/datasets/coco/000000081061.jpg,resnet_50,831,studio couch,0.9963
+assets/datasets/coco/000000081061.jpg,resnet_18,765,rocking chair,0.4547
+assets/datasets/coco/000000081061.jpg,densenet_121,831,studio couch,0.3845
+assets/datasets/coco/000000081061.jpg,resnext_101_64x4d,831,studio couch,0.1916
+...
 ```
 
 Classes and probabilities depend on the image and the model. Both
