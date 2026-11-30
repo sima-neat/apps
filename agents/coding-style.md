@@ -4,6 +4,11 @@ A customer reads an example to learn how a Neat application is built. Write the 
 reader follows it in one pass. `examples/object-detection/high-density-multi-stream-object-detector`
 is the reference: read its `main.py` and `main.cpp` before writing or reviewing an entrypoint.
 
+Keep the code simple and keep the structure of the reference. Add a helper, option, guard, or
+fallback only when you can name what breaks for the customer without it. Outside the Neat
+flow, write each piece of code once: when a second example or test needs it, move it where
+`agents/rules.md` "Where code goes" places it.
+
 ## Flow
 
 - `main` reads top to bottom as the Neat flow: parse the command line, load the config,
@@ -13,8 +18,6 @@ is the reference: read its `main.py` and `main.cpp` before writing or reviewing 
 - The C++ and Python entrypoints have the same Neat-flow functions, with the same names, in the
   same order. A helper only one language needs exists only there. In C++, `main` only reports errors and calls `run_app`. `run_app` is the function
   these rules call `main`.
-- Use the simplest implementation that meets the requirement. Each extra helper,
-  abstraction, dependency, process, and compatibility path needs a reason a reader can see.
 - Python entrypoints import the Neat Library at the top: `import pyneat`.
 - Placement of code outside `main` follows `agents/rules.md` "Where code goes".
 

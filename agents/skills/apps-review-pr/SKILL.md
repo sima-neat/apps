@@ -1,6 +1,6 @@
 ---
 name: apps-review-pr
-description: Review a sima-neat/apps pull request for merge readiness. Use for a full review, for a review of one example's change, and for judging whether a change should update the customer skills or the cheat sheet.
+description: Review a sima-neat/apps pull request, branch, or working diff for merge readiness. Use for a full review, for an author's self-review before requesting review, for a review of one example's change, and for judging whether a change should update the customer skills or the cheat sheet.
 ---
 
 # Review an Apps Pull Request
@@ -10,13 +10,18 @@ A changed line can break code it does not touch. `agents/coding-style.md`, `agen
 and `CONTRIBUTING.md` own the rules. This skill says what to check and in which order, and
 each finding cites the owning file and section.
 
+Review the full diff from the merge base of the change and the pull request's target branch,
+and state the base and the revision reviewed. On a follow-up review, check each earlier
+finding against the current diff.
+
 ## Steps
 
 1. Read the linked issue and the pull request description. List every behavior the change
    claims. Check the description against `agents/skills/apps-write-pr-description/SKILL.md` and
-   report each section, graph, screenshot, or test row it lacks.
-2. Read `agents/coding-style.md`, `agents/rules.md`, and the `CONTRIBUTING.md` sections for the
-   areas the change touches.
+   report each section, graph, screenshot, or test row it lacks. If no pull request exists
+   yet, check the draft description, or report the description as `not verified`.
+2. Read `AGENTS.md`, `agents/coding-style.md`, `agents/rules.md`, and the `CONTRIBUTING.md`
+   sections for the areas the change touches.
 3. Trace each mode the README advertises from source to result: the input, the model, every
    output, and the example's own logic. Individually valid API calls do not prove the topology
    fits the requirement, so judge it with `skills/sima-application-builder/SKILL.md`. The step
@@ -34,7 +39,12 @@ each finding cites the owning file and section.
   only justified scope. Compared with the nearest shipped example, it has one entrypoint per
   language, one config, and at most one controller or UI.
 - **Simplest form:** every helper, abstraction, dependency, graph, process, and compatibility
-  path has a stated reason. Ask whether the same behavior needs fewer parts.
+  path has a stated reason. For each guard or fallback, name how a customer following the
+  README reaches the state it handles, and report the ones nobody reaches. For each
+  simplification you propose, show the code to change and the behavior it keeps. Keep guards
+  for failures a customer can hit. Report code that a second example or test repeats outside
+  the Neat flow, and name the place "Where code goes" gives it. Repeated Neat-flow lines in
+  entrypoints are expected.
 - **Code:** the entrypoints, `utils/`, and tests follow `agents/coding-style.md`, and every
   piece of code sits where `agents/rules.md` "Where code goes" places it. Report each comment
   that restates the code, runs past two lines, or carries evidence that belongs in the pull
@@ -81,6 +91,8 @@ each finding cites the owning file and section.
 - **Performance claims:** each names what was measured, where the results were counted, and
   the MLA clock. Keeping up with a source's frame rate shows no spare capacity, the same URL
   repeated proves capacity only for that URL, and a latency number follows an untimed warm-up.
+- **Earlier revisions:** for evidence recorded at an earlier commit, check whether a later
+  commit changes what it proves, and report it as `not verified` when it does.
 - **Packaging and portal:** when packaging changes, `scripts/ci/validate_apps_runtime_archive.sh`
   passes. When a README or preview changes, catalog generation succeeds, only source files
   were edited, and the catalog and detail pages were checked at desktop and phone widths.
