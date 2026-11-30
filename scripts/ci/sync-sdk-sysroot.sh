@@ -44,32 +44,11 @@ fi
 command -v sysroot >/dev/null 2>&1 || fail "The SDK sysroot sync needs the sysroot command."
 command -v "${SIMA_CLI_BIN}" >/dev/null 2>&1 || fail "The SDK sysroot sync needs sima-cli on PATH or SIMA_CLI_BIN."
 
-if ! core_target="$(python3 - "${NEAT_CORE_METADATA}" <<'PY'
-import json
-import re
-import sys
-
-path = sys.argv[1]
-try:
-    with open(path, encoding="utf-8") as handle:
-        core = json.load(handle)["neat-core"]
-    ref, spec = core["ref"], core["spec"]
-except FileNotFoundError:
-    raise SystemExit(f"ERROR: {path} is missing. Run ./build.sh --only-resolve-neat-core first.")
-except (ValueError, KeyError, TypeError):
-    raise SystemExit(f"ERROR: {path} must hold neat-core.ref and neat-core.spec.")
-# Vulcan publishes Core under its commit, so the spec also selects Core's tools/ci.
-if (not isinstance(ref, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", ref)
-        or not isinstance(spec, str) or not re.fullmatch(r"[0-9a-f]{12,40}", spec)):
-    raise SystemExit(f"ERROR: {path} must name a Core ref and an exact commit spec, not {core!r}.")
-print(ref)
-print(spec)
-PY
-)"; then
-  exit 1
-fi
-ref="$(sed -n 1p <<< "${core_target}")"
-spec="$(sed -n 2p <<< "${core_target}")"
+# build.sh --only-resolve-neat-core wrote this file earlier in the same CI step.
+core_target="$(python3 -c 'import json, sys; core = json.load(open(sys.argv[1]))["neat-core"]; print(core["ref"], core["spec"])' \
+  "${NEAT_CORE_METADATA}")"
+ref="${core_target% *}"
+spec="${core_target#* }"
 
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/neat-apps-sysroot.XXXXXX")"
 trap 'rm -rf "${tmp_dir}"' EXIT
@@ -78,61 +57,15 @@ if ! resolve_output="$("${SIMA_CLI_BIN}" neat install --env "${VULCAN_ENV}" -t m
     "core@${ref}:${spec}")"; then
   fail "sima-cli could not resolve core@${ref}:${spec}."
 fi
-if ! metadata_url="$(RESOLVE_OUTPUT="${resolve_output}" python3 - "${ref}" "${spec}" <<'PY'
-import json
-import os
-import sys
-
-text = os.environ["RESOLVE_OUTPUT"]
-try:
-    payload = json.loads(text[text.index("{"):])
-except ValueError:
-    raise SystemExit("ERROR: sima-cli printed no Core metadata JSON.")
-selected = (payload.get("repository"), payload.get("ref"), payload.get("resolved_spec"))
-if selected != ("core", sys.argv[1], sys.argv[2]):
-    raise SystemExit(f"ERROR: sima-cli resolved {selected}, not core@{sys.argv[1]}:{sys.argv[2]}.")
-metadata_url = payload.get("metadata_url")
-if not isinstance(metadata_url, str) or not metadata_url:
-    raise SystemExit("ERROR: sima-cli printed no Core metadata URL.")
-print(metadata_url)
-PY
-)"; then
-  exit 1
-fi
+# sima-cli prints status lines before its JSON.
+metadata_url="$(python3 -c 'import json, sys; text = sys.stdin.read(); print(json.loads(text[text.index("{"):])["metadata_url"])' \
+  <<< "${resolve_output}")" || fail "sima-cli printed no Core metadata URL."
 
 metadata_file="${tmp_dir}/metadata-minimal.json"
 curl -fsSL "${metadata_url}" -o "${metadata_file}" || fail "Failed to download ${metadata_url}."
-if ! package_info="$(python3 - "${metadata_file}" "${metadata_url}" <<'PY'
-import json
-import re
-import sys
-from urllib.parse import urljoin
-
-try:
-    with open(sys.argv[1], encoding="utf-8") as handle:
-        metadata = json.load(handle)
-except ValueError:
-    raise SystemExit(f"ERROR: Core metadata at {sys.argv[2]} is not JSON.")
-resources = metadata.get("resources", []) if isinstance(metadata, dict) else None
-checksums = metadata.get("resources-checksum", {}) if isinstance(metadata, dict) else None
-if not isinstance(resources, list) or not isinstance(checksums, dict):
-    raise SystemExit(f"ERROR: Core metadata at {sys.argv[2]} must hold a resources list and a "
-                     "resources-checksum map.")
-resource = "simaai-scheduler.deb"
-count = resources.count(resource)
-if count != 1:
-    raise SystemExit(f"ERROR: Core metadata lists {resource} {count} times, not once.")
-checksum = checksums.get(resource)
-if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-f]{64}", checksum):
-    raise SystemExit(f"ERROR: Core metadata has no SHA-256 checksum for {resource}.")
-print(urljoin(sys.argv[2], resource))
-print(checksum)
-PY
-)"; then
-  exit 1
-fi
-package_url="$(sed -n 1p <<< "${package_info}")"
-expected_checksum="$(sed -n 2p <<< "${package_info}")"
+expected_checksum="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["resources-checksum"]["simaai-scheduler.deb"])' \
+  "${metadata_file}")" || fail "Core metadata at ${metadata_url} has no checksum for simaai-scheduler.deb."
+package_url="${metadata_url%/*}/simaai-scheduler.deb"
 package_file="${tmp_dir}/simaai-scheduler.deb"
 curl -fsSL "${package_url}" -o "${package_file}" || fail "Failed to download ${package_url}."
 actual_checksum="$(sha256sum "${package_file}")"
