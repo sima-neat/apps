@@ -27,8 +27,9 @@ LABELS = (APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().splitline
 FRAMES = 150
 # Above the shipped 0.30, so the results show that the example applies inference.min_score.
 MIN_SCORE = 0.35
-# On a source with only low-confidence people the pose model may send no poses, so poses are
-# required only after MIN_PERSON_DETECTIONS detections at MIN_PERSON_CONFIDENCE or more.
+# The pose stream must send poses when it reads a source of its own, which the case must pick to
+# show people. On stream 0's source, which may show only low-confidence people, poses are required
+# only after MIN_PERSON_DETECTIONS detections at MIN_PERSON_CONFIDENCE or more.
 MIN_PERSON_CONFIDENCE = 0.6
 MIN_PERSON_DETECTIONS = 5
 # A floor that catches a stream falling far behind, not a slow source. Whether the app keeps up
@@ -341,7 +342,9 @@ def test_each_stream_reaches_its_insight_channel_as_video_and_its_models_results
             )
             pose_note = f", stream 0: {detections}"
             if sources[index] != sources[0]:
-                pose_note += ", pose check skipped: stream 0 reads another URL"
+                assert entries, (
+                    f"stream {index} sent no poses from its own source, which must show people"
+                )
             elif stream_0_person_detections < MIN_PERSON_DETECTIONS:
                 pose_note += f", pose check skipped: fewer than {MIN_PERSON_DETECTIONS}"
             else:

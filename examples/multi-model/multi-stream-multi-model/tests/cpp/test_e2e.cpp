@@ -42,8 +42,9 @@ constexpr const char* kExampleName = "multi-stream-multi-model";
 constexpr int kFrames = 150;
 // Above the shipped 0.30, so the results show that the example applies inference.min_score.
 constexpr double kMinScore = 0.35;
-// On a source with only low-confidence people the pose model may send no poses, so poses are
-// required only after kMinPersonDetections detections at kMinPersonConfidence or more.
+// The pose stream must send poses when it reads a source of its own, which the case must pick to
+// show people. On stream 0's source, which may show only low-confidence people, poses are required
+// only after kMinPersonDetections detections at kMinPersonConfidence or more.
 constexpr double kMinPersonConfidence = 0.6;
 constexpr int kMinPersonDetections = 5;
 // A floor that catches a stream falling far behind, not a slow source. Whether the app keeps up
@@ -504,7 +505,9 @@ int run_case(const std::string& binary, const std::string& models_dir,
                  << kMinPersonConfidence << " or more";
       pose_note = ", stream 0: " + detections.str();
       if (sources[static_cast<std::size_t>(index)] != sources.front()) {
-        pose_note += ", pose check skipped: stream 0 reads another URL";
+        if (entries == 0) {
+          problems.push_back(stream + " sent no poses from its own source, which must show people");
+        }
       } else if (stream_0_person_detections < kMinPersonDetections) {
         pose_note += ", pose check skipped: fewer than " + std::to_string(kMinPersonDetections);
       } else if (entries == 0) {
