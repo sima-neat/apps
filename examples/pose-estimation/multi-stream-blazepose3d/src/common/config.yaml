@@ -1,41 +1,33 @@
-models:                              # Model packages are supplied at runtime.
-  detector_path: <detector-model-path> # Default: yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz.
-  pose_path: <blazepose-model-path>  # Default: blazepose_ghum_heavy_w16a16_mpk.tar.gz.
-
-streams:                             # Configure one to four cameras; restart after edits.
-  - id: camera0                     # Unique stable stream identity.
-    url: <rtsp-url>                 # RTSP source URL.
-    codec: h264                     # h264 or h265.
-    insight_channel: 0              # Unique Insight video/metadata channel.
-    width: 1920                     # Required source dimensions and decoder FPS hint.
-    height: 1080
-    fps: 30
+# People's 2D and 3D landmarks in one to four RTSP streams, with YOLO26 and BlazePose Heavy.
+model:
+  # YOLO26 person detector; a relative path starts at this file.
+  path: ../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz
 
 input:
-  tcp: true                         # Use TCP for RTSP transport.
-  latency_ms: 100                   # RTSP receive latency in milliseconds.
+  source:                       # One RTSP URL per stream, one to four streams.
+    - <rtsp-url-1>
+  codec: h264                   # h264 or h265, for every stream.
+  width: 0                      # 0 reads each stream's frame size with a probe. Set a size
+  height: 0                     # only for a stream that does not report one.
+  fps: 0                        # 0 reads each stream's frame rate with a probe.
+  rtsp:
+    tcp: true                   # Receive RTSP over TCP.
+    latency_ms: 100             # RTSP jitter buffer.
 
-detector:
-  min_score: 0.30                   # YOLO score threshold.
-  nms_iou: 0.60                     # YOLO NMS IoU threshold.
-
-pose:
-  max_people_per_frame: 1           # Highest-confidence people sent to BlazePose; maximum 10.
-  roi_scale: 1.65                   # Square ROI expansion around each person box.
-  presence_threshold: 0.50          # Global BlazePose presence threshold.
-  temporal_filter_enabled: true     # Per-stream exponential smoothing of matched 2D/3D landmarks.
-
-runtime:
-  frames: 0                         # Source frames per stream; 0 runs until interrupted.
+inference:
+  frames: 0                     # Frames per stream before stopping; 0 runs until stopped.
+  min_score: 0.30               # Lowest score a person box needs.
+  nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
 
 output:
   insight:
-    host: <insight-host-ip>         # Host running Insight.
-    video_port_base: 9000           # Insight videoUDP base port.
-    metadata_port_base: 9100        # Insight metadataUDP base port.
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Stream i sends video to this port + i.
+    metadata_port_base: 9100    # Stream i sends landmarks to this port + i.
 
-# Test harness settings only. Normal runs ignore this section.
-testing:
-  e2e:
-    runtime:
-      frames: 12
+app:
+  # BlazePose Heavy 3D landmark model; a relative path starts at this file.
+  pose_model_path: ../../../../../models/blazepose_ghum_heavy_w16a16_mpk.tar.gz
+  max_people: 1                 # People tracked per stream; each costs one BlazePose run a frame.
+  roi_scale: 1.65               # Side of the square crop around a person, as a share of the box.
+  presence_threshold: 0.50      # Lowest BlazePose presence a pose needs to be sent.
