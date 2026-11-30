@@ -61,11 +61,11 @@ and why, and every test and number in it traces to a file or a run.
 
 | Test | Checks |
 | --- | --- |
-| `<file>` | <the behavior it asserts> |
+| `<file>` | <the behaviors it covers, in one short sentence> |
 
 ## Validation
 
-- <Venue: what ran and what it showed. Host, SDK build, DevKit, and CI are separate lines.>
+- <Claim: venue, result. Host, SDK build, DevKit, and CI are separate lines.>
 - Not verified: <what did not run, and why>.
 
 ## Rule, skill, and knowledge updates
@@ -92,12 +92,17 @@ Refs #<issue>, #<issue>
   When several examples get the same change to the same part, they form a group. Draw one
   graph for it under `### <example name> and <N> more`, and list the others below it. A
   group member whose graph differs in a way the reviewer must judge gets its own graph.
-- **Tests** has one row per test file or group the pull request adds, changes, or relies on as
-  evidence. "Checks" is the assertion, such as "every channel gets at least 27 detection
-  messages per second".
-- **Validation** keeps venues apart. A host check is not board evidence, and a run on an earlier
-  commit says which commit. Report measured numbers with the venue, the MLA clock, and the
-  input that produced them, in one table.
+- **Tests** has one row per test file the pull request adds, changes, or relies on as
+  evidence. "Checks" names the behaviors the file covers in one short sentence, such as
+  "fetches one example, rejects unsafe destinations, and rolls back a failed swap". It lists
+  no inputs, edge cases, or messages, because the test names hold them. Give a threshold only
+  when the reviewer must judge it, such as "at least 27 detection messages per second".
+- **Validation** has one line per claim the description makes. Each line starts with the
+  claim in plain words, then the venue and the result: "The script fetches one example from a
+  published bundle: host, published develop index, passed." Keep venues apart, because a host
+  check is not board evidence. Name a commit only when it differs from the head. Leave out
+  commands, output, and runs that prove nothing the description claims. Report measured
+  numbers with the venue, the MLA clock, and the input that produced them, in one table.
 - Each list item and table row stays on one source line. No headings beyond the ones above.
 - The last line names every linked issue as `Refs #<issue>`, or `Closes #<issue>` for an issue
   the merge finishes. PR sanitization fails a description without one, and a bare `(#770)`
