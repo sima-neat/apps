@@ -120,7 +120,8 @@ labels, and one of these reasons:
 - No DevKit in the runner group has the labels.
 - Those DevKits are offline or lack this run's platform or firmware labels.
 - Every selector with the labels also matches a DevKit in `APPS_UNREADY_RUNNERS`.
-- The fleet cap is reached.
+- The fleet cap is reached. The planner picks shards one at a time, so with more label
+  sets than shards it can leave a set unmet that another choice of shards would cover.
 
 Local runs and `tests/test.sh` check the key's format but do not use it to choose
 a DevKit.
