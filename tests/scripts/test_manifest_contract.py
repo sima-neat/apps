@@ -677,11 +677,10 @@ def test_vulcan_sysroot_sync_precedes_core_install(tmp_path, receipt):
     )
 
     assert proc.returncode == 0, proc.stderr + proc.stdout
-    events = (tmp_path / "events.log").read_text(encoding="utf-8").splitlines()
-    installs = [i for i, event in enumerate(events)
-                if event.startswith("sima-cli:") and "--json" not in event]
+    installs = _sima_cli_calls(tmp_path)
     assert len(installs) == 1
-    assert events.index(f"sysroot:update {receipt}") < installs[0]
+    events = (tmp_path / "events.log").read_text(encoding="utf-8").splitlines()
+    assert events.index(f"sysroot:update {receipt}") < events.index(f"sima-cli:{installs[0]}")
 
 
 @pytest.mark.parametrize(
@@ -780,8 +779,7 @@ def test_vulcan_release_sysroot_requires_matching_cached_sdk(tmp_path, bad):
         assert json.loads((tmp_path / "deps/scheduler-sdk-policy.json").read_text()) == json.loads(
             env["NEAT_APPS_TEST_SCHEDULER_POLICY"]
         )
-    calls = (tmp_path / "sima-cli-args.txt").read_text().splitlines()
-    assert any("--json" not in call for call in calls) == (bad is None)
+    assert bool(_sima_cli_calls(tmp_path)) == (bad is None)
 
 
 @pytest.mark.parametrize(
@@ -876,8 +874,7 @@ def test_vulcan_sysroot_sync_propagates_command_failure(
     assert (tmp_path / "sysroot.log").read_text(encoding="utf-8").splitlines() == (
         [call.format(receipt=receipt) for call in expected_calls]
     )
-    calls = (tmp_path / "sima-cli-args.txt").read_text().splitlines()
-    assert all("--json" in call for call in calls)
+    assert _sima_cli_calls(tmp_path) == []
 
 
 def test_vulcan_sysroot_sync_requires_sysroot_tool(tmp_path):

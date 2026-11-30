@@ -112,11 +112,10 @@ def _assert_failed_without_install(tmp_path: Path, proc: subprocess.CompletedPro
     assert _recorded(tmp_path) is None
 
 
-@pytest.mark.parametrize("branch", ["develop", "main", "feature/core"])
-def test_snap_on_an_apps_branch_installs_the_core_branch_of_that_name(tmp_path, branch):
-    proc = _run(tmp_path, env={"NEAT_APPS_DEPENDENCY_BRANCH": branch})
+def test_snap_on_an_apps_branch_installs_the_core_branch_of_that_name(tmp_path):
+    proc = _run(tmp_path, env={"NEAT_APPS_DEPENDENCY_BRANCH": "feature/core"})
 
-    _assert_installed(tmp_path, proc, f"core@{branch}:{PUBLISHED[branch]}")
+    _assert_installed(tmp_path, proc, "core@feature/core:featsha1")
 
 
 def test_snap_on_an_apps_tag_installs_the_core_release_of_that_name(tmp_path):

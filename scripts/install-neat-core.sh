@@ -13,25 +13,8 @@ NEAT_VULCAN_ENV="${NEAT_VULCAN_ENV:-production}"
 source "${ROOT_DIR}/scripts/artifact-refs.sh"
 
 usage() {
-  cat <<'EOF'
-Usage: scripts/install-neat-core.sh resolve [--neat-core-version <ref>-<spec>]
-       scripts/install-neat-core.sh install
-
-  resolve  Selects core@<ref>:<spec> from --neat-core-version or deps/manifest.json,
-           resolves "latest" to an exact revision, and writes deps/neat-core.json,
-           which scripts/ci/package-apps.sh ships.
-  install  Installs the revision that deps/neat-core.json records.
-
-Environment:
-  NEAT_VULCAN_ENV     Artifact environment for sima-cli --env: production (default), staging, or dev
-  SIMA_NEAT_BASE_URL  Artifact base URL instead of the environment's. sima-cli reads it.
-  SIMA_CLI_BIN        sima-cli to run (default: sima-cli on PATH, then the usual install paths)
-  NEAT_APPS_DEPENDENCY_BRANCH
-                      Apps branch the snap policy matches. An Apps tag comes first. Without
-                      the variable, the policy takes GITHUB_HEAD_REF, then a branch
-                      GITHUB_REF_NAME, then the checkout's branch, then develop outside a
-                      git checkout.
-EOF
+  echo "Usage: scripts/install-neat-core.sh resolve [--neat-core-version <ref>-<spec>] | install"
+  echo "build.sh runs it. See ./build.sh --help and CONTRIBUTING.md \"Dependency Selection\"."
 }
 
 resolve_sima_cli_bin() {
@@ -59,8 +42,7 @@ resolve_sima_cli_bin() {
   return 1
 }
 
-# Prints "snap", or the ref and spec on two lines. The manifest must be valid
-# even when --neat-core-version replaces its neat-core.
+# Prints "snap", or the ref and spec on two lines.
 select_core_ref() {
   python3 - "${APPS_MANIFEST}" "$1" <<'PY'
 import json
@@ -93,10 +75,6 @@ except FileNotFoundError:
     fail(f"Missing manifest: {path}")
 except json.JSONDecodeError as exc:
     fail(f"Invalid JSON in {path}: {exc}")
-
-platform_version = data.get("platform-version")
-if not isinstance(platform_version, str) or not platform_version.strip():
-    fail(f"{path} must define platform-version as a non-empty string.")
 
 neat_core = data.get("neat-core")
 if isinstance(neat_core, str):
@@ -206,30 +184,19 @@ PY
   revision="$(sed -n 1p <<<"${resolved}")"
   metadata_url="$(sed -n 2p <<<"${resolved}")"
   # sima-cli names an exact revision's URL without fetching it.
-  local check_status=0
   if [[ "${spec}" != "latest" ]]; then
-    python3 - "${metadata_url}" <<'PY' || check_status=$?
-import http.client
+    python3 - "${metadata_url}" <<'PY' || {
 import sys
-import urllib.error
 import urllib.request
 
 try:
     urllib.request.urlopen(sys.argv[1], timeout=60).close()
-except urllib.error.HTTPError as exc:
-    print(f"HTTP {exc.code}", file=sys.stderr)
-    raise SystemExit(2)
-except (OSError, ValueError, http.client.HTTPException) as exc:
-    print(f"cannot reach artifact host: {getattr(exc, 'reason', exc)}", file=sys.stderr)
-    raise SystemExit(3)
+except Exception as exc:
+    raise SystemExit(str(exc))
 PY
-  fi
-  if [[ "${check_status}" -eq 2 ]]; then
-    echo "ERROR: unavailable NEAT core artifact '${ref}-${spec}': ${metadata_url}" >&2
-    return 1
-  elif [[ "${check_status}" -ne 0 ]]; then
-    echo "ERROR: cannot check NEAT core artifact '${ref}-${spec}': ${metadata_url}" >&2
-    return 1
+      echo "ERROR: cannot fetch NEAT core metadata '${ref}-${spec}': ${metadata_url}" >&2
+      return 1
+    }
   fi
 
   mkdir -p "${DEPS_DIR}"
@@ -243,6 +210,8 @@ with open(path, "w", encoding="utf-8") as handle:
     handle.write("\n")
 PY
   echo "Selected NEAT core core@${ref}:${revision} (${NEAT_VULCAN_ENV})." >&2
+  # The only stdout line, which build.sh reads.
+  printf '%s %s\n' "${ref}" "${revision}"
 }
 
 install_neat_core() {
@@ -272,14 +241,7 @@ command_name="${1:-}"
 override=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --neat-core-version)
-      if [[ "${command_name}" != "resolve" || $# -lt 2 || -z "$2" ]]; then
-        echo "ERROR: --neat-core-version takes a <ref>-<spec> value and works only with resolve." >&2
-        exit 1
-      fi
-      override="$2"
-      shift 2
-      ;;
+    --neat-core-version) override="$2"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; usage >&2; exit 1 ;;
   esac
 done

@@ -304,33 +304,23 @@ PY
   cp "${policy_file}" "${DEPS_DIR}/scheduler-sdk-policy.json"
 )
 
-recorded_neat_core() {
-  python3 - "${NEAT_CORE_METADATA}" <<'PY'
-import json
-import sys
-
-core = json.load(open(sys.argv[1], encoding="utf-8"))["neat-core"]
-print(core["ref"], core["spec"])
-PY
-}
-
 ensure_neat_core() {
-  local core_script="${ROOT_DIR}/scripts/install-neat-core.sh"
-  "${core_script}" resolve ${NEAT_CORE_OVERRIDE:+--neat-core-version "${NEAT_CORE_OVERRIDE}"}
+  local core_script="${ROOT_DIR}/scripts/install-neat-core.sh" selected
+  selected="$("${core_script}" resolve ${NEAT_CORE_OVERRIDE:+--neat-core-version "${NEAT_CORE_OVERRIDE}"})"
+  read -r NEAT_CORE_REF NEAT_CORE_SPEC <<<"${selected}"
   if [[ "${ONLY_RESOLVE}" -eq 1 ]]; then
     # The only stdout line, in the form --neat-core-version takes.
-    recorded_neat_core | tr " " -
+    echo "${NEAT_CORE_REF}-${NEAT_CORE_SPEC}"
     exit 0
   fi
 
   if [[ "${NEAT_SYNC_SYSROOT:-OFF}" == "ON" ]]; then
-    local sima_cli_bin branch version
+    local sima_cli_bin
     if ! sima_cli_bin="$(resolve_sima_cli_bin)"; then
       echo "ERROR: NEAT_SYNC_SYSROOT requires sima-cli on PATH or SIMA_CLI_BIN." >&2
       exit 1
     fi
-    read -r branch version <<<"$(recorded_neat_core)"
-    sync_sysroot_from_core_artifact "${sima_cli_bin}" "${branch}" "${version}" "${NEAT_VULCAN_ENV:-production}"
+    sync_sysroot_from_core_artifact "${sima_cli_bin}" "${NEAT_CORE_REF}" "${NEAT_CORE_SPEC}" "${NEAT_VULCAN_ENV:-production}"
   fi
   "${core_script}" install
 }
@@ -355,7 +345,7 @@ echo "  Build type            : ${BUILD_TYPE}"
 echo "  Build C++ examples    : ${BUILD_CPP}"
 echo "  Install NEAT core     : $(if [[ "${INSTALL_CORE}" -eq 1 ]]; then echo "ON"; else echo "OFF (use --all to enable)"; fi)"
 if [[ "${INSTALL_CORE}" -eq 1 ]]; then
-  echo "  NEAT core target      : $(recorded_neat_core | tr " " :)"
+  echo "  NEAT core target      : ${NEAT_CORE_REF}:${NEAT_CORE_SPEC}"
 else
   echo "  NEAT core target      : installed SDK core (not resolved during local build)"
 fi
