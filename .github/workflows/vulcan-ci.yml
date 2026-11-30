@@ -125,7 +125,7 @@ jobs:
             chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh \
               scripts/ci/sync-sdk-sysroot.sh
             core_target="$(./build.sh --only-resolve-neat-core)"
-            ./scripts/ci/sync-sdk-sysroot.sh
+            ./scripts/ci/sync-sdk-sysroot.sh "${core_target}"
             # Install the Core the sysroot sync used, even if its latest tag has moved since.
             ./build.sh --all --clean --neat-core-version "${core_target}"
             ./scripts/ci/check_public_includes.sh

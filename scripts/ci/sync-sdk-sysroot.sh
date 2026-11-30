@@ -2,16 +2,15 @@
 # Aligns the eLxr SDK sysroot with the Scheduler package that the selected Core ships,
 # and writes deps/scheduler-sdk-policy.json, which runner selection reads.
 #
-# Usage: scripts/ci/sync-sdk-sysroot.sh
-# Run it after ./build.sh --only-resolve-neat-core, which writes deps/neat-core.json, and
-# before ./build.sh --all, because a sysroot update replaces a Core install in the sysroot.
+# Usage: scripts/ci/sync-sdk-sysroot.sh <ref>-<spec>
+# Pass it the Core that ./build.sh --only-resolve-neat-core prints, and run it before
+# ./build.sh --all, because a sysroot update replaces a Core install in the sysroot.
 # Needs an eLxr SDK, sima-cli, curl and git.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEPS_DIR="${ROOT_DIR}/deps"
 APPS_MANIFEST="${DEPS_DIR}/manifest.json"
-NEAT_CORE_METADATA="${DEPS_DIR}/neat-core.json"
 POLICY_OUTPUT="${DEPS_DIR}/scheduler-sdk-policy.json"
 ELXR_SDK_RELEASE_FILE="${ELXR_SDK_RELEASE_FILE:-/etc/sdk-release}"
 SYSROOT_DIR="${SYSROOT:-/opt/toolchain/aarch64/modalix}"
@@ -20,10 +19,16 @@ VULCAN_ENV="${NEAT_VULCAN_ENV:-production}"
 CORE_GIT_URL="https://github.com/sima-neat/core.git"
 
 case "${1:-}" in
-  "") ;;
   -h|--help) sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
-  *) echo "Unknown argument: $1" >&2; exit 1 ;;
 esac
+# Splits <ref>-<spec> as build.sh's parse_core_ref does: the spec follows the last hyphen.
+core_target="${1:-}"
+ref="${core_target%-*}"
+spec="${core_target##*-}"
+if [[ $# -ne 1 || "${core_target}" != *-* || -z "${ref}" || -z "${spec}" ]]; then
+  echo "Usage: scripts/ci/sync-sdk-sysroot.sh <ref>-<spec>" >&2
+  exit 1
+fi
 
 # A run that fails after this point leaves no policy, so runner selection never reads a stale one.
 rm -f "${POLICY_OUTPUT}"
@@ -43,12 +48,6 @@ if [[ ! -f "${ELXR_SDK_RELEASE_FILE}" || -z "$(sdk_release_field 'SDK Version')"
 fi
 command -v sysroot >/dev/null 2>&1 || fail "The SDK sysroot sync needs the sysroot command."
 command -v "${SIMA_CLI_BIN}" >/dev/null 2>&1 || fail "The SDK sysroot sync needs sima-cli on PATH or SIMA_CLI_BIN."
-
-# build.sh --only-resolve-neat-core wrote this file earlier in the same CI step.
-core_target="$(python3 -c 'import json, sys; core = json.load(open(sys.argv[1]))["neat-core"]; print(core["ref"], core["spec"])' \
-  "${NEAT_CORE_METADATA}")"
-ref="${core_target% *}"
-spec="${core_target#* }"
 
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/neat-apps-sysroot.XXXXXX")"
 trap 'rm -rf "${tmp_dir}"' EXIT

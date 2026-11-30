@@ -63,12 +63,6 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout.strip()
 
 
-def _select_core(tmp_path: Path, ref: str, spec: str) -> None:
-    (tmp_path / "deps/neat-core.json").write_text(
-        json.dumps({"neat-core": {"ref": ref, "spec": spec}}), encoding="utf-8"
-    )
-
-
 @pytest.fixture
 def sync(tmp_path):
     """Set up a CI step whose Core ships a Scheduler policy pinned to `version`."""
@@ -90,7 +84,6 @@ def sync(tmp_path):
     (tmp_path / "scripts/ci").mkdir(parents=True)
     shutil.copy2(SYNC, tmp_path / "scripts/ci/sync-sdk-sysroot.sh")
     (tmp_path / "deps").mkdir()
-    _select_core(tmp_path, REF, _git(work, "rev-parse", "HEAD"))
     (tmp_path / "files").mkdir()
     (tmp_path / "sdk-release").write_text("SDK Version = 3.0.1\neLXr Version = 3.0.1\n", encoding="utf-8")
 
@@ -107,7 +100,7 @@ def sync(tmp_path):
         "GIT_CONFIG_VALUE_0": "https://github.com/sima-neat/core.git",
     }
 
-    def run(version: str = PIN, checksum: str | None = None, **test_env: str):
+    def run(version: str = PIN, checksum: str | None = None, core: str = "", **test_env: str):
         policy = json.dumps({"sysroot-version": version}).encode()
         (tmp_path / "files/simaai-scheduler.deb").write_bytes(policy)
         (tmp_path / "files/metadata-minimal.json").write_text(json.dumps({
@@ -121,7 +114,8 @@ def sync(tmp_path):
         policy_output = tmp_path / "deps/scheduler-sdk-policy.json"
         policy_output.write_text("{}", encoding="utf-8")
         proc = subprocess.run(
-            [str(tmp_path / "scripts/ci/sync-sdk-sysroot.sh")],
+            [str(tmp_path / "scripts/ci/sync-sdk-sysroot.sh"),
+             core or f"{REF}-{_git(work, 'rev-parse', '--short=12', 'HEAD')}"],
             env={**env, **test_env}, text=True, capture_output=True, check=False,
         )
         written = policy_output.read_bytes() if policy_output.exists() else None
@@ -153,13 +147,12 @@ def test_wrong_scheduler_checksum_is_rejected(sync):
     assert sync(PIN, checksum="0" * 64) == (1, False, False)
 
 
-def test_commit_of_a_deleted_branch_is_found_through_its_pull_request_head(sync, tmp_path):
+def test_commit_of_a_deleted_branch_is_found_through_its_pull_request_head(sync):
     _git(sync.core, "checkout", "-q", "-b", "merged-feature")
     _git(sync.core, "commit", "-q", "--allow-empty", "-m", "feature")
     spec = _git(sync.core, "rev-parse", "HEAD")[:12]
     _git(sync.core, "update-ref", "refs/pull/7/head", "HEAD")
     _git(sync.core, "checkout", "-q", REF)
     _git(sync.core, "branch", "-q", "-D", "merged-feature")
-    _select_core(tmp_path, "merged-feature", spec)
 
-    assert sync(PIN) == (0, True, True)
+    assert sync(PIN, core=f"merged-feature-{spec}") == (0, True, True)
