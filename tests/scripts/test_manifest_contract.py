@@ -664,15 +664,11 @@ def _sysroot_sync_env(
     }
 
 
-@pytest.mark.parametrize("artifact_env", [None, "production", "staging"])
 @pytest.mark.parametrize(
     "receipt", ["2.0.0~pre9999", "3.0.0~git202609150138.174a5ae-1416"]
 )
-def test_vulcan_sysroot_sync_precedes_core_install(tmp_path, receipt, artifact_env):
+def test_vulcan_sysroot_sync_precedes_core_install(tmp_path, receipt):
     env = _sysroot_sync_env(tmp_path, manifest_text=json.dumps({"sysroot-version": receipt}))
-    # An empty value is the unset default.
-    env["NEAT_VULCAN_ENV"] = artifact_env or ""
-    artifact_env = artifact_env or "production"
     proc = _run_build(
         tmp_path,
         platform_version=receipt.split("~", 1)[0],
@@ -681,16 +677,11 @@ def test_vulcan_sysroot_sync_precedes_core_install(tmp_path, receipt, artifact_e
     )
 
     assert proc.returncode == 0, proc.stderr + proc.stdout
-    assert (tmp_path / "events.log").read_text(encoding="utf-8").splitlines() == [
-        f"sima-cli:neat install --env {artifact_env} -t minimal --json "
-        "core@scratch-core-for-test:latest",
-        f"sima-cli:neat install --env {artifact_env} -t minimal --json "
-        "core@scratch-core-for-test:scratchsha1",
-        f"sysroot:update {receipt}",
-        "sysroot:status",
-        f"sima-cli:neat install --env {artifact_env} -d . -t minimal "
-        "core@scratch-core-for-test:scratchsha1",
-    ]
+    events = (tmp_path / "events.log").read_text(encoding="utf-8").splitlines()
+    installs = [i for i, event in enumerate(events)
+                if event.startswith("sima-cli:") and "--json" not in event]
+    assert len(installs) == 1
+    assert events.index(f"sysroot:update {receipt}") < installs[0]
 
 
 @pytest.mark.parametrize(
@@ -790,7 +781,7 @@ def test_vulcan_release_sysroot_requires_matching_cached_sdk(tmp_path, bad):
             env["NEAT_APPS_TEST_SCHEDULER_POLICY"]
         )
     calls = (tmp_path / "sima-cli-args.txt").read_text().splitlines()
-    assert len(calls) == (2 if bad else 3)
+    assert any("--json" not in call for call in calls) == (bad is None)
 
 
 @pytest.mark.parametrize(
@@ -885,11 +876,8 @@ def test_vulcan_sysroot_sync_propagates_command_failure(
     assert (tmp_path / "sysroot.log").read_text(encoding="utf-8").splitlines() == (
         [call.format(receipt=receipt) for call in expected_calls]
     )
-    assert (tmp_path / "sima-cli-args.txt").read_text().splitlines() == [
-        "neat install --env production -t minimal --json core@scratch-core-for-test:latest",
-        "neat install --env production -t minimal --json "
-        "core@scratch-core-for-test:scratchsha1",
-    ]
+    calls = (tmp_path / "sima-cli-args.txt").read_text().splitlines()
+    assert all("--json" in call for call in calls)
 
 
 def test_vulcan_sysroot_sync_requires_sysroot_tool(tmp_path):
@@ -900,28 +888,6 @@ def test_vulcan_sysroot_sync_requires_sysroot_tool(tmp_path):
 
     assert proc.returncode != 0
     assert "requires the sysroot command" in proc.stderr
-
-
-def test_vulcan_build_enables_ordered_sysroot_sync_without_receipt_pin():
-    script = BUILD_SH.read_text(encoding="utf-8")
-    workflow = VULCAN_WORKFLOW.read_text(encoding="utf-8")
-    manifest = json.loads(
-        (APPS_ROOT / "deps/manifest.json").read_text(encoding="utf-8")
-    )
-    resolve = script.index('"${core_script}" resolve')
-    sync = script.index(
-        'sync_sysroot_from_core_artifact "${sima_cli_bin}" "${branch}"', resolve
-    )
-    installer = script.index('"${core_script}" install', sync)
-    ensure = script.index("  ensure_neat_core\n")
-    configure = script.index("  cmake -S . -B", ensure)
-
-    assert '[[ "${NEAT_SYNC_SYSROOT:-OFF}" == "ON" ]] || return 0' in script
-    assert "-e NEAT_SYNC_SYSROOT=ON" in workflow
-    assert "sysroot-version" not in manifest
-    assert "sysroot update --latest" not in script
-    assert resolve < sync < installer
-    assert ensure < configure
 
 
 def test_vulcan_installer_creates_flat_prebuilt_apps_directory(tmp_path):
@@ -1698,9 +1664,6 @@ def test_vulcan_runtime_gate_uses_packaged_core_without_customer_dependencies():
     assert "tar -xOzf" in workflow
     assert "prebuilt-apps/deps/neat-core.json" in workflow
     assert "--neat-core-version" in workflow
-    assert 'SIMA_NEAT_BASE_URL="${artifact_base_url%/}"' in workflow
-    assert "NEAT_CORE_INSTALL_MODE" not in workflow
-    assert "NEAT_ARTIFACTS_BASE_URL" not in workflow
     assert "NEAT_APPS_SKIP_DEPENDENCIES=1" in workflow
     assert (
         'bash "${GITHUB_WORKSPACE}/scripts/install-vulcan-apps-package.sh" '

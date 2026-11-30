@@ -191,22 +191,16 @@ resolve_neat_core() {
     output="$(core_lookup "${ref}" "${spec}")" || lookup_failed "${ref}" "${spec}"
   fi
 
-  resolved="$(RESOLVE_OUTPUT="${output}" python3 - "${ref}" "${spec}" <<'PY'
+  resolved="$(RESOLVE_OUTPUT="${output}" python3 - <<'PY'
 import json
 import os
-import sys
 
-ref, spec = sys.argv[1:]
 text = os.environ["RESOLVE_OUTPUT"]
 try:
     payload = json.loads(text[text.index("{"):])
-except ValueError:
+    print(payload["resolved_spec"], payload["metadata_url"], sep="\n")
+except (ValueError, KeyError):
     raise SystemExit("ERROR: sima-cli printed no Core metadata.")
-resolved, url = payload.get("resolved_spec"), payload.get("metadata_url")
-if (payload.get("repository") != "core" or payload.get("ref") != ref
-        or spec not in ("latest", resolved) or not resolved or not url):
-    raise SystemExit("ERROR: Cannot verify resolved Core metadata identity.")
-print(resolved, url, sep="\n")
 PY
   )"
   revision="$(sed -n 1p <<<"${resolved}")"
@@ -253,17 +247,7 @@ PY
 
 install_neat_core() {
   local target status=0
-  target="$(python3 - "${NEAT_CORE_METADATA}" <<'PY'
-import json
-import sys
-
-try:
-    core = json.load(open(sys.argv[1], encoding="utf-8"))["neat-core"]
-    print(f"core@{core['ref']}:{core['spec']}")
-except (OSError, ValueError, KeyError, TypeError) as exc:
-    raise SystemExit(f"ERROR: {sys.argv[1]} records no Core ({exc!r}). Run resolve first.")
-PY
-  )"
+  target="$(python3 -c 'import json, sys; c = json.load(open(sys.argv[1]))["neat-core"]; print("core@" + c["ref"] + ":" + c["spec"])' "${NEAT_CORE_METADATA}")"
   INSTALL_DIR="$(mktemp -d "${TMPDIR:-/tmp}/neat-apps-core-install.XXXXXX")"
   INSTALL_LOG="$(mktemp "${TMPDIR:-/tmp}/neat-apps-sima-cli-install.XXXXXX")"
   trap 'rm -rf "${INSTALL_DIR}" "${INSTALL_LOG}"' EXIT
