@@ -159,7 +159,9 @@ def pull_frame(run: pyneat.Run, timeout_ms: int) -> pyneat.Sample | None:
     """The stream's newest decoded frame, or None when none arrived within timeout_ms. Raises
     when the stream's run stopped."""
     sample = run.pull("frames", timeout_ms)
-    if sample is None and (run.last_error() or not run.running()):
+    # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+    # output. With one output, can_pull() tells them apart on a Core with core#1431.
+    if sample is None and (run.last_error() or not run.running() or not run.can_pull()):
         raise RuntimeError(f"frames output closed: {run.last_error()}")
     return sample
 

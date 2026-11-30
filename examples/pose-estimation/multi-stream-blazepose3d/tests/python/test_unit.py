@@ -164,3 +164,35 @@ def test_pose_message_rounds_and_the_world_view_repeats_the_world_landmarks():
     assert view["payload"]["poses"] == [
         {"id": "pose_1", "presence": 0.988, "keypoints": published["world_keypoints"]}
     ]
+
+
+class FakeFramesRun:
+    """A run whose frames output gives no sample, with the given state."""
+
+    def __init__(self, running=True, can_pull=True, error=""):
+        self._running, self._can_pull, self._error = running, can_pull, error
+
+    def pull(self, name, timeout_ms):
+        """No sample: a timeout or a closed output."""
+        assert name == "frames"
+
+    def running(self):
+        return self._running
+
+    def can_pull(self):
+        return self._can_pull
+
+    def last_error(self):
+        return self._error
+
+
+def test_pull_frame_waits_on_a_timeout_and_raises_when_the_output_closed():
+    """Python only: C++ tells a timeout from a closed output by its PullStatus."""
+    assert main_module.pull_frame(FakeFramesRun(), 0) is None
+    for closed in (
+        FakeFramesRun(can_pull=False),
+        FakeFramesRun(running=False),
+        FakeFramesRun(error="decoder failed"),
+    ):
+        with pytest.raises(RuntimeError, match="frames output closed"):
+            main_module.pull_frame(closed, 0)
