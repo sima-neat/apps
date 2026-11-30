@@ -42,6 +42,10 @@ constexpr const char* kExampleName = "multi-stream-multi-model";
 constexpr int kFrames = 150;
 // Above the shipped 0.30, so the results show that the example applies inference.min_score.
 constexpr double kMinScore = 0.35;
+// The detector reports faint people that the pose model drops, so poses are required only after
+// several confident person detections on the same URL.
+constexpr double kPersonConfidence = 0.6;
+constexpr int kPersonDetections = 5;
 // A floor that catches a stream falling far behind, not a slow source. Whether the app keeps up
 // with its sources is measured on a board, not here.
 constexpr double kMinResultsPerS = 19.5;
@@ -407,7 +411,7 @@ int run_case(const std::string& binary, const std::string& models_dir,
       problems.push_back("metadata listener: " + error);
     }
   }
-  bool stream_0_saw_person = false;
+  int stream_0_people = 0;
   for (int index = 0; index < streams; ++index) {
     const auto& stream_case = kStreams[static_cast<std::size_t>(index)];
     const std::string stream = "stream " + std::to_string(index);
@@ -473,7 +477,10 @@ int run_case(const std::string& binary, const std::string& models_dir,
             !problem.empty()) {
           problems.push_back(stream + " frame " + message.frame_id + ": " + problem);
         }
-        stream_0_saw_person |= index == 0 && entry.at("label") == "person";
+        if (index == 0 && entry.at("label") == "person" &&
+            entry.at("confidence").get<double>() >= kPersonConfidence) {
+          ++stream_0_people;
+        }
         ++entries;
       }
       // Insight draws each message's entries on the video frame its timestamp names.
@@ -486,14 +493,16 @@ int run_case(const std::string& binary, const std::string& models_dir,
       problems.push_back(stream + ": " + std::to_string(messages) + " of " +
                          std::to_string(kFrames) + " messages arrived");
     }
-    // Every test stream has objects, but only some have a person, so the pose stream must send
-    // poses only when stream 0 found a person on the same URL.
+    // Every test stream has objects, but only some have a person.
     if (stream_case.metadata_type != "pose-estimation" && entries == 0) {
       problems.push_back(stream + " sent no " + stream_case.key);
     }
-    if (stream_case.metadata_type == "pose-estimation" && entries == 0 && stream_0_saw_person &&
+    if (stream_case.metadata_type == "pose-estimation" && entries == 0 &&
+        stream_0_people >= kPersonDetections &&
         sources[static_cast<std::size_t>(index)] == sources.front()) {
-      problems.push_back(stream + " sent no poses while stream 0 saw a person");
+      problems.push_back(stream + " sent no poses while stream 0 saw " +
+                         std::to_string(stream_0_people) + " people at confidence " +
+                         std::to_string(kPersonConfidence) + " or more");
     }
     // A frame in a gap of the RTP sequence was lost between the sender and this test, so its
     // message counts against the frames received, up to 5%, not against the app's timestamps.

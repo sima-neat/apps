@@ -27,6 +27,10 @@ LABELS = (APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().splitline
 FRAMES = 150
 # Above the shipped 0.30, so the results show that the example applies inference.min_score.
 MIN_SCORE = 0.35
+# The detector reports faint people that the pose model drops, so poses are required only after
+# several confident person detections on the same URL.
+PERSON_CONFIDENCE = 0.6
+PERSON_DETECTIONS = 5
 # A floor that catches a stream falling far behind, not a slow source. Whether the app keeps up
 # with its sources is measured on a board, not here.
 MIN_RESULTS_PER_S = 19.5
@@ -322,14 +326,19 @@ def test_each_stream_reaches_its_insight_channel_as_video_and_its_models_results
         entries_by_stream[index] = entries
         problems = [(problem, e) for e in entries if (problem := _entry_problem(metadata_type, e))]
         assert not problems, f"stream {index}: {problems[:3]}"
-        # Every test stream has objects, but only some have a person, so the pose stream must
-        # send poses only when stream 0 found a person on the same URL.
+        # Every test stream has objects, but only some have a person.
         if metadata_type != "pose-estimation":
             assert entries, f"stream {index} sent no {key}"
-        elif sources[index] == sources[0] and any(
-            entry["label"] == "person" for entry in entries_by_stream[0]
-        ):
-            assert entries, f"stream {index} sent no poses while stream 0 saw a person"
+        else:
+            people = sum(
+                entry["label"] == "person" and entry["confidence"] >= PERSON_CONFIDENCE
+                for entry in entries_by_stream[0]
+            )
+            if sources[index] == sources[0] and people >= PERSON_DETECTIONS:
+                assert entries, (
+                    f"stream {index} sent no poses while stream 0 saw {people} people "
+                    f"at confidence {PERSON_CONFIDENCE} or more"
+                )
         # Insight draws each message's entries on the video frame its timestamp names.
         rtp_timestamps = {int.from_bytes(header[4:8], "big") for header in headers[index]}
         unpaired = [
