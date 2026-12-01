@@ -158,7 +158,7 @@ runs other examples, such as `docker/parallel-apps`, needs the whole bundle.
 `--ref <branch|tag>` picks the bundle, and the default is `main`. `--dest <dir>`
 picks the folder. `--force` replaces the folder of one fetched example, which
 holds `deps/neat-apps.json`. It keeps the folder's `models/` and deletes
-everything else in it. It also replaces an empty folder or a file. It refuses
+everything else in it. It also replaces an empty folder. It refuses
 any other folder, such as a `sima-cli` install with many examples. Options go
 after `bash -s --`:
 

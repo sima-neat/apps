@@ -25,15 +25,22 @@ fetch() {
   else echo "curl or wget is required." >&2; return 1; fi
 }
 
-# A failed swap leaves the old folder in the stage, so keep the stage and say where it is.
+# A failed or interrupted swap leaves the old folder in the stage, so put it back with its
+# models/. If that fails too, keep the stage and say where the old folder is.
 cleanup() {
-  rm -rf "${TMP}"
+  rm -rf "${TMP}" || echo "Could not remove ${TMP}." >&2
   [[ -n "${STAGE}" ]] || return 0
   if [[ -e "${STAGE}/old" && ! -e "${DEST}" ]]; then
-    echo "Could not replace ${DEST}. The old folder and its models/ are in ${STAGE}." >&2
-  else
-    rm -rf "${STAGE}"
+    if { [[ ! -d "${STAGE}/new/models" || -e "${STAGE}/old/models" ]] \
+          || mv -- "${STAGE}/new/models" "${STAGE}/old/models"; } \
+        && mv -- "${STAGE}/old" "${DEST}"; then
+      echo "Could not replace ${DEST}. It is unchanged." >&2
+    else
+      echo "Could not replace ${DEST}. The old folder and its models/ are in ${STAGE}." >&2
+      return 0
+    fi
   fi
+  rm -rf "${STAGE}" || echo "Could not remove ${STAGE}." >&2
 }
 
 # All work happens in main, so a download of this script that stops early runs nothing.
@@ -63,11 +70,11 @@ main() {
     if [[ "${force}" -ne 1 ]]; then
       echo "Destination exists: ${DEST} (remove it, or use --force or --dest)." >&2; exit 1
     fi
-    # --force replaces a file, an empty folder, or one example this script fetched, which has
-    # deps/neat-apps.json. It never replaces a sima-cli install or another folder.
+    # --force replaces an empty folder, or one example this script fetched, which has
+    # deps/neat-apps.json. It never replaces a file, a sima-cli install, or another folder.
     local -a held=("${DEST}"/examples/*/*/)
-    if [[ -d "${DEST}" && -n "$(ls -A "${DEST}")" ]] \
-        && [[ ! -f "${DEST}/deps/neat-apps.json" || ${#held[@]} -gt 1 ]]; then
+    if [[ ! -d "${DEST}" ]] || { [[ -n "$(ls -A "${DEST}")" ]] \
+        && [[ ! -f "${DEST}/deps/neat-apps.json" || ${#held[@]} -gt 1 ]]; }; then
       echo "Refusing to replace ${DEST}: --force replaces only one example this script fetched." \
         "Move the folder away and fetch again." >&2
       exit 1
@@ -80,7 +87,7 @@ main() {
     # The index keys a ref by its URL-encoded name, encoded once more in the path (/ -> %252F).
     key="${base}/${ref//\//%252F}"
     fetch "${key}/latest.tag" "${TMP}/tag" || {
-      echo "No published Apps bundle for ${ref} (${key}). Published branches: ${base}/branches.json" >&2
+      echo "Cannot read ${key}/latest.tag: check the network, or pick a published ref: ${base}/branches.json" >&2
       exit 1
     }
     build="$(tr -d '[:space:]' < "${TMP}/tag")"
@@ -142,12 +149,14 @@ main() {
   mv -- "${TMP}/x/${root}" "${STAGE}/new"
   if [[ -e "${DEST}" ]]; then
     mv -- "${DEST}" "${STAGE}/old"
-    if [[ -d "${STAGE}/old/models" ]]; then mv -- "${STAGE}/old/models" "${STAGE}/new/models"; fi
+    if [[ -d "${STAGE}/old/models" && ! -e "${STAGE}/new/models" ]]; then
+      mv -- "${STAGE}/old/models" "${STAGE}/new/models"
+    fi
   fi
   mv -- "${STAGE}/new" "${DEST}"
   echo ""
   echo "Created ${DEST} (bundle $(basename "${url}"))."
-  echo "Next: cd ${DEST}; APP_DIR=examples/${ex}"
+  printf 'Next: cd %q; APP_DIR=%q\n' "${DEST}" "examples/${ex}"
   echo "      then follow \${APP_DIR}/README.md and run its commands from ${DEST}, as from prebuilt-apps/."
 }
 

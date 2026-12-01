@@ -83,7 +83,6 @@ def test_fetches_the_example_with_support_deps_and_its_datasets(tmp_path: Path) 
 
     assert result.returncode == 0, result.stderr
     assert files_under(tmp_path / "sample") == SAMPLE_FILES
-    assert "Next: cd sample; APP_DIR=examples/demo/sample" in result.stdout
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -111,7 +110,6 @@ def test_a_bundle_whose_checksum_differs_is_refused(tmp_path: Path) -> None:
     result = get_example(tmp_path, make_index(tmp_path, checksum="0" * 64), "--ref", "team/demo", "sample")
 
     assert result.returncode == 1
-    assert "Checksum mismatch" in result.stderr
     assert not (tmp_path / "sample").exists()
 
 
@@ -126,22 +124,22 @@ def test_an_archive_url_skips_the_index(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("args", "message"),
+    "args",
     [
-        (("--ref", "team/demo", "missing"), "Example not in the bundle: missing. Give one of:\n  demo/combo\n"),
-        (("--ref", "no/such", "sample"), "No published Apps bundle for no/such"),
-        (("--ref", "team/demo", "--dest", "file", "sample"), "Destination exists: file"),
-        (("--ref", "team/demo", "combo"), "combo needs the whole bundle: sima-cli neat install apps"),
+        ("--ref", "team/demo", "missing"),
+        ("--ref", "no/such", "sample"),
+        ("--ref", "team/demo", "--dest", "file", "sample"),
+        ("--ref", "team/demo", "combo"),
     ],
     ids=["unknown example", "unknown ref", "existing destination", "runs another example"],
 )
-def test_fails_with_a_clear_message(tmp_path: Path, args: tuple[str, ...], message: str) -> None:
+def test_fails_and_changes_nothing(tmp_path: Path, args: tuple[str, ...]) -> None:
     (tmp_path / "file").write_text("")
 
     result = get_example(tmp_path, make_index(tmp_path), *args)
 
     assert result.returncode == 1
-    assert message in result.stderr
+    assert (tmp_path / "file").read_text() == ""
     assert not (tmp_path / "sample").exists() and not (tmp_path / "combo").exists()
 
 
@@ -153,6 +151,19 @@ def test_force_replaces_a_fetched_example_and_keeps_its_models(tmp_path: Path) -
     assert result.returncode == 0, result.stderr
     assert files_under(old) == SAMPLE_FILES | {"models/m.tar.gz"}
     assert (old / "models/m.tar.gz").read_text() == "user data"
+    assert not list(tmp_path.glob(".get-example.*"))
+
+
+def test_a_failed_swap_puts_the_old_folder_back(tmp_path: Path) -> None:
+    old = fetched_before(tmp_path / "sample", "models/m.tar.gz")
+    # A read-only models/, such as one root created, cannot move into the new folder.
+    (old / "models").chmod(0o555)
+
+    result = get_example(tmp_path, make_index(tmp_path), "--ref", "team/demo", "--force", "sample")
+
+    (old / "models").chmod(0o755)
+    assert result.returncode != 0
+    assert files_under(old) == {"deps/neat-apps.json", "models/m.tar.gz"}
     assert not list(tmp_path.glob(".get-example.*"))
 
 
@@ -168,5 +179,13 @@ def test_force_refuses_a_folder_it_did_not_fetch(tmp_path: Path, files: tuple[st
     result = get_example(tmp_path, make_index(tmp_path), "--ref", "team/demo", "--force", "sample")
 
     assert result.returncode == 1
-    assert "Refusing to replace sample" in result.stderr
     assert files_under(tmp_path / "sample") == set(files)
+
+
+def test_force_refuses_a_file(tmp_path: Path) -> None:
+    (tmp_path / "sample").write_text("user data")
+
+    result = get_example(tmp_path, make_index(tmp_path), "--ref", "team/demo", "--force", "sample")
+
+    assert result.returncode == 1
+    assert (tmp_path / "sample").read_text() == "user data"

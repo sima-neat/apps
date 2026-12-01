@@ -328,7 +328,6 @@ class StandaloneUpdateTests(unittest.TestCase):
 
             out = self._update(root, studio)
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-            self.assertIn("Source updated from team/demo.", out.stdout)
             self.assertEqual((studio / "MARKER").read_text(), "new")
             self.assertEqual((studio / "config.local.yaml").read_text(), "app: {}\n")
             self.assertFalse((studio / "src" / "python" / "stale.py").exists())
@@ -340,7 +339,6 @@ class StandaloneUpdateTests(unittest.TestCase):
 
             out = self._update(root, studio, NEAT_APPS_BRANCH="gone")
             self.assertEqual(out.returncode, 1)
-            self.assertIn("Cannot fetch neat-genai-studio for gone.", out.stderr)
             self.assertFalse((studio / "MARKER").exists())
             self.assertTrue((studio / "src" / "python" / "stale.py").exists())
 

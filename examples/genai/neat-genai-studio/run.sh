@@ -613,7 +613,8 @@ do_update() {
         || { errln "Download failed: ${url}"; rm -rf "${tmp}"; return 1; }
     fi
     # get-example.sh reports its own errors.
-    bash "${script}" --ref "${ref}" --dest "${tmp}/out" neat-genai-studio >/dev/null \
+    # The update fetches the published bundle, so a bundle path set for get-example.sh is ignored.
+    env -u NEAT_APPS_ARCHIVE_URL bash "${script}" --ref "${ref}" --dest "${tmp}/out" neat-genai-studio >/dev/null \
       || { errln "Cannot fetch neat-genai-studio for ${ref}. Pick another branch or tag with NEAT_APPS_BRANCH=<ref> ./run.sh update, or reinstall with sima-cli neat install apps."
            rm -rf "${tmp}"; return 1; }
     src="${tmp}/out/examples/genai/neat-genai-studio"
