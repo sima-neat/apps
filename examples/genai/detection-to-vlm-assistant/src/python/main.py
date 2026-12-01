@@ -169,8 +169,8 @@ def video_options(
     return options
 
 
-def realtime_link() -> pyneat.GraphLinkOptions:
-    """Send the newest frame, so a slow consumer cannot hold back the camera."""
+def model_link() -> pyneat.GraphLinkOptions:
+    """Send the newest frame to the model, so a slow model cannot hold back the camera."""
     link = pyneat.GraphLinkOptions()
     link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     return link
@@ -186,6 +186,9 @@ def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
+    # A FromRaw sender on a plain link can hold the resolved queue depth in raw camera frames,
+    # and Platform 3.0's libcamerasrc has no capture-buffer lever, so keep the depth small.
+    options.queue_depth = 4
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 
@@ -266,8 +269,12 @@ def main(argv: list[str] | None = None) -> int:
         video_frames.add(video)
         branch = pyneat.graphs.branch(config.string("input.source"), ["images", "insight_video"])
         graph.connect(source, branch)
-        graph.connect(branch, detector, realtime_link())
-        graph.connect(branch, video_frames, realtime_link())
+        graph.connect(branch, detector, model_link())
+        # Plain link to the VideoSender, whatever feeds it: a realtime link keeps one pending
+        # frame and replaces it with each newer one, so a burst loses frames whose metadata
+        # then has no frame in Insight, and a lost encoded frame breaks video to the next
+        # keyframe (core#1587).
+        graph.connect(branch, video_frames)
     else:
         camera_options = usb_camera_options(config, stream)
         camera = pyneat.usb_camera_info(camera_options)
@@ -278,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         source = usb_camera_graph(camera_options, camera)
         frames = decoder_graph(stream, camera.decoded_format)
         graph.connect(source, frames)
-        graph.connect(source, video, realtime_link())
+        graph.connect(source, video)
         graph.connect(frames, detector_graph(model))
 
     metadata_sender = pyneat.MetadataSender(metadata_options(config))

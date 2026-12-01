@@ -28,7 +28,7 @@ How does a frame move through detection-to-vlm-assistant?
 ┆             ▼                                                                     ┆
 ┆  ┌────────────────────────────────┐  NV12 frames,       ┌──────────────────────┐  ┆
 ┆  │ branch                         │────────────────────►│ VideoSender          │──┼─────┐
-┆  └────────────────────────────────┘  latest, encoded    └──────────────────────┘  ┆     │
+┆  └────────────────────────────────┘  encoded            └──────────────────────┘  ┆     │
 ┆             │ NV12 frames, latest                                                 ┆     │ video
 ┆             ▼                                                                     ┆     │
 ┆  ┌────────────────────────────────┐                                               ┆     │
@@ -48,9 +48,9 @@ How does a frame move through detection-to-vlm-assistant?
 With input.type usb, the camera's own JPEG goes to Insight and only the model reads a
 decoded frame:
 
- ┌────────────────────────────────┐  camera JPEG,       ┌──────────────────────┐
+ ┌────────────────────────────────┐  camera JPEG        ┌──────────────────────┐
  │ UsbCameraInput                 │────────────────────►│ VideoSender          │
- └────────────────────────────────┘  latest             └──────────────────────┘
+ └────────────────────────────────┘                     └──────────────────────┘
             │ camera JPEG
             ▼
  ┌────────────────────────────────┐
