@@ -1,17 +1,22 @@
+# One model on one MIPI camera, shown in Insight.
 model:
-  # Select: detect, pose, segment, ssd, classify, or depth.
-  profile: detect
-  # Leave empty to use the profile's package under models/ (see the README).
-  path: ""
+  id: yolo26                    # What model.path runs: yolo26, yolo26-seg, yolo26-pose, ssd-mobilenet-v2, resnet-50, or midas-small.
+  path: ../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz  # Compiled model package; relative paths start at this file.
+  labels: support/labels/coco80.txt  # yolo26 and yolo26-seg; support/labels/coco91.txt for ssd-mobilenet-v2; the other IDs read none. Relative to the working directory.
 
-runtime:
-  frames: 5
-  timeout_ms: 30000
+input:
+  width: 1920                   # One of the camera's modes: frame size and rate.
+  height: 1080
+  fps: 30
 
-insight:
-  # Leave empty to run without Insight; detect and segment can stream to it.
-  host: ""
-  video_port: 9000
-  metadata_port: 9100
-  channel: 0
-  bitrate_kbps: 2500
+inference:
+  frames: 0                     # Results before the app stops; 0 runs until Ctrl+C.
+  min_score: 0.55               # Lowest score a result needs; use 0.55 for yolo26, yolo26-seg, and ssd-mobilenet-v2, 0.30 for yolo26-pose.
+  nms_iou: 0.45                 # Overlap at which NMS drops the weaker result; use 0.45 for yolo26, 0.60 for the other detectors.
+  max_detections: 50            # Results kept per frame; use 100 for ssd-mobilenet-v2.
+
+output:
+  insight:
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Insight video port.
+    metadata_port_base: 9100    # Insight metadata port.

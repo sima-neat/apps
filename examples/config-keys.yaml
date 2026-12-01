@@ -33,13 +33,13 @@ input.codec:
   meaning: Encoded video format of every input stream, such as h264, h265, or mjpeg. The example's config lists the formats it decodes.
 input.width:
   type: integer
-  meaning: Frame width, in pixels. For RTSP, 0 reads each stream's width with a probe, the recommended setting, and a value is set only for a stream that does not report it. For USB, the width of one of the camera's modes.
+  meaning: Frame width, in pixels. For RTSP, 0 reads each stream's width with a probe, the recommended setting, and a value is set only for a stream that does not report it. For a USB or MIPI camera, the width of one of the camera's modes.
 input.height:
   type: integer
   meaning: Frame height, in pixels, read and set like input.width.
 input.fps:
   type: integer
-  meaning: Frame rate. For RTSP, 0 reads each stream's rate with a probe, and a value fixes the rate of every stream. For USB, the rate of one of the camera's modes.
+  meaning: Frame rate. For RTSP, 0 reads each stream's rate with a probe, and a value fixes the rate of every stream. For a USB or MIPI camera, the rate of one of the camera's modes.
 input.rtsp.tcp:
   type: boolean
   meaning: Receive RTSP over TCP instead of UDP.
