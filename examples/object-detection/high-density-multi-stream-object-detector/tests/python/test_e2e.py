@@ -15,26 +15,14 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from received_metadata_tracker import ReceivedMetadataTracker
-from som_floor import is_16_gib_som, mem_total_kb, throughput_floors
+from som_floor import STREAMS, is_16_gib_som, mem_total_kb, throughput_floors
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 LABELS = set((APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().splitlines())
-STREAMS = 20
 # Unique metadata frames each stream delivers before the measured window starts.
 WARMUP_PER_STREAM = 100
 MEASUREMENT_WINDOW_S = 30
-
-
-def read_is_16_gib_som():
-    """Return whether the DevKit has a 16 GiB SOM. Fail when /proc/meminfo has no MemTotal."""
-    try:
-        total_kb = mem_total_kb(Path("/proc/meminfo").read_text())
-    except OSError as error:
-        pytest.fail(f"cannot read /proc/meminfo to choose the SOM's floor: {error}")
-    if total_kb is None:
-        pytest.fail("/proc/meminfo has no MemTotal line to choose the SOM's floor")
-    return is_16_gib_som(total_kb)
 
 
 def select_source(urls, codec):
@@ -86,7 +74,7 @@ def validate_metadata_message(message, base_port):
 def test_metadata_throughput(
     codec, request, e2e_model_path, e2e_config_writer, test_timeout_ms
 ):
-    sixteen_gib = read_is_16_gib_som()
+    sixteen_gib = is_16_gib_som(mem_total_kb(Path("/proc/meminfo").read_text()))
     url = select_source(request.getfixturevalue(f"rtsp_{codec}_urls"), codec)
     port = int(os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", "9100"))
     config = e2e_config_writer(
@@ -202,14 +190,16 @@ def test_metadata_throughput(
     assert tracker.elapsed_s > 0
     aggregate_fps = tracker.total_measured / tracker.elapsed_s
     stream_fps = [count / tracker.elapsed_s for count in tracker.measured_frames]
-    aggregate_floor, stream_floor = throughput_floors(sixteen_gib, STREAMS)
+    aggregate_floor, stream_floor = throughput_floors(sixteen_gib)
     summary = {
         "som_gib": 16 if sixteen_gib else 8,
-        "minimum_aggregate_fps": aggregate_floor,
-        "minimum_per_stream_fps": stream_floor,
+        "frames": tracker.total_measured,
+        "elapsed_s": tracker.elapsed_s,
         "aggregate_fps": aggregate_fps,
         "lowest_stream_fps": min(stream_fps),
-        "window_s": tracker.elapsed_s,
+        "minimum_aggregate_fps": aggregate_floor,
+        "minimum_per_stream_fps": stream_floor,
+        "per_stream_frames": tracker.measured_frames,
     }
     print(f"{codec}: {json.dumps(summary)}")
     assert aggregate_fps > aggregate_floor

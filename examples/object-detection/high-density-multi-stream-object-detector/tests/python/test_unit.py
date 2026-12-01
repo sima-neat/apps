@@ -10,13 +10,7 @@ import pytest
 from tests.utils.config_cases import load_example_main
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from som_floor import (
-    AGGREGATE_FPS_FLOOR_8_GIB,
-    AGGREGATE_FPS_FLOOR_16_GIB,
-    is_16_gib_som,
-    mem_total_kb,
-    throughput_floors,
-)
+from som_floor import is_16_gib_som, mem_total_kb, throughput_floors
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -57,13 +51,12 @@ def test_shipped_profiles_load(filename, streams, fps):
 
 # Both MemTotal values are DevKits', one per SOM.
 @pytest.mark.parametrize(
-    ("mem_total", "aggregate"),
+    ("mem_total", "floors"),
     [
-        (14_042_352, AGGREGATE_FPS_FLOOR_16_GIB),
-        (6_839_664, AGGREGATE_FPS_FLOOR_8_GIB),
+        (14_042_352, (520.0, 13.0)),
+        (6_839_664, (500.0, 12.5)),
     ],
 )
-def test_floor_follows_the_som_memory(mem_total, aggregate):
+def test_floor_follows_the_som_memory(mem_total, floors):
     meminfo = f"MemTotal:       {mem_total} kB\nMemFree:         1048576 kB\n"
-    floors = throughput_floors(is_16_gib_som(mem_total_kb(meminfo)), 20)
-    assert floors == (aggregate, aggregate / 40), "each stream gets half its even share of 20"
+    assert throughput_floors(is_16_gib_som(mem_total_kb(meminfo))) == floors

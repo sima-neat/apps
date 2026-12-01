@@ -207,14 +207,13 @@ bool test_shipped_profiles_load() {
 // Both MemTotal values are DevKits', one per SOM.
 bool test_floor_follows_the_som_memory() {
   namespace hd = high_density::testing;
-  const std::vector<std::pair<std::uint64_t, double>> cases{
-      {14'042'352, hd::kAggregateFpsFloor16Gib}, {6'839'664, hd::kAggregateFpsFloor8Gib}};
+  const std::vector<std::pair<std::uint64_t, std::pair<double, double>>> cases{
+      {14'042'352, {520.0, 13.0}}, {6'839'664, {500.0, 12.5}}};
   bool ok = true;
-  for (const auto& [mem_total, aggregate] : cases) {
+  for (const auto& [mem_total, floors] : cases) {
     const auto total = hd::mem_total_kb("MemTotal:       " + std::to_string(mem_total) +
                                         " kB\nMemFree:         1048576 kB\n");
-    const auto floors = hd::throughput_floors(hd::is_16_gib_som(total.value()), 20);
-    ok &= expect_true(floors.first == aggregate && floors.second == aggregate / 40,
+    ok &= expect_true(hd::throughput_floors(hd::is_16_gib_som(total)) == floors,
                       "MemTotal " + std::to_string(mem_total) + " kB chooses its SOM's floors");
   }
   return ok;
