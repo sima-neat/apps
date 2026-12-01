@@ -1,6 +1,6 @@
 ---
 name: apps-write-example-tests
-description: Write, trim, or review an example's unit and end-to-end tests. Use when adding or converting an example, when changing what an example outputs, and when reviewing its tests.
+description: Write, trim, or review an example's unit and end-to-end tests. Use when adding or converting an example, when changing what an example outputs, when fixing a bug in an example, and when reviewing its tests.
 ---
 
 # Write Example Tests
@@ -40,6 +40,16 @@ checks of flags and messages.
 
 The step is done when every README behavior maps to an end-to-end assertion, every function of
 the example's own logic maps to a unit test, and every test was seen failing.
+
+## When the change fixes a bug
+
+1. Reproduce the failure with the README command or the config the report names, and record
+   the package version, the DevKit's platform version, and the expected and actual result.
+2. Write the test that fails for the reported reason, at the closest layer: a unit test for
+   the example's own logic, or an end-to-end assertion for a result the customer sees. Run it
+   before changing the example and confirm it fails.
+3. Fix the example, rerun the same test, and confirm it passes. The pull request records both
+   results in `Validation`.
 
 ## Where other checks live
 

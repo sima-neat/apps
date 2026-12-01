@@ -125,7 +125,6 @@ A hand-built fan-in on a plain `nodes::Output` takes the same values through
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`Branch`, `Combine` with `ByFrame`)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`Branch`, `Combine` with `ByFrame`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`Branch`, `Combine` with `ByFrame`)
-- [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/) (`Branch`)
 
 `RoundRobin` and `ByPts` are not used in Apps.
 

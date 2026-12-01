@@ -27,6 +27,11 @@ LABELS = (APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().splitline
 FRAMES = 150
 # Above the shipped 0.30, so the results show that the example applies inference.min_score.
 MIN_SCORE = 0.35
+# The pose stream must send poses when it reads a source of its own, which the case must pick to
+# show people. On stream 0's source, which may show only low-confidence people, poses are required
+# only after MIN_PERSON_DETECTIONS detections at MIN_PERSON_CONFIDENCE or more.
+MIN_PERSON_CONFIDENCE = 0.6
+MIN_PERSON_DETECTIONS = 5
 # A floor that catches a stream falling far behind, not a slow source. Whether the app keeps up
 # with its sources is measured on a board, not here.
 MIN_RESULTS_PER_S = 19.5
@@ -322,14 +327,28 @@ def test_each_stream_reaches_its_insight_channel_as_video_and_its_models_results
         entries_by_stream[index] = entries
         problems = [(problem, e) for e in entries if (problem := _entry_problem(metadata_type, e))]
         assert not problems, f"stream {index}: {problems[:3]}"
-        # Every test stream has objects, but only some have a person, so the pose stream must
-        # send poses only when stream 0 found a person on the same URL.
+        pose_note = ""
+        # Every test stream has objects, but only some have a person.
         if metadata_type != "pose-estimation":
             assert entries, f"stream {index} sent no {key}"
-        elif sources[index] == sources[0] and any(
-            entry["label"] == "person" for entry in entries_by_stream[0]
-        ):
-            assert entries, f"stream {index} sent no poses while stream 0 saw a person"
+        else:
+            stream_0_person_detections = sum(
+                entry["label"] == "person" and entry["confidence"] >= MIN_PERSON_CONFIDENCE
+                for entry in entries_by_stream[0]
+            )
+            detections = (
+                f"{stream_0_person_detections} person detections at confidence "
+                f"{MIN_PERSON_CONFIDENCE} or more"
+            )
+            pose_note = f", stream 0: {detections}"
+            if sources[index] != sources[0]:
+                assert entries, (
+                    f"stream {index} sent no poses from its own source, which must show people"
+                )
+            elif stream_0_person_detections < MIN_PERSON_DETECTIONS:
+                pose_note += f", pose check skipped: fewer than {MIN_PERSON_DETECTIONS}"
+            else:
+                assert entries, f"stream {index} sent no poses while stream 0 had {detections}"
         # Insight draws each message's entries on the video frame its timestamp names.
         rtp_timestamps = {int.from_bytes(header[4:8], "big") for header in headers[index]}
         unpaired = [
@@ -355,7 +374,7 @@ def test_each_stream_reaches_its_insight_channel_as_video_and_its_models_results
         results_per_s = (len(times) - 1) / (times[-1] - times[0])
         print(
             f"{codec} stream {index}: {len(stream_messages)} messages, "
-            f"{results_per_s:.1f} results/s of {stream_fps} fps, {len(entries)} {key}"
+            f"{results_per_s:.1f} results/s of {stream_fps} fps, {len(entries)} {key}{pose_note}"
         )
         assert results_per_s >= MIN_RESULTS_PER_S, (
             f"stream {index}: {results_per_s:.1f} results/s, below {MIN_RESULTS_PER_S}"
