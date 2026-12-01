@@ -22,16 +22,11 @@ How does an image move through image-classification-explorer?
    ┌──────────────────────────────────────────────┐
    │ Image folder, input.source                   │
    └──────────────────────────────────────────────┘
-        │ one BGR image at a time
-        ▼
-   ┌──────────────────────────────────────────────┐
-   │ center_crop (utils/preprocess), on the CPU   │
-   │ shorter side 256, center 224 x 224           │
-   └──────────────────────────────────────────────┘
 ╭┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN   ▼ RGB image, model.run                          ┆
+┆ RUN   ▼ one BGR image at a time, model.run            ┆
 ┆  ┌──────────────────────────────────────────────┐     ┆
 ┆  │ Model, one per model[i], in turn             │     ┆
+┆  │ shorter side 256, center 224 x 224           │     ┆
 ┆  │ ImageNet normalize, MLA                      │     ┆
 ┆  └──────────────────────────────────────────────┘     ┆
 ╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
@@ -49,8 +44,8 @@ How does an image move through image-classification-explorer?
 ```
 
 - The models run one after another, in the order of the `model` entries, and only one is loaded at a time. Each classifies every image with `model.run`, which sends one image and waits for its scores.
-- The CPU prepares each image as the model was evaluated: it scales the shorter side to 256 pixels and cuts out the center 224 x 224. Shrinking averages areas; enlarging uses the model's own filter, bicubic for `resnet_50` and `densenet_121` and bilinear for the others, which the entry's `id` selects. The CPU does this step because sima-neat/core#1342 describes Neat's `Crop` resize as not supporting `Bicubic`.
-- Neat normalizes the cropped image with the ImageNet mean and standard deviation and runs the model on the MLA.
+- The application sends each image as read, at any size up to 1920 x 1080. Neat prepares it as the model was evaluated: its `Crop` resize scales the shorter side to 256 pixels with antialiased bilinear sampling and cuts out the center 224 x 224.
+- Neat then normalizes the image with the ImageNet mean and standard deviation and runs the model on the MLA.
 - The application takes each model's highest score, its softmax probability, and its label from `model[i].labels`. The models agree on an image when they all choose the same class ID.
 
 ## Preview
@@ -101,9 +96,9 @@ shipped config names. Neat cannot load the ZIP itself.
 
 Open `${APP_DIR}/src/common/config.yaml`. It reads the four downloaded models from `models/`. Set:
 
-- `input.source`: the folder of images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/coco` folder holds 21 images.
+- `input.source`: the folder of images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/coco` folder holds 21 images.
 - `output.dir`: the folder for `classifications.csv`. Keep it apart from `input.source`.
-- `model`: delete an entry to compare fewer models. Each entry's `id` is one of the four models above, `path` is its package, relative to the config file, and `labels` is the ImageNet label file, relative to the working directory.
+- `model`: delete an entry to compare fewer models, or add one for another 224 x 224 ImageNet classifier. Each entry's `id` names the model in the output, `path` is its package, relative to the config file, and `labels` is the ImageNet label file, relative to the working directory.
 
 ## Run
 
@@ -156,14 +151,14 @@ implementations print the same lines and write the same file.
 ## Troubleshooting
 
 - `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
-- `model[<i>].id: unknown value '<id>' (expected ...)`: use one of the four model IDs above.
+- `[misconfig.input_capacity] Run::push: input width <w> exceeds configured capacity 1920`, or the same for the height and 1080: the image is larger than Neat accepts by default. Shrink it, or set `options.preprocess.input_max_width` and `input_max_height` in `model_options()` to your largest image.
 - `the model scores <n> classes, but its labels file has <m>`: the package is not a 1000-class ImageNet model, or `labels` names another file.
 - If a model fails to load, check that its `path` points to the extracted `_mpk.tar.gz` file, not the ZIP; a relative path starts at the config file.
 - `labels file does not exist: <path>`: run from `prebuilt-apps/`, where the shipped `labels` path starts.
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/preprocess.h` for the crop, `src/cpp/utils/classify.h` for the top-1 class, and `src/cpp/utils/report.h` for the printed lines and the CSV file
+- C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/classify.h` for the top-1 class and `src/cpp/utils/report.h` for the printed lines and the CSV file
 - Python source: `src/python/main.py`, with the same helpers in `src/python/utils/`
 - Shared config: `src/common/config.yaml`
 - Class labels: `src/common/imagenet_labels.txt`, the 1000 ImageNet classes
