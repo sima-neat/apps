@@ -273,14 +273,6 @@ Environment:
   AUTO_SETUP=0        Do not auto-run ./setup.sh on first launch (error instead).
   NEAT_APPS_BRANCH    Branch or tag whose published bundle `update` fetches
                       (default: the one deps/neat-apps.json names, else main).
-                      <ref>:<commit> pins a build.
-  NEAT_APPS_GET_EXAMPLE
-                      get-example.sh path or URL `update` runs (default: the
-                      install's scripts/get-example.sh, else the one on that
-                      ref on GitHub).
-  NEAT_APPS_RAW_URL   Base URL of the raw files that GitHub copy comes from,
-                      for a fork (default:
-                      https://raw.githubusercontent.com/sima-neat/apps).
   UPDATE_DEPS=1       Run full setup.sh dependency refresh during `update`.
   BACKEND_CORS_ORIGINS
                       Origins (comma-separated, or *) whose browser pages may
@@ -567,67 +559,14 @@ apps_root() {
   printf '%s\n' "${EXAMPLE_DIR%/examples/genai/neat-genai-studio}"
 }
 
-installed_apps_ref() {
-  local root file
-  root="$(apps_root)"
-  file="${root}/deps/neat-apps.json"
-  [[ -n "${root}" && -f "${file}" ]] || return 0
-  sed -n 's/.*"ref": *"\([^"]*\)".*/\1/p' "${file}" | head -n 1
-}
-
+# NEAT_APPS_BRANCH, else the ref deps/neat-apps.json names, else main.
 update_ref() {
-  local ref="${NEAT_APPS_BRANCH:-}"
-  [[ -n "${ref}" ]] || ref="$(installed_apps_ref)"
-  printf '%s\n' "${ref:-main}"
-}
-
-# The update with another ref: main, unless main is the ref that failed.
-other_ref_hint() {
-  if [[ "${1%%:*}" != main ]]; then
-    printf '%s' "NEAT_APPS_BRANCH=main ./run.sh update"
-  else
-    printf '%s' "NEAT_APPS_BRANCH=<branch or tag> ./run.sh update with a ref whose get-example.sh takes --ref"
-  fi
-}
-
-# Copy the get-example.sh `update` runs to $2 and print its source. A script without --ref
-# is the source-archive version, which cannot fetch a tag, so it is refused.
-select_get_example() {
-  local target="${1%%:*}" out="$2" from root
+  local root ref="${NEAT_APPS_BRANCH:-}"
   root="$(apps_root)"
-  if [[ -n "${NEAT_APPS_GET_EXAMPLE:-}" ]]; then
-    from="${NEAT_APPS_GET_EXAMPLE}"
-  elif [[ -n "${root}" && -f "${root}/scripts/get-example.sh" ]]; then
-    from="$(cd "${root}/scripts" && pwd -P)/get-example.sh"
-  else
-    from="${NEAT_APPS_RAW_URL:-https://raw.githubusercontent.com/sima-neat/apps}/${target}/scripts/get-example.sh"
+  if [[ -z "${ref}" && -n "${root}" && -f "${root}/deps/neat-apps.json" ]]; then
+    ref="$(sed -n 's/.*"ref": *"\([^"]*\)".*/\1/p' "${root}/deps/neat-apps.json" | head -n 1)"
   fi
-  if [[ -f "${from}" ]]; then
-    cp "${from}" "${out}"
-  elif [[ "${from}" != *://* ]]; then
-    errln "Not found: ${from}"; return 1
-  elif command -v curl >/dev/null 2>&1; then
-    curl -fsSL "${from}" -o "${out}"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -qO "${out}" "${from}"
-  else
-    errln "curl or wget is required to update."; return 1
-  fi || { errln "Download failed: ${from}"; return 1; }
-  if ! child_env bash "${out}" --help 2>&1 | grep -- '--ref' >/dev/null; then
-    errln "${from} does not fetch the published bundle."
-    if [[ -n "${root}" ]]; then
-      errln "Update the install with sima-cli neat install apps, or run $(other_ref_hint "${target}")."
-    else
-      errln "Move this folder away and fetch the Studio again with get-example.sh, or run $(other_ref_hint "${target}")."
-    fi
-    return 1
-  fi
-  printf '%s\n' "${from}"
-}
-
-# get-example.sh would read these, and update picks the bundle and the folder itself.
-child_env() {
-  env -u NEAT_APPS_ARCHIVE_URL -u NEAT_APPS_REPO_URL -u NEAT_APPS_EXAMPLE_DEST_DIR "$@"
+  printf '%s\n' "${ref:-main}"
 }
 
 # Update the Studio's source and keep its venvs, config.local.yaml, RAG db and models. A git
@@ -660,19 +599,22 @@ do_update() {
     return 1
   else
     command -v rsync >/dev/null 2>&1 || { errln "rsync is required to update a standalone install."; return 1; }
-    local script tmp src
+    local root script url tmp src
+    root="$(apps_root)"
     tmp="$(mktemp -d)" || { errln "mktemp failed."; return 1; }
-    # Bash runs the EXIT trap on Ctrl-C, SIGTERM and SIGHUP too, so no download stays behind.
-    UPDATE_TMP="${tmp}"
-    trap 'rm -rf "${UPDATE_TMP}"' EXIT
     step "Fetching the latest published version (${ref})…"
-    script="$(select_get_example "${ref}" "${tmp}/get-example.sh")" \
-      || { rm -rf "${tmp}"; return 1; }
-    info "Using ${script}"
+    # An install runs its own get-example.sh. A Studio without one downloads the ref's script.
+    script="${root}/scripts/get-example.sh"
+    if [[ -z "${root}" || ! -f "${script}" ]]; then
+      script="${tmp}/get-example.sh"
+      url="https://raw.githubusercontent.com/sima-neat/apps/${ref}/scripts/get-example.sh"
+      if command -v curl >/dev/null 2>&1; then curl -fsSL "${url}" -o "${script}"
+      else wget -qO "${script}" "${url}"; fi \
+        || { errln "Download failed: ${url}"; rm -rf "${tmp}"; return 1; }
+    fi
     # get-example.sh reports its own errors.
-    child_env bash "${tmp}/get-example.sh" --ref "${ref}" --dest "${tmp}/out" neat-genai-studio >/dev/null \
-      || { errln "Cannot fetch neat-genai-studio for ${ref}."
-           errln "Pick another ref with $(other_ref_hint "${ref}"), or another script with NEAT_APPS_GET_EXAMPLE=<path or URL>."
+    bash "${script}" --ref "${ref}" --dest "${tmp}/out" neat-genai-studio >/dev/null \
+      || { errln "Cannot fetch neat-genai-studio for ${ref}. Pick another branch or tag with NEAT_APPS_BRANCH=<ref> ./run.sh update, or reinstall with sima-cli neat install apps."
            rm -rf "${tmp}"; return 1; }
     src="${tmp}/out/examples/genai/neat-genai-studio"
     step "Applying update (keeping your models, venvs, config and RAG db)…"

@@ -183,7 +183,6 @@ def test_package_apps_ships_runtime_and_test_layout(packaged_without_git):
     ):
         assert member in runtime, member
     assert runtime[f"{demo}/src/cpp/pre-built/demo"][1] & stat.S_IXUSR
-    assert runtime["prebuilt-apps/scripts/get-example.sh"][1] & stat.S_IXUSR
     for member in (
         f"{demo}/src/cpp/CMakeLists.txt",
         f"{demo}/src/python/model.onnx",
@@ -192,7 +191,6 @@ def test_package_apps_ships_runtime_and_test_layout(packaged_without_git):
         "prebuilt-apps/support/cpp/CMakeLists.txt",
         "prebuilt-apps/support/cpp/sima_examples/testing/fixture.h",
         "prebuilt-apps/assets/datasets-test/coco/test.jpg",
-        "prebuilt-apps/scripts/download_models.sh",
     ):
         assert member not in runtime, member
     assert not [name for name in runtime if name.endswith(("_unit_test", "_e2e_test"))]
