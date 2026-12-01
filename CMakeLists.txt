@@ -8,6 +8,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(CTest)
 
 option(SIMANEAT_APPS_BUILD_CPP "Build C++ examples" ON)
+# Installed binaries keep the build tree's RUNPATH to the Core libraries in the sysroot.
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+include(cmake/Packaging.cmake)
 
 function(_sima_neat_apps_ensure_neat_target)
   if (TARGET SimaNeatApps::sima_neat)
