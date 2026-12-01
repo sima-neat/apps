@@ -16,11 +16,8 @@ inline std::atomic<bool>& stop_flag() {
   return flag;
 }
 
-// A flag that SIGINT, SIGTERM, and SIGHUP set. Pull loops check it between pulls. A SIGHUP the
-// process started with ignored stays ignored, so a run under `nohup` keeps going when its
-// terminal closes. SIGINT and SIGTERM always stop it, even in a background job that a script
-// started with them ignored. The application may also set the flag, for example when a worker
-// thread fails.
+// A flag that SIGINT, SIGTERM, and SIGHUP set, and that pull loops check. Only a SIGHUP ignored at
+// start stays ignored, so a `nohup` run survives a closed terminal.
 inline std::atomic<bool>& stop_on_signals() {
   std::atomic<bool>& flag = stop_flag();
   for (const int signal_number : {SIGINT, SIGTERM, SIGHUP}) {
