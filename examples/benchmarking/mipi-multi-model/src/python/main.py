@@ -44,11 +44,16 @@ MODEL_IDS = {
     "resnet-50": (None, CLASSIFICATION),
     "midas-small": (None, DEPTH),
 }
+# SSD-MobileNet V2 scores the 91 COCO class IDs, whichever label file the config names.
+SSD_CLASSES = 91
 DATA_KEYS = {SEGMENTATION: "segments", POSE: "poses"}
-# Printed instead of sent: Insight has no depth message, and its classification message needs
-# ImageNet labels, which support/labels does not hold.
+# Printed, not sent: Insight has no depth message, and this example sends no classification
+# message but prints the top class.
 RESULT_LINES = {CLASSIFICATION: results.classification_line, DEPTH: results.depth_line}
 PRINT_INTERVAL_S = 1.0
+# How long the app waits for a result, from the start and between results, before it stops with
+# an error; the first result also waits for Core to build the pipeline on the first frame.
+RESULT_DEADLINE_S = 30.0
 PULL_TIMEOUT_MS = 100
 
 
@@ -61,20 +66,33 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def model_options(
     config: Config,
     decode_type: pyneat.BoxDecodeType | None,
+    result_type: str,
     camera: pyneat.CameraInputOptions,
-    num_classes: int,
     max_detections: int,
 ) -> pyneat.ModelOptions:
-    """The camera's NV12 frames in; for a detector, boxes out of Core's box decode."""
+    """The camera's NV12 frames in, prepared as each model was trained; for a detector, boxes out
+    of Core's box decode."""
     options = pyneat.ModelOptions()
+    options.preprocess.kind = pyneat.InputKind.Image
+    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     # Lets camera modes above Core's 1920x1080 default in.
     options.preprocess.input_max_width = camera.width
     options.preprocess.input_max_height = camera.height
-    if decode_type is None:
+    if result_type == CLASSIFICATION:
+        # ResNet-50's ImageNet evaluation: shorter side to 256, then the centered model input.
+        options.preprocess.resize.mode = pyneat.ResizeMode.Crop
+        options.preprocess.resize.shorter_side = 256
+        # Antialiased, like the Pillow resize the model was evaluated with.
+        options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.BilinearAntialiased
+        options.preprocess.preset = pyneat.NormalizePreset.ImageNet
         return options
-    options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
+    if result_type == DEPTH:
+        # MiDaS takes the whole frame resized to its square input, with ImageNet's statistics.
+        options.preprocess.resize.enable = pyneat.AutoFlag.On
+        options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
+        options.preprocess.preset = pyneat.NormalizePreset.ImageNet
+        return options
     if decode_type == pyneat.BoxDecodeType.Ssd:
         # The SSD decoder needs a Stretch resize; Core's default is Letterbox.
         options.preprocess.resize.enable = pyneat.AutoFlag.On
@@ -85,7 +103,7 @@ def model_options(
         options.preprocess.normalize.stddev = [0.5, 0.5, 0.5]
         options.preprocess.normalize.has_explicit_stats = True
         options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.RGB
-        options.num_classes = num_classes
+        options.num_classes = SSD_CLASSES
     else:
         options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
     # The pose head scores one class, person, while the package declares the 80 COCO classes.
@@ -239,6 +257,7 @@ def send_results(
     processed = 0
     left_out = 0
     next_print_s = 0.0
+    deadline_s = time.monotonic() + RESULT_DEADLINE_S
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("results", PULL_TIMEOUT_MS)
         if sample is None:
@@ -249,10 +268,13 @@ def send_results(
                 raise RuntimeError(
                     "results output closed unexpectedly" + (f": {detail}" if detail else "")
                 )
+            if time.monotonic() > deadline_s:
+                raise RuntimeError(f"no result from the camera for {RESULT_DEADLINE_S:g} s")
             continue
+        deadline_s = time.monotonic() + RESULT_DEADLINE_S
         if result_type in RESULT_LINES:
             if time.monotonic() >= next_print_s:
-                print(RESULT_LINES[result_type](sample_tensors(sample)[0].to_numpy()))
+                print(RESULT_LINES[result_type](sample_tensors(sample)[0].to_numpy()), flush=True)
                 next_print_s = time.monotonic() + PRINT_INTERVAL_S
         else:
             left_out += send_result(
@@ -278,7 +300,7 @@ def main(argv: list[str] | None = None) -> int:
     max_detections = config.integer("inference.max_detections") if decode_type is not None else 0
     model_path = args.config.resolve().parent / config.string("model.path")
     model = pyneat.Model(
-        str(model_path), model_options(config, decode_type, camera, len(labels), max_detections)
+        str(model_path), model_options(config, decode_type, result_type, camera, max_detections)
     )
 
     source = pyneat.Graph("camera")
@@ -287,8 +309,6 @@ def main(argv: list[str] | None = None) -> int:
     graph.connect(source, model_graph(model, camera.buffer_name), model_link())
     # A plain link sends Insight every frame the camera delivers, so each result has its frame.
     graph.connect(source, pyneat.groups.video_sender(video_options(config, camera)))
-
-    run = graph.build(run_options())
     metadata_sender = pyneat.MetadataSender(metadata_options(config))
     print(
         f"mipi-multi-model {model_id}: MIPI camera "
@@ -299,6 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     stop = stop_on_signals()
+    run = graph.build(run_options())
     try:
         processed, left_out = send_results(
             run,
@@ -313,14 +334,15 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         run.close()
 
+    # Core candidate (apps#673): stdout may not be flushed at exit, so each line is.
     if result_type in RESULT_LINES:
-        print(f"mipi-multi-model {model_id}: processed {processed} results")
+        print(f"mipi-multi-model {model_id}: processed {processed} results", flush=True)
     else:
-        print(f"mipi-multi-model {model_id}: sent {processed} results to Insight")
+        print(f"mipi-multi-model {model_id}: sent {processed} results to Insight", flush=True)
     if left_out:
-        print(f"{left_out} {DATA_KEYS[result_type]} over the metadata budget")
+        print(f"{left_out} {DATA_KEYS[result_type]} over the metadata budget", flush=True)
     if metadata_sender.stats().send_failures:
-        print(f"{metadata_sender.stats().send_failures} metadata messages dropped")
+        print(f"{metadata_sender.stats().send_failures} metadata messages dropped", flush=True)
     return 0
 
 

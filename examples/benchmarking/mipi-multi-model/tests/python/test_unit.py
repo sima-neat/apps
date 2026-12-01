@@ -34,8 +34,9 @@ def test_shipped_config_names_a_supported_model_camera_mode_and_labels():
     for key in ("input.width", "input.height", "input.fps", "inference.max_detections"):
         assert config.integer(key) > 0, key
     assert config.integer("inference.frames") >= 0
-    for key in ("inference.min_score", "inference.nms_iou"):
-        assert 0 <= config.number(key) <= 1, key
+    # Core's box decode rejects a score threshold of 1 when it builds the model.
+    assert 0 <= config.number("inference.min_score") < 1
+    assert 0 <= config.number("inference.nms_iou") <= 1
     for key in ("output.insight.video_port_base", "output.insight.metadata_port_base"):
         assert 1 <= config.integer(key) <= 65535, key
     assert config.string("output.insight.host")

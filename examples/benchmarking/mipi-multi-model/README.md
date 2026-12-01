@@ -46,7 +46,7 @@ How does a frame move through mipi-multi-model?
 - The link into the `Model` passes only the latest frame, so a slow model cannot hold back the camera.
 - The link to `VideoSender` is plain, so Insight receives every frame the camera delivers and each result has its frame. `VideoSender` encodes the frames as H.264 at the camera's frame rate.
 - The application pulls `results` and, for `yolo26`, `yolo26-seg`, `yolo26-pose`, and `ssd-mobilenet-v2`, sends each result's boxes, outlines, or skeletons on `MetadataSender`.
-- For `resnet-50` and `midas-small`, the application prints one result at most once per second instead of sending it. Insight has no depth message, and this application has no ImageNet label file for Insight's classification message.
+- For `resnet-50` and `midas-small`, the application prints one result at most once per second instead of sending it. Insight has no depth message, and this application sends no classification message; it prints the top class instead.
 
 ## Preview
 
@@ -55,7 +55,7 @@ How does a frame move through mipi-multi-model?
 ## Prerequisites
 
 - [`sima-cli` 2.1.20 or newer](https://developer.sima.ai/software/tools/sima-cli/), the first release that downloads from the model browser by default, on the Modalix DevKit, or in a Neat SDK container paired with it.
-- A MIPI camera that the installed platform supports, connected to the DevKit.
+- A MIPI camera that the installed platform supports, connected to the DevKit. With more than one MIPI camera connected, the application uses libcamera's default camera.
 - An [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the DevKit.
 
 On the DevKit, confirm that libcamera sees the camera:
@@ -204,6 +204,7 @@ The closing line prints when `inference.frames` results are done, and after Ctrl
 - If camera discovery fails, confirm that `cam -l` reports a camera and that the camera's overlay is installed.
 - If the run stops with `Camera buffer is not one forwardable DMA-BUF and copying is disabled`, the camera delivered a frame that is not one DMA-BUF. Use the platform `libcamera` package, which delivers each frame as one DMA-BUF.
 - `results output closed unexpectedly: <reason>` means the run stopped before the application had all its results. The reason names the cause.
+- `no result from the camera for 30 s` means the model returned no result for 30 seconds, from the start or since its last result, so the camera most likely delivered no frames. Confirm that `cam -l` lists the camera and that no other application is using it, then start the application again.
 - If Insight shows no video or no results, check `output.insight.host` and the UDP ports. Make sure no other application sends to the same ports.
 
 ## Source Files

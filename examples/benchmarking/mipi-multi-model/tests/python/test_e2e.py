@@ -24,9 +24,15 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
+sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
+from sima_examples.pose_egress import COCO_KEYPOINT_NAMES  # noqa: E402
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 LABELS_DIR = APPS_ROOT / "support" / "labels"
 FRAMES = 20
+# 150 results last 5 s at the shipped 30 fps, so at least two result lines print. One line a
+# second stays within 30 lines down to 5 results a second; a line for every result is 150.
+PRINTED_FRAMES = 150
+MAX_RESULT_LINES = 30
 # VideoSender encodes the camera's frames as H.264: RTP payload type 96.
 H264_PAYLOAD_TYPE = 96
 # Each model ID's package in the models directory, and the thresholds its config comments give.
@@ -70,13 +76,24 @@ def _ports() -> tuple[int, int]:
 
 
 def _write_config(
-    model_id: str, inference: dict, models_dir, skip_unless_e2e_ready, e2e_config_writer
+    model_id: str,
+    inference: dict,
+    models_dir,
+    tmp_output_dir,
+    skip_unless_e2e_ready,
+    e2e_config_writer,
 ) -> Path:
+    """The test's config, with the model ID's package, label file, and thresholds, then
+    `inference`. The paths take the shipped forms, so the test runs the app's path handling."""
     package = models_dir / PACKAGES[model_id]
     skip_unless_e2e_ready(package.is_file(), f"missing model package: {package}")
-    model = {"id": model_id, "path": str(package)}
+    path = os.path.relpath(package.resolve(), tmp_output_dir.parent.resolve())
+    # The app runs from the Apps root, so only a path joined to the config file finds the model.
+    assert not (APPS_ROOT / path).exists(), path
+    model = {"id": model_id, "path": path}
     if model_id in METADATA and METADATA[model_id][2]:
-        model["labels"] = str(LABELS_DIR / METADATA[model_id][2])
+        # Relative to the working directory, the Apps root, as shipped.
+        model["labels"] = str((LABELS_DIR / METADATA[model_id][2]).relative_to(APPS_ROOT))
     video_port, metadata_port = _ports()
     return e2e_config_writer(
         {
@@ -157,13 +174,37 @@ def _assert_h264_video(packet: bytes) -> None:
     assert packet[1] & 0x7F == H264_PAYLOAD_TYPE, "the video is not H.264"
 
 
+def _entry_problem(model_id: str, entry: dict, labels: list[str] | None) -> str:
+    """Why `entry` is not a result the model can send, or "" when it is."""
+    if entry["confidence"] < THRESHOLDS[model_id]["min_score"]:
+        return "confidence below inference.min_score"
+    metadata_type = METADATA[model_id][0]
+    if metadata_type == "pose-estimation":
+        if [point["name"] for point in entry["keypoints"]] != list(COCO_KEYPOINT_NAMES):
+            return "not the 17 COCO keypoints"
+        return ""
+    # coco91.txt names its unused class IDs N/A, which no COCO object has.
+    if entry["label"] not in labels or entry["label"] == "N/A":
+        return "label not a class of the label file"
+    if metadata_type == "segmentation" and (
+        entry["mask_format"] != "polygon" or len(entry["mask"]) < 3
+    ):
+        return "mask not a polygon of three or more points"
+    return ""
+
+
 @pytest.mark.e2e
 @pytest.mark.parametrize("model_id", list(METADATA))
 def test_sends_video_and_metadata(
-    model_id, models_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
+    model_id, models_dir, tmp_output_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
 ):
     config = _write_config(
-        model_id, {"frames": FRAMES}, models_dir, skip_unless_e2e_ready, e2e_config_writer
+        model_id,
+        {"frames": FRAMES},
+        models_dir,
+        tmp_output_dir,
+        skip_unless_e2e_ready,
+        e2e_config_writer,
     )
     metadata_type, data_key, labels_file = METADATA[model_id]
     returncode, stdout, stderr, messages, packet = _run_example(
@@ -175,42 +216,54 @@ def test_sends_video_and_metadata(
     _assert_h264_video(packet)
     # Every result sends one message, even with nothing found.
     assert len(messages) == FRAMES, len(messages)
+    assert all(message.timestamp_ms >= 0 for message in messages), "a message without a timestamp"
+    assert all(message.frame_id for message in messages), "a message without a frame ID"
+    frame_ids = [int(message.frame_id) for message in messages]
+    assert frame_ids == sorted(set(frame_ids)), "frame IDs out of order"
     entries = [e for message in messages for e in json.loads(message.payload)["data"][data_key]]
-    assert entries, f"no frame carried {data_key}; is a person in view?"
     labels = (LABELS_DIR / labels_file).read_text().splitlines() if labels_file else None
-    for entry in entries:
-        if labels is not None:
-            assert entry["label"] in labels, entry["label"]
-        assert entry["confidence"] >= THRESHOLDS[model_id]["min_score"], entry["confidence"]
+    problems = [(problem, e) for e in entries if (problem := _entry_problem(model_id, e, labels))]
+    assert not problems, problems[:3]
+    assert any(entry["label"] == "person" for entry in entries), (
+        f"no {data_key} labelled person; is a person in view?"
+    )
 
 
 @pytest.mark.e2e
 @pytest.mark.parametrize("model_id", list(RESULT_LINES))
 def test_sends_video_and_prints_results(
-    model_id, models_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
+    model_id, models_dir, tmp_output_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
 ):
     config = _write_config(
-        model_id, {"frames": FRAMES}, models_dir, skip_unless_e2e_ready, e2e_config_writer
+        model_id,
+        {"frames": PRINTED_FRAMES},
+        models_dir,
+        tmp_output_dir,
+        skip_unless_e2e_ready,
+        e2e_config_writer,
     )
     returncode, stdout, stderr, messages, packet = _run_example(
         config, "object-detection", "objects", test_timeout_ms / 1000
     )
 
     assert returncode == 0, f"stdout:\n{stdout}\nstderr:\n{stderr}"
-    assert f"mipi-multi-model {model_id}: processed {FRAMES} results" in stdout, stdout
-    assert re.search(RESULT_LINES[model_id], stdout), stdout
+    assert f"mipi-multi-model {model_id}: processed {PRINTED_FRAMES} results" in stdout, stdout
+    lines = [line for line in stdout.splitlines() if re.fullmatch(RESULT_LINES[model_id], line)]
+    assert 2 <= len(lines) <= MAX_RESULT_LINES, stdout
     _assert_h264_video(packet)
     assert not messages, "classification and depth results are printed, not sent"
 
 
 @pytest.mark.e2e
-def test_min_score_of_one_sends_empty_results(
-    models_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
+def test_min_score_near_one_sends_empty_results(
+    models_dir, tmp_output_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
 ):
+    # The highest min_score Core takes: its box decode rejects 1 when it builds the model.
     config = _write_config(
         "yolo26",
-        {"frames": FRAMES, "min_score": 1.0},
+        {"frames": FRAMES, "min_score": 0.999},
         models_dir,
+        tmp_output_dir,
         skip_unless_e2e_ready,
         e2e_config_writer,
     )
@@ -220,15 +273,20 @@ def test_min_score_of_one_sends_empty_results(
 
     assert returncode == 0, f"stdout:\n{stdout}\nstderr:\n{stderr}"
     assert len(messages) == FRAMES, len(messages)
-    assert all(message.object_count == 0 for message in messages), "a box passed min_score 1.0"
+    assert all(message.object_count == 0 for message in messages), "a box passed min_score 0.999"
 
 
 @pytest.mark.e2e
 def test_sigint_stops_the_run_cleanly(
-    models_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
+    models_dir, tmp_output_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
 ):
     config = _write_config(
-        "yolo26", {"frames": 0}, models_dir, skip_unless_e2e_ready, e2e_config_writer
+        "yolo26",
+        {"frames": 0},
+        models_dir,
+        tmp_output_dir,
+        skip_unless_e2e_ready,
+        e2e_config_writer,
     )
     returncode, stdout, stderr, messages, _ = _run_example(
         config, "object-detection", "objects", test_timeout_ms / 1000, signal.SIGINT

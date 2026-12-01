@@ -36,10 +36,13 @@ bool test_shipped_config_names_a_supported_model_camera_mode_and_labels() {
     ok &= expect_true(config.integer(key) > 0, key + " is positive");
   }
   ok &= expect_true(config.integer("inference.frames") >= 0, "inference.frames is not negative");
-  for (const std::string key : {"inference.min_score", "inference.nms_iou"}) {
-    ok &= expect_true(config.number(key) >= 0.0 && config.number(key) <= 1.0,
-                      key + " is from 0 to 1");
-  }
+  // Core's box decode rejects a score threshold of 1 when it builds the model.
+  ok &= expect_true(config.number("inference.min_score") >= 0.0 &&
+                        config.number("inference.min_score") < 1.0,
+                    "inference.min_score is from 0 to below 1");
+  ok &= expect_true(config.number("inference.nms_iou") >= 0.0 &&
+                        config.number("inference.nms_iou") <= 1.0,
+                    "inference.nms_iou is from 0 to 1");
   for (const std::string key :
        {"output.insight.video_port_base", "output.insight.metadata_port_base"}) {
     ok &= expect_true(config.integer(key) >= 1 && config.integer(key) <= 65535,
