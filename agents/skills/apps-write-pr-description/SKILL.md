@@ -88,6 +88,10 @@ Refs #<issue>, #<issue>
   `examples/config-keys.yaml` now defines each key, and CI rejects any other."
 - **Risk** comes before any detail and names every failure the change can cause or exposes,
   including test failures seen during validation. Write `Risk: none` only when nothing applies.
+- **A change to `deps/manifest.json`** is the first Risk line and starts with
+  `**Dependency change.**`. It names each changed entry with its value before and after, such
+  as `neat-core.ref` or `platform-version`, and says that the change needs code owner
+  approval, because every example builds and runs against these versions.
 - **What Changed** adds only what the Summary leaves out. It names the user-visible effect first and the mechanism only when a reviewer
   needs it to judge correctness. Give before and after for a renamed key, argument, or output.
 - **Flowgraph:** one graph per changed example, showing the Neat parts the entrypoint
