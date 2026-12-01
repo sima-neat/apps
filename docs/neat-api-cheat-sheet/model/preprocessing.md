@@ -110,7 +110,7 @@ Python `pyneat.ResizeSpec`.
 | Field | Default | What it controls | When to set it |
 |---|---|---|---|
 | `enable` | `Auto` | `On` forces the resize. `Auto` turns it on when you set a size, `Crop`, a typed interpolation or the `COCO_YOLO` preset. | Set `On` together with `mode`, so the mode is applied; see Pitfalls. |
-| `width`, `height` | `0`: taken from the model input | The size the image is resized to. | Leave `0` so the planner uses the model's input size. The examples that set it (depth estimator, MIPI multi-model) set the model's own size. |
+| `width`, `height` | `0`: taken from the model input | The size the image is resized to. | Leave `0` so the planner uses the model's input size. The example that sets it (depth estimator) sets the model's own size. |
 | `mode` | `ResizeMode::Letterbox` | How the image fits the model input: see the [`ResizeMode` values](#resizemode-values). | Match the training pipeline: `Letterbox` for YOLO, `Stretch` for TensorFlow SSD models (MIPI multi-model example) and the depth estimator, `Crop` with `shorter_side` for the ImageNet "resize 256, crop 224" recipe. |
 | `pad_value` | `114` | Fill value of letterbox padding (114 is mid-gray, the YOLO convention). | A model trained with another pad, such as `0` (black). |
 | `scaling_type` | `"BILINEAR"` | Legacy string for the sampler: `BILINEAR`, `NEAREST_NEIGHBOUR`, `BICUBIC`, `INTERAREA`, `NO_SCALING`. | Prefer `interpolation` in new code. The depth estimator sets `"BICUBIC"`. |
@@ -126,7 +126,7 @@ Python `pyneat.ColorConvertSpec`.
 |---|---|---|---|
 | `enable` | `Auto` | Turns color conversion on. `Auto` turns it on when you set a format. | Leave it. |
 | `input_format` | `PreprocessColorFormat::Auto`: RGB | The pixel format you send. It must match the format the input tensor is tagged with, or `run` fails with `Tensor image format mismatch`. | Every image route: `BGR` for OpenCV, `NV12` for video and cameras, `GRAY8` for a gray model. |
-| `output_format` | `Auto`: what the model takes | The format handed to the model. | The MIPI multi-model example sets `RGB` explicitly after NV12 input. Usually leave it. |
+| `output_format` | `Auto`: what the model takes | The format handed to the model. | The MIPI multi-model example sets `RGB` explicitly after NV12 input for SSD. Usually leave it. |
 
 ### Layout: `LayoutConvertSpec`
 
@@ -341,7 +341,7 @@ use `input_specs()` to know what to send.
 - [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset on RGB images resized on the host and on NV12 frames with a `Stretch` resize
 - [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` resize
 - [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
-- [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python): NV12 camera input; `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD
+- [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD
 - [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch`, and the default statistics marked explicit
 - Other detection, pose, segmentation and tracking examples set `preprocess` too; list them with `git grep -n "preprocess\." -- examples`.
 
