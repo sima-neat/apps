@@ -29,6 +29,10 @@ fail() {
 
 build() {
   : "${SIMA_CONTAINER_REGISTRY:?run this in the Neat SDK shell}"
+  # A config names a shared label set as support/labels/<file>, read from the working
+  # directory, and the Dockerfile copies that folder into every image.
+  [[ -d support/labels ]] ||
+    fail "no support/labels; run this from prebuilt-apps/ after sima-cli neat install apps, or from an Apps checkout"
   while read -r name example; do
     # The installed bundle ships each binary under src/cpp/pre-built; a source
     # checkout keeps it in the build tree.
