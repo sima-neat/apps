@@ -87,8 +87,8 @@ def _referenced_paths(text: str) -> set[str]:
     return tokens
 
 
-# What cmake/Packaging.cmake ships for an example: everything under src/python/
-# and src/common/, plus README.md, run.sh and setup.sh.
+# What cmake/Packaging.cmake ships for a Python example: everything under
+# src/python/ and src/common/, plus README.md, run.sh and setup.sh.
 _BUILD_PACKAGED = ("src/python/", "src/common/")
 _BUILD_PACKAGED_FILES = {"README.md", "run.sh", "setup.sh"}
 _EXAMPLE_DIR_REF = re.compile(r"\$\{?EXAMPLE_DIR\}?/([A-Za-z0-9_./-]+)")

@@ -1,8 +1,8 @@
 """Contract for scripts/ci/package-apps.sh, cmake/Packaging.cmake, and the files they use.
 
 A fake repository with one demo example builds with CMake and packages through the real
-install rules. The demo's binaries are installed the way examples/CMakeLists.txt and
-cmake/ExampleModule.cmake install the real ones.
+cmake/Packaging.cmake. Its binary install rules mirror examples/CMakeLists.txt and
+cmake/ExampleModule.cmake, which need Neat Core to configure.
 """
 
 from __future__ import annotations
@@ -25,16 +25,19 @@ CORE_METADATA = json.dumps({"neat-core": {"ref": "r", "spec": "s"}})
 RUNTIME_ARCHIVE = "neat-apps-contract-0123456.tar.gz"
 TESTS_ARCHIVE = "neat-apps-tests.tar.gz"
 DEMO = "examples/demo-category/demo"
-DEMO_CMAKE = f"""cmake_minimum_required(VERSION 3.16)
+ROOT_CMAKE = f"""cmake_minimum_required(VERSION 3.16)
 project(package_contract CXX)
 include(CTest)
 include(cmake/Packaging.cmake)
-add_executable(demo {DEMO}/src/cpp/main.cpp)
+add_subdirectory({DEMO}/src/cpp {DEMO})
+"""
+DEMO_CMAKE = f"""add_executable(demo main.cpp)
 install(TARGETS demo DESTINATION {DEMO}/src/cpp/pre-built COMPONENT runtime)
+file(RELATIVE_PATH build_dir "${{CMAKE_BINARY_DIR}}" "${{CMAKE_CURRENT_BINARY_DIR}}")
 foreach(kind unit e2e)
-  add_executable(demo_${{kind}}_test {DEMO}/tests/cpp/test_demo.cpp)
+  add_executable(demo_${{kind}}_test ../../tests/cpp/test_demo.cpp)
   add_test(NAME demo.${{kind}} COMMAND demo_${{kind}}_test)
-  install(TARGETS demo_${{kind}}_test DESTINATION {DEMO}/tests/cpp COMPONENT tests)
+  install(TARGETS demo_${{kind}}_test DESTINATION "${{build_dir}}/tests/cpp" COMPONENT tests)
 endforeach()
 """
 MAIN = "int main() { return 0; }\n"
@@ -55,7 +58,7 @@ def _fake_repo(root: Path, extra_cmake: str = "") -> None:
     ):
         (root / script).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(APPS_ROOT / script, root / script)
-    _write(root / "CMakeLists.txt", DEMO_CMAKE + extra_cmake)
+    _write(root / "CMakeLists.txt", ROOT_CMAKE)
     _write(root / "deps/manifest.json", json.dumps({"neat-core": ""}) + "\n")
     _write(root / "deps/neat-core.json", CORE_METADATA)
     _write(root / "scripts/download_models.sh", executable=True)
@@ -76,7 +79,7 @@ def _fake_repo(root: Path, extra_cmake: str = "") -> None:
     _write(demo / "src/python/run.log")
     _write(demo / "src/common/labels.txt")
     _write(demo / "src/cpp/main.cpp", MAIN)
-    _write(demo / "src/cpp/CMakeLists.txt")
+    _write(demo / "src/cpp/CMakeLists.txt", DEMO_CMAKE + extra_cmake)
     _write(demo / "tests/python/test_demo.py")
     _write(demo / "tests/python/.env.local")
     _write(demo / "tests/cpp/test_demo.cpp", MAIN)
@@ -242,7 +245,7 @@ def test_package_apps_fails_on_a_test_binary_no_install_rule_ships(tmp_path):
     _fake_repo(
         tmp_path,
         extra_cmake=(
-            f"add_executable(demo_extra_test {DEMO}/tests/cpp/test_demo.cpp)\n"
+            "add_executable(demo_extra_test ../../tests/cpp/test_demo.cpp)\n"
             "add_test(NAME demo.extra COMMAND demo_extra_test)\n"
         ),
     )

@@ -239,9 +239,9 @@ When adding C++:
 - keep C++ test filenames aligned with `cmake/ExampleModule.cmake`
 
 When changing layout, commands, models, or tests, inspect `build.sh`,
-`cmake/Packaging.cmake`, `scripts/ci/package-apps.sh`, `scripts/get-example.sh`, `tests/test.sh`,
-`tests/utils/test_scope.py`,
-README validation, catalog generation, and affected CI workflows.
+`cmake/Packaging.cmake`, `scripts/ci/package-apps.sh`, `scripts/get-example.sh`,
+`tests/test.sh`, `tests/utils/test_scope.py`, README validation, catalog
+generation, and affected CI workflows.
 
 ### Run one example's tests
 

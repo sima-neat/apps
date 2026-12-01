@@ -49,14 +49,15 @@ Place each piece of code by the first question it answers yes to:
 - A Python entrypoint finds `support/python` in a folder above itself, as the high-density
   example does. The bundle ships that folder, `support/README.md`, `support/labels/`, and
   `support/cpp/sima_examples/` without `testing/` as reference source.
-- `cmake/Packaging.cmake` declares every file the bundle and the test overlay ship, except the
-  binaries. When a pull request adds a `support/` folder that configs or code read, it adds an
+- `cmake/Packaging.cmake` declares every file the bundle and the test bundle ship, except the
+  binaries and the two `deps/*.json` files `scripts/ci/package-apps.sh` writes. When a pull request adds a `support/` folder that configs or code read, it adds an
   install rule for that folder there. The installed bundle and a fetched example hold only the
   folders those rules ship.
 - `scripts/get-example.sh` fetches one example with the bundle's whole `support/` and `deps/`.
   It also copies each `assets/datasets/<folder>` that the example's files name. A dataset path
   built in code is missing from a fetched example. A new top-level folder that
-  `cmake/Packaging.cmake` ships is missing too, until the folder list of the script names it.
+  `cmake/Packaging.cmake` ships is missing too, until `scripts/get-example.sh` names it in its
+  folder list.
   The script refuses an example whose files other than `README.md` name another example as
   `<category>/<name>`, because that example needs the whole bundle.
 - A label file moves from an example's `src/common/` to `support/labels/` when a second
@@ -104,7 +105,9 @@ Place each piece of code by the first question it answers yes to:
   Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
   name no individual test, so one registration serves local runs and CI.
 - `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
-  test binary created another way needs its own `install(TARGETS ... COMPONENT tests)`, because
+  test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,
+  because `tests/test.sh` runs only those. It needs its own
+  `install(TARGETS <target> DESTINATION <its build folder>/tests/cpp COMPONENT tests)`, because
   `scripts/ci/package-apps.sh` fails when ctest runs a binary that no install rule ships.
 - Unit tests check what the application leaves to its config: every shipped config loads
   with the shared `Config`, its codec, model, and label file are ones the application

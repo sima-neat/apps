@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages a finished build into the two CI archives:
 #   neat-apps-<branch>-<version>.tar.gz  the customer runtime (prebuilt-apps/)
-#   neat-apps-tests.tar.gz               the test overlay CI unpacks over it
+#   neat-apps-tests.tar.gz               the test bundle CI unpacks over it
 # Both land in the repository root. build.sh --all calls this after the build,
 # and the Vulcan post-build step validates the archives.
 #
@@ -13,7 +13,6 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEPS_DIR="${NEAT_APPS_TEST_DEPS_DIR:-${ROOT_DIR}/deps}"
-APPS_MANIFEST="${DEPS_DIR}/manifest.json"
 NEAT_CORE_METADATA="${DEPS_DIR}/neat-core.json"
 BUILD_DIR="${BUILD_DIR:-build}"
 
@@ -112,9 +111,11 @@ package_distribution() {
   test_stage_dir="${stage_root}/neat-apps-tests"
 
   # cmake/Packaging.cmake, examples/CMakeLists.txt, and cmake/ExampleModule.cmake declare
-  # what each archive ships.
-  cmake --install "${build_path}" --component runtime --prefix "${stage_dir}" >/dev/null
-  cmake --install "${build_path}" --component tests --prefix "${test_stage_dir}" >/dev/null
+  # what each archive ships. A DESTDIR would install outside the stage.
+  env -u DESTDIR -u CMAKE_INSTALL_MODE \
+    cmake --install "${build_path}" --component runtime --prefix "${stage_dir}" >/dev/null
+  env -u DESTDIR -u CMAKE_INSTALL_MODE \
+    cmake --install "${build_path}" --component tests --prefix "${test_stage_dir}" >/dev/null
   # FILES_MATCHING creates the folders whose files it skips.
   find "${stage_root}" -mindepth 1 -type d -empty -delete
 
@@ -159,12 +160,15 @@ from pathlib import Path
 
 build, stage = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
 listing = subprocess.run(
-    ["ctest", "--test-dir", str(build), "--show-only=json-v1"],
-    check=True, capture_output=True, text=True,
+    ["ctest", "--show-only=json-v1"], cwd=build, check=True, capture_output=True, text=True
 ).stdout
-built = {Path(test["command"][0]) for test in json.loads(listing).get("tests", [])}
-shipped = {path.name for path in stage.rglob("*") if path.is_file()}
-missing = sorted(path.name for path in built if build in path.parents and path.name not in shipped)
+commands = [Path(test["command"][0]).resolve() for test in json.loads(listing)["tests"]]
+missing = sorted(
+    command.name
+    for command in commands
+    if build in command.parents
+    and not (stage / command.parent.relative_to(build) / "tests/cpp" / command.name).is_file()
+)
 if missing:
     sys.exit("ERROR: no install rule ships these test binaries: " + ", ".join(missing))
 PY

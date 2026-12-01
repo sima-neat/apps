@@ -1,12 +1,9 @@
-# What the two archives of scripts/ci/package-apps.sh ship, besides the binaries, which
-# examples/CMakeLists.txt and cmake/ExampleModule.cmake install. The runtime component is the
-# customer bundle (prebuilt-apps/), and the tests component is the overlay CI unpacks over it.
+# What the bundle (runtime) and the test bundle (tests) ship, except the binaries and deps/*.json.
 
 set(_python_cache PATTERN "__pycache__" EXCLUDE PATTERN ".pytest_cache" EXCLUDE
   PATTERN "*.pyc" EXCLUDE PATTERN "*.pyo" EXCLUDE)
 
-# Each example's README.md, run.sh, setup.sh, and src/python, src/common, and src/cpp folders.
-# Models, databases, and logs a local run leaves there stay out.
+# Models, databases, and logs a local run leaves in an example stay out.
 install(DIRECTORY examples/ DESTINATION examples COMPONENT runtime USE_SOURCE_PERMISSIONS
   FILES_MATCHING
     REGEX "/examples/[^/]+/[^/]+/(README\\.md|run\\.sh|setup\\.sh)$"
@@ -20,8 +17,6 @@ install(DIRECTORY examples/ DESTINATION examples COMPONENT runtime USE_SOURCE_PE
     PATTERN "*.log" EXCLUDE
     ${_python_cache})
 
-# Python examples import support/python, configs name support/labels, and support/cpp ships
-# as reference source.
 install(FILES support/README.md DESTINATION support COMPONENT runtime)
 install(DIRECTORY support/labels support/python DESTINATION support COMPONENT runtime
   USE_SOURCE_PERMISSIONS ${_python_cache})
@@ -33,7 +28,6 @@ install(DIRECTORY assets/datasets DESTINATION assets COMPONENT runtime
 # version.
 install(PROGRAMS scripts/get-example.sh DESTINATION scripts COMPONENT runtime)
 
-# Each example's tests folder, the repository's tests, and what tests/test.sh needs next to it.
 install(DIRECTORY examples/ DESTINATION examples COMPONENT tests USE_SOURCE_PERMISSIONS
   FILES_MATCHING
     REGEX "/examples/[^/]+/[^/]+/tests/"
