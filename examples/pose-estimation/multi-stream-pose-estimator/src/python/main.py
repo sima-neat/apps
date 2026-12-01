@@ -550,13 +550,6 @@ def realtime_link(
     return link
 
 
-def latest_link():
-    """Drops the oldest encoded frame instead of slowing the source when Insight lags."""
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
-
-
 def make_video_options(cfg: AppConfig, stream_index: int):
     video_options = pyneat.VideoSenderOptions.passthrough(rtsp_codec(cfg.codec))
     video_options.host = cfg.insight_host
@@ -820,7 +813,7 @@ def build_graph(cfg: AppConfig, streams: list[StreamRuntime], model):
         if cfg.video_enabled:
             video = pyneat.Graph("video_sender")
             video.add(pyneat.groups.video_sender(make_video_options(cfg, stream.index)))
-            graph.connect(source, video, latest_link())
+            graph.connect(source, video)
         if save_frames_enabled(cfg):
             frames = pyneat.Graph("debug_frame")
             frames.connect(

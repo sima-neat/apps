@@ -507,9 +507,7 @@ neat::Graph build_graph(const AppConfig& cfg, const Source& source, neat::Model&
 
     neat::Graph video("video_sender");
     video.add(neat::nodes::groups::VideoSender(video_options(cfg)));
-    neat::GraphLinkOptions latest;
-    latest.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
-    graph.connect(encoded, video, latest);
+    graph.connect(encoded, video);
   } else {
     neat::nodes::groups::VideoInputGroupOptions file_options;
     file_options.path = cfg.video_path;

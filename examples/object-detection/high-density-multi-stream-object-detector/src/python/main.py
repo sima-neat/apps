@@ -130,12 +130,6 @@ def detector_link(config: Config, index: int) -> pyneat.GraphLinkOptions:
     return link
 
 
-def video_link() -> pyneat.GraphLinkOptions:
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
-
-
 def video_options(config: Config, index: int) -> pyneat.VideoSenderOptions:
     """Send the encoded stream to Insight unchanged, on video port base + index."""
     options = pyneat.VideoSenderOptions.passthrough(config.choice("input.codec", RTSP_CODECS))
@@ -248,11 +242,7 @@ def main(argv: list[str] | None = None) -> int:
         graph.connect(rtsp, decoder)
         graph.connect(decoder, detector, detector_link(config, index))
         if config.boolean("output.video_enabled"):
-            graph.connect(
-                rtsp,
-                pyneat.groups.video_sender(video_options(config, index)),
-                video_link(),
-            )
+            graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
         metadata_senders.append(pyneat.MetadataSender(metadata_options(config, index)))
     print(
         f"streams={len(sources)} insight={config.string('output.insight.host')} "

@@ -31,6 +31,9 @@ Use `VideoSender` to show live video in Insight:
 - `FromRaw` when the frames are raw: from a MIPI or USB camera, from a
   decoder, or pushed by the application after it drew on them.
 
+Connect the sender with a plain `connect`, with no `GraphLinkOptions`. The
+[GraphLinkOptions](../graph/links.md) page's Pitfalls say why.
+
 Use `SimaEncode` alone when the application needs the encoded frames itself,
 for example to pull them from an [Output](output-node.md). Use `UdpOutput`
 alone only when you build your own RTP chain. Metadata such as boxes and

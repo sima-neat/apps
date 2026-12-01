@@ -98,9 +98,8 @@ Each of these drops stale frames or results in favor of newer ones:
   overflow, and which both examples use for live input
 
 Keep plain links and `OutputOptions::EveryFrame(n)`, which holds up to `n` results, on paths
-that must process every frame. That includes the encoded link to a `VideoSender` when metadata
-pairs with its frames: a realtime link there drops frames of a burst, and their metadata has no
-frame in Insight.
+that must process every frame. That includes every link to a `VideoSender`, as
+[Application output](application-output.md) explains.
 
 Keep a plain link on encoded H.264 or H.265 that goes into a decoder whose frames the
 application processes. A realtime link drops encoded frames there, and every frame after a
@@ -175,8 +174,8 @@ for index, url in enumerate(urls):
     decoder.add(pyneat.nodes.output("detector_frame"))
     graph.connect(rtsp, decoder)
     graph.connect(decoder, detector, detector_link(index))  # the same detector every time
-    # Insight video: application-output.md owns these options and this link.
-    graph.connect(rtsp, pyneat.groups.video_sender(video_options(index)), video_link)
+    # Insight video: application-output.md owns these options and this plain link.
+    graph.connect(rtsp, pyneat.groups.video_sender(video_options(index)))
 run = graph.build(run_options)
 ```
 
