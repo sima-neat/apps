@@ -19,26 +19,27 @@ constexpr std::uint64_t kEightGibKb = 8ULL * 1024 * 1024;
 constexpr double kAggregateFpsFloor16Gib = 520.0;
 constexpr double kAggregateFpsFloor8Gib = 500.0;
 
-// MemTotal from /proc/meminfo text.
 inline std::uint64_t mem_total_kb(const std::string& meminfo) {
   std::istringstream lines(meminfo);
   std::string line;
   while (std::getline(lines, line)) {
     const auto colon = line.find(':');
     if (colon != std::string::npos && line.compare(0, colon, "MemTotal") == 0) {
-      return std::stoull(line.substr(colon + 1));
+      std::istringstream fields(line.substr(colon + 1));
+      std::uint64_t value = 0;
+      if (fields >> value) {
+        return value;
+      }
+      break;
     }
   }
-  throw std::runtime_error("/proc/meminfo has no MemTotal line");
+  throw std::runtime_error("/proc/meminfo has no MemTotal value");
 }
 
-inline bool is_16_gib_som(std::uint64_t total_kb) {
-  return total_kb > kEightGibKb;
-}
-
-// The aggregate and the per-stream FPS floors for the SOM.
-inline std::pair<double, double> throughput_floors(bool sixteen_gib) {
-  const double aggregate = sixteen_gib ? kAggregateFpsFloor16Gib : kAggregateFpsFloor8Gib;
+// The aggregate and the per-stream FPS floors for a SOM with this MemTotal.
+inline std::pair<double, double> throughput_floors(std::uint64_t total_kb) {
+  const double aggregate =
+      total_kb > kEightGibKb ? kAggregateFpsFloor16Gib : kAggregateFpsFloor8Gib;
   // A stream below half its even share is starved, which the aggregate floor cannot see.
   return {aggregate, aggregate / kStreams / 2};
 }

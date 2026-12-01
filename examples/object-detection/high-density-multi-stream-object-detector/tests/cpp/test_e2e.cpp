@@ -98,8 +98,9 @@ std::string select_source(const std::vector<std::string>& urls, const std::strin
 void run_case(const std::string& binary, const std::string& model, const std::string& codec,
               const std::vector<std::string>& urls) {
   std::ifstream meminfo("/proc/meminfo");
-  const bool sixteen_gib = high_density::testing::is_16_gib_som(high_density::testing::mem_total_kb(
-      std::string(std::istreambuf_iterator<char>(meminfo), std::istreambuf_iterator<char>())));
+  const auto total_kb = high_density::testing::mem_total_kb(
+      std::string(std::istreambuf_iterator<char>(meminfo), std::istreambuf_iterator<char>()));
+  const auto [aggregate_floor, stream_floor] = high_density::testing::throughput_floors(total_kb);
   const auto url = select_source(urls, codec);
   const auto output = create_test_output_dir(kExample, "metadata_throughput_" + codec);
   require(!output.empty(), "cannot create output directory");
@@ -232,20 +233,16 @@ void run_case(const std::string& binary, const std::string& model, const std::st
   const double elapsed = tracker.elapsed_seconds();
   require(elapsed > 0, "invalid measurement interval");
   const double fps = static_cast<double>(tracker.total_measured()) / elapsed;
-  std::vector<double> stream_fps;
-  for (const auto count : tracker.measured_frames())
-    stream_fps.push_back(static_cast<double>(count) / elapsed);
-  const auto [aggregate_floor, stream_floor] =
-      high_density::testing::throughput_floors(sixteen_gib);
-  const double lowest_stream_fps = *std::min_element(stream_fps.begin(), stream_fps.end());
-  const json summary = {{"som_gib", sixteen_gib ? 16 : 8},
-                        {"frames", tracker.total_measured()},
-                        {"elapsed_s", elapsed},
-                        {"aggregate_fps", fps},
-                        {"lowest_stream_fps", lowest_stream_fps},
-                        {"minimum_aggregate_fps", aggregate_floor},
-                        {"minimum_per_stream_fps", stream_floor},
-                        {"per_stream_frames", tracker.measured_frames()}};
+  const auto& measured = tracker.measured_frames();
+  const double lowest_stream_fps =
+      static_cast<double>(*std::min_element(measured.begin(), measured.end())) / elapsed;
+  const nlohmann::ordered_json summary = {{"mem_total_kb", total_kb},
+                                          {"frames", tracker.total_measured()},
+                                          {"elapsed_s", elapsed},
+                                          {"aggregate_fps", fps},
+                                          {"minimum_aggregate_fps", aggregate_floor},
+                                          {"minimum_per_stream_fps", stream_floor},
+                                          {"per_stream_frames", measured}};
   std::cout << codec << ": " << summary.dump() << "\n";
   require(fps > aggregate_floor, "metadata throughput must exceed the aggregate FPS floor");
   require(lowest_stream_fps > stream_floor,

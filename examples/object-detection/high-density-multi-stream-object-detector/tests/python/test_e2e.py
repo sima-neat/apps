@@ -15,7 +15,7 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from received_metadata_tracker import ReceivedMetadataTracker
-from som_floor import STREAMS, is_16_gib_som, mem_total_kb, throughput_floors
+from som_floor import STREAMS, mem_total_kb, throughput_floors
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
@@ -74,7 +74,8 @@ def validate_metadata_message(message, base_port):
 def test_metadata_throughput(
     codec, request, e2e_model_path, e2e_config_writer, test_timeout_ms
 ):
-    sixteen_gib = is_16_gib_som(mem_total_kb(Path("/proc/meminfo").read_text()))
+    total_kb = mem_total_kb(Path("/proc/meminfo").read_text())
+    aggregate_floor, stream_floor = throughput_floors(total_kb)
     url = select_source(request.getfixturevalue(f"rtsp_{codec}_urls"), codec)
     port = int(os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", "9100"))
     config = e2e_config_writer(
@@ -190,13 +191,11 @@ def test_metadata_throughput(
     assert tracker.elapsed_s > 0
     aggregate_fps = tracker.total_measured / tracker.elapsed_s
     stream_fps = [count / tracker.elapsed_s for count in tracker.measured_frames]
-    aggregate_floor, stream_floor = throughput_floors(sixteen_gib)
     summary = {
-        "som_gib": 16 if sixteen_gib else 8,
+        "mem_total_kb": total_kb,
         "frames": tracker.total_measured,
         "elapsed_s": tracker.elapsed_s,
         "aggregate_fps": aggregate_fps,
-        "lowest_stream_fps": min(stream_fps),
         "minimum_aggregate_fps": aggregate_floor,
         "minimum_per_stream_fps": stream_floor,
         "per_stream_frames": tracker.measured_frames,
