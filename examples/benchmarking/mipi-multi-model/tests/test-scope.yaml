@@ -37,7 +37,7 @@ models:
     file: midas_v21_small_256_mpk.tar.gz
 unit:
   python: true
-  cpp: false
+  cpp: true
 e2e:
   python:
     enabled: false

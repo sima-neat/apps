@@ -224,14 +224,14 @@ def test_min_score_of_one_sends_empty_results(
 
 
 @pytest.mark.e2e
-def test_sigterm_stops_the_run_cleanly(
+def test_sigint_stops_the_run_cleanly(
     models_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
 ):
     config = _write_config(
         "yolo26", {"frames": 0}, models_dir, skip_unless_e2e_ready, e2e_config_writer
     )
     returncode, stdout, stderr, messages, _ = _run_example(
-        config, "object-detection", "objects", test_timeout_ms / 1000, signal.SIGTERM
+        config, "object-detection", "objects", test_timeout_ms / 1000, signal.SIGINT
     )
 
     assert messages, f"no metadata before the stop\nstderr:\n{stderr}"

@@ -1,1 +1,1 @@
-# Python-only benchmarking examples do not add C++ targets.
+add_subdirectory(mipi-multi-model/src/cpp mipi-multi-model)
