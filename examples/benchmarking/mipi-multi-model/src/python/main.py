@@ -203,7 +203,6 @@ def make_graph(
     input_options.depth = 1
     input_options.fps_n = CAMERA_FPS
     input_options.fps_d = 1
-    input_options.memory_policy = pyneat.InputMemoryPolicy.Ev74
 
     encode = pyneat.SimaEncodeOptions()
     encode.fps = CAMERA_FPS
