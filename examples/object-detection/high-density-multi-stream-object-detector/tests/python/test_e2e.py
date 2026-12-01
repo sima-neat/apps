@@ -1,4 +1,4 @@
-"""Run 20 real RTSP pipelines and verify Insight metadata and send throughput."""
+"""Run 20 real RTSP pipelines and verify Insight metadata and received throughput."""
 
 import json
 import os
@@ -15,13 +15,14 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from received_metadata_tracker import ReceivedMetadataTracker
+from som_floor import STREAMS, mem_total_kb, throughput_floors
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 LABELS = set((APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().splitlines())
-# Every stream must keep this rate over the measured interval: 500 FPS in total for 20 streams.
-# DevKits measured 528 to 565 FPS in total for H.264.
-MIN_STREAM_FPS = 25.0
+# Unique metadata frames each stream delivers before the measured window starts.
+WARMUP_PER_STREAM = 100
+MEASUREMENT_WINDOW_S = 30
 
 
 def select_source(urls, codec):
@@ -56,7 +57,7 @@ def select_source(urls, codec):
 def validate_metadata_message(message, base_port):
     payload = json.loads(message.payload)
     index = message.port - base_port
-    assert 0 <= index < 20, "metadata arrived on an unexpected port"
+    assert 0 <= index < STREAMS, "metadata arrived on an unexpected port"
     assert payload["type"] == "object-detection"
     assert isinstance(payload["data"]["objects"], list)
     assert payload["stream_index"] == index
@@ -73,11 +74,13 @@ def validate_metadata_message(message, base_port):
 def test_metadata_throughput(
     codec, request, e2e_model_path, e2e_config_writer, test_timeout_ms
 ):
+    total_kb = mem_total_kb(Path("/proc/meminfo").read_text())
+    aggregate_floor, stream_floor = throughput_floors(total_kb)
     url = select_source(request.getfixturevalue(f"rtsp_{codec}_urls"), codec)
     port = int(os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", "9100"))
     config = e2e_config_writer(
         {
-            "input": {"source": [url] * 20, "codec": codec},
+            "input": {"source": [url] * STREAMS, "codec": codec},
             "output": {
                 "video_enabled": True,
                 "insight": {
@@ -92,9 +95,9 @@ def test_metadata_throughput(
     )
     start = time.monotonic()
     tracker = ReceivedMetadataTracker(
-        20,
-        100,
-        5000,
+        STREAMS,
+        WARMUP_PER_STREAM,
+        MEASUREMENT_WINDOW_S,
         int(
             os.environ.get(
                 "SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS", "90000"
@@ -111,7 +114,7 @@ def test_metadata_throughput(
     )
     receiver_failure = ""
     forced_kill = False
-    with MetadataJsonListener("127.0.0.1", port, num_ports=20) as listener:
+    with MetadataJsonListener("127.0.0.1", port, num_ports=STREAMS) as listener:
         process = subprocess.Popen(
             [
                 sys.executable,
@@ -161,7 +164,7 @@ def test_metadata_throughput(
                     break
                 if process.poll() is not None:
                     receiver_failure = (
-                        "application exited before the receiver reached its frame target"
+                        "application exited before the measurement window ended"
                     )
                     break
                 if now >= deadline:
@@ -185,12 +188,11 @@ def test_metadata_throughput(
     assert not receiver_failure, f"{receiver_failure}\n{stdout}{stderr}"
     assert tracker.complete
     assert all(tracker.useful_detection), "missing useful detections on one or more streams"
-    assert tracker.total_measured == 5000
     assert tracker.elapsed_s > 0
     aggregate_fps = tracker.total_measured / tracker.elapsed_s
-    stream_floor = MIN_STREAM_FPS
-    aggregate_floor = len(tracker.measured_frames) * stream_floor
+    stream_fps = [count / tracker.elapsed_s for count in tracker.measured_frames]
     summary = {
+        "mem_total_kb": total_kb,
         "frames": tracker.total_measured,
         "elapsed_s": tracker.elapsed_s,
         "aggregate_fps": aggregate_fps,
@@ -200,4 +202,4 @@ def test_metadata_throughput(
     }
     print(f"{codec}: {json.dumps(summary)}")
     assert aggregate_fps > aggregate_floor
-    assert min(tracker.measured_frames) / tracker.elapsed_s > stream_floor
+    assert min(stream_fps) > stream_floor
