@@ -428,7 +428,6 @@ def test_insight_graph_keeps_model_branch_realtime_and_video_branch_plain(tmp_pa
         advanced_execution=SimpleNamespace(preprocess_target="", postprocess_target=""),
     )
     fake.InputOptions = lambda: SimpleNamespace()
-    fake.InputMemoryPolicy = SimpleNamespace(Ev74="ev74")
     fake.PayloadType = SimpleNamespace(Image="image")
     fake.Format = SimpleNamespace(NV12="nv12")
     fake.GraphLinkOptions = lambda: SimpleNamespace(policy=None)
