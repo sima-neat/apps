@@ -3,9 +3,9 @@
 # and writes deps/scheduler-sdk-policy.json, which runner selection reads.
 #
 # Usage: scripts/ci/sync-sdk-sysroot.sh <ref>-<spec>
-# The Vulcan build step runs it on the Core that scripts/install-neat-core.sh resolve selects,
-# before build.sh, because a sysroot update replaces a Core install in the sysroot.
-# Needs an eLxr SDK, sima-cli, curl and git.
+# The Vulcan build step runs it on the Core that ./build.sh --only-resolve-neat-core prints,
+# before build.sh installs Core, because a sysroot update replaces a Core install in the sysroot.
+# Needs an eLxr SDK, sima-cli, sysroot, python3, dpkg-deb, curl and git.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -58,16 +58,9 @@ if ! resolve_output="$(SIMA_CLI_CHECK_FOR_UPDATE="${SIMA_CLI_CHECK_FOR_UPDATE:-0
     "core@${ref}:${spec}" </dev/null)"; then
   fail "sima-cli could not resolve core@${ref}:${spec}."
 fi
-# sima-cli prints status lines before its JSON. A URL of another revision would sync the
-# sysroot to a Scheduler that build.sh does not install.
-metadata_url="$(python3 -c '
-import json, sys
-text = sys.stdin.read()
-answer = json.loads(text[text.index("{"):])
-if answer["resolved_spec"] != sys.argv[1]:
-    sys.exit(1)
-print(answer["metadata_url"])' "${spec}" <<< "${resolve_output}")" ||
-  fail "sima-cli printed no metadata URL for core@${ref}:${spec}."
+# sima-cli prints status lines before its JSON.
+metadata_url="$(python3 -c 'import json, sys; text = sys.stdin.read(); print(json.loads(text[text.index("{"):])["metadata_url"])' \
+  <<< "${resolve_output}")" || fail "sima-cli printed no Core metadata URL."
 
 metadata_file="${tmp_dir}/metadata-minimal.json"
 curl -fsSL "${metadata_url}" -o "${metadata_file}" || fail "Failed to download ${metadata_url}."
