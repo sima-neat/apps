@@ -13,8 +13,8 @@
 // limitations under the License.
 
 // Classifies a folder of images with several ImageNet models and compares their top-1 classes.
-// Each model classifies every image in turn. The CPU resizes and crops each image as the model was
-// evaluated, and Neat normalizes it and runs the model.
+// Each model classifies every image in turn. Neat resizes, crops, and normalizes each image as the
+// model was evaluated, and runs the model.
 
 #include "neat.h"
 #include "sima_examples/config.h"
@@ -22,7 +22,6 @@
 #include "sima_examples/image_folder.h"
 #include "sima_examples/labels.h"
 #include "utils/classify.h"
-#include "utils/preprocess.h"
 #include "utils/report.h"
 
 #include <filesystem>
@@ -52,29 +51,31 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// RGB images already cropped to the model's input size, normalized as for ImageNet.
+// BGR images of any size: shorter side to 256, center 224 x 224, normalized as for ImageNet.
 neat::Model::Options model_options() {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::RGB;
+  options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::BGR;
+  options.preprocess.resize.mode = neat::ResizeMode::Crop;
+  options.preprocess.resize.shorter_side = 256;
+  // Antialiased, like the Pillow resize these models were evaluated with.
+  options.preprocess.resize.interpolation = neat::ResizeInterpolation::BilinearAntialiased;
   options.preprocess.preset = neat::NormalizePreset::ImageNet;
   return options;
 }
 
-neat::Tensor image_tensor(const cv::Mat& rgb) {
-  return neat::Tensor::from_cv_mat(rgb, neat::ImageSpec::PixelFormat::RGB);
+neat::Tensor image_tensor(const cv::Mat& bgr) {
+  return neat::Tensor::from_cv_mat(bgr, neat::ImageSpec::PixelFormat::BGR);
 }
 
 // The model's top-1 class for each image, in image order.
 std::vector<classify::Prediction> classify_images(neat::Model& model,
                                                   const std::vector<fs::path>& paths,
-                                                  int resize_filter,
                                                   const std::vector<std::string>& labels) {
   std::vector<classify::Prediction> predictions;
   for (const fs::path& path : paths) {
-    // Cropped on the CPU: sima-neat/core#1342 describes Crop as not supporting Bicubic.
-    const cv::Mat rgb = preprocess::center_crop(sima_examples::read_image(path), resize_filter);
-    const neat::TensorList outputs = model.run(neat::TensorList{image_tensor(rgb)});
+    const cv::Mat bgr = sima_examples::read_image(path);
+    const neat::TensorList outputs = model.run(neat::TensorList{image_tensor(bgr)});
     predictions.push_back(
         classify::top_prediction(sima_examples::tensor_to_floats(outputs.at(0)), labels));
   }
@@ -87,13 +88,12 @@ int run_app(const fs::path& config_path) {
   report::ModelResults results;
   for (const auto& entry : config.mapping_list("model")) {
     const std::string model_id = entry.string("id");
-    const int resize_filter = entry.choice("id", preprocess::kResizeFilters);
     const auto labels = sima_examples::load_labels(entry.string("labels"));
     const fs::path model_path = fs::absolute(config_path).parent_path() / entry.string("path");
     std::cout << "Classifying " << paths.size() << " images with " << model_id << std::endl;
     // Destroyed at the end of this iteration, so the models take the MLA one at a time.
     neat::Model model(model_path.string(), model_options());
-    results.emplace_back(model_id, classify_images(model, paths, resize_filter, labels));
+    results.emplace_back(model_id, classify_images(model, paths, labels));
   }
 
   for (size_t index = 0; index < paths.size(); ++index) {

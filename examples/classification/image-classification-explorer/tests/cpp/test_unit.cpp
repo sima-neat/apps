@@ -1,14 +1,11 @@
-// Unit tests for the image classification explorer: its shipped config loads, and its own crop,
-// top-1 class, and report. tests/python/test_unit.py runs the same checks in Python.
+// Unit tests for the image classification explorer: its shipped config loads, and its own top-1
+// class and report. tests/python/test_unit.py runs the same checks in Python.
 
 #include "../../src/cpp/utils/classify.h"
-#include "../../src/cpp/utils/preprocess.h"
 #include "../../src/cpp/utils/report.h"
 #include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_process.h"
-
-#include <opencv2/core.hpp>
 
 #include <cmath>
 #include <filesystem>
@@ -49,67 +46,6 @@ bool test_shipped_config_loads_and_its_paths_resolve() {
   ok &= expect_true(fs::is_directory(config.string("input.source")),
                     "input.source is a folder");
   return ok;
-}
-
-bool test_resized_size_scales_the_shorter_side_to_256() {
-  // 256 * 500 / 300 is 426.67, truncated to 426.
-  return expect_true(preprocess::resized_size(500, 300) == cv::Size(426, 256) &&
-                         preprocess::resized_size(300, 500) == cv::Size(256, 426) &&
-                         preprocess::resized_size(256, 256) == cv::Size(256, 256),
-                     "resized_size puts the shorter side at 256 and truncates the longer");
-}
-
-bool test_crop_offset_centers_the_window_and_rounds_a_half_pixel_to_even() {
-  return expect_true(preprocess::crop_offset(0) == 0 && preprocess::crop_offset(32) == 16 &&
-                         preprocess::crop_offset(1) == 0 && preprocess::crop_offset(33) == 16 &&
-                         preprocess::crop_offset(35) == 18,
-                     "crop_offset centers the window and rounds a half pixel to even");
-}
-
-bool test_center_crop_cuts_the_center_and_returns_rgb() {
-  // Shorter side already 256, so no resize: blue is x / 2, red is y, green 0.
-  cv::Mat bgr(256, 512, CV_8UC3, cv::Scalar(0, 0, 0));
-  for (int y = 0; y < bgr.rows; ++y) {
-    for (int x = 0; x < bgr.cols; ++x) {
-      bgr.at<cv::Vec3b>(y, x) = cv::Vec3b(static_cast<uchar>(x / 2), 0, static_cast<uchar>(y));
-    }
-  }
-  const cv::Mat rgb = preprocess::center_crop(bgr, preprocess::kResizeFilters.at("resnet_50"));
-  // The window starts at y 16 and x 144; RGB puts red first.
-  return expect_true(rgb.rows == 224 && rgb.cols == 224 && rgb.type() == CV_8UC3 &&
-                         rgb.at<cv::Vec3b>(0, 0) == cv::Vec3b(16, 0, 72) &&
-                         rgb.at<cv::Vec3b>(223, 223) == cv::Vec3b(239, 0, 183),
-                     "center_crop cuts the centered 224 x 224 window as RGB");
-}
-
-bool test_center_crop_resizes_any_image_to_224() {
-  bool ok = true;
-  for (const cv::Size size : {cv::Size(640, 480), cv::Size(50, 100)}) {
-    const cv::Mat image(size, CV_8UC3, cv::Scalar(90, 90, 90));
-    const cv::Mat rgb = preprocess::center_crop(image, preprocess::kResizeFilters.at("resnet_18"));
-    ok &= expect_true(rgb.rows == 224 && rgb.cols == 224 &&
-                          cv::countNonZero(rgb.reshape(1) != 90) == 0,
-                      "center_crop gives 224 x 224 for a " + std::to_string(size.width) + " x " +
-                          std::to_string(size.height) + " image");
-  }
-  return ok;
-}
-
-bool test_center_crop_uses_the_model_filter_only_to_enlarge() {
-  cv::Mat noise(600, 800, CV_8UC3);
-  cv::RNG(7).fill(noise, cv::RNG::UNIFORM, 0, 256);
-  const cv::Mat small = noise(cv::Rect(0, 0, 150, 100)).clone();
-  const int bicubic = preprocess::kResizeFilters.at("resnet_50");
-  const int bilinear = preprocess::kResizeFilters.at("resnet_18");
-  const auto same = [](const cv::Mat& a, const cv::Mat& b) {
-    return cv::countNonZero(a.reshape(1) != b.reshape(1)) == 0;
-  };
-  // Shrinking averages areas whatever the model's filter.
-  return expect_true(same(preprocess::center_crop(noise, bicubic),
-                          preprocess::center_crop(noise, bilinear)) &&
-                         !same(preprocess::center_crop(small, bicubic),
-                               preprocess::center_crop(small, bilinear)),
-                     "center_crop uses the model's filter only to enlarge");
 }
 
 bool test_top_prediction_is_the_highest_score_with_its_softmax_probability() {
@@ -179,11 +115,6 @@ bool test_write_csv_writes_one_row_per_image_and_model() {
 
 int main() {
   bool ok = test_shipped_config_loads_and_its_paths_resolve();
-  ok &= test_resized_size_scales_the_shorter_side_to_256();
-  ok &= test_crop_offset_centers_the_window_and_rounds_a_half_pixel_to_even();
-  ok &= test_center_crop_cuts_the_center_and_returns_rgb();
-  ok &= test_center_crop_resizes_any_image_to_224();
-  ok &= test_center_crop_uses_the_model_filter_only_to_enlarge();
   ok &= test_top_prediction_is_the_highest_score_with_its_softmax_probability();
   ok &= test_top_prediction_rejects_scores_the_labels_do_not_match();
   ok &= test_agreement_compares_class_ids_not_labels();

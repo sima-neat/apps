@@ -1,7 +1,7 @@
 """Classify a folder of images with several ImageNet models and compare their top-1 classes.
 
-Each model classifies every image in turn. The CPU resizes and crops each image as the model was
-evaluated, and Neat normalizes it and runs the model.
+Each model classifies every image in turn. Neat resizes, crops, and normalizes each image as the
+model was evaluated, and runs the model.
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ else:
 from sima_examples.config import Config
 from sima_examples.image_folder import image_paths, read_image
 from sima_examples.labels import load_labels
-from utils import classify, preprocess, report
+from utils import classify, report
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
@@ -36,27 +36,29 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def model_options() -> pyneat.ModelOptions:
-    """RGB images already cropped to the model's input size, normalized as for ImageNet."""
+    """BGR images of any size: shorter side to 256, center 224 x 224, normalized as for ImageNet."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.RGB
+    options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.BGR
+    options.preprocess.resize.mode = pyneat.ResizeMode.Crop
+    options.preprocess.resize.shorter_side = 256
+    # Antialiased, like the Pillow resize these models were evaluated with.
+    options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.BilinearAntialiased
     options.preprocess.preset = pyneat.NormalizePreset.ImageNet
     return options
 
 
-def image_tensor(rgb: np.ndarray) -> pyneat.Tensor:
-    return pyneat.Tensor.from_numpy(rgb, copy=True, image_format=pyneat.PixelFormat.RGB)
+def image_tensor(bgr: np.ndarray) -> pyneat.Tensor:
+    return pyneat.Tensor.from_numpy(bgr, copy=True, image_format=pyneat.PixelFormat.BGR)
 
 
 def classify_images(
-    model: pyneat.Model, paths: list[Path], resize_filter: int, labels: list[str]
+    model: pyneat.Model, paths: list[Path], labels: list[str]
 ) -> list[classify.Prediction]:
     """The model's top-1 class for each image, in image order."""
     predictions = []
     for path in paths:
-        # Cropped on the CPU: sima-neat/core#1342 describes Crop as not supporting Bicubic.
-        rgb = preprocess.center_crop(read_image(path), resize_filter)
-        scores = model.run([image_tensor(rgb)])[0].to_numpy(copy=True)
+        scores = model.run([image_tensor(read_image(path))])[0].to_numpy(copy=True)
         predictions.append(classify.top_prediction(np.ravel(scores), labels))
     return predictions
 
@@ -68,12 +70,11 @@ def main(argv: list[str] | None = None) -> int:
     results: report.ModelResults = []
     for entry in config.mapping_list("model"):
         model_id = entry.string("id")
-        resize_filter = entry.choice("id", preprocess.RESIZE_FILTERS)
         labels = load_labels(Path(entry.string("labels")))
         model_path = args.config.absolute().parent / entry.string("path")
         print(f"Classifying {len(paths)} images with {model_id}")
         model = pyneat.Model(str(model_path), model_options())
-        results.append((model_id, classify_images(model, paths, resize_filter, labels)))
+        results.append((model_id, classify_images(model, paths, labels)))
         # Released before the next model loads, so the models take the MLA one at a time.
         del model
 

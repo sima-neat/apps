@@ -1,5 +1,5 @@
-"""Unit tests for the image classification explorer: its shipped config loads, and its own crop,
-top-1 class, and report. tests/cpp/test_unit.cpp runs the same checks in C++.
+"""Unit tests for the image classification explorer: its shipped config loads, and its own top-1
+class and report. tests/cpp/test_unit.cpp runs the same checks in C++.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 
 main_module = load_example_main(EXAMPLE_DIR, "image_classification_explorer_main")
-preprocess = main_module.preprocess
 classify = main_module.classify
 report = main_module.report
 Prediction = classify.Prediction
@@ -35,57 +34,6 @@ def test_shipped_config_loads_and_its_paths_resolve():
         assert (COMMON_DIR / entry.string("path")).resolve().is_relative_to(APPS_ROOT / "models")
         assert (APPS_ROOT / entry.string("labels")).is_file()
     assert (APPS_ROOT / config.string("input.source")).is_dir()
-
-
-def test_resized_size_scales_the_shorter_side_to_256():
-    # 256 * 500 / 300 is 426.67, truncated to 426.
-    assert preprocess.resized_size(500, 300) == (426, 256)
-    assert preprocess.resized_size(300, 500) == (256, 426)
-    assert preprocess.resized_size(256, 256) == (256, 256)
-
-
-def test_crop_offset_centers_the_window_and_rounds_a_half_pixel_to_even():
-    assert preprocess.crop_offset(0) == 0
-    assert preprocess.crop_offset(32) == 16
-    assert preprocess.crop_offset(1) == 0  # 0.5 rounds to 0
-    assert preprocess.crop_offset(33) == 16  # 16.5 rounds to 16
-    assert preprocess.crop_offset(35) == 18  # 17.5 rounds to 18
-
-
-def test_center_crop_cuts_the_center_and_returns_rgb():
-    # Shorter side already 256, so no resize: blue is x / 2, red is y, green 0.
-    height, width = 256, 512
-    bgr = np.zeros((height, width, 3), dtype=np.uint8)
-    bgr[:, :, 0] = (np.arange(width) // 2).astype(np.uint8)[np.newaxis, :]
-    bgr[:, :, 2] = np.arange(height).astype(np.uint8)[:, np.newaxis]
-
-    rgb = preprocess.center_crop(bgr, preprocess.RESIZE_FILTERS["resnet_50"])
-
-    assert rgb.shape == (224, 224, 3)
-    # The window starts at y 16 and x 144; RGB puts red first.
-    assert tuple(rgb[0, 0]) == (16, 0, 72)
-    assert tuple(rgb[223, 223]) == (239, 0, 183)
-
-
-def test_center_crop_resizes_any_image_to_224():
-    for height, width in ((480, 640), (100, 50)):
-        image = np.full((height, width, 3), 90, dtype=np.uint8)
-        rgb = preprocess.center_crop(image, preprocess.RESIZE_FILTERS["resnet_18"])
-        assert rgb.shape == (224, 224, 3)
-        assert np.all(rgb == 90)
-
-
-def test_center_crop_uses_the_model_filter_only_to_enlarge():
-    noise = np.random.default_rng(7).integers(0, 256, size=(600, 800, 3), dtype=np.uint8)
-    small = noise[:100, :150]
-    bicubic, bilinear = preprocess.RESIZE_FILTERS["resnet_50"], preprocess.RESIZE_FILTERS["resnet_18"]
-    # Shrinking averages areas whatever the model's filter.
-    assert np.array_equal(
-        preprocess.center_crop(noise, bicubic), preprocess.center_crop(noise, bilinear)
-    )
-    assert not np.array_equal(
-        preprocess.center_crop(small, bicubic), preprocess.center_crop(small, bilinear)
-    )
 
 
 def test_top_prediction_is_the_highest_score_with_its_softmax_probability():
