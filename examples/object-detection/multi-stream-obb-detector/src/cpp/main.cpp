@@ -158,12 +158,6 @@ neat::GraphLinkOptions detector_link(int index, int streams) {
   return link;
 }
 
-neat::GraphLinkOptions video_link() {
-  neat::GraphLinkOptions link;
-  link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
-  return link;
-}
-
 // Send the encoded stream to Insight unchanged, on video port base + index.
 groups::VideoSenderOptions video_options(const sima_examples::Config& config, int index) {
   // Passthrough(MJPEG) carries RTP/JPEG: each side a multiple of 8, at most 2040 pixels.
@@ -267,7 +261,7 @@ int run_app(const fs::path& config_path) {
     // until the next keyframe.
     graph.connect(rtsp, decoder);
     graph.connect(decoder, detector, detector_link(index, static_cast<int>(sources.size())));
-    graph.connect(rtsp, groups::VideoSender(video_options(config, index)), video_link());
+    graph.connect(rtsp, groups::VideoSender(video_options(config, index)));
     std::string error;
     metadata_senders.emplace_back(metadata_options(config, index), &error);
     sima_examples::require(metadata_senders.back().ok(), error);

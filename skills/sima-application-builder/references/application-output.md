@@ -18,25 +18,64 @@ setup belongs to the Insight documentation or the installed Insight skill.
   `VideoSender MJPEG: RTP/JPEG carries widths and heights in multiples of 8 up to 2040`. RTSP
   MJPEG input always fits, because the source sends RTP/JPEG too: a 1276x716 RTSP source
   reaches the application as 1280x720.
-- `VideoSenderOptions::FromRaw(SimaEncodeOptions{...})` encodes decoded frames at their input
-  resolution, as H.264 by default. It replaces the deprecated `H264RtpUdpFromRaw`.
+- `VideoSenderOptions::FromRaw(SimaEncodeOptions{...})` encodes raw frames, from a camera, a
+  decoder, or a push, at their input resolution, as H.264 by default. It replaces the deprecated
+  `H264RtpUdpFromRaw`.
 - Set `host`, `channel`, and `video_port_base`. The sender uses port `video_port_base + channel`,
   so give each stream its own channel.
-- **Encoded passthrough beside inference:** connect the `RtspEncodedInput` graph to both the
-  decoder and the `VideoSender`. With `VideoSenderOptions::async` left `false`, Core runs the
-  sender behind a `tee` in the source's pipeline. Choose the link to the sender:
-  - A `GraphLinkOptions` with `policy = GraphLinkPolicy::RealtimeLatestByStream` keeps at most
-    one pending encoded frame for the sender and replaces it with each newer one, so the
-    preview never holds back the decoder. A burst of encoded frames drops some even on a fast
-    network, and their metadata arrives with no frame to draw on. The high-density example uses it.
-  - A plain `connect` sends every encoded frame, and a slow sender can hold back the decoder.
-    Choose it when every metadata message must pair with its frame, such as a tracker's tracks.
-    The RF-DETR example uses it for H.264, H.265, and MJPEG, and the tiny-drone tracker for
-    its tracks.
-- **Decoded frames re-encoded:** connect the decoder to a `FromRaw` sender with a
-  `RealtimeLatestByStream` link and small `max_inflight_per_stream` and `max_inflight_total`,
-  so the encoder cannot hold the frames the decoder needs. Use it only when the source codec is
-  one Insight cannot play.
+- **The link to the sender:** connect the sender with a plain `connect` and no
+  `GraphLinkOptions`, whatever feeds it.
+  - Why: a `RealtimeLatestByStream` link replaces its one pending frame, so a burst of frames
+    loses some, and their metadata has no frame in Insight
+    (https://github.com/sima-neat/core/issues/1587).
+  - Core 0.6.2's `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
+    a realtime link on this edge. core#1612 (https://github.com/sima-neat/core/pull/1612)
+    removes it.
+  - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
+    measurement.
+- **Encoded passthrough beside inference:** connect the `RtspEncodedInput` or
+  `UsbCameraInput` graph to both the decoder and the `VideoSender`. Core runs the sender inside
+  the source's pipeline (fusion) only when all of these hold:
+  - `VideoSenderOptions::async` is `false`, its default.
+  - The source graph feeds exactly two graphs and no third consumer, through
+    the fan-out Core generates for them.
+  - One of the two starts with a `SimaDecode` of the source's codec, over a
+    link with default options.
+  - The other holds only the sender, in 3 nodes or fewer as `describe_backend()`
+    lists them. A `Passthrough` sender fits, and a `FromRaw` sender does not.
+  - The codec is H.264 or H.265 from an `RtspEncodedInput`, or MJPEG from a
+    `UsbCameraInput`. MJPEG fuses only when the board has the `neatjpegudpsink`
+    element, which Core's `video_sender.md` describes. RTSP MJPEG never fuses.
+
+  The link after the decoder does not matter.
+- **What the plain link costs:**
+  - A fused sender drops no frame, and a slow sender holds back the source and its decoder.
+  - Any other sender runs in its own segment. When it is slow, Core waits until the sender
+    takes the frame or the Run stops, and reports no error. The fan-out is serial, so the
+    decoder and the model wait too. Meanwhile the source drops frames before the split.
+  - An RTSP source hands its frames to the rest of the graph through a queue that holds the
+    run's resolved queue depth. When that queue is full, Core drops its oldest frame.
+  - A camera source drops frames the same way unless the run's overflow policy is `Block`.
+    With `Block`, the camera stalls. The `Realtime` preset resolves the policy to
+    `KeepLatest`.
+  - To check fusion, call `Graph::describe_backend()`. A fused sender's segment shows
+    `consumed_by_fused_realtime=true`.
+- **Raw frames encoded:** connect the camera, the decoder, or the pushed `Input` to a `FromRaw`
+  sender. It runs in its own segment.
+  - On a plain link, the sender can hold the run's resolved queue depth in raw frames, plus
+    the sender pipeline's own buffers. Give the source pool that headroom.
+  - A `RunOptions::queue_depth` left unset resolves to the preset default: 2 for `Realtime`,
+    4 for `Balanced`, and 8 for `Reliable`. Core treats a `queue_depth` of 4, the field's
+    default, as unset.
+  - For a decoder, raise `SimaDecodeOptions::num_buffers`.
+  - For a camera, use C++ `CameraInputWithCaptureBuffers` or Python
+    `camera_input(..., capture_buffer_count=...)` (`include/nodes/io/CameraInput.h`), on a
+    platform whose camera stack accepts a capture buffer count.
+  - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
+    buffers") says, so there is no capture-buffer lever. There, set a small
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
+  - This case was not measured. Re-encode decoded video only when the source codec is one
+    Insight cannot play.
 
 ## Metadata to Insight
 
