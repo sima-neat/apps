@@ -31,7 +31,7 @@ cleanup() {
   rm -rf "${TMP}" || echo "Could not remove ${TMP}." >&2
   [[ -n "${STAGE}" ]] || return 0
   if [[ -e "${STAGE}/old" && ! -e "${DEST}" ]]; then
-    if { [[ ! -d "${STAGE}/new/models" || -e "${STAGE}/old/models" ]] \
+    if { [[ ! -d "${STAGE}/new/models" ]] \
           || mv -- "${STAGE}/new/models" "${STAGE}/old/models"; } \
         && mv -- "${STAGE}/old" "${DEST}"; then
       echo "Could not replace ${DEST}. It is unchanged." >&2
@@ -149,7 +149,7 @@ main() {
   mv -- "${TMP}/x/${root}" "${STAGE}/new"
   if [[ -e "${DEST}" ]]; then
     mv -- "${DEST}" "${STAGE}/old"
-    if [[ -d "${STAGE}/old/models" && ! -e "${STAGE}/new/models" ]]; then
+    if [[ -d "${STAGE}/old/models" ]]; then
       mv -- "${STAGE}/old/models" "${STAGE}/new/models"
     fi
   fi
