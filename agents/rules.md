@@ -47,15 +47,16 @@ Place each piece of code by the first question it answers yes to:
 - The C++ `utils/` files join the example's target through `target_sources`. A Python
   entrypoint imports them with `from utils import <module>`.
 - A Python entrypoint finds `support/python` in a folder above itself, as the high-density
-  example does. `scripts/ci/package-apps.sh` ships that folder, `support/README.md`,
-  `support/labels/`, and `support/cpp/sima_examples/` without `testing/` as reference source.
-- When a pull request adds a `support/` folder that configs or code read, it adds that folder
-  to `scripts/ci/package-apps.sh`. The installed bundle and a fetched example hold only the
-  folders that script ships.
+  example does. The bundle ships that folder, `support/README.md`, `support/labels/`, and
+  `support/cpp/sima_examples/` without `testing/` as reference source.
+- `cmake/Packaging.cmake` declares every file the bundle and the test overlay ship, except the
+  binaries. When a pull request adds a `support/` folder that configs or code read, it adds an
+  install rule for that folder there. The installed bundle and a fetched example hold only the
+  folders those rules ship.
 - `scripts/get-example.sh` fetches one example with the bundle's whole `support/` and `deps/`.
   It also copies each `assets/datasets/<folder>` that the example's files name. A dataset path
   built in code is missing from a fetched example. A new top-level folder that
-  `scripts/ci/package-apps.sh` ships is missing too, until the script's folder list names it.
+  `cmake/Packaging.cmake` ships is missing too, until the folder list of the script names it.
   The script refuses an example whose files other than `README.md` name another example as
   `<category>/<name>`, because that example needs the whole bundle.
 - A label file moves from an example's `src/common/` to `support/labels/` when a second
@@ -102,6 +103,9 @@ Place each piece of code by the first question it answers yes to:
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
   name no individual test, so one registration serves local runs and CI.
+- `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
+  test binary created another way needs its own `install(TARGETS ... COMPONENT tests)`, because
+  `scripts/ci/package-apps.sh` fails when ctest runs a binary that no install rule ships.
 - Unit tests check what the application leaves to its config: every shipped config loads
   with the shared `Config`, its codec, model, and label file are ones the application
   supports, and its numbers are in range. `tests/scripts/test_config_keys.py` checks that

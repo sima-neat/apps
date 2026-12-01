@@ -1,7 +1,6 @@
 # What the two archives of scripts/ci/package-apps.sh ship, besides the binaries, which
 # examples/CMakeLists.txt and cmake/ExampleModule.cmake install. The runtime component is the
 # customer bundle (prebuilt-apps/), and the tests component is the overlay CI unpacks over it.
-# FILES_MATCHING still creates every folder it walks, so packaging deletes empty folders.
 
 set(_python_cache PATTERN "__pycache__" EXCLUDE PATTERN ".pytest_cache" EXCLUDE
   PATTERN "*.pyc" EXCLUDE PATTERN "*.pyo" EXCLUDE)

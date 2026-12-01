@@ -254,7 +254,8 @@ function(sima_neat_apps_module example_name)
     if (BUILD_TESTING AND APP_E2E_TEST)
       _sima_neat_apps_add_generic_e2e_test("${example_name}" "${_module_dir}" "${_module_target_name}")
     endif()
-    # tests/test.sh finds each test binary under its example's build folder.
+    # A test binary ships under its example's build folder, such as face-detector_cpp, which
+    # tests/test.sh accepts.
     file(RELATIVE_PATH _build_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
     foreach(_test IN ITEMS "${example_name}_unit_test" "${example_name}_e2e_test")
       if (TARGET "${_test}")

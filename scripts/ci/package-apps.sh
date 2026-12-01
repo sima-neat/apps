@@ -7,7 +7,7 @@
 #
 # Usage: scripts/ci/package-apps.sh [--build-dir <dir>]
 #   <dir> is absolute or relative to the repository root (default: build, or
-#   $BUILD_DIR). A missing <dir> is an error.
+#   $BUILD_DIR), a configured CMake build. A missing <dir> is an error.
 # Needs deps/neat-core.json, which build.sh --all writes when it resolves Core.
 set -euo pipefail
 
@@ -115,6 +115,7 @@ package_distribution() {
   # what each archive ships.
   cmake --install "${build_path}" --component runtime --prefix "${stage_dir}" >/dev/null
   cmake --install "${build_path}" --component tests --prefix "${test_stage_dir}" >/dev/null
+  # FILES_MATCHING creates the folders whose files it skips.
   find "${stage_root}" -mindepth 1 -type d -empty -delete
 
   if [[ ! -f "${NEAT_CORE_METADATA}" ]]; then
