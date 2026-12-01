@@ -42,6 +42,11 @@ constexpr const char* kExampleName = "multi-stream-multi-model";
 constexpr int kFrames = 150;
 // Above the shipped 0.30, so the results show that the example applies inference.min_score.
 constexpr double kMinScore = 0.35;
+// The pose stream must send poses when it reads a source of its own, which the case must pick to
+// show people. On stream 0's source, which may show only low-confidence people, poses are required
+// only after kMinPersonDetections detections at kMinPersonConfidence or more.
+constexpr double kMinPersonConfidence = 0.6;
+constexpr int kMinPersonDetections = 5;
 // A floor that catches a stream falling far behind, not a slow source. Whether the app keeps up
 // with its sources is measured on a board, not here.
 constexpr double kMinResultsPerS = 19.5;
@@ -407,7 +412,7 @@ int run_case(const std::string& binary, const std::string& models_dir,
       problems.push_back("metadata listener: " + error);
     }
   }
-  bool stream_0_saw_person = false;
+  int stream_0_person_detections = 0;
   for (int index = 0; index < streams; ++index) {
     const auto& stream_case = kStreams[static_cast<std::size_t>(index)];
     const std::string stream = "stream " + std::to_string(index);
@@ -473,7 +478,10 @@ int run_case(const std::string& binary, const std::string& models_dir,
             !problem.empty()) {
           problems.push_back(stream + " frame " + message.frame_id + ": " + problem);
         }
-        stream_0_saw_person |= index == 0 && entry.at("label") == "person";
+        if (index == 0 && entry.at("label") == "person" &&
+            entry.at("confidence").get<double>() >= kMinPersonConfidence) {
+          ++stream_0_person_detections;
+        }
         ++entries;
       }
       // Insight draws each message's entries on the video frame its timestamp names.
@@ -486,14 +494,25 @@ int run_case(const std::string& binary, const std::string& models_dir,
       problems.push_back(stream + ": " + std::to_string(messages) + " of " +
                          std::to_string(kFrames) + " messages arrived");
     }
-    // Every test stream has objects, but only some have a person, so the pose stream must send
-    // poses only when stream 0 found a person on the same URL.
+    // Every test stream has objects, but only some have a person.
     if (stream_case.metadata_type != "pose-estimation" && entries == 0) {
       problems.push_back(stream + " sent no " + stream_case.key);
     }
-    if (stream_case.metadata_type == "pose-estimation" && entries == 0 && stream_0_saw_person &&
-        sources[static_cast<std::size_t>(index)] == sources.front()) {
-      problems.push_back(stream + " sent no poses while stream 0 saw a person");
+    std::string pose_note;
+    if (stream_case.metadata_type == "pose-estimation") {
+      std::ostringstream detections;
+      detections << stream_0_person_detections << " person detections at confidence "
+                 << kMinPersonConfidence << " or more";
+      pose_note = ", stream 0: " + detections.str();
+      if (sources[static_cast<std::size_t>(index)] != sources.front()) {
+        if (entries == 0) {
+          problems.push_back(stream + " sent no poses from its own source, which must show people");
+        }
+      } else if (stream_0_person_detections < kMinPersonDetections) {
+        pose_note += ", pose check skipped: fewer than " + std::to_string(kMinPersonDetections);
+      } else if (entries == 0) {
+        problems.push_back(stream + " sent no poses while stream 0 had " + detections.str());
+      }
     }
     // A frame in a gap of the RTP sequence was lost between the sender and this test, so its
     // message counts against the frames received, up to 5%, not against the app's timestamps.
@@ -527,7 +546,7 @@ int run_case(const std::string& binary, const std::string& models_dir,
     const double results_per_s = static_cast<double>(times.size() - first - 1) / seconds;
     std::cout << label << " " << stream << ": " << messages << " messages, " << results_per_s
               << " results/s of " << stream_fps << " fps, " << entries << " " << stream_case.key
-              << "\n";
+              << pose_note << "\n";
     if (results_per_s < kMinResultsPerS) {
       problems.push_back(stream + ": " + std::to_string(results_per_s) + " results/s, below " +
                          std::to_string(kMinResultsPerS));

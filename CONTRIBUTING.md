@@ -243,6 +243,19 @@ When changing layout, commands, models, or tests, inspect `build.sh`,
 `tests/utils/test_scope.py`,
 README validation, catalog generation, and affected CI workflows.
 
+### Run one example's tests
+
+To test one example, name it. CMake registers its C++ tests as `<example>.unit` and
+`<example>.e2e` or `<example>.metadata_json_e2e`. Build in the Palette SDK first, then run
+both commands on the DevKit from the repository root:
+
+```bash
+ctest --test-dir build -R '^<example>\.' --output-on-failure
+python3 -m pytest -c tests/pytest.ini examples/<category>/<example>/tests/python
+```
+
+Add `-L unit` and `-m unit` to run only the unit tests.
+
 ## Installed Layout
 
 | Path | Purpose |
@@ -290,6 +303,20 @@ the `snap` policy, while a release-preparation branch can select an exact Core
 artifact. Vulcan records the resolved Core target under package metadata and
 the Apps installer uses that same target. Insight is not pinned in the Apps
 manifest.
+
+`./build.sh --all` and `./build.sh --only-install-neat-core` install that Core
+through `scripts/install-neat-core.sh`, which runs `sima-cli neat install
+core@<ref>:<spec>`. Under `snap`, an Apps tag takes the Core release of the same
+name. An Apps branch takes the Core branch of the same name, or `develop` when
+Core publishes no such branch. Any other lookup failure, such as a timeout,
+fails the build. A tag, `main` and `develop` never fall back. Outside CI, a
+detached checkout that is not at a tag uses `develop`. The script records the
+exact revision in `deps/neat-core.json`. `./build.sh --only-resolve-neat-core`
+writes only that record and prints it as `<ref>-<spec>`, the form
+`--neat-core-version` takes. `--neat-core-version <ref>-<spec>` replaces the
+manifest's `neat-core` for one run. `NEAT_VULCAN_ENV` selects the artifact
+environment, and `SIMA_NEAT_BASE_URL` replaces its base URL.
+
 `cmake/YamlCpp.cmake` pins the yaml-cpp 0.8.0 source by SHA-256, for the
 headers of the `libyaml-cpp.so.0.8` that Core links.
 
@@ -300,13 +327,6 @@ retain the update path. CI uses the same Scheduler policy with the shared
 compatibility resolver to select and verify DevKit firmware before
 installation, then shards tests using its resolved labels.
 
-## Review Checklist
+## Review
 
-- Installed README commands match the packaged runtime.
-- Default and supported models match the implementation and configuration.
-- Every model has an accurate acquisition path.
-- `tests/test-scope.yaml` matches enabled coverage.
-- Disabled e2e paths explain why.
-- Portal examples include their preview asset.
-- Source changes build successfully.
-- README validation and catalog generation pass.
+Reviews follow [`apps-review-pr`](agents/skills/apps-review-pr/SKILL.md).

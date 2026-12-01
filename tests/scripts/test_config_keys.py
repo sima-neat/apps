@@ -36,12 +36,10 @@ PENDING_EXAMPLES = {
     "face-recognizer",
     "image-classification-explorer",
     "mipi-multi-model",
-    "multi-stream-blazepose3d",
     "multi-stream-object-detector",
     "multi-stream-pose-estimator",
     "multi-stream-tracker",
     "neat-genai-studio",
-    "patchcore-anomaly-detector",
     "pcie-high-density-multi-stream-object-detector",
     "single-stream-instance-segmenter",
 }

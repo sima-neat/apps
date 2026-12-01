@@ -25,14 +25,8 @@ which hold one link per skill folder and no copies. A new skill goes in its tree
 link in both folders. A repository skill's name starts with `apps-` and a customer skill's
 with `sima-`, because Claude Code lets a personal skill of the same name hide a project skill.
 
-- Repository skills:
-  [`apps-add-or-convert-example`](agents/skills/apps-add-or-convert-example/SKILL.md) to add
-  an example or convert one to the shared structure,
-  [`apps-write-example-tests`](agents/skills/apps-write-example-tests/SKILL.md) to write,
-  trim, or review an example's tests, [`apps-review-pr`](agents/skills/apps-review-pr/SKILL.md)
-  for every review, and
-  [`apps-write-pr-description`](agents/skills/apps-write-pr-description/SKILL.md) for a pull
-  request description.
+- Repository skills live in [`agents/skills/`](agents/skills/). Each one's description says
+  when to use it.
 - Customer skills, used here too:
   [`sima-application-builder`](skills/sima-application-builder/SKILL.md) to judge how an
   example uses inputs, graphs, runs, and options, and

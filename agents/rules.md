@@ -8,9 +8,10 @@ registration, and commands.
 
 Place each piece of code by the first question it answers yes to:
 
-1. Does it create a `Model`, add or connect a graph node, build a `Run`, or push to or pull
-   from one? It is part of the Neat flow and goes in the entrypoint, `src/python/main.py` and
-   `src/cpp/main.cpp`.
+1. Does it create a `Model`, set a Neat option, build a Neat tensor, add or connect a graph
+   node, build a `Run`, or push to or pull from one? It is part of the Neat flow and goes in
+   the entrypoint, `src/python/main.py` and `src/cpp/main.cpp`, even when other examples hold
+   the same lines.
 2. Would every example need it around a Neat API call? It is a Core gap: write the smallest
    workaround in the example with a one-line comment naming what Core lacks. The review
    reports it as a Core candidate, and the maintainer decides which become Core issues.
@@ -39,8 +40,8 @@ Place each piece of code by the first question it answers yes to:
   lists every packaged module.
 - A change to the shared library updates `support/README.md` in the same pull request: the
   module table, and any note on a helper the change leaves only some examples using. The pull
-  request description lists the change under `Shared library`, and every caller is updated in
-  that pull request.
+  request description lists the change in `What Changed`, and every caller is updated in that
+  pull request.
 - The shared library holds only generic names, keys, and defaults, and is tested once, under
   `tests/scripts/` for Python.
 - The C++ `utils/` files join the example's target through `target_sources`. A Python
