@@ -10,7 +10,8 @@ are built and gives the high-density example's starting values.
 
 The latest-only controls in the builder's graph topologies reference ("Keep every frame or the
 newest") lower latency by dropping stale frames. None of them raises the model's throughput.
-Use them for live views, and keep every-frame paths where every frame must be processed.
+Use them for live input to a model, and keep every-frame paths where every frame must be
+processed, such as the link to a `VideoSender`.
 
 ## Remove copies
 
@@ -34,6 +35,43 @@ Use them for live views, and keep every-frame paths where every frame must be pr
 - A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
   `TensorMemory` its first stage runs on: `EV74` for a model with preprocessing, `MLA` for
   direct model input, `CPU` for CPU work.
+
+## Send every frame to the VideoSender
+
+Connect the sender with a plain `connect`, as the builder's application output reference says.
+An A/B run on 30 Nov 2026 measured this on a Modalix DevKit. The DevKit had an 8 GiB
+single-DRAM SoM, Neat Core 0.6.2, and the MLA at 1 GHz. The application took N RTSP H.264
+streams at 720p30 over TCP, each decoded into one shared model, with the sender fused. It sent
+its video and metadata to a receiver on the DevKit. Each link, language, and stream count ran
+three times for 100 s, in C++ and in Python. A message counted as unpaired when its timestamp
+matched no RTP frame of its stream within 1 ms.
+
+| Streams | Link to the sender | Unpaired metadata per run | Worst stream | Detections per second, all streams |
+|---|---|---|---|---|
+| 12 | `RealtimeLatestByStream` | 0.33 to 0.87% | 4.60% | 359 to 360 |
+| 12 | plain `connect` | 0% | 0% | 359 to 360 |
+| 20 | `RealtimeLatestByStream` | 2.09 to 2.95% | 8.59% | 508 to 519 |
+| 20 | plain `connect` | 0% | 0% | 508 to 515 |
+
+- With 12 streams, every stream received 29.0 to 30.2 frames per second, and the model kept
+  up.
+- With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream. The median
+  stream received 29.2 to 29.9 frames per second and got 25.2 to 26.0 detections per second.
+  So the model limited detections, with either link.
+- With 20 streams, 6 to 11 of the 20 streams had a metadata gap over 1 s in each run, with
+  either link. The longest gap in C++ was 3.23 s with the plain link and 2.22 s with the
+  realtime link. In Python it was 2.20 s and 2.34 s. The gaps came from the input network: the
+  receiver saw no RTP loss, and each stream's longest video gap matched its longest metadata
+  gap within 0.1 s.
+- With 12 streams, 0 or 1 of the 12 streams had a gap over 1 s in each run, with either link.
+  The longest gap in C++ was 1.06 s with the plain link and 1.21 s with the realtime link. In
+  Python it was 1.04 s and 1.19 s.
+- With `RealtimeLatestByStream`, the fused queue before the sender holds one frame and drops the
+  older one for a newer one. With a plain `connect`, it holds one frame and waits.
+- With 2 RTSP H.264 streams, each decoded into one shared OBB model with the sender fused, both
+  links paired every message.
+- A sender in its own segment, a `FromRaw` sender, and a slow network to Insight were not
+  measured.
 
 ## Keep metadata small
 
@@ -60,6 +98,17 @@ share one model:
   one frame interval of all 30 streams can be admitted at once.
 - `queue_depth` on the link is reserved. A latest-by-stream link always keeps one pending frame
   per stream.
+
+## Several runs on one host thread
+
+When one host thread pulls from several runs in turn, such as one run per camera, pull each with
+a timeout of 0 and wait on one run only after a round that found no new sample. A timeout on
+every pull waits once for each run that has no new sample, so the waits add up across runs and
+can hold every run below its source's frame rate.
+
+Build independent runs on separate threads, since each `build` waits for its own pipeline to
+start. On a Modalix DevKit, four RTSP camera runs took 1.2 to 2.2 s each to build one after
+another, and about 2 s together on four threads.
 
 ## Queues, buffers, and placement
 

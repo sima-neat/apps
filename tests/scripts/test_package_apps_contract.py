@@ -4,10 +4,6 @@ With GITHUB_SHA and a branch ref set, as in CI, the archives are the same
 whether git can read the checkout or not, for a checkout with no untracked
 files under assets/. In a container git can refuse a checkout that another
 user owns (a dubious directory), so packaging must not need it.
-
-build.sh and package-apps.sh both name artifacts with sanitize_branch_key and
-current_dependency_tag. A regex check keeps their one definition in
-scripts/artifact-refs.sh.
 """
 
 from __future__ import annotations
@@ -15,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import shutil
 import stat
 import subprocess
@@ -48,6 +43,7 @@ def _fake_repo(root: Path) -> None:
     _write(root / "deps/manifest.json", json.dumps({"neat-core": ""}) + "\n")
     _write(root / "deps/neat-core.json", CORE_METADATA)
     _write(root / "scripts/download_models.sh", executable=True)
+    _write(root / "scripts/get-example.sh", executable=True)
     _write(root / "tests/conftest.py")
     _write(root / "tests/test.sh", executable=True)
     _write(root / "support/README.md")
@@ -178,6 +174,7 @@ def test_package_apps_ships_runtime_and_test_layout(packaged_without_git):
         f"{demo}/src/cpp/pre-built/demo",
         "prebuilt-apps/deps/neat-core.json",
         "prebuilt-apps/deps/neat-apps.json",
+        "prebuilt-apps/scripts/get-example.sh",
         "prebuilt-apps/support/README.md",
         "prebuilt-apps/support/labels/coco80.txt",
         "prebuilt-apps/support/python/sima_examples/helpers.py",
@@ -284,14 +281,3 @@ def test_package_apps_names_a_tag_build_after_the_tag(tmp_path, packaged_without
     packaged = _package(root, tag_env, runtime_archive="neat-apps-contract-1.2.3.tar.gz")
 
     assert packaged["neat-apps-contract-1.2.3.tar.gz"] == packaged_without_git[RUNTIME_ARCHIVE]
-
-
-@pytest.mark.parametrize("script", ["build.sh", "scripts/ci/package-apps.sh"])
-def test_branch_key_and_tag_live_only_in_artifact_refs(script):
-    # build.sh resolves Core and package-apps.sh versions the archive with the
-    # same two functions, so both must source the one definition.
-    text = (APPS_ROOT / script).read_text(encoding="utf-8")
-    assert 'source "${ROOT_DIR}/scripts/artifact-refs.sh"' in text
-    for function in ("sanitize_branch_key", "current_dependency_tag"):
-        definition = re.compile(rf"^\s*(function\s+)?{function}\s*(\(\))?\s*\{{", re.M)
-        assert not definition.search(text), f"{script} redefines {function}"

@@ -160,13 +160,6 @@ def video_options(
     return options
 
 
-def camera_video_link() -> pyneat.GraphLinkOptions:
-    """Send the camera's newest JPEG, so a slow video sender cannot hold back the camera."""
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
-
-
 def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
     options = pyneat.MetadataSenderOptions()
     options.host = config.string("output.insight.host")
@@ -272,12 +265,12 @@ def main(argv: list[str] | None = None) -> int:
         source = camera_graph(camera_options, camera)
         frames = decoder_graph(codec, stream, frame_format)
         graph.connect(source, frames)
-        graph.connect(source, video, camera_video_link())
+        graph.connect(source, video)
     else:
         source = pyneat.groups.rtsp_encoded_input(rtsp_options(config, stream))
         frames = decoder_graph(codec, stream, frame_format)
         graph.connect(source, frames)
-        # A plain link lets Core tee the encoded stream to the decoder and the video sender.
+        # Core tees H.264 or H.265 to the decoder and the video sender. RTSP MJPEG stays separate.
         graph.connect(source, video)
     graph.connect(frames, detector)
 

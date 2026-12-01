@@ -74,8 +74,9 @@ behavior in `Concept`, and list error messages with their fixes in
 
 The installed workflow must:
 
-- install the latest Apps runtime with `sima-cli neat install apps`
-- run subsequent commands from `prebuilt-apps/`
+- install the latest Apps runtime with `sima-cli neat install apps`, or fetch the
+  example with `scripts/get-example.sh`
+- run subsequent commands from `prebuilt-apps/`, or from the fetched folder
 - use `src/cpp/pre-built/<binary>` for C++
 - use packaged `src/python/` entrypoints or supported wrappers for Python
 - keep clone, CMake, build, and test commands out of the primary workflow
@@ -149,7 +150,10 @@ and it ignores keys it does not read.
 
 Bundle instructions run from `prebuilt-apps/`. Define
 `APP_DIR=examples/<category>/<example>` once and reuse it so commands remain
-readable without changing relative model, asset, label, or output paths.
+readable without changing relative model, asset, label, or output paths. An
+install of one example with `scripts/get-example.sh` runs `cd <example>` and
+defines the same `APP_DIR`, because the fetched folder has the `prebuilt-apps/`
+layout.
 Pretty-print structured output examples.
 
 ## Test Scope
@@ -235,8 +239,22 @@ When adding C++:
 - keep C++ test filenames aligned with `cmake/ExampleModule.cmake`
 
 When changing layout, commands, models, or tests, inspect `build.sh`,
-`scripts/ci/package-apps.sh`, `tests/test.sh`, `tests/utils/test_scope.py`,
+`scripts/ci/package-apps.sh`, `scripts/get-example.sh`, `tests/test.sh`,
+`tests/utils/test_scope.py`,
 README validation, catalog generation, and affected CI workflows.
+
+### Run one example's tests
+
+To test one example, name it. CMake registers its C++ tests as `<example>.unit` and
+`<example>.e2e` or `<example>.metadata_json_e2e`. Build in the Palette SDK first, then run
+both commands on the DevKit from the repository root:
+
+```bash
+ctest --test-dir build -R '^<example>\.' --output-on-failure
+python3 -m pytest -c tests/pytest.ini examples/<category>/<example>/tests/python
+```
+
+Add `-L unit` and `-m unit` to run only the unit tests.
 
 ## Installed Layout
 
@@ -252,6 +270,7 @@ README validation, catalog generation, and affected CI workflows.
 | `support/python/` | Helpers the Python examples share |
 | `support/cpp/` | Source of the helpers the C++ executables are built with, as reference |
 | `assets/datasets/` | Shipped runtime sample data |
+| `scripts/get-example.sh` | Fetches one example of a published bundle, and neat-genai-studio's `run.sh update` runs it |
 | `models/` | User-managed model packages |
 | `deps/neat-apps.json` | Installed Apps ref and exact commit |
 | `deps/neat-core.json` | Core artifact selected for this Apps build |
@@ -284,23 +303,34 @@ the `snap` policy, while a release-preparation branch can select an exact Core
 artifact. Vulcan records the resolved Core target under package metadata and
 the Apps installer uses that same target. Insight is not pinned in the Apps
 manifest.
+
+`./build.sh --all` and `./build.sh --only-install-neat-core` install that Core
+through `scripts/install-neat-core.sh`, which runs `sima-cli neat install
+core@<ref>:<spec>`. Under `snap`, an Apps tag takes the Core release of the same
+name. An Apps branch takes the Core branch of the same name, or `develop` when
+Core publishes no such branch. Any other lookup failure, such as a timeout,
+fails the build. A tag, `main` and `develop` never fall back. Outside CI, a
+detached checkout that is not at a tag uses `develop`. The script records the
+exact revision in `deps/neat-core.json`. `./build.sh --only-resolve-neat-core`
+writes only that record and prints it as `<ref>-<spec>`, the form
+`--neat-core-version` takes. `--neat-core-version <ref>-<spec>` replaces the
+manifest's `neat-core` for one run. `NEAT_VULCAN_ENV` selects the artifact
+environment, and `SIMA_NEAT_BASE_URL` replaces its base URL.
+
 `cmake/YamlCpp.cmake` pins the yaml-cpp 0.8.0 source by SHA-256, for the
 headers of the `libyaml-cpp.so.0.8` that Core links.
 
-Builds inherit the sysroot requirement from Core's bundled Scheduler. Official
-releases require a matching cached SDK receipt, package inventory and package
-identity, without overlays; they never run `sysroot update`. Development pins
-retain the update path. CI uses the same Scheduler policy with the shared
+CI builds inherit the sysroot requirement from Core's bundled Scheduler. The
+Vulcan build step runs `scripts/ci/sync-sdk-sysroot.sh`, which aligns the SDK
+sysroot with that Scheduler before `build.sh` installs Core. Local builds skip
+it. Core's `tools/ci/scheduler_sdk_policy.py`, at the selected Core commit,
+checks the Scheduler policy against `deps/manifest.json`. For an official release, the
+active sysroot must already hold that release, and CI never runs
+`sysroot update`. For a development pin, a version with `~`, CI runs
+`sysroot update`. CI uses the same Scheduler policy with the shared
 compatibility resolver to select and verify DevKit firmware before
 installation, then shards tests using its resolved labels.
 
-## Review Checklist
+## Review
 
-- Installed README commands match the packaged runtime.
-- Default and supported models match the implementation and configuration.
-- Every model has an accurate acquisition path.
-- `tests/test-scope.yaml` matches enabled coverage.
-- Disabled e2e paths explain why.
-- Portal examples include their preview asset.
-- Source changes build successfully.
-- README validation and catalog generation pass.
+Reviews follow [`apps-review-pr`](agents/skills/apps-review-pr/SKILL.md).

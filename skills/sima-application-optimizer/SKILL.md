@@ -12,10 +12,11 @@ belongs to the `sima-application-builder` skill.
 ## Steps
 
 1. **Record the baseline** on the target board. Read the MLA clock first:
-   `cat /sys/class/devfreq/5000000.mla/cur_freq`. Throughput depends on it, so compare runs only
-   at the same clock. Count results per stream and in total where they arrive, after a warm-up,
-   over a fixed window. Without a project rule, discard the first 10 seconds and count for the
-   next 60 seconds, and use the same two values for every later run. In Python, count each
+   `cat /sys/class/devfreq/5000000.mla/cur_freq`. Throughput depends on it and on the SOM, so
+   compare runs only at the same clock on the same SOM (`MemTotal` in `/proc/meminfo`). Count
+   results per stream and in total where they arrive, after a warm-up, over a fixed window.
+   Without a project rule, discard the first 10 seconds and count for the next 60 seconds, and
+   use the same two values for every later run. In Python, count each
    result pulled from the `Run` by its `sample.stream_id` (a `collections.Counter`), and divide
    by the window measured with `time.monotonic()`. Done when the baseline names the stream
    count, the per-stream and total frames per second, the warm-up and window, and the MLA
