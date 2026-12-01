@@ -3,8 +3,12 @@ Supertonic paths (src/common/config_value.sh), exercised through bash."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
+import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -273,6 +277,70 @@ class LegacyUiDirMigrationTests(unittest.TestCase):
             (Path(tmp) / "api").mkdir()
             out = self._migrate(Path(tmp))
             self.assertEqual((out.stdout, out.stderr), ("", ""))
+
+
+@unittest.skipUnless(shutil.which("rsync"), "rsync is not installed")
+class StandaloneUpdateTests(unittest.TestCase):
+    """`run.sh update` on a Studio laid out as sima-cli and get-example.sh leave
+    it: it fetches the installed ref with the install's get-example.sh."""
+
+    EXAMPLE = Path(__file__).resolve().parents[2]
+    GET_EXAMPLE = EXAMPLE.parents[2] / "scripts" / "get-example.sh"
+    # The Studio's source, without tests or anything an install creates.
+    IGNORE = staticmethod(shutil.ignore_patterns("tests", "__pycache__", ".venv*", "config.local.yaml*", "*.log",
+                                                 "*.onnx", "*.onnx.json", "milvus.*", "uploads", "piper-plus",
+                                                 "mms-tts-kor", ".local-certs", ".neat-genai-studio.*"))
+
+    def _setup(self, root: Path) -> Path:
+        apps = root / "apps"
+        studio = apps / "examples" / "genai" / "neat-genai-studio"
+        shutil.copytree(self.EXAMPLE, studio, ignore=self.IGNORE)
+        (studio / "config.local.yaml").write_text("app: {}\n")
+        (studio / "src" / "python" / "stale.py").write_text("")
+        (apps / "scripts").mkdir()
+        shutil.copy2(self.GET_EXAMPLE, apps / "scripts" / "get-example.sh")
+        (apps / "deps").mkdir()
+        (apps / "deps" / "neat-apps.json").write_text(json.dumps({"neat-apps": {"ref": "team/demo"}}))
+        # The published bundle for team/demo: the same Studio with a marker.
+        tree = root / "tree" / "prebuilt-apps"
+        shutil.copytree(self.EXAMPLE, tree / "examples" / "genai" / "neat-genai-studio", ignore=self.IGNORE)
+        (tree / "examples" / "genai" / "neat-genai-studio" / "MARKER").write_text("new")
+        build = root / "index" / "apps" / "team%252Fdemo" / "abc1234def56"
+        build.mkdir(parents=True)
+        bundle = build / "neat-apps-team-demo-abc1234.tar.gz"
+        with tarfile.open(bundle, "w:gz") as tar:
+            tar.add(tree, arcname="prebuilt-apps")
+        (build / "metadata.json").write_text(json.dumps(
+            {"resources-checksum": {bundle.name: hashlib.sha256(bundle.read_bytes()).hexdigest()}}))
+        (build.parent / "latest.tag").write_text("abc1234def56\n")
+        return studio
+
+    def _update(self, root: Path, studio: Path, **env: str):
+        run_env = {"PATH": os.environ["PATH"], "HOME": str(root / "home"),
+                   "NEAT_APPS_ARTIFACTS_URL": str(root / "index"), **env}
+        return subprocess.run(["bash", str(studio / "run.sh"), "update"], cwd=studio,
+                              capture_output=True, text=True, env=run_env)
+
+    def test_update_mirrors_the_bundle_and_keeps_the_install_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            studio = self._setup(root)
+
+            out = self._update(root, studio)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertEqual((studio / "MARKER").read_text(), "new")
+            self.assertEqual((studio / "config.local.yaml").read_text(), "app: {}\n")
+            self.assertFalse((studio / "src" / "python" / "stale.py").exists())
+
+    def test_a_failed_fetch_leaves_the_studio_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            studio = self._setup(root)
+
+            out = self._update(root, studio, NEAT_APPS_BRANCH="gone")
+            self.assertEqual(out.returncode, 1)
+            self.assertFalse((studio / "MARKER").exists())
+            self.assertTrue((studio / "src" / "python" / "stale.py").exists())
 
 
 class HfDownloadRetryTests(unittest.TestCase):

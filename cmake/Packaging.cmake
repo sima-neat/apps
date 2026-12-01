@@ -30,6 +30,9 @@ install(DIRECTORY support/cpp/sima_examples DESTINATION support/cpp COMPONENT ru
   USE_SOURCE_PERMISSIONS PATTERN "testing" EXCLUDE)
 install(DIRECTORY assets/datasets DESTINATION assets COMPONENT runtime
   USE_SOURCE_PERMISSIONS PATTERN ".DS_Store" EXCLUDE)
+# neat-genai-studio's run.sh update runs this copy, so it fetches with the script of its own
+# version.
+install(PROGRAMS scripts/get-example.sh DESTINATION scripts COMPONENT runtime)
 
 # Each example's tests folder, the repository's tests, and what tests/test.sh needs next to it.
 install(DIRECTORY examples/ DESTINATION examples COMPONENT tests USE_SOURCE_PERMISSIONS
