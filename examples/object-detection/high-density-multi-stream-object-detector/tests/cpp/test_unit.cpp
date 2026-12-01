@@ -204,11 +204,11 @@ bool test_shipped_profiles_load() {
   return ok;
 }
 
-// The 8 GiB MemTotal is a DevKit's. The 16 GiB one is assumed: the same reserve on twice the DRAM.
+// Both MemTotal values are DevKits', one per SOM.
 bool test_floor_follows_the_som_memory() {
   namespace hd = high_density::testing;
   const std::vector<std::pair<std::uint64_t, double>> cases{
-      {15'228'272, hd::kAggregateFpsFloor16Gib}, {6'839'664, hd::kAggregateFpsFloor8Gib}};
+      {14'042'352, hd::kAggregateFpsFloor16Gib}, {6'839'664, hd::kAggregateFpsFloor8Gib}};
   bool ok = true;
   for (const auto& [mem_total, aggregate] : cases) {
     const auto total = hd::mem_total_kb("MemTotal:       " + std::to_string(mem_total) +

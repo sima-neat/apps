@@ -23,7 +23,7 @@ LABELS = set((APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().split
 STREAMS = 20
 # Unique metadata frames each stream delivers before the measured window starts.
 WARMUP_PER_STREAM = 100
-MEASUREMENT_WINDOW_S = 9
+MEASUREMENT_WINDOW_S = 30
 
 
 def read_is_16_gib_som():

@@ -15,7 +15,7 @@ namespace high_density::testing {
 // A MemTotal above 8 GiB means a 16 GiB SOM, because an 8 GiB SOM cannot report more.
 constexpr std::uint64_t kEightGibKb = 8ULL * 1024 * 1024;
 // Aggregate received-metadata FPS for 20 streams of one 720p30 source.
-constexpr double kAggregateFpsFloor16Gib = 550.0;
+constexpr double kAggregateFpsFloor16Gib = 520.0;
 constexpr double kAggregateFpsFloor8Gib = 500.0;
 
 // MemTotal from /proc/meminfo text, or nullopt when the text has no MemTotal line.

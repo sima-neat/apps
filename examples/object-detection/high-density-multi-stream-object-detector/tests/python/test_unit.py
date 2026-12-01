@@ -55,11 +55,11 @@ def test_shipped_profiles_load(filename, streams, fps):
     assert config.string("output.insight.host")
 
 
-# The 8 GiB MemTotal is a DevKit's. The 16 GiB one is assumed: the same reserve on twice the DRAM.
+# Both MemTotal values are DevKits', one per SOM.
 @pytest.mark.parametrize(
     ("mem_total", "aggregate"),
     [
-        (15_228_272, AGGREGATE_FPS_FLOOR_16_GIB),
+        (14_042_352, AGGREGATE_FPS_FLOOR_16_GIB),
         (6_839_664, AGGREGATE_FPS_FLOOR_8_GIB),
     ],
 )

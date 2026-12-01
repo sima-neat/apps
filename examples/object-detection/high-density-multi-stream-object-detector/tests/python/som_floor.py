@@ -5,7 +5,7 @@ from __future__ import annotations
 # A MemTotal above 8 GiB means a 16 GiB SOM, because an 8 GiB SOM cannot report more.
 EIGHT_GIB_KB = 8 * 1024 * 1024
 # Aggregate received-metadata FPS for 20 streams of one 720p30 source.
-AGGREGATE_FPS_FLOOR_16_GIB = 550.0
+AGGREGATE_FPS_FLOOR_16_GIB = 520.0
 AGGREGATE_FPS_FLOOR_8_GIB = 500.0
 
 

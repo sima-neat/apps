@@ -31,7 +31,7 @@ constexpr const char* kExample = "high-density-multi-stream-object-detector";
 constexpr int kStreams = 20;
 // Unique metadata frames each stream delivers before the measured window starts.
 constexpr std::uint64_t kWarmupPerStream = 100;
-constexpr auto kMeasurementWindow = std::chrono::seconds(9);
+constexpr auto kMeasurementWindow = std::chrono::seconds(30);
 // Clean exit after SIGINT must take no longer than this, as in the Python E2E.
 constexpr long long kSigintExitLimitMs = 5000;
 
