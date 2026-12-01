@@ -40,6 +40,8 @@ def _run_example(config: Path, streams: int, video_port: int, metadata_port: int
         num_ports=streams,
         metadata_type="tracking",
         data_array_key="tracks",
+        # Each wait reads every stream's port, not only the first one with a message.
+        require_all_ports=True,
     ) as listener:
         try:
             for index in range(streams):
