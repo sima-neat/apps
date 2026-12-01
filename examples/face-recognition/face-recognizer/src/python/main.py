@@ -694,9 +694,7 @@ def build_graph(cfg: AppConfig, source: Source, scrfd):
 
         video = pyneat.Graph("video_sender")
         video.add(pyneat.groups.video_sender(video_options(cfg)))
-        latest = pyneat.GraphLinkOptions()
-        latest.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-        graph.connect(encoded, video, latest)
+        graph.connect(encoded, video)
     else:
         file_options = pyneat.VideoInputGroupOptions()
         file_options.path = cfg.video_path

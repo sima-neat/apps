@@ -150,12 +150,6 @@ neat::GraphLinkOptions detector_link(const sima_examples::Config& config, int in
   return link;
 }
 
-neat::GraphLinkOptions video_link() {
-  neat::GraphLinkOptions link;
-  link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
-  return link;
-}
-
 // Send the encoded stream to Insight unchanged, on video port base + index.
 groups::VideoSenderOptions video_options(const sima_examples::Config& config, int index) {
   auto options = groups::VideoSenderOptions::Passthrough(config.choice("input.codec", kRtspCodecs));
@@ -260,7 +254,7 @@ int run_app(const fs::path& config_path) {
     graph.connect(rtsp, decoder);
     graph.connect(decoder, detector, detector_link(config, index));
     if (config.boolean("output.video_enabled")) {
-      graph.connect(rtsp, groups::VideoSender(video_options(config, index)), video_link());
+      graph.connect(rtsp, groups::VideoSender(video_options(config, index)));
     }
     std::string error;
     metadata_senders.emplace_back(metadata_options(config, index), &error);
