@@ -1,6 +1,6 @@
 {
   "neat-core": {
-    "ref": "develop"
+    "policy": "snap"
   },
   "sdk": {
     "channel": "develop"
