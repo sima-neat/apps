@@ -6,8 +6,7 @@ in the installed bundle, so a renamed or removed example fails here instead of
 during an image build in the SDK.
 
 They also check the layout the Dockerfile builds, because the apps read their
-model and label files by relative path and nothing else catches a path that
-resolves outside the image until a container exits on the board.
+model and label files by relative path, which nothing else checks before a run.
 """
 
 from __future__ import annotations
@@ -25,10 +24,8 @@ APPS_ROOT = EXAMPLE_DIR.parents[2]
 SCRIPT = COMMON_DIR / "parallel-apps.sh"
 DOCKERFILE = COMMON_DIR / "Dockerfile"
 
-# An example's config sits at examples/<category>/<name>/src/common/config.yaml, five
-# directories below the Apps root, so a relative model.path of ../../../../../models/<file>
-# starts at that root. The image mirrors the root at /apps and copies the container's model
-# folder to /apps/models, so a config in the image needs the same depth.
+# Directories an example's config sits below the Apps root, which a relative model.path climbs.
+# A config in the image needs the same depth to reach the model folder at /apps/models.
 CONFIG_DEPTH = 5
 ROOT_RELATIVE_MODELS = "../" * CONFIG_DEPTH + "models/"
 
