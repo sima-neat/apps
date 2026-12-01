@@ -233,12 +233,24 @@ def test_package_apps_names_a_tag_build_after_the_tag(built_repo, packaged):
     assert tagged["neat-apps-contract-1.2.3.tar.gz"] == packaged[RUNTIME_ARCHIVE]
 
 
-def test_package_apps_fails_on_a_test_binary_no_install_rule_ships(tmp_path):
+@pytest.mark.parametrize(
+    ("binary", "install_rule"),
+    [
+        # No install rule: the test bundle lacks the binary.
+        ("demo_extra_test", ""),
+        # Installed, but tests/test.sh runs only *_unit_test and *_e2e_test.
+        (
+            "demo_helper",
+            'install(TARGETS demo_helper DESTINATION "${build_dir}/tests/cpp" COMPONENT tests)\n',
+        ),
+    ],
+)
+def test_package_apps_fails_on_a_test_binary_test_sh_cannot_run(tmp_path, binary, install_rule):
     _fake_repo(
         tmp_path,
         extra_cmake=(
-            "add_executable(demo_extra_test ../../tests/cpp/test_demo.cpp)\n"
-            "add_test(NAME demo.extra COMMAND demo_extra_test)\n"
+            f"add_executable({binary} ../../tests/cpp/test_demo.cpp)\n"
+            f"add_test(NAME demo.{binary} COMMAND {binary})\n" + install_rule
         ),
     )
     _build(tmp_path)
@@ -246,7 +258,7 @@ def test_package_apps_fails_on_a_test_binary_no_install_rule_ships(tmp_path):
     proc = _run_package_apps(tmp_path)
 
     assert proc.returncode != 0
-    assert "demo_extra_test" in proc.stderr
+    assert binary in proc.stderr
     assert not list(tmp_path.glob("neat-apps-*.tar.gz"))
 
 

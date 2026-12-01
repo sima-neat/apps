@@ -237,10 +237,8 @@ When adding C++:
 - add `src/cpp/CMakeLists.txt`
 - register the example through its category `CMakeLists.txt`
 - keep C++ test filenames aligned with `cmake/ExampleModule.cmake`
-- give a test binary that `sima_neat_apps_module` does not create the name
-  `<example>_unit_test` or `<example>_e2e_test` and an install rule to
-  `<its build folder>/tests/cpp`, relative to the build root, in the `tests` component,
-  as `agents/rules.md` "Tests" says
+- give a test binary that `sima_neat_apps_module` does not create a `tests/test.sh` name
+  and an install rule, as `agents/rules.md` "Tests" says
 
 When changing layout, commands, models, or tests, inspect `build.sh`,
 `cmake/Packaging.cmake`, `scripts/ci/package-apps.sh`, `scripts/get-example.sh`,

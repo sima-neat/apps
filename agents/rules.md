@@ -49,8 +49,9 @@ Place each piece of code by the first question it answers yes to:
 - A Python entrypoint finds `support/python` in a folder above itself, as the high-density
   example does. The bundle ships that folder, `support/README.md`, `support/labels/`, and
   `support/cpp/sima_examples/` without `testing/` as reference source.
-- `cmake/Packaging.cmake` declares every file the bundle and the test bundle ship, except the
-  binaries and the two `deps/*.json` files `scripts/ci/package-apps.sh` writes. When a pull request adds a `support/` folder that configs or code read, it adds an
+- `cmake/Packaging.cmake` declares every file the bundle and the test bundle ship. The
+  exceptions are the binaries and the two `deps/*.json` files `scripts/ci/package-apps.sh`
+  writes. When a pull request adds a `support/` folder that configs or code read, it adds an
   install rule for that folder there. The installed bundle and a fetched example hold only the
   folders those rules ship.
 - `scripts/get-example.sh` fetches one example with the bundle's whole `support/` and `deps/`.
@@ -106,11 +107,9 @@ Place each piece of code by the first question it answers yes to:
   name no individual test, so one registration serves local runs and CI.
 - `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
   test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,
-  because `tests/test.sh` runs only those. It needs its own
-  `install(TARGETS <target> DESTINATION <its build folder>/tests/cpp COMPONENT tests)`, where
-  `<its build folder>` is relative to the build root, as `cmake/ExampleModule.cmake` computes
-  it with `file(RELATIVE_PATH)`. Without it, `scripts/ci/package-apps.sh` fails, because ctest
-  runs a binary that no install rule ships.
+  because `tests/test.sh` runs only those. It needs an install rule written as
+  `cmake/ExampleModule.cmake` writes one for its test binaries. Without the name or the rule,
+  `scripts/ci/package-apps.sh` fails.
 - Unit tests check what the application leaves to its config: every shipped config loads
   with the shared `Config`, its codec, model, and label file are ones the application
   supports, and its numbers are in range. `tests/scripts/test_config_keys.py` checks that

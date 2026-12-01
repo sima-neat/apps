@@ -163,9 +163,6 @@ listing = subprocess.run(
 ).stdout
 missing = []
 for test in json.loads(listing)["tests"]:
-    if "command" not in test:
-        missing.append(f"{test['name']} (executable not found)")
-        continue
     command = Path(test["command"][0]).resolve()
     if build not in command.parents:
         continue
