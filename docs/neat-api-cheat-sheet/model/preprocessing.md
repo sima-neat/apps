@@ -340,7 +340,7 @@ use `input_specs()` to know what to send.
 - [Depth Estimator](../../../examples/depth-estimation/depth-estimator/): `Stretch` with an explicit size and `"BICUBIC"`
 - [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset, letterbox for a camera
 - [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` resize
-- [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): `ImageNet` preset on RGB images the CPU has already resized and center-cropped to 224 x 224, because some of its models were evaluated with a bicubic resize
+- [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
 - [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python): NV12 camera input; `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD
 - [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch`, and the default statistics marked explicit
 - Other detection, pose, segmentation and tracking examples set `preprocess` too; list them with `git grep -n "preprocess\." -- examples`.
