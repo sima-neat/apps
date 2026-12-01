@@ -25,7 +25,7 @@ How does a frame move through multi-stream-obb-detector?
 ┆ RUN                                                             ┆
 ┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
 ┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
-┆  └──────────────────────┘  latest/stream   └──────────────────┘ ┆    │
+┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
 ┆             │ encoded frames                                    ┆    │ video
 ┆             ▼                                                   ┆    │
 ┆  ┌──────────────────────┐                                       ┆    │

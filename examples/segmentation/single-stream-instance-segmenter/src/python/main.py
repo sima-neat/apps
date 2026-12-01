@@ -1176,11 +1176,9 @@ def build_pipeline(cfg: AppConfig) -> PipelineRuntime:
             pyneat.nodes.input("decode"),
             pyneat.nodes.sima_decode(make_usb_decode_options(cfg, decoded_format)),
         )
-        video_link = pyneat.GraphLinkOptions()
-        video_link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
         split = pyneat.graphs.branch("source", ["video", "decode"])
         graph.connect(source, split)
-        graph.connect(split, video_graph, video_link)
+        graph.connect(split, video_graph)
         graph.connect(split, decode_graph)
         graph.connect(decode_graph, branch)
     else:
