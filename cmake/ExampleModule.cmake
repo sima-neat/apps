@@ -146,6 +146,10 @@ function(_sima_neat_apps_add_metadata_e2e_test example_name module_dir example_t
 
   set(_e2e_target "${example_name}_e2e_test")
   add_executable("${_e2e_target}" "${_e2e_source}")
+  # A test binary ships under its example's build folder, such as face-detector_cpp, which
+  # tests/test.sh accepts.
+  file(RELATIVE_PATH _tests_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/tests/cpp")
+  install(TARGETS "${_e2e_target}" DESTINATION "${_tests_dir}" COMPONENT tests)
   target_link_libraries("${_e2e_target}"
     PRIVATE
       SimaNeatApps::support_testing
@@ -179,6 +183,8 @@ function(_sima_neat_apps_add_unit_test example_name module_dir example_target)
 
   set(_unit_target "${example_name}_unit_test")
   add_executable("${_unit_target}" "${_unit_source}")
+  file(RELATIVE_PATH _tests_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/tests/cpp")
+  install(TARGETS "${_unit_target}" DESTINATION "${_tests_dir}" COMPONENT tests)
   target_link_libraries("${_unit_target}"
     PRIVATE
       SimaNeatApps::support_testing
@@ -212,6 +218,8 @@ function(_sima_neat_apps_add_generic_e2e_test example_name module_dir example_ta
 
   set(_e2e_target "${example_name}_e2e_test")
   add_executable("${_e2e_target}" "${_e2e_source}")
+  file(RELATIVE_PATH _tests_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/tests/cpp")
+  install(TARGETS "${_e2e_target}" DESTINATION "${_tests_dir}" COMPONENT tests)
   target_link_libraries("${_e2e_target}"
     PRIVATE
       SimaNeatApps::support_testing
@@ -254,14 +262,6 @@ function(sima_neat_apps_module example_name)
     if (BUILD_TESTING AND APP_E2E_TEST)
       _sima_neat_apps_add_generic_e2e_test("${example_name}" "${_module_dir}" "${_module_target_name}")
     endif()
-    # A test binary ships under its example's build folder, such as face-detector_cpp, which
-    # tests/test.sh accepts.
-    file(RELATIVE_PATH _build_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
-    foreach(_test IN ITEMS "${example_name}_unit_test" "${example_name}_e2e_test")
-      if (TARGET "${_test}")
-        install(TARGETS "${_test}" DESTINATION "${_build_dir}/tests/cpp" COMPONENT tests)
-      endif()
-    endforeach()
 
     return()
   endif()

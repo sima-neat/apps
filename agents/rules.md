@@ -107,8 +107,10 @@ Place each piece of code by the first question it answers yes to:
 - `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
   test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,
   because `tests/test.sh` runs only those. It needs its own
-  `install(TARGETS <target> DESTINATION <its build folder>/tests/cpp COMPONENT tests)`, because
-  `scripts/ci/package-apps.sh` fails when ctest runs a binary that no install rule ships.
+  `install(TARGETS <target> DESTINATION <its build folder>/tests/cpp COMPONENT tests)`, where
+  `<its build folder>` is relative to the build root, as `cmake/ExampleModule.cmake` computes
+  it with `file(RELATIVE_PATH)`. Without it, `scripts/ci/package-apps.sh` fails, because ctest
+  runs a binary that no install rule ships.
 - Unit tests check what the application leaves to its config: every shipped config loads
   with the shared `Config`, its codec, model, and label file are ones the application
   supports, and its numbers are in range. `tests/scripts/test_config_keys.py` checks that

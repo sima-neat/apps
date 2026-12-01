@@ -111,11 +111,9 @@ package_distribution() {
   test_stage_dir="${stage_root}/neat-apps-tests"
 
   # cmake/Packaging.cmake, examples/CMakeLists.txt, and cmake/ExampleModule.cmake declare
-  # what each archive ships. A DESTDIR would install outside the stage.
-  env -u DESTDIR -u CMAKE_INSTALL_MODE \
-    cmake --install "${build_path}" --component runtime --prefix "${stage_dir}" >/dev/null
-  env -u DESTDIR -u CMAKE_INSTALL_MODE \
-    cmake --install "${build_path}" --component tests --prefix "${test_stage_dir}" >/dev/null
+  # what each archive ships.
+  cmake --install "${build_path}" --component runtime --prefix "${stage_dir}" >/dev/null
+  cmake --install "${build_path}" --component tests --prefix "${test_stage_dir}" >/dev/null
   # FILES_MATCHING creates the folders whose files it skips.
   find "${stage_root}" -mindepth 1 -type d -empty -delete
 
@@ -151,7 +149,8 @@ with open(path, "w", encoding="utf-8") as handle:
     handle.write("\n")
 PY
 
-  # A test that ctest runs but no install rule ships would be missing from the CI test run.
+  # Each binary ctest runs ships in the test bundle under a name tests/test.sh runs, or the
+  # CI test run misses it.
   python3 - "${build_path}" "${test_stage_dir}" <<'PY'
 import json
 import subprocess
@@ -162,15 +161,20 @@ build, stage = Path(sys.argv[1]).resolve(), Path(sys.argv[2])
 listing = subprocess.run(
     ["ctest", "--show-only=json-v1"], cwd=build, check=True, capture_output=True, text=True
 ).stdout
-commands = [Path(test["command"][0]).resolve() for test in json.loads(listing)["tests"]]
-missing = sorted(
-    command.name
-    for command in commands
-    if build in command.parents
-    and not (stage / command.parent.relative_to(build) / "tests/cpp" / command.name).is_file()
-)
+missing = []
+for test in json.loads(listing)["tests"]:
+    if "command" not in test:
+        missing.append(f"{test['name']} (executable not found)")
+        continue
+    command = Path(test["command"][0]).resolve()
+    if build not in command.parents:
+        continue
+    shipped = stage / command.parent.relative_to(build) / "tests/cpp" / command.name
+    if not command.name.endswith(("_unit_test", "_e2e_test")) or not shipped.is_file():
+        missing.append(command.name)
 if missing:
-    sys.exit("ERROR: no install rule ships these test binaries: " + ", ".join(missing))
+    sys.exit("ERROR: tests/test.sh cannot run these test binaries from the test bundle: "
+             + ", ".join(sorted(missing)))
 PY
 
   tar -czf "${archive_path}" -C "${stage_root}" "$(basename "${stage_dir}")"
