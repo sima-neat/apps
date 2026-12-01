@@ -17,19 +17,19 @@ public:
   using TimePoint = Clock::time_point;
 
   ReceivedMetadataTracker(std::size_t stream_count, std::uint64_t warmup_per_stream,
-                          std::uint64_t target_frames,
+                          std::chrono::milliseconds window,
                           std::chrono::milliseconds initial_progress_timeout,
                           std::chrono::milliseconds stream_progress_timeout,
                           TimePoint start = Clock::now())
-      : warmup_per_stream_(warmup_per_stream), target_frames_(target_frames),
+      : warmup_per_stream_(warmup_per_stream), window_(window),
         initial_progress_timeout_(initial_progress_timeout),
         stream_progress_timeout_(stream_progress_timeout), seen_(stream_count),
         warmup_frames_(stream_count), measured_frames_(stream_count),
         useful_detection_(stream_count), last_progress_(stream_count, start),
         measurement_started_(warmup_per_stream == 0), measurement_start_(start),
         measurement_end_(start) {
-    if (stream_count == 0 || target_frames == 0) {
-      throw std::invalid_argument("metadata tracker requires streams and a frame target");
+    if (stream_count == 0 || window <= std::chrono::milliseconds::zero()) {
+      throw std::invalid_argument("metadata tracker requires streams and a measurement window");
     }
     if (initial_progress_timeout <= std::chrono::milliseconds::zero() ||
         stream_progress_timeout <= std::chrono::milliseconds::zero()) {
@@ -55,7 +55,7 @@ public:
 
     ++measured_frames_[stream_index];
     ++total_measured_;
-    if (total_measured_ == target_frames_) {
+    if (now - measurement_start_ >= window_) {
       complete_ = true;
       measurement_end_ = now;
     }
@@ -118,7 +118,7 @@ public:
 
 private:
   std::uint64_t warmup_per_stream_;
-  std::uint64_t target_frames_;
+  std::chrono::milliseconds window_;
   std::chrono::milliseconds initial_progress_timeout_;
   std::chrono::milliseconds stream_progress_timeout_;
   std::vector<std::unordered_set<std::string>> seen_;

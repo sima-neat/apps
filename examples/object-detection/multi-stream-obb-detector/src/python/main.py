@@ -131,12 +131,6 @@ def detector_link(index: int, streams: int) -> pyneat.GraphLinkOptions:
     return link
 
 
-def video_link() -> pyneat.GraphLinkOptions:
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
-
-
 def video_options(config: Config, index: int) -> pyneat.VideoSenderOptions:
     """Send the encoded stream to Insight unchanged, on video port base + index."""
     # Passthrough(MJPEG) carries RTP/JPEG: each side a multiple of 8, at most 2040 pixels.
@@ -245,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
         # after it until the next keyframe.
         graph.connect(rtsp, decoder)
         graph.connect(decoder, detector, detector_link(index, len(sources)))
-        graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)), video_link())
+        graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
         metadata_senders.append(pyneat.MetadataSender(metadata_options(config, index)))
         print(
             f"[stream {index}] rtsp={url} stream={stream.width}x{stream.height}@{stream.fps} "
