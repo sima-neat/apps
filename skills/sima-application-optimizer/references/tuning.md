@@ -118,7 +118,7 @@ Change these only after a measurement points at them, one at a time:
 |---|---|
 | `OutputOptions::EveryFrame(n)`, `max_buffers` | Results waiting on a named `Output` for the application to pull |
 | `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. The high-density example keeps it equal to its `EveryFrame(n)` |
-| `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the CVU, MLA, and decode stages, so model stages overlap. Unset keeps one chain |
+| `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the CVU, MLA, and decode stages, so model stages overlap. Unset keeps one chain. At 1, the MLA stage takes one frame at a time, so the model runs at most one frame per MLA stage time, host work and device time together. Use 2 when the streams' total frame rate is close to that limit: on a Modalix DevKit, YOLO26n's MLA stage took about 1.66 ms per frame, so 20 streams of 720p30 lost frames at 1 and kept up at 2 |
 | `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
 | `SimaDecodeOptions::num_buffers`, `input_buffers` | Decoded frames and encoded input buffers each decoder keeps. The high-density example uses `input_buffers = 2` |
