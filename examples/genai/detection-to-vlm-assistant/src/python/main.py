@@ -148,7 +148,6 @@ def mipi_video_input_options(stream: RtspStreamInfo) -> pyneat.InputOptions:
     options.width = stream.width
     options.height = stream.height
     options.fps_n = stream.fps
-    options.memory_policy = pyneat.InputMemoryPolicy.Ev74
     return options
 
 
