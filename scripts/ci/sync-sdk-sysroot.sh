@@ -3,8 +3,8 @@
 # and writes deps/scheduler-sdk-policy.json, which runner selection reads.
 #
 # Usage: scripts/ci/sync-sdk-sysroot.sh <ref>-<spec>
-# With NEAT_SYNC_SYSROOT=ON, build.sh runs it on the Core it selected, before it installs
-# that Core, because a sysroot update replaces a Core install in the sysroot.
+# The Vulcan build step runs it on the Core that scripts/install-neat-core.sh resolve selects,
+# before build.sh, because a sysroot update replaces a Core install in the sysroot.
 # Needs an eLxr SDK, sima-cli, curl and git.
 set -euo pipefail
 

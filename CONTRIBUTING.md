@@ -314,11 +314,9 @@ environment, and `SIMA_NEAT_BASE_URL` replaces its base URL.
 `cmake/YamlCpp.cmake` pins the yaml-cpp 0.8.0 source by SHA-256, for the
 headers of the `libyaml-cpp.so.0.8` that Core links.
 
-CI builds inherit the sysroot requirement from Core's bundled Scheduler. With
-`NEAT_SYNC_SYSROOT=ON`, which CI sets, `build.sh` runs
-`scripts/ci/sync-sdk-sysroot.sh` on the Core it selected, which aligns the SDK
-sysroot with that Scheduler before `build.sh` installs Core. Local builds skip
-this step. Core's `tools/ci/scheduler_sdk_policy.py`, at the selected Core
+CI builds inherit the sysroot requirement from Core's bundled Scheduler. The
+Vulcan build step runs `scripts/ci/sync-sdk-sysroot.sh` before `build.sh`, which
+aligns the SDK sysroot with that Scheduler, and local builds skip this step. Core's `tools/ci/scheduler_sdk_policy.py`, at the selected Core
 commit, checks the Scheduler policy against `deps/manifest.json`. For an official release, the
 active sysroot must already hold that release, and CI never runs
 `sysroot update`. For a development pin, a version with `~`, CI runs

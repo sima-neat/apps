@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
+BUILD_SH = APPS_ROOT / "build.sh"
 
 # Core branch or tag -> the revision its latest.tag names.
 PUBLISHED = {"develop": "devsha1", "main": "mainsha1", "v0.6.0": "relsha1",
@@ -55,8 +55,7 @@ sys.exit(int(os.environ.get("FAKE_INSTALL_STATUS", "0")))
 
 
 def _run(tmp_path: Path, neat_core: object = "", args: list[str] | None = None,
-         env: dict[str, str] | None = None,
-         root: Path = APPS_ROOT) -> subprocess.CompletedProcess[str]:
+         env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     deps = tmp_path / "deps"
     deps.mkdir(exist_ok=True)
     (deps / "manifest.json").write_text(
@@ -83,8 +82,8 @@ def _run(tmp_path: Path, neat_core: object = "", args: list[str] | None = None,
         "FAKE_INSTALLS": str(tmp_path / "installs.log"),
         **(env or {}),
     })
-    return subprocess.run([str(root / "build.sh"), *(args or ["--only-install-neat-core"])],
-                          cwd=root, env=run_env, text=True, capture_output=True,
+    return subprocess.run([str(BUILD_SH), *(args or ["--only-install-neat-core"])],
+                          cwd=APPS_ROOT, env=run_env, text=True, capture_output=True,
                           stdin=subprocess.DEVNULL, check=False)
 
 
@@ -207,23 +206,3 @@ def test_only_resolve_records_and_prints_the_target_without_installing(tmp_path)
     assert proc.stdout == "main-mainsha1\n"
     assert _recorded(tmp_path) == "core@main:mainsha1"
     assert _installed(tmp_path) == []
-
-
-@pytest.mark.parametrize(("sync_status", "installed"), [(0, ["core@develop:devsha1"]), (1, [])])
-def test_sysroot_sync_runs_on_the_selected_core_before_the_install(
-        tmp_path, sync_status, installed):
-    # A copy of the build scripts, whose sysroot sync logs its argument to the install log.
-    root = tmp_path / "apps"
-    for path in ("build.sh", "scripts/install-neat-core.sh", "scripts/artifact-refs.sh"):
-        (root / path).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(APPS_ROOT / path, root / path)
-    sync = root / "scripts/ci/sync-sdk-sysroot.sh"
-    sync.parent.mkdir(parents=True)
-    sync.write_text(f'#!/bin/sh\necho "sync $1" >> "$FAKE_INSTALLS"\nexit {sync_status}\n',
-                    encoding="utf-8")
-    sync.chmod(0o755)
-
-    proc = _run(tmp_path, env={"NEAT_SYNC_SYSROOT": "ON"}, root=root)
-
-    assert (proc.returncode == 0) == (sync_status == 0), proc.stderr
-    assert _installed(tmp_path) == ["sync develop-devsha1", *installed]

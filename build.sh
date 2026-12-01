@@ -39,7 +39,6 @@ Environment:
   SIMA_CLI_BIN              Path to sima-cli binary (default: sima-cli)
   NEAT_APPS_DEPENDENCY_BRANCH
                             Dependency branch for snap manifest neat-core
-  NEAT_SYNC_SYSROOT         Set to ON to align the eLxr SDK sysroot with the selected Core artifact
   CMAKE_TOOLCHAIN_FILE      Optional CMake toolchain file (auto-detected for cross)
   SYSROOT                   Target sysroot (used by the default cross toolchain file)
 EOF
@@ -80,10 +79,6 @@ ensure_neat_core() {
     exit 0
   fi
 
-  # A sysroot update replaces a Core install in the sysroot, so the sync runs first.
-  if [[ "${NEAT_SYNC_SYSROOT:-OFF}" == "ON" ]]; then
-    "${ROOT_DIR}/scripts/ci/sync-sdk-sysroot.sh" "${NEAT_CORE_REF}-${NEAT_CORE_SPEC}"
-  fi
   "${core_script}" install
 }
 

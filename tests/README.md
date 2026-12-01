@@ -367,11 +367,13 @@ MJPEG URLs.
 
 ## Two-Stage Vulcan CI
 
-- Stage 1 (eLxr runner): `./build.sh --all --clean` with `NEAT_SYNC_SYSROOT=ON`
-  selects Core, runs `scripts/ci/sync-sdk-sysroot.sh` to align the SDK sysroot
-  with that Core's Scheduler, then installs the same Core and builds the Apps.
-  `scripts/ci/package-apps.sh` then creates a runtime candidate and an ephemeral
-  test bundle, which the post-build step validates. The published portal builds
+- Stage 1 (eLxr runner): `scripts/install-neat-core.sh resolve` selects Core,
+  and the Vulcan build step runs `scripts/ci/sync-sdk-sysroot.sh <ref>-<spec>`
+  on it before `build.sh`, which aligns the SDK sysroot with that Core's
+  Scheduler. Then `./build.sh --all --clean --neat-core-version <ref>-<spec>`
+  installs the same Core and builds the Apps. `scripts/ci/package-apps.sh` then
+  creates a runtime candidate and an ephemeral test bundle, which the post-build
+  step validates. The published portal builds
   in its own job on branch pushes.
 - Stage 2 (Modalix runner): overlays the test bundle, runs
   `./tests/test.sh --all --strict`, and publishes only the runtime candidate after
