@@ -3,8 +3,8 @@
 # and writes deps/scheduler-sdk-policy.json, which runner selection reads.
 #
 # Usage: scripts/ci/sync-sdk-sysroot.sh <ref>-<spec>
-# Pass it the Core that ./build.sh --only-resolve-neat-core prints, and run it before
-# ./build.sh --all, because a sysroot update replaces a Core install in the sysroot.
+# With NEAT_SYNC_SYSROOT=ON, build.sh runs it on the Core it selected, before it installs
+# that Core, because a sysroot update replaces a Core install in the sysroot.
 # Needs an eLxr SDK, sima-cli, curl and git.
 set -euo pipefail
 
@@ -21,7 +21,7 @@ CORE_GIT_URL="https://github.com/sima-neat/core.git"
 case "${1:-}" in
   -h|--help) sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
 esac
-# Splits <ref>-<spec> as build.sh's parse_core_ref does: the spec follows the last hyphen.
+# Splits <ref>-<spec> as scripts/install-neat-core.sh does: the spec follows the last hyphen.
 core_target="${1:-}"
 ref="${core_target%-*}"
 spec="${core_target##*-}"

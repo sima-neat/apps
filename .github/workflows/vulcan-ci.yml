@@ -93,9 +93,9 @@ jobs:
           -e GITHUB_REF_NAME="${{ github.ref_name }}" \
           -e GITHUB_REF_TYPE="${{ github.ref_type }}" \
           -e GITHUB_SHA="${{ github.sha }}" \
-          -e NEAT_ARTIFACTS_BASE_URL="${artifact_base_url%/}/core" \
-          -e NEAT_CORE_INSTALL_MODE="vulcan" \
+          -e SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
           -e NEAT_INSTALLER_SKIP_PLATFORM_CHECK=ON \
+          -e NEAT_SYNC_SYSROOT=ON \
           -e NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
           "${sdk_container}" \
           bash -lc '
@@ -122,12 +122,8 @@ jobs:
             fi
             echo "Cross compiler symlinks:"
             ls -l /usr/bin/aarch64-linux-gnu-gcc /usr/bin/aarch64-linux-gnu-g++ || true
-            chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh \
-              scripts/ci/sync-sdk-sysroot.sh
-            core_target="$(./build.sh --only-resolve-neat-core)"
-            ./scripts/ci/sync-sdk-sysroot.sh "${core_target}"
-            # Install the Core the sysroot sync used, even if its latest tag has moved since.
-            ./build.sh --all --clean --neat-core-version "${core_target}"
+            chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh
+            ./build.sh --all --clean
             ./scripts/ci/check_public_includes.sh
           '
 
@@ -186,7 +182,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install test dependencies
-        run: python3 -m pip install pytest PyYAML
+        run: python3 -m pip install pytest PyYAML numpy "opencv-python-headless<4.12"
 
       - name: Run repository contract tests
         run: python3 -m pytest -c tests/pytest.ini --rootdir=. -v tests/scripts
@@ -384,8 +380,7 @@ jobs:
             tar -xOzf "${runtime_archives[0]}" prebuilt-apps/deps/neat-core.json \
               | python3 -c 'import json, sys; core = json.load(sys.stdin)["neat-core"]; print("{}-{}".format(core["ref"], core["spec"]))'
           )"
-          NEAT_ARTIFACTS_BASE_URL="${artifact_base_url%/}/core" \
-            NEAT_CORE_INSTALL_MODE=vulcan \
+          SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
             NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
             ./build.sh --only-install-neat-core --neat-core-version "${core_target}"
 
