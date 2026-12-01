@@ -212,9 +212,9 @@ bool test_floor_follows_the_som_memory() {
   namespace hd = high_density::testing;
   const std::vector<std::pair<std::uint64_t, std::pair<double, double>>> cases{
       {8'388'608, {500.0, 12.5}},
-      {8'388'609, {520.0, 13.0}},
+      {8'388'609, {570.0, 14.25}},
       {6'839'664, {500.0, 12.5}},
-      {14'042'352, {520.0, 13.0}}};
+      {14'042'352, {570.0, 14.25}}};
   bool ok = true;
   for (const auto& [mem_total, floors] : cases) {
     const auto total = hd::mem_total_kb("MemTotal:       " + std::to_string(mem_total) +

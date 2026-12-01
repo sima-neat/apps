@@ -55,9 +55,9 @@ def test_shipped_profiles_load(filename, streams, fps):
     ("mem_total", "floors"),
     [
         (8_388_608, (500.0, 12.5)),
-        (8_388_609, (520.0, 13.0)),
+        (8_388_609, (570.0, 14.25)),
         (6_839_664, (500.0, 12.5)),
-        (14_042_352, (520.0, 13.0)),
+        (14_042_352, (570.0, 14.25)),
     ],
 )
 def test_floor_follows_the_som_memory(mem_total, floors):
