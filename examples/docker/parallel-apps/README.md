@@ -45,7 +45,7 @@ Run the remaining commands in the Neat SDK container, from `prebuilt-apps/`. `sc
 
 ## Prepare the Model
 
-Each container gets its own folder under `models/`, named after the container, and its image holds only that folder. Inside the image that folder appears as `/apps/models/`, which is where a shipped config's model path points, so the six configs need no model path of their own.
+Each container gets its own folder under `models/`, named after the container, and its image holds only that folder. Inside the image that folder appears as `/apps/models/`. The three converted examples, `neat-detection`, `neat-drone`, and `neat-blazepose`, already point there and need no model path of their own; the other three ship a `<model-path>` placeholder that Configure below fills in.
 
 ```bash
 mkdir -p models/neat-segmentation models/neat-detection models/neat-tracking \
