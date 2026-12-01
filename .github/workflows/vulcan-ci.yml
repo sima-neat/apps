@@ -122,9 +122,8 @@ jobs:
             echo "Cross compiler symlinks:"
             ls -l /usr/bin/aarch64-linux-gnu-gcc /usr/bin/aarch64-linux-gnu-g++ || true
             chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh \
-              scripts/install-neat-core.sh scripts/ci/sync-sdk-sysroot.sh
-            core_selection="$(./scripts/install-neat-core.sh resolve)"
-            core_target="${core_selection/ /-}"
+              scripts/ci/sync-sdk-sysroot.sh
+            core_target="$(./build.sh --only-resolve-neat-core)"
             ./scripts/ci/sync-sdk-sysroot.sh "${core_target}"
             # Install the Core the sysroot sync used, even if its latest tag has moved since.
             ./build.sh --all --clean --neat-core-version "${core_target}"

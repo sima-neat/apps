@@ -33,9 +33,12 @@ print(json.loads(args[args.index("--policy-json") + 1])["sysroot-version"])
 """
 
 FAKES = {
+    # It answers with the revision it was asked for, or TEST_RESOLVED_SPEC.
     "sima-cli": """\
+        target="${@: -1}"
         echo "Environment: host (linux)"
-        echo '{"metadata_url": "https://vulcan.test/core/metadata-minimal.json"}'
+        printf '{"resolved_spec": "%s", "metadata_url": "https://vulcan.test/core/metadata-minimal.json"}\\n' \\
+          "${TEST_RESOLVED_SPEC:-${target##*:}}"
         """,
     "curl": 'cp "${TEST_FILES}/${2##*/}" "$4"',
     # The test package holds only the policy file.
@@ -143,8 +146,9 @@ def test_rejected_policy_or_sysroot_not_at_the_pin_leaves_no_policy(sync, test_e
     assert sync(PIN, **test_env) == (1, False, updated)
 
 
-def test_wrong_scheduler_checksum_is_rejected(sync):
-    assert sync(PIN, checksum="0" * 64) == (1, False, False)
+@pytest.mark.parametrize("mismatch", [{"checksum": "0" * 64}, {"TEST_RESOLVED_SPEC": "0123456789ab"}])
+def test_wrong_scheduler_checksum_or_core_revision_is_rejected(sync, mismatch):
+    assert sync(PIN, **mismatch) == (1, False, False)
 
 
 def test_commit_of_a_deleted_branch_is_found_through_its_pull_request_head(sync):

@@ -52,18 +52,32 @@ command -v "${SIMA_CLI_BIN}" >/dev/null 2>&1 || fail "The SDK sysroot sync needs
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/neat-apps-sysroot.XXXXXX")"
 trap 'rm -rf "${tmp_dir}"' EXIT
 
-if ! resolve_output="$("${SIMA_CLI_BIN}" neat install --env "${VULCAN_ENV}" -t minimal --json \
-    "core@${ref}:${spec}")"; then
+# Without a terminal, sima-cli's question whether to update itself aborts the call.
+if ! resolve_output="$(SIMA_CLI_CHECK_FOR_UPDATE="${SIMA_CLI_CHECK_FOR_UPDATE:-0}" \
+    "${SIMA_CLI_BIN}" neat install --env "${VULCAN_ENV}" -t minimal --json \
+    "core@${ref}:${spec}" </dev/null)"; then
   fail "sima-cli could not resolve core@${ref}:${spec}."
 fi
-# sima-cli prints status lines before its JSON.
-metadata_url="$(python3 -c 'import json, sys; text = sys.stdin.read(); print(json.loads(text[text.index("{"):])["metadata_url"])' \
-  <<< "${resolve_output}")" || fail "sima-cli printed no Core metadata URL."
+# sima-cli prints status lines before its JSON. A URL of another revision would sync the
+# sysroot to a Scheduler that build.sh does not install.
+metadata_url="$(python3 -c '
+import json, sys
+text = sys.stdin.read()
+answer = json.loads(text[text.index("{"):])
+if answer["resolved_spec"] != sys.argv[1]:
+    sys.exit(1)
+print(answer["metadata_url"])' "${spec}" <<< "${resolve_output}")" ||
+  fail "sima-cli printed no metadata URL for core@${ref}:${spec}."
 
 metadata_file="${tmp_dir}/metadata-minimal.json"
 curl -fsSL "${metadata_url}" -o "${metadata_file}" || fail "Failed to download ${metadata_url}."
-expected_checksum="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["resources-checksum"]["simaai-scheduler.deb"])' \
-  "${metadata_file}")" || fail "Core metadata at ${metadata_url} has no checksum for simaai-scheduler.deb."
+expected_checksum="$(python3 -c '
+import json, sys
+metadata = json.load(open(sys.argv[1]))
+if metadata["resources"].count("simaai-scheduler.deb") != 1:
+    sys.exit(1)
+print(metadata["resources-checksum"]["simaai-scheduler.deb"])' "${metadata_file}")" ||
+  fail "Core metadata at ${metadata_url} must list simaai-scheduler.deb once in resources, with its checksum."
 package_url="${metadata_url%/*}/simaai-scheduler.deb"
 package_file="${tmp_dir}/simaai-scheduler.deb"
 curl -fsSL "${package_url}" -o "${package_file}" || fail "Failed to download ${package_url}."
