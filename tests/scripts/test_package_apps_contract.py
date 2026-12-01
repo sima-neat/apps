@@ -43,6 +43,7 @@ def _fake_repo(root: Path) -> None:
     _write(root / "deps/manifest.json", json.dumps({"neat-core": ""}) + "\n")
     _write(root / "deps/neat-core.json", CORE_METADATA)
     _write(root / "scripts/download_models.sh", executable=True)
+    _write(root / "scripts/get-example.sh", executable=True)
     _write(root / "tests/conftest.py")
     _write(root / "tests/test.sh", executable=True)
     _write(root / "support/README.md")
@@ -173,6 +174,7 @@ def test_package_apps_ships_runtime_and_test_layout(packaged_without_git):
         f"{demo}/src/cpp/pre-built/demo",
         "prebuilt-apps/deps/neat-core.json",
         "prebuilt-apps/deps/neat-apps.json",
+        "prebuilt-apps/scripts/get-example.sh",
         "prebuilt-apps/support/README.md",
         "prebuilt-apps/support/labels/coco80.txt",
         "prebuilt-apps/support/python/sima_examples/helpers.py",
