@@ -185,8 +185,8 @@ The metadata sender does not wait for a full network buffer. It drops the messag
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`, with the object and pose metadata in `src/cpp/utils/insight_metadata.cpp` and the result deadline in `src/cpp/utils/pending_results.cpp`
-- Python source: `src/python/main.py`, with the object and pose metadata in `src/python/utils/insight_metadata.py` and the result deadline in `src/python/utils/pending_results.py`
+- C++ reference source: `src/cpp/main.cpp`, with the object metadata in `src/cpp/utils/insight_metadata.cpp` and the result deadline in `src/cpp/utils/pending_results.cpp`
+- Python source: `src/python/main.py`, with the object metadata in `src/python/utils/insight_metadata.py` and the result deadline in `src/python/utils/pending_results.py`
 - Shared config: `src/common/config.yaml`
 - Class labels: `support/labels/coco80.txt` in `prebuilt-apps/`, shared with the other examples that score the same classes
 - Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle. `main.py` finds it in a folder above itself. Their C++ reference source is in `support/cpp/sima_examples/`.
