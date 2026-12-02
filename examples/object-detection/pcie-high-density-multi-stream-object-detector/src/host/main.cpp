@@ -12,92 +12,73 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "app_config.h"
-#include "bbox_payload.h"
-#include "stall_tracker.h"
+// Sends many H.264 RTSP streams over PCIe to the card's shared detector. Every stream's video and
+// the detection boxes the card returns for it go to Insight, one channel per stream.
+
+#include "sima_examples/config.h"
 #include "sima_examples/detection_egress.h"
+#include "sima_examples/labels.h"
+#include "sima_examples/stop_signals.h"
+#include "utils/bbox_parser.h"
+#include "utils/bbox_payload.h"
+#include "utils/frame_tracker.h"
+#include "utils/result_dispatcher.h"
+#include "utils/stall_tracker.h"
+#include "utils/udp_sender.h"
 
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
-#include <gst/rtp/gstrtpbuffer.h>
-
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <sys/socket.h>
-#include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
-#include <csignal>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
-#include <deque>
 #include <exception>
 #include <filesystem>
 #include <iostream>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <thread>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
+namespace pcie = pcie_high_density;
 
 namespace {
 
-volatile std::sig_atomic_t g_stop_requested = 0;
+using Clock = std::chrono::steady_clock;
 
-void request_stop(int) {
-  if (g_stop_requested) {
-    // A second signal while the pipeline is tearing down: do not wait on a card that may never
-    // answer. _Exit is async-signal-safe; the card session is cleaned up by run.sh.
-    std::_Exit(130);
-  }
-  g_stop_requested = 1;
-}
+constexpr int kPcieQueueSize = 256;
+constexpr int kPcieBufferSize = 4194304;
+// How long neatpciehost and the host wait for a frame's result.
+constexpr std::chrono::seconds kResultTimeout{30};
+constexpr std::size_t kFrameTrackerCapacity = 256;
+constexpr std::chrono::seconds kStallTimeout = 2 * kResultTimeout;
+constexpr std::chrono::seconds kTeardownTimeout{10};
+// The streams start apart, so the card's decoders do not all start at once.
+constexpr std::chrono::milliseconds kStartupStagger{50};
 
-struct CliOptions {
-  fs::path config_path;
-  bool validate_config_only = false;
-  bool dump_pipeline = false;
-};
-
-CliOptions parse_args(int argc, char** argv) {
-  CliOptions options;
-  const fs::path adjacent = fs::path(argv[0]).parent_path() / "config.yaml";
-  options.config_path = fs::exists(adjacent)
-                            ? adjacent
-                            : fs::path(PCIE_HIGH_DENSITY_SOURCE_DIR) / "../common/config.yaml";
-
-  for (int index = 1; index < argc; ++index) {
-    const std::string_view arg(argv[index]);
-    if (arg == "--config") {
-      if (++index >= argc) {
-        throw std::runtime_error("--config requires a path");
-      }
-      options.config_path = argv[index];
-    } else if (arg == "--validate-config-only") {
-      options.validate_config_only = true;
-    } else if (arg == "--dump-pipeline") {
-      options.dump_pipeline = true;
-    } else if (arg == "--help" || arg == "-h") {
-      std::cout << "Usage: " << argv[0]
-                << " [--config <path>] [--validate-config-only] [--dump-pipeline]\n";
-      std::exit(0);
+fs::path parse_args(int argc, char** argv) {
+  const fs::path adjacent_config = fs::path(argv[0]).parent_path() / "config.yaml";
+  fs::path config_path = fs::exists(adjacent_config)
+                             ? adjacent_config
+                             : sima_examples::default_config_path(PCIE_HIGH_DENSITY_SOURCE_DIR);
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--config" && i + 1 < argc) {
+      config_path = argv[++i];
     } else {
-      throw std::runtime_error("unknown argument: " + std::string(arg));
+      throw std::runtime_error("usage: " + std::string(argv[0]) + " [--config <path>]");
     }
   }
-  return options;
+  return config_path;
 }
 
 std::string gst_quote(std::string_view value) {
@@ -114,288 +95,142 @@ std::string gst_quote(std::string_view value) {
   return out;
 }
 
+// Per stream: RTSP receive, then a tee to the card through a leaky queue and the stamping
+// identity, and to Insight when video is enabled. Each card result arrives on its own appsink.
+std::string host_pipeline(const sima_examples::Config& config,
+                          const std::vector<std::string>& sources, int width, int height) {
+  const int fps = config.integer("input.fps");
+  const int latency_ms = config.integer("input.rtsp.latency_ms");
+  const bool tcp = config.boolean("input.rtsp.tcp");
+  const int max_inflight_per_stream = config.integer("inference.max_inflight_per_stream");
+  const bool video_enabled = config.boolean("output.video_enabled");
+  const std::string insight_host = config.string("output.insight.host");
+  const int video_port_base = config.integer("output.insight.video_port_base");
+
+  std::ostringstream pipeline;
+  pipeline << "neatpciehost name=pcie queue=" << config.integer("app.pcie_queue")
+           << " queuesize=" << kPcieQueueSize << " buffersize=" << kPcieBufferSize
+           << " queuedepth=" << config.integer("inference.max_inflight_total")
+           << " request-timeout=" << kResultTimeout.count()
+           << " card-number=" << config.integer("app.card_id");
+  for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
+    pipeline << " rtspsrc name=rtsp_" << index
+             << " location=" << gst_quote(sources[static_cast<std::size_t>(index)])
+             << " latency=" << latency_ms << " do-rtsp-keep-alive=true";
+    if (tcp) {
+      pipeline << " protocols=tcp";
+    }
+    pipeline << " rtsp_" << index << ". ! application/x-rtp,media=video,encoding-name=H264"
+             << " ! rtph264depay wait-for-keyframe=true"
+             << " ! h264parse disable-passthrough=true config-interval=-1"
+             << " ! video/x-h264,parsed=true,stream-format=byte-stream,alignment=au,width=" << width
+             << ",height=" << height << ",framerate=" << fps << "/1" << " ! tee name=encoded_"
+             << index << " encoded_" << index << ". ! queue name=pcie_input_queue_" << index
+             << " max-size-buffers=" << max_inflight_per_stream
+             << " max-size-bytes=0 max-size-time=0 leaky=upstream" << " ! identity name=pcie_stamp_"
+             << index << " silent=true ! pcie.sink_" << index;
+    if (video_enabled) {
+      pipeline << " encoded_" << index
+               << ". ! queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream"
+               << " ! rtph264pay pt=96 config-interval=1 timestamp-offset=0"
+               << " ! udpsink host=" << gst_quote(insight_host)
+               << " port=" << video_port_base + index << " sync=false async=false";
+    }
+    pipeline << " pcie.src_" << index << " ! appsink name=result_" << index
+             << " emit-signals=true sync=false async=false max-buffers=1 drop=false";
+  }
+  return pipeline.str();
+}
+
+// The first failure of any thread. The message is set before `failed`, both under the mutex, so a
+// reader that sees `failed` and then takes the mutex reads the message.
+struct Failure {
+  std::atomic<bool> failed{false};
+  std::mutex mutex;
+  std::string message;
+};
+
+void record_failure(Failure& failure, std::string message) {
+  std::lock_guard lock(failure.mutex);
+  if (failure.failed.load(std::memory_order_relaxed)) {
+    return;
+  }
+  failure.message = std::move(message);
+  failure.failed.store(true, std::memory_order_release);
+}
+
+struct StreamState;
+
+struct PendingResult {
+  StreamState* stream = nullptr;
+  std::uint64_t identifier = 0;
+  std::uint32_t frame_id = 0;
+  std::vector<std::uint8_t> payload;
+};
+
+using Dispatcher = pcie::ResultDispatcher<PendingResult>;
+
+// One stream, shared by its GStreamer callbacks, the result worker, and the main loop.
+struct StreamState {
+  int index = 0;
+  const std::atomic<bool>* stop = nullptr;
+  Failure* failure = nullptr;
+  Dispatcher* results = nullptr;
+  std::unique_ptr<pcie::UdpSender> metadata_sender;
+  pcie::FrameTracker frames{kFrameTrackerCapacity};
+  std::atomic<std::uint32_t> next_frame_id{0};
+  std::atomic<bool> waiting_for_random_access{true};
+
+  std::atomic<std::uint64_t> frames_received{0};
+  std::atomic<std::uint64_t> frames_admitted{0};
+  std::atomic<std::uint64_t> frames_dropped_before_admission{0};
+  std::atomic<std::uint64_t> frames_skipped_by_card{0};
+  std::atomic<std::uint64_t> results_received{0};
+  std::atomic<std::uint64_t> results_matched{0};
+  std::atomic<std::uint64_t> results_unmatched{0};
+  std::atomic<std::uint64_t> results_dropped{0};
+  std::atomic<std::uint64_t> metadata_sent{0};
+  std::atomic<std::uint64_t> metadata_dropped{0};
+
+  // Used only by the main loop.
+  pcie::StallTracker stall_tracker;
+  std::uint64_t previous_input_activity = 0;
+};
+
+using Streams = std::vector<std::unique_ptr<StreamState>>;
+
 std::int64_t time_ns(GstClockTime value) {
   return GST_CLOCK_TIME_IS_VALID(value) ? static_cast<std::int64_t>(value) : -1;
 }
 
-struct Box {
-  float x1 = 0.0F;
-  float y1 = 0.0F;
-  float x2 = 0.0F;
-  float y2 = 0.0F;
-  float score = 0.0F;
-  int class_id = -1;
-};
-
-struct RawBox {
-  std::int32_t x = 0;
-  std::int32_t y = 0;
-  std::int32_t w = 0;
-  std::int32_t h = 0;
-  float score = 0.0F;
-  std::int32_t class_id = -1;
-};
-
-static_assert(sizeof(RawBox) == 24U);
-
-std::vector<Box> parse_bbox_payload(const std::uint8_t* data, std::size_t size, int width,
-                                    int height, int top_k) {
-  if (!data || size < sizeof(std::uint32_t)) {
-    throw std::runtime_error("BBOX payload is smaller than its count header");
-  }
-
-  std::uint32_t count = 0;
-  std::memcpy(&count, data, sizeof(count));
-  const std::size_t capacity = (size - sizeof(count)) / sizeof(RawBox);
-  if (count > capacity) {
-    throw std::runtime_error("BBOX count exceeds payload capacity");
-  }
-  if (top_k > 0 && count > static_cast<std::uint32_t>(top_k)) {
-    throw std::runtime_error("BBOX count exceeds inference.max_detections");
-  }
-
-  std::vector<Box> boxes;
-  boxes.reserve(count);
-  const std::uint8_t* records = data + sizeof(count);
-  for (std::size_t index = 0; index < count; ++index) {
-    RawBox raw{};
-    std::memcpy(&raw, records + index * sizeof(RawBox), sizeof(raw));
-    const float x1 = std::clamp(static_cast<float>(raw.x), 0.0F, static_cast<float>(width));
-    const float y1 = std::clamp(static_cast<float>(raw.y), 0.0F, static_cast<float>(height));
-    const float x2 = std::clamp(static_cast<float>(raw.x + raw.w), 0.0F, static_cast<float>(width));
-    const float y2 =
-        std::clamp(static_cast<float>(raw.y + raw.h), 0.0F, static_cast<float>(height));
-    boxes.push_back(Box{x1, y1, x2, y2, raw.score, raw.class_id});
-  }
-  return boxes;
-}
-
-class UdpEndpoint {
-public:
-  UdpEndpoint(const std::string& host, int port) {
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_DGRAM;
-    hints.ai_protocol = IPPROTO_UDP;
-    addrinfo* result = nullptr;
-    const std::string service = std::to_string(port);
-    const int status = getaddrinfo(host.c_str(), service.c_str(), &hints, &result);
-    if (status != 0) {
-      throw std::runtime_error("failed to resolve Insight host " + host + ": " +
-                               gai_strerror(status));
-    }
-
-    for (addrinfo* current = result; current; current = current->ai_next) {
-      const int fd = socket(current->ai_family, current->ai_socktype | SOCK_NONBLOCK | SOCK_CLOEXEC,
-                            current->ai_protocol);
-      if (fd < 0) {
-        continue;
-      }
-      socket_ = fd;
-      std::memcpy(&address_, current->ai_addr, current->ai_addrlen);
-      address_length_ = static_cast<socklen_t>(current->ai_addrlen);
-      break;
-    }
-    freeaddrinfo(result);
-    if (socket_ < 0) {
-      throw std::runtime_error("failed to create Insight metadata UDP socket");
-    }
-  }
-
-  ~UdpEndpoint() {
-    if (socket_ >= 0) {
-      close(socket_);
-    }
-  }
-
-  UdpEndpoint(const UdpEndpoint&) = delete;
-  UdpEndpoint& operator=(const UdpEndpoint&) = delete;
-
-  bool send(std::string_view payload) const {
-    const ssize_t sent = sendto(socket_, payload.data(), payload.size(), MSG_DONTWAIT,
-                                reinterpret_cast<const sockaddr*>(&address_), address_length_);
-    return sent == static_cast<ssize_t>(payload.size());
-  }
-
-private:
-  int socket_ = -1;
-  sockaddr_storage address_{};
-  socklen_t address_length_ = 0;
-};
-
-struct FrameContext {
-  std::uint64_t identifier = 0;
-  std::uint32_t frame_id = 0;
-  std::int64_t pts_ns = -1;
-  std::int64_t dts_ns = -1;
-  std::int64_t duration_ns = -1;
-  std::optional<std::uint32_t> rtp_timestamp;
-  std::chrono::steady_clock::time_point admitted_at;
-};
-
-struct RtpTimestampContext {
-  std::uint32_t timestamp = 0;
-  std::chrono::steady_clock::time_point observed_at;
-};
-
-struct SharedState {
-  std::atomic<bool> failed{false};
-  std::mutex error_mutex;
-  std::string error;
-
-  void fail(std::string message) {
-    // Populate the protected error BEFORE publishing `failed`, and do both under
-    // the mutex. A reader observes the failure by testing `failed` and then
-    // taking error_mutex to read `error` (see the "[host] failed:" report); if
-    // the flag were flipped before `error` were assigned, such a reader could win
-    // the mutex first and print an empty reason. The mutex also serialises
-    // concurrent callers -- the first failure message wins.
-    std::lock_guard lock(error_mutex);
-    if (failed.load(std::memory_order_relaxed)) {
-      return;
-    }
-    error = std::move(message);
-    failed.store(true, std::memory_order_release);
-  }
-};
-
-class ResultDispatcher;
-
-struct StreamRuntime {
-  int index = 0;
-  const pcie_high_density::AppConfig* config = nullptr;
-  const std::vector<std::string>* labels = nullptr;
-  SharedState* shared = nullptr;
-  ResultDispatcher* result_dispatcher = nullptr;
-  std::unique_ptr<UdpEndpoint> metadata_endpoint;
-
-  std::atomic<std::uint32_t> next_frame_id{0};
-  std::atomic<bool> waiting_for_random_access{true};
-  std::atomic<std::int64_t> last_rtp_pts{-1};
-  std::mutex frame_mutex;
-  std::unordered_map<std::uint32_t, FrameContext> frames;
-  std::unordered_map<std::int64_t, RtpTimestampContext> rtp_timestamps_by_pts;
-
-  std::atomic<std::uint64_t> received{0};
-  std::atomic<std::uint64_t> admitted{0};
-  std::atomic<std::uint64_t> dropped_before_admission{0};
-  std::atomic<std::uint64_t> result_timeouts{0};
-  std::atomic<std::uint64_t> correlation_misses{0};
-  std::atomic<std::uint64_t> result_queue_dropped{0};
-  std::atomic<std::uint64_t> returned{0};
-  std::atomic<std::uint64_t> results_received{0};
-  std::atomic<std::uint64_t> rtp_timestamps_recorded{0};
-  std::atomic<std::uint64_t> metadata_without_rtp_timestamp{0};
-  std::atomic<std::uint64_t> metadata_sent{0};
-  std::atomic<std::uint64_t> metadata_dropped{0};
-  pcie_high_density::StallTracker stall_tracker;
-  std::uint64_t previous_input_activity = 0;
-};
-
-bool read_rtp_timestamp(GstBuffer* buffer, std::uint32_t* timestamp) {
-  if (!buffer || !timestamp) {
-    return false;
-  }
-
-  GstRTPBuffer rtp = GST_RTP_BUFFER_INIT;
-  if (!gst_rtp_buffer_map(buffer, GST_MAP_READ, &rtp)) {
-    return false;
-  }
-  *timestamp = gst_rtp_buffer_get_timestamp(&rtp);
-  gst_rtp_buffer_unmap(&rtp);
-  return true;
-}
-
-void record_rtp_timestamp(StreamRuntime* stream, GstBuffer* buffer) {
-  const std::int64_t pts_ns = buffer ? time_ns(GST_BUFFER_PTS(buffer)) : -1;
-  if (pts_ns < 0 || stream->last_rtp_pts.load() == pts_ns) {
-    return;
-  }
-  std::uint32_t timestamp = 0;
-  if (!read_rtp_timestamp(buffer, &timestamp)) {
-    return;
-  }
-  stream->last_rtp_pts = pts_ns;
-
-  std::lock_guard lock(stream->frame_mutex);
-  bool matched = false;
-  for (auto& [frame_id, frame] : stream->frames) {
-    (void)frame_id;
-    if (frame.pts_ns == pts_ns) {
-      frame.rtp_timestamp = timestamp;
-      matched = true;
-    }
-  }
-  if (!matched) {
-    stream->rtp_timestamps_by_pts.insert_or_assign(
-        pts_ns, RtpTimestampContext{timestamp, std::chrono::steady_clock::now()});
-    const auto capacity = static_cast<std::size_t>(stream->config->correlation_cache_size);
-    while (stream->rtp_timestamps_by_pts.size() > capacity) {
-      const auto oldest = std::min_element(stream->rtp_timestamps_by_pts.begin(),
-                                           stream->rtp_timestamps_by_pts.end(),
-                                           [](const auto& lhs, const auto& rhs) {
-                                             return lhs.second.observed_at < rhs.second.observed_at;
-                                           });
-      if (oldest == stream->rtp_timestamps_by_pts.end()) {
-        break;
-      }
-      stream->rtp_timestamps_by_pts.erase(oldest);
-    }
-  }
-  ++stream->rtp_timestamps_recorded;
-}
-
-GstPadProbeReturn capture_rtp_timestamp(GstPad*, GstPadProbeInfo* info, gpointer user_data) {
-  auto* stream = static_cast<StreamRuntime*>(user_data);
-  const GstPadProbeType type = GST_PAD_PROBE_INFO_TYPE(info);
-  if ((type & GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM) != 0) {
-    GstEvent* event = GST_PAD_PROBE_INFO_EVENT(info);
-    if (event && (GST_EVENT_TYPE(event) == GST_EVENT_SEGMENT ||
-                  GST_EVENT_TYPE(event) == GST_EVENT_FLUSH_START)) {
-      stream->last_rtp_pts = -1;
-      std::lock_guard lock(stream->frame_mutex);
-      stream->rtp_timestamps_by_pts.clear();
-    }
-  } else if ((type & GST_PAD_PROBE_TYPE_BUFFER) != 0) {
-    record_rtp_timestamp(stream, GST_PAD_PROBE_INFO_BUFFER(info));
-  } else if ((type & GST_PAD_PROBE_TYPE_BUFFER_LIST) != 0) {
-    GstBufferList* list = GST_PAD_PROBE_INFO_BUFFER_LIST(info);
-    if (list && gst_buffer_list_length(list) > 0) {
-      record_rtp_timestamp(stream, gst_buffer_list_get(list, 0));
-    }
-  }
-  return GST_PAD_PROBE_OK;
-}
-
+// Stamps each frame bound for the card with GstSimaHostMeta, so its result can be matched to it.
 GstPadProbeReturn stamp_input(GstPad*, GstPadProbeInfo* info, gpointer user_data) {
-  auto* stream = static_cast<StreamRuntime*>(user_data);
+  auto* stream = static_cast<StreamState*>(user_data);
   if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) == 0) {
     return GST_PAD_PROBE_OK;
   }
-  ++stream->received;
+  ++stream->frames_received;
 
   GstBuffer* buffer = GST_PAD_PROBE_INFO_BUFFER(info);
   if (!buffer) {
-    ++stream->dropped_before_admission;
+    ++stream->frames_dropped_before_admission;
     return GST_PAD_PROBE_DROP;
   }
-
+  // The card decoder needs a random-access frame first, after start and after a queue overrun.
   if (stream->waiting_for_random_access &&
       GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)) {
-    ++stream->dropped_before_admission;
+    ++stream->frames_dropped_before_admission;
     return GST_PAD_PROBE_DROP;
   }
-
-  std::unique_lock frame_lock(stream->frame_mutex);
-  if (stream->shared->failed || g_stop_requested) {
-    ++stream->dropped_before_admission;
+  if (stream->failure->failed || *stream->stop) {
+    ++stream->frames_dropped_before_admission;
     return GST_PAD_PROBE_DROP;
   }
   if (!gst_buffer_is_writable(buffer)) {
     buffer = gst_buffer_make_writable(buffer);
     if (!buffer) {
-      stream->shared->fail("stream " + std::to_string(stream->index) +
-                           " could not make its PCIe input writable");
+      record_failure(*stream->failure, "stream " + std::to_string(stream->index) +
+                                           " could not make its PCIe input writable");
       return GST_PAD_PROBE_DROP;
     }
     GST_PAD_PROBE_INFO_DATA(info) = buffer;
@@ -406,213 +241,92 @@ GstPadProbeReturn stamp_input(GstPad*, GstPadProbeInfo* info, gpointer user_data
   GstCustomMeta* meta = gst_buffer_add_custom_meta(buffer, "GstSimaHostMeta");
   GstStructure* structure = meta ? gst_custom_meta_get_structure(meta) : nullptr;
   if (!structure) {
-    stream->shared->fail("stream " + std::to_string(stream->index) +
-                         " could not attach GstSimaHostMeta");
+    record_failure(*stream->failure,
+                   "stream " + std::to_string(stream->index) + " could not attach GstSimaHostMeta");
     return GST_PAD_PROBE_DROP;
   }
   gst_structure_set(structure, "frame-identifier", G_TYPE_UINT64, identifier, "stream-id",
                     G_TYPE_UINT, static_cast<guint>(stream->index), "frame-id", G_TYPE_UINT,
                     frame_id, nullptr);
 
-  FrameContext frame;
+  pcie::FrameContext frame;
   frame.identifier = identifier;
   frame.frame_id = frame_id;
   frame.pts_ns = time_ns(GST_BUFFER_PTS(buffer));
   frame.dts_ns = time_ns(GST_BUFFER_DTS(buffer));
   frame.duration_ns = time_ns(GST_BUFFER_DURATION(buffer));
-  frame.admitted_at = std::chrono::steady_clock::now();
-  const auto rtp_timestamp = stream->rtp_timestamps_by_pts.find(frame.pts_ns);
-  if (rtp_timestamp != stream->rtp_timestamps_by_pts.end()) {
-    frame.rtp_timestamp = rtp_timestamp->second.timestamp;
-    stream->rtp_timestamps_by_pts.erase(rtp_timestamp);
-  }
-  const auto insertion = stream->frames.emplace(frame_id, frame);
-  if (!insertion.second) {
-    stream->shared->fail("stream " + std::to_string(stream->index) +
-                         " generated a duplicate frame identifier");
+  frame.admitted_at = Clock::now();
+  const auto dropped = stream->frames.admit(frame);
+  if (!dropped) {
+    record_failure(*stream->failure, "stream " + std::to_string(stream->index) +
+                                         " generated a duplicate frame identifier");
     return GST_PAD_PROBE_DROP;
   }
-  const auto capacity = static_cast<std::size_t>(stream->config->correlation_cache_size);
-  while (stream->frames.size() > capacity) {
-    const auto oldest = std::min_element(stream->frames.begin(), stream->frames.end(),
-                                         [](const auto& lhs, const auto& rhs) {
-                                           return lhs.second.admitted_at < rhs.second.admitted_at;
-                                         });
-    if (oldest == stream->frames.end()) {
-      break;
-    }
-    stream->frames.erase(oldest);
-  }
+  // A frame still waiting behind this many newer ones is one the card skipped.
+  stream->frames_skipped_by_card += *dropped;
   stream->waiting_for_random_access = false;
-  ++stream->admitted;
+  ++stream->frames_admitted;
   return GST_PAD_PROBE_OK;
 }
 
 void input_queue_overrun(GstElement*, gpointer user_data) {
-  auto* stream = static_cast<StreamRuntime*>(user_data);
+  auto* stream = static_cast<StreamState*>(user_data);
   stream->waiting_for_random_access = true;
-  ++stream->dropped_before_admission;
+  ++stream->frames_dropped_before_admission;
 }
 
-struct PendingResult {
-  StreamRuntime* stream = nullptr;
-  std::uint64_t identifier = 0;
-  std::uint32_t frame_id = 0;
-  std::vector<std::uint8_t> payload;
-};
-
-void discard_pending_result(PendingResult result) {
-  auto* stream = result.stream;
-  std::lock_guard lock(stream->frame_mutex);
-  const auto found = stream->frames.find(result.frame_id);
-  if (found != stream->frames.end() && found->second.identifier == result.identifier) {
-    stream->frames.erase(found);
-  } else {
-    ++stream->correlation_misses;
-  }
-  ++stream->result_queue_dropped;
-}
-
-void process_result(PendingResult result) {
-  auto* stream = result.stream;
+// Sends a result's boxes to its stream's Insight channel, with the identity of its frame.
+void send_detections(PendingResult result, const std::vector<std::string>& labels, int width,
+                     int height, int max_detections) {
+  StreamState* stream = result.stream;
   try {
-    FrameContext frame;
-    {
-      std::lock_guard lock(stream->frame_mutex);
-      const auto found = stream->frames.find(result.frame_id);
-      if (found == stream->frames.end() || found->second.identifier != result.identifier) {
-        ++stream->correlation_misses;
-        return;
-      }
-      frame = found->second;
-      stream->frames.erase(found);
+    const auto frame = stream->frames.take(result.frame_id, result.identifier);
+    if (!frame) {
+      ++stream->results_unmatched;
+      return;
     }
+    const std::vector<pcie::Box> boxes = pcie::parse_bbox_payload(
+        result.payload.data(), result.payload.size(), width, height, max_detections);
+    ++stream->results_matched;
 
-    const std::vector<Box> boxes = parse_bbox_payload(
-        result.payload.data(), result.payload.size(), stream->config->input_width,
-        stream->config->input_height, stream->config->max_detections);
-    const std::uint64_t completed = ++stream->returned;
-
-    if (completed > static_cast<std::uint64_t>(stream->config->warmup_frames)) {
-      sima_examples::detection_egress::FrameMetadata output;
-      output.stream_index = stream->index;
-      const std::string stream_id = "stream" + std::to_string(stream->index);
-      output.stream_id = stream_id;
-      output.frame_id = frame.frame_id;
-      output.pts_ns = frame.pts_ns;
-      output.dts_ns = frame.dts_ns;
-      output.duration_ns = frame.duration_ns;
-      output.input_seq = static_cast<std::int64_t>(frame.identifier);
-      output.orig_input_seq = static_cast<std::int64_t>(frame.identifier);
-      if (!frame.rtp_timestamp.has_value() && stream->config->video_enabled) {
-        std::lock_guard lock(stream->frame_mutex);
-        const auto rtp_timestamp = stream->rtp_timestamps_by_pts.find(frame.pts_ns);
-        if (rtp_timestamp != stream->rtp_timestamps_by_pts.end()) {
-          frame.rtp_timestamp = rtp_timestamp->second.timestamp;
-          stream->rtp_timestamps_by_pts.erase(rtp_timestamp);
-        }
-      }
-      if (frame.rtp_timestamp.has_value()) {
-        output.rtp_timestamp = frame.rtp_timestamp;
-      } else if (stream->config->video_enabled) {
-        ++stream->metadata_without_rtp_timestamp;
-        ++stream->metadata_dropped;
-        return;
-      }
-      const std::string payload = sima_examples::detection_egress::serialize(
-          boxes, *stream->labels, stream->config->input_width, stream->config->input_height,
-          output);
-      if (stream->metadata_endpoint->send(payload)) {
-        ++stream->metadata_sent;
-      } else {
-        ++stream->metadata_dropped;
-      }
+    const std::string stream_id = "stream" + std::to_string(stream->index);
+    sima_examples::detection_egress::FrameMetadata metadata;
+    metadata.stream_index = stream->index;
+    metadata.stream_id = stream_id;
+    metadata.frame_id = frame->frame_id;
+    metadata.pts_ns = frame->pts_ns;
+    metadata.dts_ns = frame->dts_ns;
+    metadata.duration_ns = frame->duration_ns;
+    metadata.input_seq = static_cast<std::int64_t>(frame->identifier);
+    metadata.orig_input_seq = static_cast<std::int64_t>(frame->identifier);
+    const std::string payload =
+        sima_examples::detection_egress::serialize(boxes, labels, width, height, metadata);
+    // A nonblocking send drops the message while the socket buffer is full; the final
+    // statistics count the drops.
+    if (stream->metadata_sender->send(payload)) {
+      ++stream->metadata_sent;
+    } else {
+      ++stream->metadata_dropped;
     }
   } catch (const std::exception& error) {
-    stream->shared->fail("stream " + std::to_string(stream->index) +
-                         " result handling failed: " + error.what());
+    record_failure(*stream->failure, "stream " + std::to_string(stream->index) +
+                                         " result handling failed: " + error.what());
   }
 }
 
-class ResultDispatcher {
-public:
-  explicit ResultDispatcher(std::size_t capacity) : capacity_(capacity) {}
-
-  ~ResultDispatcher() {
-    stop();
+// A result the full dispatcher queue dropped: its frame no longer waits for one.
+void discard_result(PendingResult result) {
+  StreamState* stream = result.stream;
+  if (!stream->frames.take(result.frame_id, result.identifier)) {
+    ++stream->results_unmatched;
   }
+  ++stream->results_dropped;
+}
 
-  ResultDispatcher(const ResultDispatcher&) = delete;
-  ResultDispatcher& operator=(const ResultDispatcher&) = delete;
-
-  void start() {
-    worker_ = std::thread([this] { run(); });
-  }
-
-  bool enqueue(PendingResult result) {
-    std::optional<PendingResult> dropped;
-    {
-      std::lock_guard lock(mutex_);
-      if (stopping_) {
-        return false;
-      }
-      if (queue_.size() == capacity_) {
-        dropped = std::move(queue_.front());
-        queue_.pop_front();
-      }
-      queue_.push_back(std::move(result));
-    }
-    if (dropped) {
-      discard_pending_result(std::move(*dropped));
-    }
-    ready_.notify_one();
-    return true;
-  }
-
-  void stop() {
-    {
-      std::lock_guard lock(mutex_);
-      if (!worker_.joinable()) {
-        return;
-      }
-      stopping_ = true;
-    }
-    ready_.notify_one();
-    worker_.join();
-  }
-
-  std::size_t pending() const {
-    std::lock_guard lock(mutex_);
-    return queue_.size();
-  }
-
-private:
-  void run() {
-    while (true) {
-      PendingResult result;
-      {
-        std::unique_lock lock(mutex_);
-        ready_.wait(lock, [this] { return stopping_ || !queue_.empty(); });
-        if (queue_.empty()) {
-          return;
-        }
-        result = std::move(queue_.front());
-        queue_.pop_front();
-      }
-      process_result(std::move(result));
-    }
-  }
-
-  const std::size_t capacity_;
-  mutable std::mutex mutex_;
-  std::condition_variable ready_;
-  std::deque<PendingResult> queue_;
-  bool stopping_ = false;
-  std::thread worker_;
-};
-
+// Copies a card result off the appsink and queues it, so the streaming thread never waits on the
+// metadata send.
 GstFlowReturn consume_result(GstAppSink* sink, gpointer user_data) {
-  auto* stream = static_cast<StreamRuntime*>(user_data);
+  auto* stream = static_cast<StreamState*>(user_data);
   GstSample* sample = gst_app_sink_pull_sample(sink);
   if (!sample) {
     return GST_FLOW_EOS;
@@ -641,400 +355,277 @@ GstFlowReturn consume_result(GstAppSink* sink, gpointer user_data) {
     result.identifier = identifier;
     result.frame_id = metadata_frame;
 
-    result.payload = pcie_high_density::copy_bbox_payload(sample);
+    result.payload = pcie::copy_bbox_payload(sample);
     ++stream->results_received;
   } catch (const std::exception& error) {
-    stream->shared->fail("stream " + std::to_string(stream->index) +
-                         " result handoff failed: " + error.what());
+    record_failure(*stream->failure, "stream " + std::to_string(stream->index) +
+                                         " result handoff failed: " + error.what());
     gst_sample_unref(sample);
     return GST_FLOW_ERROR;
   }
 
   gst_sample_unref(sample);
-  return stream->result_dispatcher->enqueue(std::move(result)) ? GST_FLOW_OK : GST_FLOW_FLUSHING;
+  return stream->results->enqueue(std::move(result)) ? GST_FLOW_OK : GST_FLOW_FLUSHING;
 }
 
-std::string make_pipeline(const pcie_high_density::AppConfig& config) {
-  std::ostringstream pipeline;
-  pipeline << "neatpciehost name=pcie" << " queue=" << config.queue
-           << " queuesize=" << config.pcie_queue_size << " buffersize=" << config.pcie_buffer_size
-           << " queuedepth=" << config.max_inflight_total
-           << " request-timeout=" << std::max(1, config.result_timeout_ms / 1000)
-           << " card-number=" << config.card_id;
-
-  for (int stream = 0; stream < config.stream_count; ++stream) {
-    pipeline << " rtspsrc name=rtsp_" << stream
-             << " location=" << gst_quote(config.rtsp_urls[static_cast<std::size_t>(stream)])
-             << " latency=" << config.latency_ms
-             << " drop-on-latency=" << (config.rtsp_drop_on_latency ? "true" : "false")
-             << " do-rtsp-keep-alive=true";
-    if (config.rtsp_tcp) {
-      pipeline << " protocols=tcp";
-    }
-    pipeline << " rtsp_" << stream << ". ! application/x-rtp,media=video,encoding-name=H264"
-             << " ! rtph264depay wait-for-keyframe=true"
-             << " ! h264parse disable-passthrough=true config-interval=-1"
-             << " ! video/x-h264,parsed=true,stream-format=byte-stream,alignment=au,width="
-             << config.input_width << ",height=" << config.input_height
-             << ",framerate=" << config.input_fps << "/1" << " ! tee name=encoded_" << stream
-             << " encoded_" << stream << ". ! queue name=pcie_input_queue_" << stream
-             << " max-size-buffers=" << config.max_inflight_per_stream
-             << " max-size-bytes=0 max-size-time=0 leaky=upstream" << " ! identity name=pcie_stamp_"
-             << stream << " silent=true" << " ! pcie.sink_" << stream;
-
-    if (config.video_enabled) {
-      pipeline << " encoded_" << stream
-               << ". ! queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream"
-               << " ! rtph264pay name=insight_pay_" << stream
-               << " pt=96 config-interval=1 timestamp-offset=0"
-               << " ! udpsink host=" << gst_quote(config.insight_host)
-               << " port=" << config.video_port_base + stream << " sync=false async=false";
-    }
-
-    pipeline << " pcie.src_" << stream << " ! appsink name=result_" << stream
-             << " emit-signals=true sync=false async=false max-buffers=1 drop=false";
-  }
-  return pipeline.str();
-}
-
-void validate_pipeline(const std::string& launch) {
-  GError* error = nullptr;
-  GstElement* pipeline = gst_parse_launch(launch.c_str(), &error);
-  if (!pipeline || error) {
-    const std::string message = error ? error->message : "unknown parse error";
-    g_clear_error(&error);
-    if (pipeline) {
-      gst_object_unref(pipeline);
-    }
-    throw std::runtime_error("failed to parse host GStreamer pipeline: " + message);
-  }
+void release_pipeline(GstElement* pipeline) {
+  gst_element_set_state(pipeline, GST_STATE_NULL);
   gst_object_unref(pipeline);
 }
 
-class HostApplication {
-public:
-  explicit HostApplication(pcie_high_density::AppConfig config)
-      : config_(std::move(config)), labels_(pcie_high_density::load_labels(config_.labels_path)),
-        result_dispatcher_(
-            std::max<std::size_t>(256U, static_cast<std::size_t>(config_.stream_count) * 64U)) {
-    const std::string launch = make_pipeline(config_);
-    GError* error = nullptr;
-    pipeline_ = gst_parse_launch(launch.c_str(), &error);
-    if (!pipeline_) {
-      const std::string message = error ? error->message : "unknown parse error";
-      g_clear_error(&error);
-      throw std::runtime_error("failed to construct host GStreamer pipeline: " + message);
+using Pipeline = std::unique_ptr<GstElement, decltype(&release_pipeline)>;
+
+Pipeline parse_pipeline(const std::string& launch) {
+  GError* error = nullptr;
+  GstElement* pipeline = gst_parse_launch(launch.c_str(), &error);
+  if (!pipeline) {
+    const std::string message = error ? error->message : "unknown parse error";
+    g_clear_error(&error);
+    throw std::runtime_error("failed to construct host GStreamer pipeline: " + message);
+  }
+  if (error) {
+    const std::string message = error->message;
+    g_clear_error(&error);
+    gst_object_unref(pipeline);
+    throw std::runtime_error("host GStreamer pipeline is incomplete: " + message);
+  }
+  return Pipeline(pipeline, release_pipeline);
+}
+
+// The element called `name`, with a reference the caller releases.
+GstElement* pipeline_element(GstElement* pipeline, const std::string& name) {
+  GstElement* element = gst_bin_get_by_name(GST_BIN(pipeline), name.c_str());
+  if (!element) {
+    throw std::runtime_error("pipeline is missing " + name);
+  }
+  return element;
+}
+
+// Connects one stream's callbacks, and holds its RTSP source back until start_streams.
+void attach_stream(GstElement* pipeline, StreamState* stream) {
+  const std::string index = std::to_string(stream->index);
+  GstElement* source = pipeline_element(pipeline, "rtsp_" + index);
+  gst_element_set_locked_state(source, TRUE);
+  gst_object_unref(source);
+
+  GstElement* stamp = pipeline_element(pipeline, "pcie_stamp_" + index);
+  GstPad* stamp_src = gst_element_get_static_pad(stamp, "src");
+  gst_object_unref(stamp);
+  if (!stamp_src) {
+    throw std::runtime_error("pcie_stamp_" + index + " has no src pad");
+  }
+  gst_pad_add_probe(stamp_src, GST_PAD_PROBE_TYPE_BUFFER, stamp_input, stream, nullptr);
+  gst_object_unref(stamp_src);
+
+  GstElement* input_queue = pipeline_element(pipeline, "pcie_input_queue_" + index);
+  g_signal_connect(input_queue, "overrun", G_CALLBACK(input_queue_overrun), stream);
+  gst_object_unref(input_queue);
+
+  GstElement* result = pipeline_element(pipeline, "result_" + index);
+  g_signal_connect(result, "new-sample", G_CALLBACK(consume_result), stream);
+  gst_object_unref(result);
+}
+
+// Plays the pipeline, then starts the RTSP sources one after another.
+void start_streams(GstElement* pipeline, int stream_count, const std::atomic<bool>& stop) {
+  if (gst_element_set_state(pipeline, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
+    throw std::runtime_error("failed to start host GStreamer pipeline");
+  }
+  std::cout << "[host] starting RTSP streams " << kStartupStagger.count() << " ms apart"
+            << std::endl;
+  for (int index = 0; index < stream_count && !stop; ++index) {
+    if (index != 0) {
+      std::this_thread::sleep_for(kStartupStagger);
     }
-    if (error) {
-      const std::string message = error->message;
-      g_clear_error(&error);
-      gst_object_unref(pipeline_);
-      pipeline_ = nullptr;
-      throw std::runtime_error("host GStreamer pipeline is incomplete: " + message);
+    GstElement* source = pipeline_element(pipeline, "rtsp_" + std::to_string(index));
+    gst_element_set_locked_state(source, FALSE);
+    const bool started = gst_element_sync_state_with_parent(source);
+    gst_object_unref(source);
+    if (!started) {
+      throw std::runtime_error("failed to start RTSP stream " + std::to_string(index));
     }
+  }
+}
 
-    streams_.reserve(static_cast<std::size_t>(config_.stream_count));
-    rtsp_sources_.reserve(static_cast<std::size_t>(config_.stream_count));
-    for (int index = 0; index < config_.stream_count; ++index) {
-      auto stream = std::make_unique<StreamRuntime>();
-      stream->index = index;
-      stream->config = &config_;
-      stream->labels = &labels_;
-      stream->shared = &shared_;
-      stream->result_dispatcher = &result_dispatcher_;
-      stream->metadata_endpoint =
-          std::make_unique<UdpEndpoint>(config_.insight_host, config_.metadata_port_base + index);
+void check_for_stall(const Streams& streams, Failure& failure, Clock::time_point now) {
+  for (const auto& stream : streams) {
+    // Queue overruns still report input when a blocked PCIe push prevents stamp_input.
+    const std::uint64_t input_activity =
+        stream->frames_received + stream->frames_dropped_before_admission;
+    const bool input_active =
+        input_activity != stream->previous_input_activity && stream->frames_admitted > 0;
+    stream->previous_input_activity = input_activity;
+    const std::size_t awaiting_result = stream->frames.outstanding();
+    // Expired and dropped frames no longer count as work. Continued input still detects a frozen
+    // endpoint when backpressure prevents any further admissions.
+    if (stream->stall_tracker.update(stream->results_received, awaiting_result > 0 || input_active,
+                                     now, kStallTimeout)) {
+      const auto seconds =
+          std::chrono::duration_cast<std::chrono::seconds>(stream->stall_tracker.stalled_for(now))
+              .count();
+      record_failure(failure, "stream " + std::to_string(stream->index) +
+                                  " stopped returning results: no result for " +
+                                  std::to_string(seconds) + " s, frames_awaiting_result=" +
+                                  std::to_string(awaiting_result) + ", frames_skipped_by_card=" +
+                                  std::to_string(stream->frames_skipped_by_card.load()) +
+                                  ". Stop this session and inspect the card application and "
+                                  "PCIe endpoint.");
+    }
+  }
+}
 
-      const std::string source_name = "rtsp_" + std::to_string(index);
-      GstElement* source = gst_bin_get_by_name(GST_BIN(pipeline_), source_name.c_str());
-      if (!source) {
-        throw std::runtime_error("pipeline is missing " + source_name);
-      }
-      gst_element_set_locked_state(source, TRUE);
-      rtsp_sources_.push_back(source);
+void print_final_stats(const Streams& streams, const Dispatcher& results) {
+  std::uint64_t frames_received = 0;
+  std::uint64_t frames_admitted = 0;
+  std::uint64_t frames_dropped_before_admission = 0;
+  std::uint64_t frames_skipped_by_card = 0;
+  std::size_t frames_awaiting_result = 0;
+  std::uint64_t results_matched = 0;
+  std::uint64_t results_unmatched = 0;
+  std::uint64_t results_dropped = 0;
+  std::uint64_t metadata_sent = 0;
+  std::uint64_t metadata_dropped = 0;
+  for (const auto& stream : streams) {
+    frames_received += stream->frames_received;
+    frames_admitted += stream->frames_admitted;
+    frames_dropped_before_admission += stream->frames_dropped_before_admission;
+    frames_skipped_by_card += stream->frames_skipped_by_card;
+    frames_awaiting_result += stream->frames.outstanding();
+    results_matched += stream->results_matched;
+    results_unmatched += stream->results_unmatched;
+    results_dropped += stream->results_dropped;
+    metadata_sent += stream->metadata_sent;
+    metadata_dropped += stream->metadata_dropped;
+  }
+  std::cout << "[host] final frames_received=" << frames_received
+            << " frames_admitted=" << frames_admitted
+            << " frames_dropped_before_admission=" << frames_dropped_before_admission
+            << " frames_skipped_by_card=" << frames_skipped_by_card
+            << " frames_awaiting_result=" << frames_awaiting_result
+            << " results_matched=" << results_matched << " results_unmatched=" << results_unmatched
+            << " results_dropped=" << results_dropped << " results_pending=" << results.pending()
+            << " metadata_sent=" << metadata_sent << " metadata_dropped=" << metadata_dropped
+            << std::endl;
+}
 
-      const std::string stamp_name = "pcie_stamp_" + std::to_string(index);
-      GstElement* stamp = gst_bin_get_by_name(GST_BIN(pipeline_), stamp_name.c_str());
-      if (!stamp) {
-        throw std::runtime_error("pipeline is missing " + stamp_name);
-      }
-      GstPad* stamp_src = gst_element_get_static_pad(stamp, "src");
-      gst_object_unref(stamp);
-      if (!stamp_src) {
-        throw std::runtime_error(stamp_name + " has no src pad");
-      }
-      gst_pad_add_probe(stamp_src, GST_PAD_PROBE_TYPE_BUFFER, stamp_input, stream.get(), nullptr);
-      gst_object_unref(stamp_src);
+int run_app(const fs::path& config_path) {
+  const auto config = sima_examples::Config::load(config_path);
+  const auto sources = config.string_list("input.source");
+  const auto labels = sima_examples::load_labels(config.string("model.labels"));
+  // The stream caps the card receives and the box parse use the same frame size and box count.
+  const int width = config.integer("input.width");
+  const int height = config.integer("input.height");
+  const int max_detections = config.integer("inference.max_detections");
 
-      const std::string input_queue_name = "pcie_input_queue_" + std::to_string(index);
-      GstElement* input_queue = gst_bin_get_by_name(GST_BIN(pipeline_), input_queue_name.c_str());
-      if (!input_queue) {
-        throw std::runtime_error("pipeline is missing " + input_queue_name);
-      }
-      g_signal_connect(input_queue, "overrun", G_CALLBACK(input_queue_overrun), stream.get());
-      gst_object_unref(input_queue);
+  gst_init(nullptr, nullptr);
+  GstElementFactory* pcie_factory = gst_element_factory_find("neatpciehost");
+  if (!pcie_factory) {
+    throw std::runtime_error("GStreamer element neatpciehost is not installed");
+  }
+  gst_object_unref(pcie_factory);
 
-      if (config_.video_enabled) {
-        const std::string payloader_name = "insight_pay_" + std::to_string(index);
-        GstElement* payloader = gst_bin_get_by_name(GST_BIN(pipeline_), payloader_name.c_str());
-        if (!payloader) {
-          throw std::runtime_error("pipeline is missing " + payloader_name);
+  const std::atomic<bool>& stop = sima_examples::stop_on_signals();
+  Failure failure;
+  // Declared in this order so that the pipeline stops first, then the result worker, and the
+  // streams their callbacks use go last.
+  Streams streams;
+  Dispatcher results(
+      std::max<std::size_t>(256U, sources.size() * 64U),
+      [&](PendingResult result) {
+        send_detections(std::move(result), labels, width, height, max_detections);
+      },
+      discard_result);
+  const Pipeline pipeline = parse_pipeline(host_pipeline(config, sources, width, height));
+  for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
+    auto stream = std::make_unique<StreamState>();
+    stream->index = index;
+    stream->stop = &stop;
+    stream->failure = &failure;
+    stream->results = &results;
+    stream->metadata_sender = std::make_unique<pcie::UdpSender>(
+        config.string("output.insight.host"),
+        config.integer("output.insight.metadata_port_base") + index);
+    attach_stream(pipeline.get(), stream.get());
+    streams.push_back(std::move(stream));
+  }
+
+  start_streams(pipeline.get(), static_cast<int>(streams.size()), stop);
+  std::cout << "[host] running streams=" << streams.size()
+            << " card_id=" << config.integer("app.card_id")
+            << " pcie_queue=" << config.integer("app.pcie_queue")
+            << " insight=" << config.string("output.insight.host") << std::endl;
+
+  GstBus* bus = gst_element_get_bus(pipeline.get());
+  bool end_of_stream = false;
+  while (!stop && !end_of_stream && !failure.failed) {
+    GstMessage* message = gst_bus_timed_pop_filtered(
+        bus, 250 * GST_MSECOND, static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_EOS));
+    if (message) {
+      if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
+        GError* error = nullptr;
+        gchar* debug = nullptr;
+        gst_message_parse_error(message, &error, &debug);
+        std::string text = error ? error->message : "unknown GStreamer error";
+        if (debug && *debug) {
+          text += " (" + std::string(debug) + ")";
         }
-        GstPad* payloader_src = gst_element_get_static_pad(payloader, "src");
-        gst_object_unref(payloader);
-        if (!payloader_src) {
-          throw std::runtime_error(payloader_name + " has no src pad");
-        }
-        gst_pad_add_probe(payloader_src,
-                          static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER |
-                                                       GST_PAD_PROBE_TYPE_BUFFER_LIST |
-                                                       GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM),
-                          capture_rtp_timestamp, stream.get(), nullptr);
-        gst_object_unref(payloader_src);
+        g_clear_error(&error);
+        g_free(debug);
+        record_failure(failure, std::move(text));
+      } else {
+        end_of_stream = true;
       }
-
-      const std::string result_name = "result_" + std::to_string(index);
-      GstElement* result = gst_bin_get_by_name(GST_BIN(pipeline_), result_name.c_str());
-      if (!result) {
-        throw std::runtime_error("pipeline is missing " + result_name);
-      }
-      g_signal_connect(result, "new-sample", G_CALLBACK(consume_result), stream.get());
-      gst_object_unref(result);
-      streams_.push_back(std::move(stream));
+      gst_message_unref(message);
     }
-    result_dispatcher_.start();
+
+    const auto now = Clock::now();
+    for (const auto& stream : streams) {
+      // A frame without a result by now is one the card skipped for a newer frame of its stream.
+      stream->frames_skipped_by_card += stream->frames.expire(now, kResultTimeout);
+    }
+    check_for_stall(streams, failure, now);
+  }
+  gst_object_unref(bus);
+
+  // Report the failure before tearing down: the teardown may be cut short by the watchdog.
+  if (failure.failed) {
+    std::lock_guard lock(failure.mutex);
+    std::cerr << "[host] failed: " << failure.message << std::endl;
   }
 
-  ~HostApplication() {
-    if (pipeline_) {
-      gst_element_set_state(pipeline_, GST_STATE_NULL);
-      result_dispatcher_.stop();
-      for (GstElement* source : rtsp_sources_) {
-        gst_element_set_state(source, GST_STATE_NULL);
-        gst_element_set_locked_state(source, FALSE);
-        gst_object_unref(source);
-      }
-      gst_object_unref(pipeline_);
+  // Tearing down rtspsrc and neatpciehost can block when the card no longer answers. Give the
+  // orderly path a bounded time, then exit without waiting for it.
+  std::atomic<bool> teardown_done{false};
+  std::thread teardown_watchdog([&] {
+    const auto deadline = Clock::now() + kTeardownTimeout;
+    while (!teardown_done && Clock::now() < deadline) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
-  }
-
-  int run() {
-    const GstStateChangeReturn state = gst_element_set_state(pipeline_, GST_STATE_PLAYING);
-    if (state == GST_STATE_CHANGE_FAILURE) {
-      throw std::runtime_error("failed to start host GStreamer pipeline");
+    if (!teardown_done) {
+      print_final_stats(streams, results);
+      std::cerr << "[host] teardown did not finish within " << kTeardownTimeout.count()
+                << " s; exiting without waiting for the card. Reboot the card before starting "
+                   "a new session."
+                << std::endl;
+      std::_Exit(3);
     }
-    if (config_.startup_stagger_ms > 0) {
-      std::cout << "[host] starting RTSP streams " << config_.startup_stagger_ms << " ms apart\n";
-    }
-    for (std::size_t index = 0; index < rtsp_sources_.size(); ++index) {
-      if (g_stop_requested) {
-        break;
-      }
-      if (index != 0U && config_.startup_stagger_ms > 0) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(config_.startup_stagger_ms));
-      }
-      GstElement* source = rtsp_sources_[index];
-      gst_element_set_locked_state(source, FALSE);
-      if (!gst_element_sync_state_with_parent(source)) {
-        throw std::runtime_error("failed to start RTSP stream " + std::to_string(index));
-      }
-    }
-    std::cout << "[host] running " << pcie_high_density::config_summary(config_) << "\n";
-
-    GstBus* bus = gst_element_get_bus(pipeline_);
-    auto last_report = std::chrono::steady_clock::now();
-    while (!g_stop_requested && !shared_.failed) {
-      GstMessage* message = gst_bus_timed_pop_filtered(
-          bus, 250 * GST_MSECOND, static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_EOS));
-      if (message) {
-        if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
-          GError* error = nullptr;
-          gchar* debug = nullptr;
-          gst_message_parse_error(message, &error, &debug);
-          std::string text = error ? error->message : "unknown GStreamer error";
-          if (debug && *debug) {
-            text += " (" + std::string(debug) + ")";
-          }
-          g_clear_error(&error);
-          g_free(debug);
-          shared_.fail(std::move(text));
-        } else if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_EOS) {
-          g_stop_requested = 1;
-        }
-        gst_message_unref(message);
-      }
-      expire_results();
-
-      const auto now = std::chrono::steady_clock::now();
-      check_for_stall(now);
-      if (config_.profile && now - last_report >= std::chrono::seconds(5)) {
-        print_stats(false);
-        last_report = now;
-      }
-    }
-    gst_object_unref(bus);
-
-    // Report the failure before tearing down: the teardown may be cut short by the watchdog.
-    if (shared_.failed) {
-      std::lock_guard lock(shared_.error_mutex);
-      std::cerr << "[host] failed: " << shared_.error << "\n";
-    }
-
-    // Tearing down rtspsrc and neatpciehost can block when the card no longer answers. Give
-    // the orderly path a bounded time, then exit without waiting for it.
-    std::atomic<bool> teardown_done{false};
-    std::thread teardown_watchdog([this, &teardown_done] {
-      const auto deadline =
-          std::chrono::steady_clock::now() + std::chrono::milliseconds(config_.teardown_timeout_ms);
-      while (!teardown_done && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-      }
-      if (!teardown_done) {
-        print_stats(true);
-        std::cerr << "[host] teardown did not finish within " << config_.teardown_timeout_ms
-                  << " ms; exiting without waiting for the card. Reboot the card before "
-                     "starting a new session.\n";
-        std::_Exit(3);
-      }
-    });
-    gst_element_send_event(pipeline_, gst_event_new_eos());
-    gst_element_set_state(pipeline_, GST_STATE_NULL);
-    result_dispatcher_.stop();
-    teardown_done = true;
-    teardown_watchdog.join();
-    print_stats(true);
-    return shared_.failed ? 1 : 0;
-  }
-
-  void check_for_stall(std::chrono::steady_clock::time_point now) {
-    for (const auto& stream : streams_) {
-      // Queue overruns still report input when a blocked PCIe push prevents stamp_input.
-      const std::uint64_t input_activity = stream->received + stream->dropped_before_admission;
-      const bool input_active =
-          input_activity != stream->previous_input_activity && stream->admitted > 0;
-      stream->previous_input_activity = input_activity;
-      std::size_t outstanding = 0;
-      {
-        std::lock_guard lock(stream->frame_mutex);
-        outstanding = stream->frames.size();
-      }
-      // Expired/dropped contexts are terminal. Continued input still detects a frozen
-      // endpoint when backpressure prevents any further admissions.
-      if (stream->stall_tracker.update(stream->results_received, outstanding > 0 || input_active,
-                                       now, std::chrono::milliseconds(config_.stall_timeout_ms))) {
-        const auto seconds =
-            std::chrono::duration_cast<std::chrono::seconds>(stream->stall_tracker.stalled_for(now))
-                .count();
-        shared_.fail("stream " + std::to_string(stream->index) +
-                     " stopped returning results: no result for " + std::to_string(seconds) +
-                     " s, outstanding=" + std::to_string(outstanding) +
-                     ", result_timeouts=" + std::to_string(stream->result_timeouts.load()) +
-                     ". Stop this session and inspect the card application and PCIe endpoint.");
-      }
-    }
-  }
-
-  void print_stats(bool final) const {
-    std::uint64_t received = 0;
-    std::uint64_t admitted = 0;
-    std::uint64_t dropped = 0;
-    std::uint64_t result_timeouts = 0;
-    std::uint64_t correlation_misses = 0;
-    std::uint64_t result_queue_dropped = 0;
-    std::uint64_t returned = 0;
-    std::uint64_t rtp_timestamps_recorded = 0;
-    std::uint64_t metadata_without_rtp_timestamp = 0;
-    std::size_t outstanding = 0;
-    std::uint64_t metadata_sent = 0;
-    std::uint64_t metadata_dropped = 0;
-    for (const auto& stream : streams_) {
-      received += stream->received;
-      admitted += stream->admitted;
-      dropped += stream->dropped_before_admission;
-      result_timeouts += stream->result_timeouts;
-      correlation_misses += stream->correlation_misses;
-      result_queue_dropped += stream->result_queue_dropped;
-      returned += stream->returned;
-      rtp_timestamps_recorded += stream->rtp_timestamps_recorded;
-      metadata_without_rtp_timestamp += stream->metadata_without_rtp_timestamp;
-      {
-        std::lock_guard lock(stream->frame_mutex);
-        outstanding += stream->frames.size();
-      }
-      metadata_sent += stream->metadata_sent;
-      metadata_dropped += stream->metadata_dropped;
-    }
-    std::cout << (final ? "[host] final" : "[host] stats") << " received=" << received
-              << " admitted=" << admitted << " dropped_before_admission=" << dropped
-              << " result_timeouts=" << result_timeouts
-              << " correlation_misses=" << correlation_misses
-              << " result_queue_pending=" << result_dispatcher_.pending()
-              << " result_queue_dropped=" << result_queue_dropped << " outstanding=" << outstanding
-              << " returned=" << returned << " rtp_timestamps_recorded=" << rtp_timestamps_recorded
-              << " metadata_without_rtp_timestamp=" << metadata_without_rtp_timestamp
-              << " metadata_sent=" << metadata_sent << " metadata_dropped=" << metadata_dropped
-              << "\n";
-  }
-
-  void expire_results() {
-    const auto now = std::chrono::steady_clock::now();
-    const auto timeout = std::chrono::milliseconds(config_.result_timeout_ms);
-    for (const auto& stream : streams_) {
-      std::lock_guard lock(stream->frame_mutex);
-      for (auto it = stream->frames.begin(); it != stream->frames.end();) {
-        if (now - it->second.admitted_at > timeout) {
-          ++stream->result_timeouts;
-          it = stream->frames.erase(it);
-        } else {
-          ++it;
-        }
-      }
-    }
-  }
-
-private:
-  pcie_high_density::AppConfig config_;
-  std::vector<std::string> labels_;
-  SharedState shared_;
-  ResultDispatcher result_dispatcher_;
-  GstElement* pipeline_ = nullptr;
-  std::vector<GstElement*> rtsp_sources_;
-  std::vector<std::unique_ptr<StreamRuntime>> streams_;
-};
+  });
+  gst_element_send_event(pipeline.get(), gst_event_new_eos());
+  gst_element_set_state(pipeline.get(), GST_STATE_NULL);
+  results.stop();
+  teardown_done = true;
+  teardown_watchdog.join();
+  print_final_stats(streams, results);
+  return failure.failed ? 1 : 0;
+}
 
 } // namespace
 
 int main(int argc, char** argv) {
   try {
-    const CliOptions cli = parse_args(argc, argv);
-    const auto config = pcie_high_density::load_config(cli.config_path);
-    std::cout << "[host] " << pcie_high_density::config_summary(config) << "\n";
-    if (cli.validate_config_only) {
-      return 0;
-    }
-
-    gst_init(&argc, &argv);
-    GstElementFactory* pcie_factory = gst_element_factory_find("neatpciehost");
-    if (!pcie_factory) {
-      throw std::runtime_error("GStreamer element neatpciehost is not installed");
-    }
-    gst_object_unref(pcie_factory);
-    const std::string launch = make_pipeline(config);
-    if (cli.dump_pipeline) {
-      validate_pipeline(launch);
-      std::cout << launch << "\n";
-      return 0;
-    }
-
-    const auto previous_sigint = std::signal(SIGINT, request_stop);
-    const auto previous_sigterm = std::signal(SIGTERM, request_stop);
-    HostApplication app(config);
-    const int result = app.run();
-    std::signal(SIGINT, previous_sigint);
-    std::signal(SIGTERM, previous_sigterm);
-    return result;
+    return run_app(parse_args(argc, argv));
   } catch (const std::exception& error) {
-    std::cerr << "pcie-high-density host: " << error.what() << "\n";
-    return 2;
+    std::cerr << "[ERR] " << error.what() << "\n";
+    return 1;
   }
 }

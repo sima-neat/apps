@@ -1,24 +1,17 @@
 // Copyright 2026 SiMa Technologies, Inc.
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+// SPDX-License-Identifier: Apache-2.0
 
-#include "stream_demux.h"
+#include "pcie_result_sink.h"
 
+#include <gst/GstInit.h>
 #include <gst/gst.h>
 
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -201,9 +194,47 @@ void gst_neat_app_stream_demux_init(GstNeatAppStreamDemux* self) {
 
 namespace pcie_high_density {
 
-bool register_stream_demux() {
-  return gst_element_register(nullptr, "neatappstreamdemux", GST_RANK_NONE,
-                              gst_neat_app_stream_demux_get_type()) == TRUE;
+PcieResultSink::PcieResultSink(const int stream_count, const int pcie_queue)
+    : stream_count_(stream_count), pcie_queue_(pcie_queue) {
+  simaai::neat::gst_init_once();
+  static std::once_flag registration;
+  static bool registered = false;
+  std::call_once(registration, [] {
+    registered = gst_element_register(nullptr, "neatappstreamdemux", GST_RANK_NONE,
+                                      gst_neat_app_stream_demux_get_type()) == TRUE;
+  });
+  if (!registered) {
+    throw std::runtime_error("failed to register the neatappstreamdemux element");
+  }
+}
+
+std::string PcieResultSink::backend_fragment(const int node_index) const {
+  const std::string prefix = "n" + std::to_string(node_index) + "_pcie_result";
+  const std::string demux_name = prefix + "_demux";
+  const std::string sink_name = prefix + "_sink";
+
+  std::ostringstream fragment;
+  fragment << "neatappstreamdemux name=" << demux_name;
+  for (int stream = 0; stream < stream_count_; ++stream) {
+    fragment << ' ' << demux_name << ".src_" << stream << " ! queue name=" << prefix << "_queue_"
+             << stream << " max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! ";
+    if (stream == 0) {
+      fragment << "neatpciesink name=" << sink_name << " queue=" << pcie_queue_;
+    } else {
+      fragment << sink_name << ".sink_" << stream;
+    }
+  }
+  return fragment.str();
+}
+
+std::vector<std::string> PcieResultSink::element_names(const int node_index) const {
+  const std::string prefix = "n" + std::to_string(node_index) + "_pcie_result";
+  std::vector<std::string> names{prefix + "_demux", prefix + "_sink"};
+  names.reserve(static_cast<std::size_t>(2 + stream_count_));
+  for (int stream = 0; stream < stream_count_; ++stream) {
+    names.push_back(prefix + "_queue_" + std::to_string(stream));
+  }
+  return names;
 }
 
 } // namespace pcie_high_density

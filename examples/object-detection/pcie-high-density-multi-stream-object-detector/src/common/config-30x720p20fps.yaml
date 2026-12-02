@@ -1,62 +1,66 @@
-# PCIe profile: 30 x 720p at 20 FPS.
-profile:
-  name: 30x720p20fps
-
+# Profile: 30 streams of 720p at 20 FPS.
 model:
+  # Compiled model package on the card. Use an absolute path, because the launcher
+  # copies this file to the card.
   path: <model-path>
-  labels: support/labels/coco80.txt
-  decode_type: yolo26
-
-card:
-  card_id: 0
-  queue: 0
-
-# Populate exactly 30 URLs.
-streams: []
+  labels: support/labels/coco80.txt  # Read by the host, relative to its working directory.
 
 input:
-  codec: h264
-  tcp: true
-  latency_ms: 100
-  startup_stagger_ms: 50
-  width: 1280
-  height: 720
-  fps: 20
-  decoder_buffers: 16
-  decoder_input_buffers: 2
-  decoder_tuning: throughput-low-latency
-
-pcie:
-  queue_size: 256
-  buffer_size: 4194304
-  pool_size: 2
-  max_inflight_per_stream: 1
-  max_inflight_total: 30
-  result_timeout_ms: 30000
-  correlation_cache_size: 256
+  source:                       # One H.264 RTSP URL per stream; the same URL may repeat.
+    - <rtsp-url-1>
+    - <rtsp-url-2>
+    - <rtsp-url-3>
+    - <rtsp-url-4>
+    - <rtsp-url-5>
+    - <rtsp-url-6>
+    - <rtsp-url-7>
+    - <rtsp-url-8>
+    - <rtsp-url-9>
+    - <rtsp-url-10>
+    - <rtsp-url-11>
+    - <rtsp-url-12>
+    - <rtsp-url-13>
+    - <rtsp-url-14>
+    - <rtsp-url-15>
+    - <rtsp-url-16>
+    - <rtsp-url-17>
+    - <rtsp-url-18>
+    - <rtsp-url-19>
+    - <rtsp-url-20>
+    - <rtsp-url-21>
+    - <rtsp-url-22>
+    - <rtsp-url-23>
+    - <rtsp-url-24>
+    - <rtsp-url-25>
+    - <rtsp-url-26>
+    - <rtsp-url-27>
+    - <rtsp-url-28>
+    - <rtsp-url-29>
+    - <rtsp-url-30>
+  width: 1280                   # Frame size and rate of every stream. The card cannot reach
+  height: 720                   # the sources to probe them, so 0 is not supported here.
+  fps: 20                       # Frames per second of every stream.
+  rtsp:
+    tcp: true                   # Receive RTSP over TCP.
+    latency_ms: 100             # RTSP jitter buffer.
 
 inference:
-  queue_depth: 4
-  internal_queue_depth: 2
-  max_inflight_per_stream: 4
-  max_inflight_total: 30
-  min_score: 0.30
-  nms_iou: 0.60
-  max_detections: 50
-
-runtime:
-  profile: false
-  warmup_frames: 30
-  # Stop with an error when frames are still admitted but no result has returned for this
-  # long. 0 = twice pcie.result_timeout_ms. A stalled card must be stopped and rebooted, not
-  # waited on.
-  stall_timeout_ms: 0
-  # Force-exit if the GStreamer teardown does not finish within this time after stop.
-  teardown_timeout_ms: 10000
+  min_score: 0.30               # Lowest score a detection needs.
+  nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
+  max_detections: 50            # Boxes kept per frame.
+  max_inflight_per_stream: 1    # Frames of one stream the model holds at once.
+  max_inflight_total: 30        # Frames of all streams the model holds at once.
 
 output:
+  video_enabled: true           # Send each stream's video to Insight; false sends only boxes.
   insight:
-    host: <insight-host-ip>
-    video_port_base: 9000
-    metadata_port_base: 9100
-  video_enabled: true
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Stream i sends video to this port + i.
+    metadata_port_base: 9100    # Stream i sends boxes to this port + i.
+
+app:
+  card_id: 0                    # PCIe card the host sends to.
+  pcie_queue: 0                 # PCIe data queue both programs use.
+  pcie_pool_size: 2             # Receive buffers per stream on the card.
+  decoder_buffers: 16           # Decoded frames each stream's decoder keeps.
+  internal_queue_depth: 2       # Frames queued between the model's stages.
