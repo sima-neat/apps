@@ -1,6 +1,7 @@
 # Classify a folder of images with several ImageNet models and compare their top-1 classes.
 model:                          # One entry per model to compare, run in this order.
-  # id: the model's name in the printed lines and the CSV.
+  # id: resnet_50, resnet_18, densenet_121, or resnext_101_64x4d, the model's name in the
+  #   printed lines and the CSV.
   # path: the compiled model package. A relative path starts at this file.
   # labels: the 1000 ImageNet classes, one per line. A relative path starts at the working
   #   directory.

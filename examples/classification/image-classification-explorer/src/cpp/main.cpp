@@ -26,6 +26,7 @@
 
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -34,6 +35,12 @@ namespace fs = std::filesystem;
 namespace neat = simaai::neat;
 
 namespace {
+
+// The ImageNet classifiers this example was checked with. Another model needs an entry here.
+const std::map<std::string, std::string> kModelIds = {{"resnet_50", "resnet_50"},
+                                                      {"resnet_18", "resnet_18"},
+                                                      {"densenet_121", "densenet_121"},
+                                                      {"resnext_101_64x4d", "resnext_101_64x4d"}};
 
 fs::path parse_args(int argc, char** argv) {
   const fs::path adjacent_config = fs::path(argv[0]).parent_path() / "config.yaml";
@@ -87,7 +94,7 @@ int run_app(const fs::path& config_path) {
   const auto paths = sima_examples::image_paths(config.string("input.source"));
   report::ModelResults results;
   for (const auto& entry : config.mapping_list("model")) {
-    const std::string model_id = entry.string("id");
+    const std::string model_id = entry.choice("id", kModelIds);
     const auto labels = sima_examples::load_labels(entry.string("labels"));
     const fs::path model_path = fs::absolute(config_path).parent_path() / entry.string("path");
     std::cout << "Classifying " << paths.size() << " images with " << model_id << std::endl;

@@ -27,6 +27,8 @@ from sima_examples.labels import load_labels
 from utils import classify, report
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
+# The ImageNet classifiers this example was checked with. Another model needs an entry here.
+MODEL_IDS = {name: name for name in ("resnet_50", "resnet_18", "densenet_121", "resnext_101_64x4d")}
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -69,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     paths = image_paths(Path(config.string("input.source")))
     results: report.ModelResults = []
     for entry in config.mapping_list("model"):
-        model_id = entry.string("id")
+        model_id = entry.choice("id", MODEL_IDS)
         labels = load_labels(Path(entry.string("labels")))
         model_path = args.config.absolute().parent / entry.string("path")
         print(f"Classifying {len(paths)} images with {model_id}")
