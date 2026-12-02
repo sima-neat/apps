@@ -111,11 +111,12 @@ inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
     const auto& logits = outputs[s];
     const auto& sides = outputs[3 + s];
     const auto& points = outputs[6 + s];
-    if (sides.size() != logits.size() * 4 || points.size() != logits.size() * 10) {
+    const auto anchors =
+        static_cast<std::size_t>((kInputSize / stride) * (kInputSize / stride) * kAnchorsPerCell);
+    if (logits.size() != anchors || sides.size() != anchors * 4 || points.size() != anchors * 10) {
       throw std::runtime_error("unexpected SCRFD output sizes at stride " + std::to_string(stride));
     }
     for (std::size_t i = 0; i < logits.size(); ++i) {
-      // Written as Python's logits >= min_logit, so a NaN skips the anchor in both languages.
       if (!(logits[i] >= min_logit)) {
         continue;
       }

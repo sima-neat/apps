@@ -34,7 +34,7 @@ from utils import recognition, scrfd
 RTSP_CODECS = {"h264": pyneat.RtspCodec.H264, "h265": pyneat.RtspCodec.H265}
 DECODE_TYPES = {"h264": pyneat.SimaDecodeType.H264, "h265": pyneat.SimaDecodeType.H265}
 PULL_TIMEOUT_MS = 100
-# How long one SCRFD or ArcFace run on the host may take before the application stops.
+# How long one Model.run call of SCRFD or ArcFace may take before the application stops.
 MODEL_TIMEOUT_MS = 5000
 # Each face costs one ArcFace run, so the frame time grows with the faces in view.
 MAX_FACES = 20
@@ -59,14 +59,12 @@ def tensor_input_options(size: int) -> pyneat.ModelOptions:
 def detector_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     """SCRFD on the decoded frames: the EV74 letterboxes each NV12 frame to RGB in [0, 1]."""
     options = pyneat.ModelOptions()
-    options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.input_max_width = stream.width
     options.preprocess.input_max_height = stream.height
     options.preprocess.resize.enable = pyneat.AutoFlag.On
-    # Pin the centered letterbox with black bars and the [0, 1] scaling that SCRFD was trained
-    # with, and that scrfd.decode and scrfd.photo_input reproduce on the host.
+    # This SCRFD package expects [0, 1] input. Pin the centered letterbox with black bars and that
+    # scaling, which scrfd.decode and scrfd.photo_input reproduce on the host.
     options.preprocess.resize.pad_value = 0
     options.preprocess.normalize.enable = pyneat.AutoFlag.On
     return options
@@ -142,11 +140,14 @@ def run_options() -> pyneat.RunOptions:
 
 
 def arrays(tensors) -> list[np.ndarray]:
-    return [np.asarray(tensor.to_numpy(copy=False), dtype=np.float32) for tensor in tensors]
+    for tensor in tensors:
+        if tensor.dtype != pyneat.TensorDType.Float32:
+            raise RuntimeError("model output is not float32")
+    return [np.asarray(tensor.to_numpy(copy=False)) for tensor in tensors]
 
 
 def run_model(model: pyneat.Model, name: str, image: np.ndarray) -> list[np.ndarray]:
-    """The outputs of one host-side run of `model` on `image`."""
+    """The outputs of one Model.run call of `model` on `image`."""
     try:
         return arrays(model.run([image], timeout_ms=MODEL_TIMEOUT_MS))
     except Exception as error:  # noqa: BLE001 - name the model that failed or timed out
@@ -290,8 +291,8 @@ def main(argv: list[str] | None = None) -> int:
     decoded = pyneat.graphs.branch("decoded", ["detector", "frame"])
     detections = detector_graph(detector)
     frames = frame_graph()
-    # Pairs each frame with its detections, so every face is cropped from the frame it was in.
-    faces = pyneat.graphs.combine(["frame", "detections"], "faces", pyneat.CombinePolicy.ByFrame)
+    # Combine pairs each frame with its detections by frame ID, so a face is cropped from its frame.
+    faces = pyneat.graphs.combine(["frame", "detections"], "faces")
     graph = pyneat.Graph()
     graph.connect(rtsp, decoder)
     # A plain link lets Core tee the encoded stream to the decoder and the video sender.

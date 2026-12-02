@@ -33,7 +33,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
+#include <iterator>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -46,7 +48,7 @@ namespace groups = simaai::neat::nodes::groups;
 namespace {
 
 constexpr int kPullTimeoutMs = 100;
-// How long one SCRFD or ArcFace run on the host may take before the application stops.
+// How long one Model::run call of SCRFD or ArcFace may take before the application stops.
 constexpr int kModelTimeoutMs = 5000;
 // Each face costs one ArcFace run, so the frame time grows with the faces in view.
 constexpr int kMaxFaces = 20;
@@ -86,14 +88,12 @@ neat::Model::Options tensor_input_options(int size) {
 // SCRFD on the decoded frames: the EV74 letterboxes each NV12 frame to RGB in [0, 1].
 neat::Model::Options detector_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
-  options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;
   options.preprocess.resize.enable = neat::AutoFlag::On;
-  // Pin the centered letterbox with black bars and the [0, 1] scaling that SCRFD was trained
-  // with, and that scrfd::decode and scrfd::photo_input reproduce on the host.
+  // This SCRFD package expects [0, 1] input. Pin the centered letterbox with black bars and that
+  // scaling, which scrfd::decode and scrfd::photo_input reproduce on the host.
   options.preprocess.resize.pad_value = 0;
   options.preprocess.normalize.enable = neat::AutoFlag::On;
   return options;
@@ -191,7 +191,7 @@ std::vector<std::vector<float>> arrays(const neat::TensorList& tensors) {
   return values;
 }
 
-// The outputs of one host-side run of `model` on `image`.
+// The outputs of one Model::run call of `model` on `image`.
 std::vector<std::vector<float>> run_model(neat::Model& model, const std::string& name,
                                           const cv::Mat& image) {
   try {
@@ -303,10 +303,9 @@ int run_app(const fs::path& config_path) {
   auto started = std::chrono::steady_clock::now();
   const recognition::Gallery gallery = build_gallery(config, detector_path, arcface);
   const double gallery_seconds = seconds_since(started);
-  std::string names;
-  for (const auto& name : gallery.names) {
-    names += (names.empty() ? "" : ",") + name;
-  }
+  const std::string names = std::accumulate(
+      std::next(gallery.names.begin()), gallery.names.end(), gallery.names.front(),
+      [](const std::string& all, const std::string& name) { return all + "," + name; });
   std::cout << "gallery=" << names << " people=" << gallery.names.size()
             << " seconds=" << cv::format("%.1f", gallery_seconds) << "\n";
   neat::Model detector(detector_path.string(), detector_options(stream));
@@ -316,9 +315,8 @@ int run_app(const fs::path& config_path) {
   auto decoded = neat::graphs::Branch("decoded", {"detector", "frame"});
   const neat::Graph detections = detector_graph(detector);
   const neat::Graph frames = frame_graph();
-  // Pairs each frame with its detections, so every face is cropped from the frame it was in.
-  auto faces =
-      neat::graphs::Combine({"frame", "detections"}, "faces", neat::CombinePolicy::ByFrame);
+  // Combine pairs each frame with its detections by frame ID, so a face is cropped from its frame.
+  auto faces = neat::graphs::Combine({"frame", "detections"}, "faces");
   neat::Graph graph;
   graph.connect(rtsp, decoder);
   // A plain link lets Core tee the encoded stream to the decoder and the video sender.
@@ -331,7 +329,8 @@ int run_app(const fs::path& config_path) {
 
   std::string error;
   neat::MetadataSender metadata_sender(metadata_options(config), &error);
-  sima_examples::require(metadata_sender.ok(), error);
+  sima_examples::require(metadata_sender.ok(),
+                         error.empty() ? "MetadataSender init failed" : error);
   const std::atomic<bool>& stop = sima_examples::stop_on_signals();
   // The Run's destructor closes it when send_faces throws.
   neat::Run run = graph.build(run_options());

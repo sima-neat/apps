@@ -128,13 +128,9 @@ When the user names a model, look for a compiled package in the
   `Model::resolved_preprocess_plan().mla_contract`. This holds only after a `Stretch` resize
   (`resize.mode = Stretch` with `resize.enable = On`). A letterbox needs its padding removed
   first.
-- **Place a centered letterbox as Neat does** when the host maps results back to the frame, or
-  letterboxes its own images for the same model. In Neat Core 0.6.2, the axis with the smaller
-  scale fills the input, and the other axis rounds up in float32:
-  `std::int64_t(std::ceil(float(source_h * w) / float(source_w)))` when
-  `w * source_h < h * source_w` (`src/pipeline/internal/sima/PreprocFrameAdapter.cpp`). The
-  left or top padding is `(input - scaled) / 2`, rounded down, and the right or bottom padding
-  takes the rest. A 1000x563 frame in a 640x640 input fills 361 rows from row 139.
+- **Place a centered letterbox as Neat does** when the host maps results back to the frame or
+  letterboxes its own images. In Neat Core 0.6.2, the axis with the smaller scale fills the
+  input, the other rounds up, and the left or top padding is half the free space, rounded down.
 - **One read per result:** in C++, copy float values with `copy_dense_bytes_tight_to(...)`.
   `data_ptr<T>()` requires mapped CPU storage and throws `tensor storage is not mappable` on
   some outputs, such as the RF-DETR transformer's `Owned` results. In Python,

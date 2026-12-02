@@ -87,13 +87,15 @@ def decode(
     if len(outputs) != 9:
         raise RuntimeError(f"expected 9 SCRFD outputs, got {len(outputs)}")
     # sigmoid(logit) >= t is logit >= log(t / (1 - t)), so most anchors skip the exponential.
-    min_logit = np.log(min_score / (1.0 - min_score))
+    min_logit = np.log(np.float32(min_score) / np.float32(1.0 - min_score))
     padding = np.array([fit.pad_left, fit.pad_top], dtype=np.float32)
     scale = np.array([fit.scale_x, fit.scale_y], dtype=np.float32)
     candidates = []
     for index, stride in enumerate(STRIDES):
         logits = np.asarray(outputs[index], dtype=np.float32).reshape(-1)
-        if outputs[3 + index].size != logits.size * 4 or outputs[6 + index].size != logits.size * 10:
+        anchors = (INPUT_SIZE // stride) ** 2 * ANCHORS_PER_CELL
+        sizes = (logits.size, outputs[3 + index].size, outputs[6 + index].size)
+        if sizes != (anchors, anchors * 4, anchors * 10):
             raise RuntimeError(f"unexpected SCRFD output sizes at stride {stride}")
         keep = np.flatnonzero(logits >= min_logit)
         # Both anchors of a cell take its top-left corner as their center.
