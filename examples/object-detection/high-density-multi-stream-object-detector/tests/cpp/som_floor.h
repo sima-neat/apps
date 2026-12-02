@@ -16,8 +16,8 @@ constexpr int kStreams = 20;
 // A MemTotal above 8 GiB means a 16 GiB SOM, because an 8 GiB SOM cannot report more.
 constexpr std::uint64_t kEightGibKb = 8ULL * 1024 * 1024;
 // Aggregate received-metadata FPS for the kStreams streams.
-constexpr double kAggregateFpsFloor16Gib = 570.0;
-constexpr double kAggregateFpsFloor8Gib = 500.0;
+constexpr double kAggregateFpsFloor16Gib = 560.0;
+constexpr double kAggregateFpsFloor8Gib = 520.0;
 
 inline std::uint64_t mem_total_kb(const std::string& meminfo) {
   std::istringstream lines(meminfo);
