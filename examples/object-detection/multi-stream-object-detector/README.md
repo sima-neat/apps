@@ -46,7 +46,7 @@ How does a frame move through multi-stream-object-detector?
    └──────────────────────┘                                     └──────────────┘
 ```
 
-Each stream is read once. Its encoded frames go to Insight unchanged, and only the branch to the model is decoded. Every stream's decoder feeds the same model. The link into the model keeps each stream's newest frames and tags them with the stream's ID. One pull loop on `detections` sends each result to its stream's channel.
+Each stream is read once. Its encoded frames go to Insight unchanged, and only the branch to the model is decoded. With `output.video_enabled: false`, the `VideoSender` is left out and Insight receives only the boxes. Every stream's decoder feeds the same model. The link into the model keeps each stream's newest frames and tags them with the stream's ID. One pull loop on `detections` sends each result to its stream's channel.
 
 ## Preview
 
@@ -110,6 +110,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - `input.codec`: `h264` or `h265`, the same for every stream.
 - `input.width`, `input.height`, and `input.fps`: leave each at 0 to read it from the stream. Set a value only for a stream that does not report it. Every stream needs the same frame size and frame rate, because the streams share one model.
 - `output.insight.host`. Stream i sends video to `video_port_base` + i and boxes to `metadata_port_base` + i.
+- `output.video_enabled`: `true` sends each stream's video to Insight. `false` sends only the boxes, and the start line shows `video=disabled`.
 
 Keep `inference.frames` at `0` to run until you stop the application.
 
@@ -163,7 +164,7 @@ The metadata sender does not wait for a full network buffer. It drops the messag
 - `input.codec: unknown value '<codec>'` lists the codecs the example reads. Use `h264` or `h265`.
 - `failed to probe RTSP frame size: <url>` or `failed to probe RTSP frame rate: <url>`: a value left at 0 could not be read. Check that the URL is reachable from the DevKit itself. For a reachable stream, set the value the message names.
 - `every input.source stream needs the same frame size` names two streams whose sizes differ. Use streams of one size, because they share one model.
-- `branch output caps differ for framerate` means two streams have different frame rates. Use streams of one frame rate, because they share one model.
+- `branch output caps differ for framerate` (Neat Core 0.6.2) means two streams have different frame rates. Use streams of one frame rate, because they share one model.
 - Few or no boxes: lower `inference.min_score` if objects are missed, and raise it if boxes appear on background.
 - One object gets two boxes: lower `inference.nms_iou`. Raise it when boxes of objects that overlap, such as people in a crowd, disappear.
 - No video or boxes in Insight: check the Insight host and the UDP ports.

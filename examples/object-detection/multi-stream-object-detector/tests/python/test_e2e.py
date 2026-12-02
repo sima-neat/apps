@@ -26,21 +26,23 @@ FRAMES = 150
 MIN_SCORE = 0.4
 # The box and rate checks run on the suite's model only. The w16a16 variants run slower.
 DEFAULT_MODEL = "yolo26m_w8a8_mpk.tar.gz"
-# Each stream's results per second with the suite's model. Pending board measurement for two and
-# four streams.
+# Each stream's results per second with the suite's model. At four streams it also fails when the
+# shared model admits too few frames per stream. Pending board measurement for two and four streams.
 MIN_STREAM_FPS = 20.0
 # RTP payload types: H.264 96 and H.265 98.
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}
 
+# Each case: codec, streams, and whether video goes to Insight. Every case needs two URLs, as the
+# C++ test does.
 CASES = [
-    pytest.param("h264", 2, id="h264"),
-    pytest.param("h265", 2, id="h265"),
-    # Four streams, as the shipped config has, open the two URLs twice each. Above two streams,
-    # Core's default in-flight total of 8 would cap each stream below 4 frames.
-    pytest.param("h264", 4, id="h264-four-streams"),
+    pytest.param("h264", 2, True, id="h264"),
+    pytest.param("h265", 2, True, id="h265"),
+    # Four streams, as the shipped config has, open the two URLs twice each.
+    pytest.param("h264", 4, True, id="h264-four-streams"),
+    pytest.param("h264", 2, False, id="h264-metadata-only"),
     # Core candidate: with one source, Core names the sample after the decoder instead
     # of the link's stream_id, so the index is 0 here.
-    pytest.param("h264", 1, id="h264-one-stream"),
+    pytest.param("h264", 1, True, id="h264-one-stream"),
 ]
 
 
@@ -71,11 +73,12 @@ def _object_problem(obj: dict) -> str:
 
 
 @pytest.mark.e2e
-@pytest.mark.parametrize(("codec", "streams"), CASES)
+@pytest.mark.parametrize(("codec", "streams", "video_enabled"), CASES)
 def test_streams_reach_their_insight_channels(
     request,
     codec,
     streams,
+    video_enabled,
     e2e_model_path,
     tmp_output_dir,
     test_timeout_ms,
@@ -83,11 +86,8 @@ def test_streams_reach_their_insight_channels(
     skip_unless_e2e_ready,
 ):
     urls = request.getfixturevalue(f"rtsp_{codec}_urls")
-    needed = min(streams, 2)
-    skip_unless_e2e_ready(
-        len(urls) >= needed, f"SIMANEAT_TEST_RTSP_{codec.upper()}_URLS needs {needed} URLs"
-    )
-    sources = [urls[index % needed] for index in range(streams)]
+    skip_unless_e2e_ready(len(urls) >= 2, f"SIMANEAT_TEST_RTSP_{codec.upper()}_URLS needs 2 URLs")
+    sources = [urls[index % 2] for index in range(streams)]
     metadata_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100)
     video_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000)
     model_path = Path(e2e_model_path)
@@ -102,6 +102,7 @@ def test_streams_reach_their_insight_channels(
             "inference": {"frames": FRAMES, "min_score": MIN_SCORE},
             # This test is the Insight receiver, so the example sends to loopback.
             "output": {
+                "video_enabled": video_enabled,
                 "insight": {
                     "host": "127.0.0.1",
                     "video_port_base": video_port,
@@ -176,14 +177,15 @@ def test_streams_reach_their_insight_channels(
     for index in range(streams):
         assert re.search(
             rf"^\[stream {index}\] rtsp={re.escape(sources[index])} stream=\d+x\d+@\d+ "
-            rf"insight=127\.0\.0\.1 video={video_port + index} metadata={metadata_port + index}$",
+            rf"insight=127\.0\.0\.1 video={video_port + index if video_enabled else 'disabled'} "
+            rf"metadata={metadata_port + index}$",
             stdout,
             re.MULTILINE,
         ), f"stream {index} did not print its source and ports"
         assert f"[stream {index}] processed={FRAMES}" in stdout, (
             f"stream {index} did not report processed={FRAMES}"
         )
-        assert payload_types[index] == {PAYLOAD_TYPES[codec]}, (
+        assert payload_types[index] == ({PAYLOAD_TYPES[codec]} if video_enabled else set()), (
             f"stream {index} video: RTP payload types {payload_types[index]}"
         )
         stream_messages = [m for m in messages if m.port == metadata_port + index]

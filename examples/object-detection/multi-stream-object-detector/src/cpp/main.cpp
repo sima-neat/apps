@@ -244,6 +244,7 @@ int run_app(const fs::path& config_path) {
   neat::Model model(model_path.string(), model_options(config, max_detections));
   const neat::Graph detector = detector_graph(model);
 
+  const bool video_enabled = config.boolean("output.video_enabled");
   neat::Graph graph;
   std::vector<neat::MetadataSender> metadata_senders;
   for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
@@ -255,14 +256,17 @@ int run_app(const fs::path& config_path) {
     // until the next keyframe.
     graph.connect(rtsp, decoder);
     graph.connect(decoder, detector, detector_link(index, static_cast<int>(sources.size())));
-    graph.connect(rtsp, groups::VideoSender(video_options(config, index)));
+    std::string video = "disabled";
+    if (video_enabled) {
+      graph.connect(rtsp, groups::VideoSender(video_options(config, index)));
+      video = std::to_string(config.integer("output.insight.video_port_base") + index);
+    }
     std::string error;
     metadata_senders.emplace_back(metadata_options(config, index), &error);
     sima_examples::require(metadata_senders.back().ok(), error);
     std::cout << "[stream " << index << "] rtsp=" << url << " stream=" << stream.width << "x"
               << stream.height << "@" << stream.fps
-              << " insight=" << config.string("output.insight.host")
-              << " video=" << config.integer("output.insight.video_port_base") + index
+              << " insight=" << config.string("output.insight.host") << " video=" << video
               << " metadata=" << metadata_senders.back().metadata_port() << "\n";
   }
 

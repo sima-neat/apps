@@ -13,7 +13,6 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -40,8 +39,9 @@ constexpr int kFrames = 150;
 constexpr double kMinScore = 0.4;
 // The box and rate checks run on the suite's model only. The w16a16 variants run slower.
 constexpr const char* kDefaultModel = "yolo26m_w8a8_mpk.tar.gz";
-// Each stream's results per second with the suite's model. Pending board measurement for two and
-// four streams.
+// Each stream's results per second with the suite's model. At four streams it also fails when the
+// shared model admits too few frames per stream. Pending board measurement for two and four
+// streams.
 constexpr double kMinStreamFps = 20.0;
 
 using Clock = std::chrono::steady_clock;
@@ -136,7 +136,8 @@ std::string object_problem(const nlohmann::json& obj, const std::set<std::string
 }
 
 int run_case(const std::string& binary, const std::string& model_path,
-             const MultiStreamSourceCase& source_case, int streams, const std::string& label) {
+             const MultiStreamSourceCase& source_case, int streams, bool video_enabled,
+             const std::string& label) {
   const std::string output_dir =
       create_test_output_dir(kExampleName, "test_streams_reach_their_insight_channels_" + label);
   if (output_dir.empty()) {
@@ -147,10 +148,10 @@ int run_case(const std::string& binary, const std::string& model_path,
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
   const fs::path config_dir = fs::path(output_dir).parent_path();
   const fs::path config_path = config_dir / "config.yaml";
-  // Four streams open the URLs twice each.
+  // Four streams open the two URLs twice each.
   std::vector<std::string> sources;
   for (int index = 0; index < streams; ++index) {
-    sources.push_back(source_case.urls[static_cast<std::size_t>(index % std::min(streams, 2))]);
+    sources.push_back(source_case.urls[static_cast<std::size_t>(index % 2)]);
   }
   const fs::path relative_model = fs::relative(fs::absolute(model_path), fs::absolute(config_dir));
   // The app runs from the Apps root, so only a path joined to the config file finds the model.
@@ -166,6 +167,7 @@ int run_case(const std::string& binary, const std::string& model_path,
                     {"inference.min_score", std::to_string(kMinScore)},
                     // This test is the Insight receiver, so the example sends to loopback.
                     {"output.insight.host", "127.0.0.1"},
+                    {"output.video_enabled", video_enabled ? "true" : "false"},
                     {"output.insight.video_port_base", std::to_string(video_port)},
                     {"output.insight.metadata_port_base", std::to_string(metadata_port)}},
                    {{"input.source", sources}});
@@ -228,8 +230,8 @@ int run_case(const std::string& binary, const std::string& model_path,
     const std::regex start_line(
         "\\[" + stream + "\\] rtsp=" + regex_escape(sources[static_cast<std::size_t>(index)]) +
         " stream=\\d+x\\d+@\\d+ insight=127\\.0\\.0\\.1 video=" +
-        std::to_string(video_port + index) + " metadata=" + std::to_string(metadata_port + index) +
-        "\n");
+        (video_enabled ? std::to_string(video_port + index) : "disabled") +
+        " metadata=" + std::to_string(metadata_port + index) + "\n");
     if (!std::regex_search(result.stdout_text, start_line)) {
       problems.push_back(stream + " did not print its source and ports");
     }
@@ -237,10 +239,12 @@ int run_case(const std::string& binary, const std::string& model_path,
         std::string::npos) {
       problems.push_back(stream + " did not report processed=" + std::to_string(kFrames));
     }
-    if (videos[static_cast<std::size_t>(index)]->payload_types() !=
-        std::set<int>{payload_type(source_case.codec)}) {
-      problems.push_back(stream + " video did not arrive with RTP payload type " +
-                         std::to_string(payload_type(source_case.codec)));
+    const std::set<int> expected_types =
+        video_enabled ? std::set<int>{payload_type(source_case.codec)} : std::set<int>{};
+    if (videos[static_cast<std::size_t>(index)]->payload_types() != expected_types) {
+      problems.push_back(
+          stream + " video RTP payload types differ from " +
+          (video_enabled ? std::to_string(payload_type(source_case.codec)) : std::string("none")));
     }
     int messages = 0;
     long long previous_frame_id = -1;
@@ -351,19 +355,22 @@ int main(int argc, char** argv) {
         for (const std::string& model_path : model_paths) {
           const std::string label =
               model_case_label(source_case.codec, model_path, model_paths.size());
-          if (run_case(binary, model_path, source_case, 2, label) != 0) {
+          if (run_case(binary, model_path, source_case, 2, true, label) != 0) {
             case_rc = 1;
           }
-          // Four streams, as the shipped config has. Above two streams, Core's default in-flight
-          // total of 8 would cap each stream below 4 frames.
-          if (source_case.codec == "h264" &&
-              run_case(binary, model_path, source_case, 4, label + "-four-streams") != 0) {
+          if (source_case.codec != "h264") {
+            continue;
+          }
+          // Four streams, as the shipped config has.
+          if (run_case(binary, model_path, source_case, 4, true, label + "-four-streams") != 0) {
+            case_rc = 1;
+          }
+          if (run_case(binary, model_path, source_case, 2, false, label + "-metadata-only") != 0) {
             case_rc = 1;
           }
           // Core candidate: with one source, Core names the sample after the decoder instead
           // of the link's stream_id, so the index is 0 here.
-          if (source_case.codec == "h264" &&
-              run_case(binary, model_path, source_case, 1, label + "-one-stream") != 0) {
+          if (run_case(binary, model_path, source_case, 1, true, label + "-one-stream") != 0) {
             case_rc = 1;
           }
         }

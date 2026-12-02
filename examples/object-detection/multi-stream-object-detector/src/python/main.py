@@ -221,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     model = pyneat.Model(str(model_path), model_options(config, max_detections))
     detector = detector_graph(model)
 
+    video_enabled = config.boolean("output.video_enabled")
     graph = pyneat.Graph()
     metadata_senders = []
     for index, url in enumerate(sources):
@@ -231,12 +232,15 @@ def main(argv: list[str] | None = None) -> int:
         # after it until the next keyframe.
         graph.connect(rtsp, decoder)
         graph.connect(decoder, detector, detector_link(index, len(sources)))
-        graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
+        video = "disabled"
+        if video_enabled:
+            graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
+            video = config.integer("output.insight.video_port_base") + index
         metadata_senders.append(pyneat.MetadataSender(metadata_options(config, index)))
         print(
             f"[stream {index}] rtsp={url} stream={stream.width}x{stream.height}@{stream.fps} "
             f"insight={config.string('output.insight.host')} "
-            f"video={config.integer('output.insight.video_port_base') + index} "
+            f"video={video} "
             f"metadata={metadata_senders[index].metadata_port()}"
         )
 

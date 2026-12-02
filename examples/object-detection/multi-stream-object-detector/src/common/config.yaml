@@ -26,6 +26,7 @@ inference:
   max_detections: 50            # Boxes kept per frame.
 
 output:
+  video_enabled: true           # Send each stream's video to Insight. false sends only the boxes.
   insight:
     host: <insight-host-ip>     # Machine running Insight.
     video_port_base: 9000       # Stream i sends video to this port + i.
