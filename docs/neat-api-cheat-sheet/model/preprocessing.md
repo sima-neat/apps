@@ -308,6 +308,12 @@ use `input_specs()` to know what to send.
   a target size or an `interpolation` turns resize on by itself. Fix: set
   `resize.enable = On` with the `mode` and `pad_value` your model was trained
   with.
+- **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Core
+  0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
+  `[misconfig.kernel_request] The kernel request violates its operation
+  contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
+  the same frames. Fix: for NV12 frames, letterbox or stretch, or convert the
+  frames to BGR or RGB first when the model needs a center crop.
 - **A gray model does not take NV12.** On a DevKit, the run failed to start
   with `Gray output requires Gray/RGB/BGR input; no implicit YUV conversion`. Fix: send
   the frames' Y plane as a `GRAY8` tensor and set `input_format = GRAY8`.
@@ -341,7 +347,7 @@ use `input_specs()` to know what to send.
 - [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset on RGB images resized on the host and on NV12 frames with a `Stretch` resize
 - [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` resize
 - [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
-- [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD
+- [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD, `ImageNet` with the default letterbox for ResNet-50, `Stretch` with `ImageNet` for MiDaS
 - [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch`, and the default statistics marked explicit
 - Other detection, pose, segmentation and tracking examples set `preprocess` too; list them with `git grep -n "preprocess\." -- examples`.
 

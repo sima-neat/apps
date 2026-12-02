@@ -112,11 +112,7 @@ neat::Model::Options model_options(const sima_examples::Config& config,
   options.preprocess.input_max_width = static_cast<int>(camera.width);
   options.preprocess.input_max_height = static_cast<int>(camera.height);
   if (result_type == kClassification) {
-    // ResNet-50's ImageNet evaluation: shorter side to 256, then the centered model input.
-    options.preprocess.resize.mode = neat::ResizeMode::Crop;
-    options.preprocess.resize.shorter_side = 256;
-    // Antialiased, like the Pillow resize the model was evaluated with.
-    options.preprocess.resize.interpolation = neat::ResizeInterpolation::BilinearAntialiased;
+    // Core gap: a Crop resize rejects NV12 input, so the frame is letterboxed, not center-cropped.
     options.preprocess.preset = neat::NormalizePreset::ImageNet;
     return options;
   }

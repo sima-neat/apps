@@ -73,6 +73,13 @@ matched no RTP frame of its stream within 1 ms.
 - A sender in its own segment, a `FromRaw` sender, and a slow network to Insight were not
   measured.
 
+## Resize a full frame without antialiasing
+
+An antialiased resize costs much more on a large frame. On a DevKit, ResNet-50 fed 1920 × 1080
+NV12 camera frames with `resize.interpolation = BilinearAntialiased` took 40.4 s for 60 results,
+and 6.7 s without it. When the source is much larger than the model input, leave
+`interpolation` unset, or downscale the frames before the model.
+
 ## Keep metadata small
 
 A `send_metadata` call costs more the larger the message: on a DevKit about 9 ms for 37 KB and

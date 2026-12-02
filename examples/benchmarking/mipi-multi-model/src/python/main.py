@@ -80,11 +80,7 @@ def model_options(
     options.preprocess.input_max_width = camera.width
     options.preprocess.input_max_height = camera.height
     if result_type == CLASSIFICATION:
-        # ResNet-50's ImageNet evaluation: shorter side to 256, then the centered model input.
-        options.preprocess.resize.mode = pyneat.ResizeMode.Crop
-        options.preprocess.resize.shorter_side = 256
-        # Antialiased, like the Pillow resize the model was evaluated with.
-        options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.BilinearAntialiased
+        # Core gap: a Crop resize rejects NV12 input, so the frame is letterboxed, not center-cropped.
         options.preprocess.preset = pyneat.NormalizePreset.ImageNet
         return options
     if result_type == DEPTH:
