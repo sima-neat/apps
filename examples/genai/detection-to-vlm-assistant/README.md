@@ -152,8 +152,8 @@ Stop it with Ctrl-C, or with `SIGTERM`; it closes the run and reports any droppe
 The startup banner names the camera and the Insight destination, and the run reports the frames it processed:
 
 ```text
-source=camera0 type=mipi stream=1920x1080@30 insight=10.0.0.5 video=9000 metadata=9100
-frames=0
+source=camera0 type=mipi stream=1920x1080@30 insight=<insight-host-ip> video=9000 metadata=9100
+frames=<frames>
 ```
 
 Insight shows the camera's video with a box and a label on each detected object, drawn on the frame the detection came from.
