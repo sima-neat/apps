@@ -1,2 +1,2 @@
-opencv-python-headless
+opencv-python
 PyYAML
