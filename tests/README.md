@@ -336,7 +336,7 @@ python3 -m pytest \
 - `SIMANEAT_TEST_RTSP_H265_URLS` (comma-separated RTSP H.265 URLs)
 - `SIMANEAT_TEST_RTSP_MJPEG_URL` (single RTSP MJPEG stream URL)
 - `SIMANEAT_TEST_RTSP_MJPEG_URLS` (comma-separated RTSP MJPEG URLs)
-- `SIMANEAT_TEST_RTSP_FACES_URL` (RTSP H.264 face stream for the face-recognizer e2e; see [The face stream](#the-face-stream))
+- `SIMANEAT_TEST_RTSP_FACES_URL` (the face stream for the face-recognizer e2e, see [The face stream](#the-face-stream); unset, the C++ face case skips and the Python face case is not collected, with a warning, so `--strict` passes)
 - `SIMANEAT_TEST_HTTP_MJPEG_URL` (single HTTP MJPEG stream URL)
 - `SIMANEAT_TEST_HTTP_MJPEG_URLS` (comma-separated HTTP MJPEG URLs)
 - `SIMANEAT_TEST_USB_CAMERA` (USB camera ID from `usb_camera_ids()`; runs the single-stream `usb_camera` e2e on a DevKit with a camera; unset, the C++ case skips and the Python case is not collected, with a warning, so `--strict` passes)
@@ -359,7 +359,7 @@ Streaming e2e tests require live reachable sources at test time:
 - `single-stream-instance-segmenter` (C++/Python)
 - `multi-stream-object-detector` (C++/Python)
 - `multi-stream-tracker` (C++/Python)
-- `face-recognizer` (C++/Python), with the face stream below
+- `face-recognizer` (C++/Python): the H.264 stream, and the face stream below when it is set
 
 Use [Insight](https://developer.sima.ai/software/tools/insight/) to install
 videos directly from its catalog or through YouTube support. Start the required
@@ -373,9 +373,10 @@ The face-recognizer e2e test needs a stream that shows the people of its gallery
 `examples/face-recognition/face-recognizer/tests/make-face-stream.sh <apps root> <out.mp4>` builds it
 with FFmpeg from three COCO images in `assets/datasets/coco/`: 20 s of 1280x720 H.264 at 30 fps,
 with no B-frames and a keyframe every second. The repository holds no video. Serve the file on an
-RTSP server, such as Insight's, and set `SIMANEAT_TEST_RTSP_FACES_URL` to its URL. The test builds
-its gallery from two of the same images, so it proves the pipeline, not the recognition of a new
-photo of a person.
+RTSP server, such as Insight's, and set `SIMANEAT_TEST_RTSP_FACES_URL` to its URL. The face case
+builds its gallery from two of the same images, so it proves the pipeline, not the recognition of
+a new photo of a person. Without the variable, the face-recognizer e2e runs only on
+`SIMANEAT_TEST_RTSP_H264_URL`.
 
 ## Two-Stage Vulcan CI
 
