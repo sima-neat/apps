@@ -21,41 +21,41 @@ How does a frame move through face-recognizer?
 
 ╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
 ┆ RUN                                                                  ┆
-┆  ┌────────────────────────┐  encoded frames  ┌──────────────────┐    ┆
-┆  │ RtspEncodedInput       │─────────────────►│ VideoSender      │────────────┐
-┆  │ (H.264, H.265)         │  every frame     └──────────────────┘    ┆       │
-┆  └────────────────────────┘                                          ┆       │
+┆  ┌─────────────────────────┐  encoded frames ┌──────────────────┐    ┆
+┆  │ RtspEncodedInput        │────────────────►│ VideoSender      │────────────┐
+┆  │ (H.264, H.265)          │  every frame    └──────────────────┘    ┆       │
+┆  └─────────────────────────┘                                         ┆       │
 ┆               │ encoded frames                                       ┆       │
 ┆               ▼                                                      ┆       │
-┆  ┌────────────────────────┐                                          ┆       │
-┆  │ SimaDecode             │                                          ┆       │
-┆  └────────────────────────┘                                          ┆       │
+┆  ┌─────────────────────────┐                                         ┆       │
+┆  │ SimaDecode              │                                         ┆       │
+┆  └─────────────────────────┘                                         ┆       │
 ┆               │ NV12 frames                                          ┆       │
 ┆               ▼                                                      ┆       │
-┆  ┌────────────────────────┐  NV12 frames     ┌──────────────────┐    ┆       │
-┆  │ Branch "decoded"       │─────────────────►│ Output "frame"   │    ┆       │
-┆  └────────────────────────┘                  └──────────────────┘    ┆       │ video
+┆  ┌─────────────────────────┐  NV12 frames    ┌──────────────────┐    ┆       │
+┆  │ Branch "decoded"        │────────────────►│ Output "frame"   │    ┆       │
+┆  └─────────────────────────┘                 └──────────────────┘    ┆       │ video
 ┆               │ NV12 frames                            │             ┆       │
 ┆               ▼                                        │ frame       ┆       │
-┆  ┌────────────────────────┐                            │             ┆       │
-┆  │ SCRFD Model            │                            │             ┆       │
-┆  └────────────────────────┘                            │             ┆       │
+┆  ┌─────────────────────────┐                           │             ┆       │
+┆  │ SCRFD Model             │                           │             ┆       │
+┆  └─────────────────────────┘                           │             ┆       │
 ┆               │ nine tensors                           │             ┆       │
-┆               ▼                                        │             ┆       │
-┆  ┌────────────────────────┐  detections      ┌──────────────────┐    ┆       │
-┆  │ Output "detections"    │─────────────────►│ Combine "faces", │    ┆       │
-┆  └────────────────────────┘                  │ by frame         │    ┆       │
+┆               ▼                                        ▼             ┆       │
+┆  ┌─────────────────────────┐  detections     ┌──────────────────┐    ┆       │
+┆  │ Output "detections"     │────────────────►│ Combine "faces", │    ┆       │
+┆  └─────────────────────────┘                 │ by frame         │    ┆       │
 ┆                                              └──────────────────┘    ┆       │
 ╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄╯       │
-                                                         │ pull: frame and     │
-   ┌────────────────────────┐  one embedding             │ its detections      │
-   │ build_gallery          │─────────────────────────┐  │                     │
-   │ once at start          │  per person             │  │                     │
-   └────────────────────────┘                         ▼  ▼                     │
-   ┌────────────────────────┐                  ┌──────────────────┐            │
-   │ ArcFace Model          │  aligned faces   │ send_faces       │            │
-   │ (Model.run per face)   │◄────────────────►│                  │            │
-   └────────────────────────┘  embeddings      └──────────────────┘            │
+                                                         │ pull, by frame      │
+   ┌─────────────────────────┐  one embedding            │                     │
+   │ build_gallery           │────────────────────────┐  │                     │
+   │ once at start           │  per person            │  │                     │
+   └─────────────────────────┘                        ▼  ▼                     │
+   ┌─────────────────────────┐                 ┌──────────────────┐            │
+   │ ArcFace Model           │  aligned faces  │ send_faces       │            │
+   │ (Model.run per face)    │◄───────────────►│                  │            │
+   └─────────────────────────┘  embeddings     └──────────────────┘            │
                                                          │ boxes and names     │
                                                          │ as JSON             │
                                                          ▼                     │
@@ -68,7 +68,7 @@ How does a frame move through face-recognizer?
 - `RtspEncodedInput` feeds both `VideoSender`, which passes the encoded video to Insight unchanged, and `SimaDecode`.
 - `Branch "decoded"` sends each NV12 frame to SCRFD and to `Output "frame"`. `Combine "faces"` pairs each frame with its detections. Every face is then cropped from the frame it was found in.
 - `send_faces` decodes the SCRFD outputs, aligns each face, and runs ArcFace once per face. A face gets a person's name when its cosine similarity reaches `app.match_threshold`. It must also lead the second-best person by `app.match_margin`. Every other face is `unknown`.
-- Each face costs one ArcFace run, so the frame rate falls as more faces are in view. On a Modalix DevKit with Neat Core 0.6.2, a 30 fps 1280x720 stream still gave 30 results per second with one, three, and four faces in view. The application handles at most 20 faces per frame.
+- Each face costs one ArcFace run, so many faces in view can lower the rate. On a Modalix DevKit with Neat Core 0.6.2, a 30 fps 1280x720 stream gave 30 results per second. That held with up to 2.5 detected faces per frame on average. The application handles at most 20 faces per frame.
 - A frame with faces is converted to BGR once, and all its faces are cropped from that copy. The C++ application reads the frame through a view of its planes. Python copies it twice first, because pyneat has no plane view.
 
 ## Preview
@@ -82,7 +82,7 @@ How does a frame move through face-recognizer?
 - An RTSP H.264 or H.265 source and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
 - For H.265, the computer running the Insight viewer must support hardware HEVC decoding. Chromium has no software decoder for WebRTC H.265.
 - One or more photos of each person to recognize.
-- For the optional demo video in [Prepare the Gallery](#prepare-the-gallery), FFmpeg with libx264 on the machine that makes it.
+- For the optional demo video in [Prepare the Gallery](#prepare-the-gallery), any machine with FFmpeg, libx264, and a clone of the [Apps repository](https://github.com/sima-neat/apps).
 
 ## Install Apps
 
@@ -141,13 +141,13 @@ cp assets/datasets/coco/000000493864.jpg people/PersonA/
 cp assets/datasets/coco/000000116439.jpg people/PersonB/
 ```
 
-The stream must then show these two people. `make-face-stream.sh` builds such a 20-second video from the same images with FFmpeg:
+The stream must then show these two people. [`make-face-stream.sh`](tests/make-face-stream.sh) builds such a 20-second video from the same images. Run it on the machine with FFmpeg, from the root of the Apps clone:
 
 ```bash
-bash ${APP_DIR}/src/common/make-face-stream.sh . faces.mp4
+bash examples/face-recognition/face-recognizer/tests/make-face-stream.sh . faces.mp4
 ```
 
-Serve `faces.mp4` from Insight, as [Prepare Insight](#prepare-insight) says.
+On the computer with the Insight web page, upload `faces.mp4` under **Media Sources**. Then start it under **Streaming Sources**, as [Prepare Insight](#prepare-insight) says.
 
 A photo without a face that scores at least `inference.min_score` is skipped with a warning that names it. If no photo has a face, the application stops with an error that names the folder.
 
@@ -155,7 +155,7 @@ A photo without a face that scores at least `inference.min_score` is skipped wit
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video with a box and name on each face. Install videos directly from the Insight catalog or through Insight's YouTube support.
 
-In the Insight Web UI, start the stream and copy its RTSP source URL. Use a host and published port that the target can reach, not `localhost`. To stream a video of your own, such as `faces.mp4`, import it under **Media Sources**, then assign it under **Streaming Sources** and start the source.
+In the Insight Web UI, start the stream and copy its RTSP source URL. Use a host and published port that the target can reach, not `localhost`. To stream a video of your own, such as `faces.mp4`, upload it from the browser under **Media Sources**. Then assign it under **Streaming Sources** and start the source.
 
 ## Configure
 
@@ -163,7 +163,7 @@ Edit `${APP_DIR}/src/common/config.yaml`:
 
 - `input.source`: the RTSP URL.
 - `input.codec`: `h265` if the stream is H.265.
-- `app.gallery_dir`: the gallery folder. A relative path starts at `prebuilt-apps/`, so the shipped `people` is `prebuilt-apps/people/`.
+- `app.gallery_dir`: the gallery folder. A relative path starts at the working directory, `prebuilt-apps/` in these steps. The shipped `people` is then `prebuilt-apps/people/`.
 - `output.insight.host`, and `video_port_base` and `metadata_port_base` if Insight uses other ports.
 
 Leave `input.width`, `input.height`, and `input.fps` at 0 to read the frame size and rate from the stream. Keep `inference.frames` at `0` to run until you stop the application.
@@ -209,10 +209,14 @@ The application runs until Ctrl-C, or until it has processed `inference.frames` 
 processed=<n> fps=<results per second>
 ```
 
-The end-to-end tests require at least 20 results per second, 80% of a 25 fps stream.
+If the network could not take every message, a last line counts them: `<n> metadata messages dropped`.
+
+The end-to-end tests require at least 20 results per second on the 25 fps test streams, and 24 on the 30 fps face stream.
 
 ## Troubleshooting
 
+- `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
+- `input.codec: unknown value '<codec>'` lists the codecs the example reads. Use `h264` or `h265`.
 - `app.gallery_dir is not a folder` or `no face found`: make the gallery as [Prepare the Gallery](#prepare-the-gallery) says. Use photos where the face is large and seen from the front.
 - `no .jpg, .jpeg, .png, or .bmp files in <folder>`: a person folder holds no photo in these formats. Add one, or remove the folder.
 - A known person shows as `unknown`: add photos of them in the lighting and angle of the camera, or lower `app.match_threshold`. The score Insight shows next to a face is SCRFD's detection score, not the match similarity.
@@ -224,9 +228,9 @@ The end-to-end tests require at least 20 results per second, 80% of a 25 fps str
 - C++ reference source: `src/cpp/main.cpp`, the SCRFD decode in `src/cpp/utils/scrfd.h`, and the alignment, gallery, and matching in `src/cpp/utils/recognition.h`
 - Python source: `src/python/main.py`, with `src/python/utils/scrfd.py` and `src/python/utils/recognition.py`
 - Shared config: `src/common/config.yaml`
-- Demo video recipe: `src/common/make-face-stream.sh`
+- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle. `main.py` finds it in a folder above itself. Their C++ reference source is in `support/cpp/sima_examples/`.
 
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
+The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`. The installed bundle does not include CMake files.
 
 ## Development From Source
 
