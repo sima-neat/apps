@@ -69,7 +69,6 @@ def detector_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     # with, and that scrfd.decode and scrfd.photo_input reproduce on the host.
     options.preprocess.resize.pad_value = 0
     options.preprocess.normalize.enable = pyneat.AutoFlag.On
-    options.advanced_execution.postprocess_target = "EV74"
     return options
 
 
@@ -143,16 +142,7 @@ def run_options() -> pyneat.RunOptions:
 
 
 def arrays(tensors) -> list[np.ndarray]:
-    """Each model output as float32 values. A bfloat16 value is the upper half of a float32."""
-    # Core candidate: no Tensor read as float32, and to_numpy cannot export bfloat16 to NumPy.
-    return [
-        (np.frombuffer(tensor.copy_dense_bytes_tight(), np.uint16).astype(np.uint32) << 16).view(
-            np.float32
-        )
-        if tensor.dtype == pyneat.TensorDType.BFloat16
-        else np.asarray(tensor.to_numpy(copy=False), dtype=np.float32)
-        for tensor in tensors
-    ]
+    return [np.asarray(tensor.to_numpy(copy=False), dtype=np.float32) for tensor in tensors]
 
 
 def run_model(model: pyneat.Model, name: str, image: np.ndarray) -> list[np.ndarray]:

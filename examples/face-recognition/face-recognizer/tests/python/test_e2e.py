@@ -35,10 +35,9 @@ FACES_URL = "SIMANEAT_TEST_RTSP_FACES_URL"
 # loops the file.
 FACE_FRAMES = 600
 RTSP_FRAMES = 150
-# Results per second, provisional until the DevKit run: 80% of a 25 fps CI stream, and a third
-# of the 30 fps face stream, where every face costs one ArcFace run.
-MIN_RTSP_FPS = 20.0
-MIN_FACE_FPS = 10.0
+# Results per second: 80% of a 25 fps source. A DevKit gave 30 on the 30 fps face stream with up
+# to four faces in view.
+MIN_FPS = 20.0
 # RTP payload types: H.264 96 and H.265 98.
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}
 
@@ -97,7 +96,6 @@ def test_stream_reaches_insight_with_names(
     url = os.environ[FACES_URL].strip() if faces else request.getfixturevalue(case["fixture"])
     codec = case["codec"]
     frames = FACE_FRAMES if faces else RTSP_FRAMES
-    min_fps = MIN_FACE_FPS if faces else MIN_RTSP_FPS
     models = [models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz", models_dir / "w600k_r50.surgery_mpk.tar.gz"]
     for model in models:
         skip_unless_e2e_ready(model.exists(), f"missing model: {model}")
@@ -183,7 +181,7 @@ def test_stream_reaches_insight_with_names(
     assert len(times) > 10, f"{len(times)} messages arrived during the run"
     fps = (len(times) - 1) / (times[-1] - times[0])
     print(f"{case}: {fps:.1f} results/s")
-    assert fps >= min_fps, f"{fps:.1f} results/s"
+    assert fps >= MIN_FPS, f"{fps:.1f} results/s"
     labels = {face["label"] for message in messages for face in _faces(message)}
     # Every face is a gallery person or unknown.
     assert labels <= LABELS, labels

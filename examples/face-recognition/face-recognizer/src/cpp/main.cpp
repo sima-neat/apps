@@ -31,7 +31,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -97,7 +96,6 @@ neat::Model::Options detector_options(const sima_examples::RtspStreamInfo& strea
   // with, and that scrfd::decode and scrfd::photo_input reproduce on the host.
   options.preprocess.resize.pad_value = 0;
   options.preprocess.normalize.enable = neat::AutoFlag::On;
-  options.advanced_execution.postprocess_target = "EV74";
   return options;
 }
 
@@ -178,31 +176,17 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
-// Each model output as float32 values. A bfloat16 value is the upper half of a float32.
-// Core candidate: no Tensor read as float32.
+// Each model output as float32 values, copied once into its own buffer.
 std::vector<std::vector<float>> arrays(const neat::TensorList& tensors) {
   std::vector<std::vector<float>> values;
   for (const auto& tensor : tensors) {
-    auto& out = values.emplace_back();
-    const std::size_t bytes = tensor.dense_bytes_tight();
-    if (tensor.dtype == neat::TensorDType::Float32) {
-      out.resize(bytes / sizeof(float));
-      sima_examples::require(
-          tensor.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(out.data()), bytes),
-          "cannot read a model output");
-    } else if (tensor.dtype == neat::TensorDType::BFloat16) {
-      std::vector<std::uint16_t> halves(bytes / sizeof(std::uint16_t));
-      sima_examples::require(
-          tensor.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(halves.data()), bytes),
-          "cannot read a model output");
-      out.resize(halves.size());
-      for (std::size_t i = 0; i < halves.size(); ++i) {
-        const std::uint32_t bits = static_cast<std::uint32_t>(halves[i]) << 16;
-        std::memcpy(&out[i], &bits, sizeof(float));
-      }
-    } else {
-      throw std::runtime_error("model output is neither float32 nor bfloat16");
-    }
+    sima_examples::require(tensor.dtype == neat::TensorDType::Float32,
+                           "model output is not float32");
+    auto& out = values.emplace_back(tensor.dense_bytes_tight() / sizeof(float));
+    sima_examples::require(
+        tensor.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(out.data()),
+                                         out.size() * sizeof(float)),
+        "cannot read a model output");
   }
   return values;
 }
