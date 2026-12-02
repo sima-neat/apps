@@ -254,7 +254,6 @@ elements run in sync mode, but Core only removes the queues that
 
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`UsbCameraInput` with `usb_camera_info()`, `HttpMjpegDecodedInput` with `output_caps`)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`UsbCameraInput`, `HttpMjpegDecodedInput`)
-- [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`UsbCameraInput`)
 - [mipi-multi-model](../../../examples/benchmarking/mipi-multi-model/) (`CameraInput` with `buffer_name` shared with the model route, Python only)
 
 ## Source
