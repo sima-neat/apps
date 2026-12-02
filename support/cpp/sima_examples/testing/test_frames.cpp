@@ -18,7 +18,6 @@ namespace fs = std::filesystem;
 
 namespace sima_examples::testing {
 
-// Defined in test_process.cpp and left out of test_process.h because no test calls them.
 namespace {
 
 // What the directory-based applications accept, from their shared is_image().

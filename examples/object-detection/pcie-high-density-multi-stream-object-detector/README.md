@@ -25,7 +25,7 @@ How does a frame move through pcie-high-density-multi-stream-object-detector?
   │ rtspsrc × N          │───────────────────►│ rtph264pay × N       │──────────────────────┐
   └──────────────────────┘   latest frame     └──────────────────────┘                      │
              │                                                                              │ video
-             │ encoded frames, frame ID, drops new frames when full                         │
+             │ frame ID, leaky                                                              │
              ▼                                                                              ▼
   ┌──────────────────────────────────────────┐       ┌──────────────────────┐         ┌───────────┐
   │ neatpciehost                             │──────►│ send_detections × N  │────────►│ Insight   │
@@ -173,7 +173,7 @@ Press `Ctrl-C` once. The launcher stops the host program first and the card prog
 
 - Insight shows each stream's video with its detection boxes, on channel 0 for the first stream, channel 1 for the second, and so on.
 - On a Modalix PCIe Card with the `yolo26n` `w8a8` model, every profile returns about 600 results per second: 30 per stream with 20 streams, 20 with 30, and 10 with 60.
-- When stopped, the host prints `[host] final` with six counts, summed over all streams: `frames_received` from the RTSP sources, `frames_admitted` to the card, `frames_without_result` that got no result within 30 s, `results_matched` to their frame, and `metadata_sent` and `metadata_dropped` to Insight. While the card runs, a frame without a result is one it replaced with a newer frame of the same stream before the model reached it.
+- When stopped, the host prints `[host] final` with seven counts, summed over all streams: `frames_received` from the RTSP sources, `frames_admitted` to the card, `frames_dropped` while the queue to the card was full, before a stream's first keyframe, or after a stop, `frames_without_result` that got no result within 30 s, `results_matched` to their frame, `metadata_sent` to Insight, and `metadata_dropped` because the host's send buffer or result queue was full. While the card runs, a frame without a result is one it replaced with a newer frame of the same stream before the model reached it.
 
 ## Troubleshooting
 

@@ -185,7 +185,7 @@ struct StreamState {
 
   std::atomic<std::uint64_t> frames_received{0};
   std::atomic<std::uint64_t> frames_admitted{0};
-  std::atomic<std::uint64_t> frames_dropped_before_admission{0};
+  std::atomic<std::uint64_t> frames_dropped{0};
   std::atomic<std::uint64_t> frames_without_result{0};
   std::atomic<std::uint64_t> results_received{0};
   std::atomic<std::uint64_t> results_matched{0};
@@ -213,17 +213,17 @@ GstPadProbeReturn stamp_input(GstPad*, GstPadProbeInfo* info, gpointer user_data
 
   GstBuffer* buffer = GST_PAD_PROBE_INFO_BUFFER(info);
   if (!buffer) {
-    ++stream->frames_dropped_before_admission;
+    ++stream->frames_dropped;
     return GST_PAD_PROBE_DROP;
   }
   // The card decoder needs a random-access frame first, after start and after a queue overrun.
   if (stream->waiting_for_random_access &&
       GST_BUFFER_FLAG_IS_SET(buffer, GST_BUFFER_FLAG_DELTA_UNIT)) {
-    ++stream->frames_dropped_before_admission;
+    ++stream->frames_dropped;
     return GST_PAD_PROBE_DROP;
   }
   if (stream->failure->failed || *stream->stop) {
-    ++stream->frames_dropped_before_admission;
+    ++stream->frames_dropped;
     return GST_PAD_PROBE_DROP;
   }
   if (!gst_buffer_is_writable(buffer)) {
@@ -272,7 +272,7 @@ GstPadProbeReturn stamp_input(GstPad*, GstPadProbeInfo* info, gpointer user_data
 void input_queue_overrun(GstElement*, gpointer user_data) {
   auto* stream = static_cast<StreamState*>(user_data);
   stream->waiting_for_random_access = true;
-  ++stream->frames_dropped_before_admission;
+  ++stream->frames_dropped;
 }
 
 // Sends a result's boxes to its stream's Insight channel, with the identity of its frame.
@@ -317,6 +317,7 @@ void send_detections(PendingResult result, const std::vector<std::string>& label
 // A result the full dispatcher queue dropped: its frame no longer waits for one.
 void discard_result(PendingResult result) {
   result.stream->frames.take(result.frame_id, result.identifier);
+  ++result.stream->metadata_dropped;
 }
 
 // Copies a card result off the appsink and queues it, so the streaming thread never waits on the
@@ -446,8 +447,7 @@ void start_streams(GstElement* pipeline, int stream_count, const std::atomic<boo
 void check_for_stall(const Streams& streams, Failure& failure, Clock::time_point now) {
   for (const auto& stream : streams) {
     // Queue overruns still report input when a blocked PCIe push prevents stamp_input.
-    const std::uint64_t input_activity =
-        stream->frames_received + stream->frames_dropped_before_admission;
+    const std::uint64_t input_activity = stream->frames_received + stream->frames_dropped;
     const bool input_active =
         input_activity != stream->previous_input_activity && stream->frames_admitted > 0;
     stream->previous_input_activity = input_activity;
@@ -471,6 +471,7 @@ void check_for_stall(const Streams& streams, Failure& failure, Clock::time_point
 void print_final_stats(const Streams& streams) {
   std::uint64_t frames_received = 0;
   std::uint64_t frames_admitted = 0;
+  std::uint64_t frames_dropped = 0;
   std::uint64_t frames_without_result = 0;
   std::uint64_t results_matched = 0;
   std::uint64_t metadata_sent = 0;
@@ -478,13 +479,14 @@ void print_final_stats(const Streams& streams) {
   for (const auto& stream : streams) {
     frames_received += stream->frames_received;
     frames_admitted += stream->frames_admitted;
+    frames_dropped += stream->frames_dropped;
     frames_without_result += stream->frames_without_result;
     results_matched += stream->results_matched;
     metadata_sent += stream->metadata_sent;
     metadata_dropped += stream->metadata_dropped;
   }
   std::cout << "[host] final frames_received=" << frames_received
-            << " frames_admitted=" << frames_admitted
+            << " frames_admitted=" << frames_admitted << " frames_dropped=" << frames_dropped
             << " frames_without_result=" << frames_without_result
             << " results_matched=" << results_matched << " metadata_sent=" << metadata_sent
             << " metadata_dropped=" << metadata_dropped << std::endl;
