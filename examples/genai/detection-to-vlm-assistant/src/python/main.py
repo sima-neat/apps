@@ -186,8 +186,10 @@ def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
     # A FromRaw sender on a plain link can hold the resolved queue depth in raw camera frames,
-    # and Platform 3.0's libcamerasrc has no capture-buffer lever, so keep the depth small.
-    options.queue_depth = 4
+    # and Platform 3.0's libcamerasrc has no capture-buffer lever, so keep the depth small. 3,
+    # not 4: an explicit 4 still equals the struct default, so the build replaces it with the
+    # Realtime preset's 2 (docs/neat-api-cheat-sheet/run/run.md).
+    options.queue_depth = 3
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 
