@@ -74,8 +74,13 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
     buffers") says, so there is no capture-buffer lever. There, set a small
     `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
-  - This case was not measured. Re-encode decoded video only when the source codec is one
-    Insight cannot play.
+  - On a DevKit with Platform 3.0, a 1920 × 1080 camera-fed `FromRaw` sender at the
+    `Realtime` default kept 30 fps beside a model that kept up with the camera. A slower model
+    slows the camera and the sender with it, even across a `RealtimeLatestByStream` link to the
+    model: ResNet-50 at about 1.5 results per second cut the video to 1.9 fps, with `Branch`
+    and `Input` and with direct connects alike. Measure the model's rate before it shares a
+    camera with a sender. A lagging network was not measured.
+  - Re-encode decoded video only when the source codec is one Insight cannot play.
 
 ## Metadata to Insight
 

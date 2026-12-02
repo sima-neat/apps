@@ -168,7 +168,7 @@ neat::Graph model_graph(const neat::Model& model, const std::string& camera_buff
   return graph;
 }
 
-// Pass the model the newest frame, so a slow model cannot hold back the camera.
+// Pass the model the newest frame, so it never works on a stale one.
 neat::GraphLinkOptions model_link() {
   neat::GraphLinkOptions link;
   link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;

@@ -133,7 +133,7 @@ def model_graph(model: pyneat.Model, camera_buffer: str) -> pyneat.Graph:
 
 
 def model_link() -> pyneat.GraphLinkOptions:
-    """Pass the model the newest frame, so a slow model cannot hold back the camera."""
+    """Pass the model the newest frame, so it never works on a stale one."""
     link = pyneat.GraphLinkOptions()
     link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     return link

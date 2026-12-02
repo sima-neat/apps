@@ -43,7 +43,7 @@ How does a frame move through mipi-multi-model?
 
 - One process runs one `Model`, the one that `model.id` and `model.path` in the config select. `model.id` also selects the model's preprocessing and the decode of its results.
 - `CameraInput` reads the camera mode that `input.width`, `input.height`, and `input.fps` set, as NV12 frames. The model reads the camera's frames by the camera's buffer name, without a copy. Core stops the run on a frame it would have to copy.
-- The link into the `Model` passes only the latest frame, so a slow model cannot hold back the camera.
+- The link into the `Model` passes only the latest frame, so the model never works on a stale one. A model slower than the camera still slows the camera, and the video with it, to the model's rate.
 - The link to `VideoSender` is plain, so Insight receives every frame the camera delivers and each result has its frame. `VideoSender` encodes the frames as H.264 at the camera's frame rate.
 - The application pulls `results` and, for `yolo26`, `yolo26-seg`, `yolo26-pose`, and `ssd-mobilenet-v2`, sends each result's boxes, outlines, or skeletons on `MetadataSender`.
 - For `resnet-50` and `midas-small`, the application prints one result at most once per second instead of sending it. Insight has no depth message, and this application sends no classification message; it prints the top class instead.
