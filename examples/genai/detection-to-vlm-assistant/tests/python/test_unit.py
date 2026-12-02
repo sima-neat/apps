@@ -171,3 +171,15 @@ def test_send_detections_waits_on_a_timeout_and_stops_when_the_detections_output
     with pytest.raises(RuntimeError, match="detections output closed unexpectedly$"):
         main_module.send_detections(run, None, [], STREAM, 50, 0, threading.Event())
     assert run.pulls == 2
+
+
+def test_a_usb_mode_rtp_jpeg_cannot_carry_is_rejected_by_name():
+    """A real camera mode outside RTP/JPEG's sides fails here, not inside graph.build()."""
+    main_module.require_rtp_jpeg_dimensions(STREAM)
+    # Both are C920 modes that v4l2 reports and RTP/JPEG cannot carry.
+    with pytest.raises(ValueError, match="input.height=90"):
+        main_module.require_rtp_jpeg_dimensions(main_module.RtspStreamInfo(160, 90, 30))
+    with pytest.raises(ValueError, match="input.height=180"):
+        main_module.require_rtp_jpeg_dimensions(main_module.RtspStreamInfo(320, 180, 30))
+    with pytest.raises(ValueError, match="input.width=2048"):
+        main_module.require_rtp_jpeg_dimensions(main_module.RtspStreamInfo(2048, 1080, 30))

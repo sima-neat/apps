@@ -29,6 +29,8 @@ from sima_examples.stop_signals import stop_on_signals
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
 INPUT_TYPES = ("mipi", "usb")
+# RTP/JPEG carries these sides, so a valid USB mode outside them never reaches Insight.
+RTP_JPEG_SIDES = range(8, 2041, 8)
 # A USB camera carries MJPEG, which the hardware decoder turns into frames.
 USB_DECODE_TYPE = pyneat.SimaDecodeType.MJPEG
 PULL_TIMEOUT_MS = 100
@@ -47,6 +49,17 @@ def require_strict_zero_copy(backend: str) -> None:
             "camera input is not forwarding DMA-BUFs; check the libcamera package and the "
             f"camera bridge: {backend}"
         )
+
+
+def require_rtp_jpeg_dimensions(stream: RtspStreamInfo) -> None:
+    """Fail on a USB camera mode Insight cannot receive, rather than in graph.build()."""
+    for key, value in (("input.width", stream.width), ("input.height", stream.height)):
+        if value not in RTP_JPEG_SIDES:
+            raise ValueError(
+                f"{key}={value}: a usb camera mode must be {RTP_JPEG_SIDES.start} to "
+                f"{RTP_JPEG_SIDES.stop - RTP_JPEG_SIDES.step} pixels and a multiple of "
+                f"{RTP_JPEG_SIDES.step}, because Insight receives its JPEG over RTP/JPEG"
+            )
 
 
 def model_options(
@@ -185,10 +198,8 @@ def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    # A FromRaw sender on a plain link can hold the resolved queue depth in raw camera frames,
-    # and Platform 3.0's libcamerasrc has no capture-buffer lever, so keep the depth small. 3,
-    # not 4: an explicit 4 still equals the struct default, so the build replaces it with the
-    # Realtime preset's 2 (docs/neat-api-cheat-sheet/run/run.md).
+    # A FromRaw sender on a plain link holds this many raw camera frames. 3, not 4: an
+    # explicit 4 equals the struct default, so the build replaces it with the preset's 2.
     options.queue_depth = 3
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
@@ -276,12 +287,11 @@ def main(argv: list[str] | None = None) -> int:
         branch = pyneat.graphs.branch(config.string("input.source"), ["images", "insight_video"])
         graph.connect(source, branch)
         graph.connect(branch, detector, model_link())
-        # Plain link to the VideoSender, whatever feeds it: a realtime link keeps one pending
-        # frame and replaces it with each newer one, so a burst loses frames whose metadata
-        # then has no frame in Insight, and a lost encoded frame breaks video to the next
-        # keyframe (core#1587).
+        # Plain link to the VideoSender: a realtime link drops frames under a burst, and a
+        # lost encoded frame breaks Insight's video to the next keyframe (core#1587).
         graph.connect(branch, video_frames)
     else:
+        require_rtp_jpeg_dimensions(stream)
         camera_options = usb_camera_options(config, stream)
         camera = pyneat.usb_camera_info(camera_options)
         model = pyneat.Model(

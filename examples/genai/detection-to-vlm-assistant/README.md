@@ -125,7 +125,7 @@ Open `examples/genai/detection-to-vlm-assistant/src/common/config.yaml`.
 
 - `input.type`: `mipi` or `usb`.
 - `input.source`: the MIPI camera buffer name, or a USB camera ID from `pyneat.usb_camera_ids()`.
-- `input.width`, `input.height`, `input.fps`: one of the camera's modes. A camera is opened in the mode the config names, so all three are set.
+- `input.width`, `input.height`, `input.fps`: one of the camera's modes. A camera is opened in the mode the config names, so all three are set. With `usb`, Insight receives the camera's own JPEG over RTP/JPEG, which carries 8 to 2040 pixels per side in steps of 8, so a mode outside that is rejected at startup.
 - `model.path`: the unpacked detector package.
 - `output.insight.host`, `output.insight.video_port_base`, `output.insight.metadata_port_base`: from `neat`.
 
