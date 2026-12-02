@@ -59,3 +59,13 @@ the example's own logic maps to a unit test, and every test was seen failing.
 - Argument parsing, `--help`, and exit codes for a missing file need no test of their own: an
   end-to-end test runs them.
 - Test helpers are exercised by the tests that use them.
+
+## Writing the test config
+
+The Python `e2e_config_writer` starts from the whole shipped config and merges the test's values
+into it. The C++ `write_e2e_config` copies only the shipped config's scalars, and a list or a
+list of mappings only when the test passes it, as `list_overrides` or `entry_overrides`. A C++
+end-to-end test of an example whose config holds a list of mappings, such as
+`app.tracking.classes`, passes the shipped entries as `entry_overrides`, read with
+`example_common_config(name).mapping_list(key)`; without them, the example fails with
+`<config> is missing <key>`.

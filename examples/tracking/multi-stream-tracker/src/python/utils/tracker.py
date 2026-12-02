@@ -1,4 +1,4 @@
-"""Per-class ByteTrack-style tracker for the Python multi-stream tracker example.
+"""Per-class ByteTrack tracker of the multi-stream tracker example.
 
 Each configured class owns one ``ByteTracker`` with its own settings. Tracks are
 matched only against detections of their own class, so a track never changes
@@ -12,13 +12,12 @@ independent of the others, so the filter is stored as four 2x2 blocks
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field, fields
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 import math
-from pathlib import Path
+from typing import Protocol
 
 
-MAX_CLASSES = 5
 _GATED_COST = 1.0e6
 
 BBox = tuple[float, float, float, float]
@@ -97,116 +96,37 @@ def linear_assignment(cost: list[list[float]], max_cost: float) -> list[tuple[in
     return pairs
 
 
+class Box(Protocol):
+    """A detection in frame pixels, such as `pyneat.detections.Box`."""
+
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    score: float
+    class_id: int
+
+
 @dataclass(frozen=True)
-class ClassTrackerConfig:
-    """Tracker settings for one detection class."""
+class ClassSettings:
+    """Tracker settings for one detection class, as app.tracking.classes sets them."""
 
     class_id: int
-    label: str
-    high_score_threshold: float = 0.50
-    low_score_threshold: float = 0.10
-    new_track_threshold: float = 0.60
-    match_iou_threshold: float = 0.20
-    low_match_iou_threshold: float = 0.50
-    max_missing_frames: int = 30
-    min_confirmed_hits: int = 2
-    position_noise: float = 0.05
-    velocity_noise: float = 0.00625
-
-    def validate(self) -> None:
-        name = f"tracking.classes[{self.label}]"
-        for key in (
-            "high_score_threshold",
-            "low_score_threshold",
-            "new_track_threshold",
-            "match_iou_threshold",
-            "low_match_iou_threshold",
-        ):
-            value = getattr(self, key)
-            if not math.isfinite(value) or not 0.0 <= value <= 1.0:
-                raise ValueError(f"{name}.{key} must be between 0 and 1")
-        if self.low_score_threshold > self.high_score_threshold:
-            raise ValueError(f"{name}.low_score_threshold must be <= high_score_threshold")
-        if self.new_track_threshold < self.high_score_threshold:
-            raise ValueError(f"{name}.new_track_threshold must be >= high_score_threshold")
-        if self.max_missing_frames < 0:
-            raise ValueError(f"{name}.max_missing_frames must be >= 0")
-        if self.min_confirmed_hits < 1:
-            raise ValueError(f"{name}.min_confirmed_hits must be >= 1")
-        for key in ("position_noise", "velocity_noise"):
-            value = getattr(self, key)
-            if not math.isfinite(value) or value <= 0.0:
-                raise ValueError(f"{name}.{key} must be > 0")
-
-
-_SETTING_KEYS = {f.name for f in fields(ClassTrackerConfig)} - {"class_id", "label"}
-
-
-def load_labels(labels_path: Path) -> tuple[str, ...]:
-    """Read the detector's class labels, one per line in class-id order."""
-    if not labels_path.is_file():
-        raise ValueError(f"labels file does not exist: {labels_path}")
-    labels = tuple(
-        line.strip()
-        for line in labels_path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    )
-    if not labels:
-        raise ValueError(f"labels file is empty: {labels_path}")
-    return labels
-
-
-def resolve_class(value: object, labels: Sequence[str]) -> tuple[int, str]:
-    """Map a class name or id from the labels file to ``(class_id, label)``."""
-    if isinstance(value, bool):
-        raise ValueError(f"unsupported class: {value!r}")
-    if isinstance(value, str) and value.strip().isdigit():
-        value = int(value.strip())
-    if isinstance(value, int):
-        if 0 <= value < len(labels):
-            return value, labels[value]
-        raise ValueError(f"unsupported class id {value}; expected 0..{len(labels) - 1}")
-    if isinstance(value, str) and value.strip():
-        name = value.strip().lower()
-        for class_id, label in enumerate(labels):
-            if label.strip().lower() == name:
-                return class_id, label
-    raise ValueError(f"unsupported class: {value!r}; use a class name or id from the labels file")
-
-
-def parse_class_configs(raw: object, labels: Sequence[str]) -> tuple[ClassTrackerConfig, ...]:
-    """Parse and validate the ``tracking.classes`` list."""
-    if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_CLASSES:
-        raise ValueError(f"tracking.classes must list 1 to {MAX_CLASSES} classes")
-    configs: list[ClassTrackerConfig] = []
-    seen: set[int] = set()
-    for index, entry in enumerate(raw):
-        if not isinstance(entry, dict) or "class" not in entry:
-            raise ValueError(f"tracking.classes[{index}] must be a mapping with a 'class' key")
-        class_id, label = resolve_class(entry["class"], labels)
-        if class_id in seen:
-            raise ValueError(f"tracking.classes[{index}]: duplicate class '{label}'")
-        seen.add(class_id)
-        settings = {}
-        for key, value in entry.items():
-            if key == "class":
-                continue
-            if key not in _SETTING_KEYS:
-                raise ValueError(f"tracking.classes[{index}]: unknown key '{key}'")
-            expected = int if key in {"max_missing_frames", "min_confirmed_hits"} else float
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError(f"tracking.classes[{index}].{key} must be numeric")
-            if expected is int and not isinstance(value, int):
-                raise ValueError(f"tracking.classes[{index}].{key} must be an integer")
-            settings[key] = expected(value)
-        config = ClassTrackerConfig(class_id=class_id, label=label, **settings)
-        config.validate()
-        configs.append(config)
-    return tuple(configs)
+    high_score_threshold: float
+    low_score_threshold: float
+    new_track_threshold: float
+    match_iou_threshold: float
+    low_match_iou_threshold: float
+    max_missing_frames: int
+    min_confirmed_hits: int
+    position_noise: float
+    velocity_noise: float
 
 
 @dataclass(frozen=True)
 class TrackedDetection:
+    """A published track: its ID and its filtered box, in the shape detection_egress reads."""
+
     track_id: int
     x1: float
     y1: float
@@ -214,7 +134,6 @@ class TrackedDetection:
     y2: float
     score: float
     class_id: int
-    label: str
 
 
 class _KalmanBox:
@@ -288,10 +207,9 @@ class _IdCounter:
 
 
 class ByteTracker:
-    """ByteTrack-style tracker for one class."""
+    """ByteTrack tracker for one class."""
 
-    def __init__(self, config: ClassTrackerConfig, ids: _IdCounter | None = None) -> None:
-        config.validate()
+    def __init__(self, config: ClassSettings, ids: _IdCounter | None = None) -> None:
         self.config = config
         self._ids = ids or _IdCounter()
         self._tracks: list[_Track] = []
@@ -319,15 +237,15 @@ class ByteTracker:
             [i for i in range(len(boxes)) if i not in matched_boxes],
         )
 
-    def update(self, detections: list[dict], frame_index: int) -> list[TrackedDetection]:
+    def update(self, detections: Iterable[Box], frame_index: int) -> list[TrackedDetection]:
         cfg = self.config
         high: list[tuple[BBox, float]] = []
         low: list[tuple[BBox, float]] = []
         for det in detections:
-            if int(det["class_id"]) != cfg.class_id:
+            if int(det.class_id) != cfg.class_id:
                 continue
-            score = float(det["score"])
-            box = (float(det["x1"]), float(det["y1"]), float(det["x2"]), float(det["y2"]))
+            score = float(det.score)
+            box = (float(det.x1), float(det.y1), float(det.x2), float(det.y2))
             if box[2] <= box[0] or box[3] <= box[1]:
                 continue
             if score >= cfg.high_score_threshold:
@@ -407,9 +325,7 @@ class ByteTracker:
                 continue
             x1, y1, x2, y2 = track.kalman.box()
             output.append(
-                TrackedDetection(
-                    track.track_id, x1, y1, x2, y2, track.score, cfg.class_id, cfg.label
-                )
+                TrackedDetection(track.track_id, x1, y1, x2, y2, track.score, cfg.class_id)
             )
         output.sort(key=lambda item: item.track_id)
         return output
@@ -419,7 +335,7 @@ class ByteTracker:
 class MultiClassTracker:
     """One ``ByteTracker`` per configured class with stream-unique track IDs."""
 
-    configs: tuple[ClassTrackerConfig, ...]
+    configs: Iterable[ClassSettings]
     _trackers: list[ByteTracker] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -429,7 +345,8 @@ class MultiClassTracker:
     def active_track_count(self) -> int:
         return sum(tracker.active_track_count() for tracker in self._trackers)
 
-    def update(self, detections: list[dict], frame_index: int) -> list[TrackedDetection]:
+    def update(self, detections: Iterable[Box], frame_index: int) -> list[TrackedDetection]:
+        detections = list(detections)
         tracked: list[TrackedDetection] = []
         for tracker in self._trackers:
             tracked.extend(tracker.update(detections, frame_index))
