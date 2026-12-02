@@ -14,7 +14,64 @@
 
 ## Concept
 
-Tracks up to five object classes across multiple RTSP streams with YOLO26, each class with its own ByteTrack tracker settings. Every track gets a stable ID, sent to Insight with its class label.
+Tracks up to five object classes in up to four RTSP streams with one shared YOLO26 model and a ByteTrack tracker per class, and sends each stream's video and tracks to Insight.
+
+```text
+How does a frame move through multi-stream-tracker?
+
+╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+┆ RUN                                                                       ┆
+┆  ┌──────────────────────────┐  encoded frames     ┌──────────────────┐    ┆
+┆  │ RtspEncodedInput × N     │────────────────────►│ VideoSender × N  │────┼─────┐
+┆  └──────────────────────────┘                     └──────────────────┘    ┆     │
+┆             │ encoded frames                                              ┆     │
+┆             ▼                                                             ┆     │ video
+┆  ┌──────────────────────────┐                                             ┆     │
+┆  │ SimaDecode × N           │                                             ┆     │
+┆  └──────────────────────────┘                                             ┆     │
+┆             │ NV12, latest/stream                                         ┆     │
+┆             ▼                                                             ┆     │
+┆  ┌──────────────────────────┐                                             ┆     │
+┆  │ YOLO26 Model (shared)    │                                             ┆     │
+┆  └──────────────────────────┘                                             ┆     │
+┆             │ BBOX tensor                                                 ┆     │
+┆             ▼                                                             ┆     │
+┆  ┌──────────────────────────┐                                             ┆     │
+┆  │ Output "detections"      │                                             ┆     │
+┆  └──────────────────────────┘                                             ┆     │
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
+              ▼ pull, decode_bbox_tensor, route by stream_id                      │
+   ┌──────────────────────────┐                                                   │
+   │ MultiClassTracker × N    │                                                   │
+   │ (ByteTracker per class)  │                                                   │
+   └──────────────────────────┘                                                   │
+              │ boxes with track IDs                                              │
+              ▼                                                                   ▼
+   ┌──────────────────────────┐   tracks as JSON                            ┌───────────┐
+   │ MetadataSender × N       │────────────────────────────────────────────►│ Insight   │
+   └──────────────────────────┘                                             └───────────┘
+```
+
+Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
+The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.
+The link to the video sender sends every encoded frame, so each tracking message has its frame in Insight.
+A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
+`inference.max_inflight_per_stream` and `inference.max_inflight_total` bound the frames the model holds at once.
+The application pulls each frame's boxes, and the stream's tracker gives every object of a configured class an ID that lasts across frames.
+Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
+
+Each stream runs one ByteTrack tracker per class under `app.tracking.classes`, so a detection matches only a track of its own class, and a track never changes class.
+Track IDs count from 1 in each stream, across its classes.
+For each frame, a class's tracker:
+
+1. Predicts each track's box with a constant-velocity Kalman filter, using the class's `position_noise` and `velocity_noise`.
+2. Matches detections at or above `high_score_threshold` to tracks by optimal (Hungarian) assignment on the overlap with the predicted box, at least `match_iou_threshold`. Lost tracks take part, so a track survives a short occlusion.
+3. Lets detections between `low_score_threshold` and `high_score_threshold` continue only tracks that are still active, at an overlap of at least `low_match_iou_threshold`.
+4. Starts a track from an unmatched detection at or above `new_track_threshold`, and publishes it once `min_confirmed_hits` detections matched it.
+5. Ends a track that missed more than `max_missing_frames` frames.
+
+The tracker counts the frames it receives, so frames the model's link dropped do not age a track.
+There is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses another object of its class while both are hidden, or a scene cut gets a new ID.
 
 ## Preview
 
@@ -49,7 +106,7 @@ sima-cli models download --id yolo26m --variant w8a8
 unzip -o models/yolo26m/w8a8/yolo26m_w8a8_default.zip -d models/yolo26m/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. Set `model.path` in the config to that `.tar.gz` file, not to the ZIP file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. The packaged config's `model.path` already names that `.tar.gz` file.
 
 | ID | Variants | Role |
 | --- | --- | --- |
@@ -59,47 +116,31 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l` | `w8a16`, `w16a16` | Supported |
 | `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use another model, replace `yolo26m` and `w8a8` in both commands and in `model.path`. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+To use another model, replace `yolo26m` and `w8a8` in both commands and in `model.path`, which names the `.tar.gz` file, not the ZIP file. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
 
 ## Prepare Insight
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render tracking metadata. Install videos directly from the Insight catalog or through Insight's YouTube support.
-
-In the Insight Web UI, start the required streams and copy their RTSP URLs into `streams`. Use the host and UDP port ranges reported by `neat` for the output settings.
+[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the tracks. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
+Use a host and port that the target can reach, not `localhost`.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `model.path` and `model.labels`, add each RTSP URL under `streams`, and set the Insight host and starting video and metadata ports. Set `input.codec` to match the streams.
+Open `${APP_DIR}/src/common/config.yaml` and set:
 
-List the classes to track under `tracking.classes`. The list takes one to five entries. `class` is a name or zero-based class id from the `model.labels` file, which ships as `src/common/coco_label.txt` with one COCO class per line in detector class-id order. Every other key is optional and applies to that class only:
+- `input.source`: one to four RTSP URLs, one per line. Stream `i` goes to Insight channel `i`.
+- `input.codec`: `h264` or `h265`, for every stream.
+- `output.insight.host`, and the Insight ports of stream 0, `output.insight.video_port_base` and `output.insight.metadata_port_base`. Stream `i` uses each port plus `i`.
+- `app.tracking.classes`: one to five classes, each a label from `model.labels`, with its tracker settings.
 
-```yaml
-tracking:
-  classes:
-    - class: person
-    - class: car
-      low_match_iou_threshold: 0.25
-      max_missing_frames: 20
-      velocity_noise: 0.0125
-```
+Leave `input.width`, `input.height`, and `input.fps` at 0 to read them from each stream.
+Every stream needs the same frame size, because the streams share one model.
+Keep `inference.frames` at `0` to run until you stop the application.
+Keep `inference.min_score` at or below every class's `low_score_threshold`, or the model drops the weak detections that keep tracks alive.
 
-| Key | Default | Effect |
-| --- | --- | --- |
-| `high_score_threshold` | 0.50 | Detections at or above this score match first. |
-| `low_score_threshold` | 0.10 | Detections between the low and high thresholds only keep existing tracks alive. |
-| `new_track_threshold` | 0.60 | Minimum score to start a track. |
-| `match_iou_threshold` | 0.20 | Minimum IoU between the predicted box and a detection. Lower it for fast objects. |
-| `low_match_iou_threshold` | 0.50 | Minimum IoU for low-score matches. |
-| `max_missing_frames` | 30 | Frames a lost track waits to be matched again. |
-| `min_confirmed_hits` | 2 | Matches before a track is published. |
-| `position_noise` | 0.05 | Kalman position noise, relative to box height. |
-| `velocity_noise` | 0.00625 | Kalman velocity noise. Raise it for objects that change speed quickly. |
-
-The table lists the built-in defaults, which follow ByteTrack. The shipped `src/common/config.yaml` sets every key for both classes, with score thresholds suited to the default `yolo26m` `w8a8` package; a car cannot recover through the built-in `low_match_iou_threshold` of 0.50 at road speed.
-
-The app rejects empty, duplicate (`car` and `2` count as duplicates), unknown, and more than five classes. It also rejects unknown keys. `inference.min_score` must not exceed any class's `low_score_threshold`, or the detector drops the low-score detections the tracker needs.
-
-Set `output.detections_log` to a path prefix to record raw detections per stream for offline tracker comparison.
+The packaged config tracks people and cars with settings suited to the default `yolo26m` `w8a8` model.
+Cars score lower than people on it, so their score thresholds are lower.
+A car at road speed overlaps its previous box too little for a `low_match_iou_threshold` of 0.50, so cars use 0.25, and they wait 20 frames instead of 30 before a lost track ends.
+To track another class, copy an entry and change `class` to its label.
 
 ## Run
 
@@ -119,39 +160,45 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-## Tracker
+## Expected Result
 
-Each stream runs one tracker per configured class, so a detection can only match a track of its own class, and tracks never change class. Track IDs are unique within a stream. The C++ and Python trackers are the same algorithm. `tests/common/expected_tracks.json` holds shared replay cases that both unit tests must reproduce exactly; `tools/write_expected_tracks.py` rewrites it.
+The application prints the streams and classes on startup, and each stream's tracked frames when it stops:
 
-The tracker follows ByteTrack:
+```text
+streams=4 classes=person,car insight=<insight-host-ip> video_ports=9000+ metadata_ports=9100+
+stream 0: frames=<frames>
+stream 1: frames=<frames>
+stream 2: frames=<frames>
+stream 3: frames=<frames>
+```
 
-1. A constant-velocity Kalman filter predicts each track's box, using the class's noise settings.
-2. High-score detections are matched to tracks by optimal (Hungarian) assignment on IoU with the predicted box. Lost tracks are included, so a track survives short occlusions.
-3. Low-score detections can only extend tracks that are still active. This recovers objects whose confidence drops briefly, without creating false tracks.
-4. Unmatched high-score detections above `new_track_threshold` start tentative tracks. These are published after `min_confirmed_hits` matches.
+The packaged config runs until Ctrl-C, and the `frames=` lines print when you stop it.
+For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
+A full network buffer drops tracking messages, and a stream's line then counts them, such as `stream 0: 3 metadata messages dropped`.
 
-### Limits
-
-- A new track is published only after `min_confirmed_hits` matches, and lost tracks are not drawn, so an object appears a frame or two after the detector first sees it.
-- There is no appearance model, so an object hidden longer than `max_missing_frames`, or one that crosses a same-class object while both are occluded, gets a new ID.
-- Scene cuts start new IDs.
+Insight shows each stream on its own channel, with a box, a label, an ID, and a trail on every confirmed track.
 
 ## Troubleshooting
 
-- Start with one stream before scaling to multiple inputs.
-- Verify `model.path`, `model.labels`, every RTSP URL, and the Insight port ranges.
-- Set either inflight limit to `-1` to use the Core default.
-- Use `output.debug_dir` and `output.save_every` to save sampled overlays. They are drawn on the latest decoded frame, which can be a few frames newer than the detections, so fast objects can look offset. Insight matches metadata to video by timestamp and does not have this offset.
-- All streams must have the same resolution.
+- `[ERR] failed to probe RTSP frame size: <url>; set input.width and input.height` or `[ERR] failed to probe RTSP frame rate: <url>; set input.fps`: the board cannot read that value.
+  The stream is unreachable from the board, or it does not report the value.
+  Verify the URL from the board. For a reachable stream, set the keys the message names.
+- `[ERR] every input.source stream needs the same frame size, because the streams share one model: ...`: the streams differ in size.
+  Use streams of one size, or run one application per size.
+- `[ERR] app.tracking.classes[<i>].class: unknown value '<value>' (expected ...)`: the class is not a label of `model.labels`. Use a label from the list.
+- `[ERR] detections output closed unexpectedly: <reason>`: the run stopped, for example because a stream ended or dropped.
+  The reason names the cause. Verify the streams from the board and run again.
+- `[ERR] <config> is missing <key>` or `[ERR] <key> must be <type>`: the config lacks a key or has a value of the wrong type. Every class entry needs all its keys. Compare it with the packaged config.
+- Tracks change IDs often: lower the class's `match_iou_threshold` for fast objects, or raise its `max_missing_frames` for objects hidden longer.
+- No video or tracks on a channel: verify `output.insight.host` and the ports of that stream.
 
 ## Source Files
 
 - C++ reference source: `src/cpp/main.cpp`
-- C++ tracker helpers: `src/cpp/utils/`
+- C++ tracker: `src/cpp/utils/tracker.h` and `src/cpp/utils/tracker.cpp`
 - Python source: `src/python/main.py`
-- Python tracker helpers: `src/python/utils/`
-- Development tools (source checkout only): `tools/`
-- Shared runtime files: `src/common/`
+- Python tracker: `src/python/utils/tracker.py`
+- Shared config: `src/common/config.yaml`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
 

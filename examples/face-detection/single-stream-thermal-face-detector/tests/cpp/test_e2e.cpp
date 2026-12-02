@@ -187,10 +187,7 @@ int main(int argc, char** argv) {
       rc = 1;
     } else {
       const std::string label =
-          sima_examples::load_labels(
-              "examples/face-detection/single-stream-thermal-face-detector/src/common/"
-              "face_label.txt")
-              .front();
+          sima_examples::load_labels("support/labels/face.txt").front();
       std::string problem;
       std::vector<MetadataJsonMessage> messages = metadata.messages;
       messages.insert(messages.end(), rest.messages.begin(), rest.messages.end());

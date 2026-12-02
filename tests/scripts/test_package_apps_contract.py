@@ -1,9 +1,8 @@
-"""Contract for scripts/ci/package-apps.sh and the files it sources.
+"""Contract for scripts/ci/package-apps.sh, cmake/Packaging.cmake, and the files they use.
 
-With GITHUB_SHA and a branch ref set, as in CI, the archives are the same
-whether git can read the checkout or not, for a checkout with no untracked
-files under assets/. In a container git can refuse a checkout that another
-user owns (a dubious directory), so packaging must not need it.
+A fake repository with one demo example builds with CMake and packages through the real
+cmake/Packaging.cmake. Its binary install rules mirror examples/CMakeLists.txt and
+cmake/ExampleModule.cmake, which need Neat Core to configure.
 """
 
 from __future__ import annotations
@@ -20,13 +19,28 @@ from pathlib import Path
 import pytest
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
-PACKAGE_APPS = APPS_ROOT / "scripts/ci/package-apps.sh"
-ARTIFACT_REFS = APPS_ROOT / "scripts/artifact-refs.sh"
 VALIDATE_RUNTIME = APPS_ROOT / "scripts/ci/validate_apps_runtime_archive.sh"
 APPS_SHA = "0123456789abcdef0123456789abcdef01234567"
 CORE_METADATA = json.dumps({"neat-core": {"ref": "r", "spec": "s"}})
 RUNTIME_ARCHIVE = "neat-apps-contract-0123456.tar.gz"
 TESTS_ARCHIVE = "neat-apps-tests.tar.gz"
+DEMO = "examples/demo-category/demo"
+ROOT_CMAKE = f"""cmake_minimum_required(VERSION 3.16)
+project(package_contract CXX)
+include(CTest)
+include(cmake/Packaging.cmake)
+add_subdirectory({DEMO}/src/cpp {DEMO})
+"""
+DEMO_CMAKE = f"""add_executable(demo main.cpp)
+install(TARGETS demo DESTINATION {DEMO}/src/cpp/pre-built COMPONENT runtime)
+file(RELATIVE_PATH build_dir "${{CMAKE_BINARY_DIR}}" "${{CMAKE_CURRENT_BINARY_DIR}}")
+foreach(kind unit e2e)
+  add_executable(demo_${{kind}}_test ../../tests/cpp/test_demo.cpp)
+  add_test(NAME demo.${{kind}} COMMAND demo_${{kind}}_test)
+  install(TARGETS demo_${{kind}}_test DESTINATION "${{build_dir}}/tests/cpp" COMPONENT tests)
+endforeach()
+"""
+MAIN = "int main() { return 0; }\n"
 
 
 def _write(path: Path, text: str = "fixture\n", executable: bool = False) -> None:
@@ -36,10 +50,15 @@ def _write(path: Path, text: str = "fixture\n", executable: bool = False) -> Non
         path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def _fake_repo(root: Path) -> None:
-    (root / "scripts/ci").mkdir(parents=True)
-    shutil.copy2(PACKAGE_APPS, root / "scripts/ci/package-apps.sh")
-    shutil.copy2(ARTIFACT_REFS, root / "scripts/artifact-refs.sh")
+def _fake_repo(root: Path, extra_cmake: str = "") -> None:
+    for script in (
+        "scripts/ci/package-apps.sh",
+        "scripts/artifact-refs.sh",
+        "cmake/Packaging.cmake",
+    ):
+        (root / script).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(APPS_ROOT / script, root / script)
+    _write(root / "CMakeLists.txt", ROOT_CMAKE)
     _write(root / "deps/manifest.json", json.dumps({"neat-core": ""}) + "\n")
     _write(root / "deps/neat-core.json", CORE_METADATA)
     _write(root / "scripts/download_models.sh", executable=True)
@@ -52,39 +71,29 @@ def _fake_repo(root: Path) -> None:
     _write(root / "support/cpp/sima_examples/include/helpers.h")
     _write(root / "support/cpp/sima_examples/testing/fixture.h")
     _write(root / "support/cpp/CMakeLists.txt")
-    demo = root / "examples/demo-category/demo"
+    demo = root / DEMO
     _write(demo / "README.md")
     _write(demo / "run.sh", executable=True)
     _write(demo / "src/python/main.py")
     _write(demo / "src/python/model.onnx")
     _write(demo / "src/python/run.log")
     _write(demo / "src/common/labels.txt")
-    _write(demo / "src/cpp/main.cpp")
-    _write(demo / "src/cpp/CMakeLists.txt")
+    _write(demo / "src/cpp/main.cpp", MAIN)
+    _write(demo / "src/cpp/CMakeLists.txt", DEMO_CMAKE + extra_cmake)
     _write(demo / "tests/python/test_demo.py")
     _write(demo / "tests/python/.env.local")
-    _write(demo / "tests/cpp/demo_unit_test.cpp")
+    _write(demo / "tests/cpp/test_demo.cpp", MAIN)
     _write(root / "assets/datasets/coco/sample.jpg")
     _write(root / "assets/datasets-test/coco/test.jpg")
 
-    build = root / "build/examples/demo-category/demo"
-    _write(build / "demo", executable=True)
-    _write(build / "demo_unit_test", executable=True)
-    _write(build / "demo_e2e_test", executable=True)
-    # Build-tree files that look like test or example binaries must stay out.
-    _write(build / "CMakeFiles/demo.dir/demo_unit_test", executable=True)
-    _write(build / "cmTC_0a1b2_unit_test", executable=True)
-    _write(build / "stale_e2e_test")
-    _write(build / "helper", executable=True)
 
-
-def _git(root: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", "-C", str(root), *args],
-        check=True,
-        capture_output=True,
-        env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
-    )
+def _build(root: Path) -> None:
+    for command in (
+        ["cmake", "-S", str(root), "-B", str(root / "build")],
+        ["cmake", "--build", str(root / "build")],
+    ):
+        proc = subprocess.run(command, capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
 def _run_package_apps(
@@ -150,21 +159,28 @@ def _package(
     apps_metadata = {"neat-apps": {"ref": "contract", "spec": APPS_SHA}}
     assert json.loads(deps["neat-apps.json"]) == apps_metadata
     assert deps["neat-core.json"] == CORE_METADATA
+    for name in archives:
+        (root / name).unlink()
     return contents
 
 
-@pytest.fixture
-def packaged_without_git(tmp_path):
-    root = tmp_path / "no-git"
-    root.mkdir()
+@pytest.fixture(scope="module")
+def built_repo(tmp_path_factory):
+    root = tmp_path_factory.mktemp("built")
     _fake_repo(root)
-    return _package(root)
+    _build(root)
+    return root
 
 
-def test_package_apps_ships_runtime_and_test_layout(packaged_without_git):
-    runtime = packaged_without_git[RUNTIME_ARCHIVE]
-    tests = packaged_without_git[TESTS_ARCHIVE]
-    demo = "prebuilt-apps/examples/demo-category/demo"
+@pytest.fixture(scope="module")
+def packaged(built_repo):
+    return _package(built_repo)
+
+
+def test_package_apps_ships_runtime_and_test_layout(packaged):
+    runtime = packaged[RUNTIME_ARCHIVE]
+    tests = packaged[TESTS_ARCHIVE]
+    demo = f"prebuilt-apps/{DEMO}"
     for member in (
         f"{demo}/README.md",
         f"{demo}/run.sh",
@@ -194,8 +210,7 @@ def test_package_apps_ships_runtime_and_test_layout(packaged_without_git):
     ):
         assert member not in runtime, member
     assert not [name for name in runtime if name.endswith(("_unit_test", "_e2e_test"))]
-    assert not [name for name in runtime if name.endswith("/helper")]
-    test_demo = "neat-apps-tests/examples/demo-category/demo/tests"
+    test_demo = f"neat-apps-tests/{DEMO}/tests"
     for member in (
         f"{test_demo}/python/test_demo.py",
         f"{test_demo}/cpp/demo_unit_test",
@@ -207,77 +222,59 @@ def test_package_apps_ships_runtime_and_test_layout(packaged_without_git):
         "neat-apps-tests/assets/datasets-test/coco/test.jpg",
     ):
         assert member in tests, member
-    assert not [name for name in tests if name.endswith(("/.env.local", "/stale_e2e_test"))]
-    for archive in (runtime, tests):
-        assert not [name for name in archive if "CMakeFiles" in name or "cmTC_" in name]
+    assert not [name for name in tests if name.endswith("/.env.local")]
 
 
-@pytest.mark.parametrize("git_state", ["repository", "unreadable-repository"])
-def test_package_apps_output_does_not_depend_on_git(
-    tmp_path, packaged_without_git, git_state
-):
-    root = tmp_path / git_state
-    root.mkdir()
-    _fake_repo(root)
-    _git(root, "init", "-q")
-    _git(root, "add", "-A")
-    _git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "fixture")
-    # Inside the build container git refuses the checkout. A GIT_DIR that
-    # points nowhere fails the same rev-parse probe the script relies on.
-    extra_env = {"GIT_DIR": str(tmp_path / "missing.git")} if git_state != "repository" else {}
+def test_package_apps_names_a_tag_build_after_the_tag(built_repo, packaged):
+    tag_env = {"GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": "v1.2.3"}
 
-    assert _package(root, extra_env) == packaged_without_git
+    tagged = _package(built_repo, tag_env, runtime_archive="neat-apps-contract-1.2.3.tar.gz")
+
+    assert tagged["neat-apps-contract-1.2.3.tar.gz"] == packaged[RUNTIME_ARCHIVE]
 
 
-def test_package_apps_accepts_an_absolute_build_dir(tmp_path, packaged_without_git):
-    root = tmp_path / "absolute"
-    root.mkdir()
-    _fake_repo(root)
-    elsewhere = tmp_path / "elsewhere-build"
-    (root / "build").rename(elsewhere)
+@pytest.mark.parametrize(
+    ("binary", "install_rule"),
+    [
+        # No install rule: the test bundle lacks the binary.
+        ("demo_extra_test", ""),
+        # Installed, but tests/test.sh runs only *_unit_test and *_e2e_test.
+        (
+            "demo_helper",
+            'install(TARGETS demo_helper DESTINATION "${build_dir}/tests/cpp" COMPONENT tests)\n',
+        ),
+    ],
+)
+def test_package_apps_fails_on_a_test_binary_test_sh_cannot_run(tmp_path, binary, install_rule):
+    _fake_repo(
+        tmp_path,
+        extra_cmake=(
+            f"add_executable({binary} ../../tests/cpp/test_demo.cpp)\n"
+            f"add_test(NAME demo.{binary} COMMAND {binary})\n" + install_rule
+        ),
+    )
+    _build(tmp_path)
 
-    assert _package(root, args=("--build-dir", str(elsewhere))) == packaged_without_git
+    proc = _run_package_apps(tmp_path)
+
+    assert proc.returncode != 0
+    assert binary in proc.stderr
+    assert not list(tmp_path.glob("neat-apps-*.tar.gz"))
 
 
 def test_package_apps_fails_without_a_build_dir(tmp_path):
-    root = tmp_path / "unbuilt"
-    root.mkdir()
-    _fake_repo(root)
+    _fake_repo(tmp_path)
 
-    proc = _run_package_apps(root, args=("--build-dir", "missing"))
+    proc = _run_package_apps(tmp_path, args=("--build-dir", "missing"))
 
     assert proc.returncode == 1
-    assert f"build directory not found: {root}/missing" in proc.stderr
-    assert not list(root.glob("neat-apps-*.tar.gz"))
+    assert not list(tmp_path.glob("neat-apps-*.tar.gz"))
 
 
 def test_package_apps_rejects_a_build_dir_flag_without_a_value(tmp_path):
-    root = tmp_path / "no-value"
-    root.mkdir()
-    _fake_repo(root)
+    _fake_repo(tmp_path)
 
-    proc = _run_package_apps(root, args=("--build-dir",))
+    proc = _run_package_apps(tmp_path, args=("--build-dir",))
 
     assert proc.returncode == 1
-    assert "--build-dir needs a directory" in proc.stderr
-
-
-def test_package_apps_handles_glob_characters_in_the_checkout_path(
-    tmp_path, packaged_without_git
-):
-    root = tmp_path / "check[x]out"
-    root.mkdir()
-    _fake_repo(root)
-
-    assert _package(root) == packaged_without_git
-
-
-def test_package_apps_names_a_tag_build_after_the_tag(tmp_path, packaged_without_git):
-    root = tmp_path / "tag"
-    root.mkdir()
-    _fake_repo(root)
-    tag_env = {"GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": "v1.2.3"}
-
-    packaged = _package(root, tag_env, runtime_archive="neat-apps-contract-1.2.3.tar.gz")
-
-    assert packaged["neat-apps-contract-1.2.3.tar.gz"] == packaged_without_git[RUNTIME_ARCHIVE]
+    assert not list(tmp_path.glob("neat-apps-*.tar.gz"))

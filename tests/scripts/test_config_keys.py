@@ -34,11 +34,9 @@ PENDING_EXAMPLES = {
     "detection-to-vlm-assistant",
     "face-detector",
     "face-recognizer",
-    "image-classification-explorer",
     "mipi-multi-model",
     "multi-stream-object-detector",
     "multi-stream-pose-estimator",
-    "multi-stream-tracker",
     "neat-genai-studio",
     "single-stream-instance-segmenter",
 }

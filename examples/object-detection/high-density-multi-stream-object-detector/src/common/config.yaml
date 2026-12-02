@@ -40,7 +40,7 @@ inference:
   max_detections: 50            # Boxes kept per frame.
   max_inflight_per_stream: 1    # Frames of one stream the model holds at once.
   max_inflight_total: 8         # Frames of all streams the model holds at once.
-  internal_queue_depth: 1       # Frames queued between the model's stages.
+  internal_queue_depth: 2       # Frames queued between the model's stages.
 
 output:
   video_enabled: true           # Send each stream's video to Insight; false sends only boxes.
