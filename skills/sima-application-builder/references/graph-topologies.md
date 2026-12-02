@@ -52,8 +52,10 @@ option and show each default. Set only the options whose default does not fit. C
 
 - `type` is a `SimaDecodeType` (`H264`, `H265`, `MJPEG`, `JPEG`), not an `RtspCodec`. The
   default is `H264`, so set it for every other codec.
-- `dec_width`, `dec_height`, and `dec_fps` default to the upstream values. Both examples set
-  them to the stream's own size and rate. The model's preprocessing resizes later.
+- `dec_width`, `dec_height`, and `dec_fps` default to the upstream values. Set `dec_width` and
+  `dec_height` to the stream's own size. The model's preprocessing resizes later. Leave `dec_fps`
+  at its default for a stream that announces its rate, as the `source_fps` item above says. Some
+  examples still set it from the probed rate.
 - `next_element` selects the decoder's downstream consumer, `"CVU"` or `"APU"`. The
   high-density example sets `"CVU"`, where its frames go to the model's EV74 preprocessing.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
