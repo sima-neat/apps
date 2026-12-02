@@ -200,7 +200,7 @@ Start from the row closest to your stream count and rate.
 
 | Streams and rate | `max_inflight_per_stream` | `max_inflight_total` | `EveryFrame(n)` and `queue_depth` | `internal_queue_depth` | Decoder `num_buffers` |
 |---|---|---|---|---|---|
-| 20 at 30 FPS | 1 | 8 | 16 | 1 | 8 |
+| 20 at 30 FPS | 1 | 8 | 16 | 2 | 8 |
 | 30 at 20 FPS | 4 | 30 | 4 | 2 | 16 |
 | 60 at 10 FPS | 1 | 8 | 1 | 2 | 4 |
 
