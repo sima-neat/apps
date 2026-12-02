@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <csignal>
+#include <initializer_list>
 
 #include <signal.h>
 
@@ -15,15 +16,14 @@ inline std::atomic<bool>& stop_flag() {
   return flag;
 }
 
-// A flag that SIGINT, SIGTERM, and SIGHUP set. Pull loops check it between pulls. A signal the
-// process started with ignored stays ignored, so a run under `nohup` keeps going when its
-// terminal closes. The application may also set the flag, for example when a worker thread fails.
+// A flag that SIGINT, SIGTERM, and SIGHUP set, and that pull loops check. Only a SIGHUP ignored at
+// start stays ignored, so a `nohup` run survives a closed terminal.
 inline std::atomic<bool>& stop_on_signals() {
   std::atomic<bool>& flag = stop_flag();
   for (const int signal_number : {SIGINT, SIGTERM, SIGHUP}) {
     struct sigaction current{};
     sigaction(signal_number, nullptr, &current);
-    if (current.sa_handler != SIG_IGN) {
+    if (signal_number != SIGHUP || current.sa_handler != SIG_IGN) {
       std::signal(signal_number, [](int) { stop_flag() = true; });
     }
   }
