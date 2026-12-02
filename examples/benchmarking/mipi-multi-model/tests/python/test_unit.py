@@ -533,7 +533,7 @@ def test_camera_copy_escape_hatch_is_not_offered() -> None:
 @pytest.mark.unit
 def test_insight_labels_ship_with_the_example() -> None:
     module = load_module()
-    assert module.DEFAULT_LABELS.parent == EXAMPLE_DIR / "src" / "common"
+    assert module.DEFAULT_LABELS == EXAMPLE_DIR.parents[2] / "support" / "labels" / "coco80.txt"
     assert module.load_labels()[0] == "person"
 
 

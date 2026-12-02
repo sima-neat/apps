@@ -43,7 +43,7 @@ from utils.tracker import (  # noqa: E402
     parse_class_configs,
 )
 
-SHIPPED_LABELS_FILE = EXAMPLE_DIR / "src" / "common" / "coco_label.txt"
+SHIPPED_LABELS_FILE = EXAMPLE_DIR.parents[2] / "support" / "labels" / "coco80.txt"
 
 BASELINE_MIN_SCORE = 0.30  # Previous app's detector threshold.
 

@@ -417,8 +417,7 @@ AppConfig load_app_config(const fs::path& config_path) {
   cfg.max_detections = raw.int_or("inference.max_detections", 50);
   cfg.profile = raw.bool_or("runtime.profile", false);
   cfg.warmup_frames = raw.int_or("runtime.warmup_frames", 30);
-  const auto default_labels =
-      fs::path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR).parent_path() / "common" / "coco_label.txt";
+  const fs::path default_labels = "support/labels/coco80.txt";
   cfg.labels =
       multi_stream_tracker::load_labels(raw.string_or("model.labels", default_labels.string()));
   cfg.tracker_classes =

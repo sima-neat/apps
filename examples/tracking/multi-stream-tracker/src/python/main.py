@@ -279,7 +279,7 @@ def load_app_config(config_path: Path) -> AppConfig:
     output = section(raw, "output")
     insight = section(output, "insight")
 
-    default_labels = Path(__file__).resolve().parents[1] / "common" / "coco_label.txt"
+    default_labels = Path(__file__).resolve().parents[5] / "support" / "labels" / "coco80.txt"
     labels = load_labels(Path(string_or(model, "labels", str(default_labels))).expanduser())
 
     streams = raw.get("streams")

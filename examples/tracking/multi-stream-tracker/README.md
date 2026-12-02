@@ -71,7 +71,7 @@ In the Insight Web UI, start the required streams and copy their RTSP URLs into 
 
 Open `${APP_DIR}/src/common/config.yaml`. Set `model.path` and `model.labels`, add each RTSP URL under `streams`, and set the Insight host and starting video and metadata ports. Set `input.codec` to match the streams.
 
-List the classes to track under `tracking.classes`. The list takes one to five entries. `class` is a name or zero-based class id from the `model.labels` file, which ships as `src/common/coco_label.txt` with one COCO class per line in detector class-id order. Every other key is optional and applies to that class only:
+List the classes to track under `tracking.classes`. The list takes one to five entries. `class` is a name or zero-based class id from the `model.labels` file, which ships as `support/labels/coco80.txt` with one COCO class per line in detector class-id order. Every other key is optional and applies to that class only:
 
 ```yaml
 tracking:

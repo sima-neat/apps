@@ -16,7 +16,7 @@ EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
 PYTHON_DIR = EXAMPLE_DIR / "src" / "python"
 MAIN_PY = PYTHON_DIR / "main.py"
 EXPECTED_TRACKS = EXAMPLE_DIR / "tests" / "common" / "expected_tracks.json"
-LABELS_FILE = EXAMPLE_DIR / "src" / "common" / "coco_label.txt"
+LABELS_FILE = EXAMPLE_DIR.parents[2] / "support" / "labels" / "coco80.txt"
 
 DEFAULT_CLASSES = """\
 tracking:

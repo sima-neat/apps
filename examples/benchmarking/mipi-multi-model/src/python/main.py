@@ -30,7 +30,7 @@ CAMERA_BUFFER = "camera0"
 MASK_STRIDE = 4
 MASK_THRESHOLD = 0.50
 METADATA_BYTE_BUDGET = 32_768
-DEFAULT_LABELS = COMMON_DIR / "coco_label.txt"
+DEFAULT_LABELS = Path(__file__).resolve().parents[5] / "support" / "labels" / "coco80.txt"
 
 
 @dataclass(frozen=True)

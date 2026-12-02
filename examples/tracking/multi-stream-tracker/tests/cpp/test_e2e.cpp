@@ -154,8 +154,7 @@ int run_source_case(const std::string& binary, const std::string& model_path,
   const int total_saved_frames = e2e_int(kExampleName, "testing.e2e.output", "total_saved_frames");
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
 
-  const fs::path labels_file =
-      example_common_config_path(kExampleName).parent_path() / "coco_label.txt";
+  const fs::path labels_file = "support/labels/coco80.txt";
   if (!fs::exists(labels_file)) {
     std::cerr << "[FAIL] labels file not found: " << labels_file << "\n";
     return 1;

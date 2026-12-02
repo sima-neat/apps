@@ -31,10 +31,10 @@ namespace {
 fs::path labels_file() {
   std::vector<fs::path> candidates;
 #ifdef MULTI_STREAM_TRACKER_SOURCE_DIR
-  candidates.push_back(fs::path(MULTI_STREAM_TRACKER_SOURCE_DIR) / ".." / "common" /
-                       "coco_label.txt");
+  candidates.push_back(fs::path(MULTI_STREAM_TRACKER_SOURCE_DIR) / ".." / ".." / ".." / ".." / ".." /
+                       "support" / "labels" / "coco80.txt");
 #endif
-  candidates.push_back("examples/tracking/multi-stream-tracker/src/common/coco_label.txt");
+  candidates.push_back("support/labels/coco80.txt");
   for (const auto& path : candidates) {
     if (fs::exists(path)) {
       return fs::weakly_canonical(path);
@@ -692,7 +692,7 @@ int main(int argc, char** argv) {
 
   const std::string binary = argv[1];
   if (labels_file().empty()) {
-    std::cerr << "[FAIL] labels file not found: src/common/coco_label.txt\n";
+    std::cerr << "[FAIL] labels file not found: support/labels/coco80.txt\n";
     return 1;
   }
 
