@@ -30,7 +30,7 @@ CAMERA_BUFFER = "camera0"
 MASK_STRIDE = 4
 MASK_THRESHOLD = 0.50
 METADATA_BYTE_BUDGET = 32_768
-DEFAULT_LABELS = COMMON_DIR / "coco_label.txt"
+DEFAULT_LABELS = Path(__file__).resolve().parents[5] / "support" / "labels" / "coco80.txt"
 
 
 @dataclass(frozen=True)
@@ -203,7 +203,6 @@ def make_graph(
     input_options.depth = 1
     input_options.fps_n = CAMERA_FPS
     input_options.fps_d = 1
-    input_options.memory_policy = pyneat.InputMemoryPolicy.Ev74
 
     encode = pyneat.SimaEncodeOptions()
     encode.fps = CAMERA_FPS
@@ -217,14 +216,12 @@ def make_graph(
     video_graph.add(pyneat.nodes.input("insight_video", input_options))
     video_graph.add(pyneat.groups.video_sender(sender_options))
 
-    video_link = pyneat.GraphLinkOptions()
-    video_link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     model_link = pyneat.GraphLinkOptions()
     model_link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     graph = pyneat.Graph(f"mipi_{profile.name}_insight")
     graph.connect(camera_graph, branch)
     graph.connect(branch, model_graph, model_link)
-    graph.connect(branch, video_graph, video_link)
+    graph.connect(branch, video_graph)
     return graph
 
 

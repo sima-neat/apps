@@ -160,13 +160,6 @@ def video_options(
     return options
 
 
-def camera_video_link() -> pyneat.GraphLinkOptions:
-    """Send the camera's newest JPEG, so a slow video sender cannot hold back the camera."""
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
-
-
 def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
     options = pyneat.MetadataSenderOptions()
     options.host = config.string("output.insight.host")
@@ -212,8 +205,13 @@ def send_detections(
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("detections", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
-                raise RuntimeError(f"detections output closed: {run.last_error()}")
+            # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+            # output. With one output, can_pull() tells them apart on a Core with core#1431.
+            if run.last_error() or not run.running() or not run.can_pull():
+                detail = run.last_error()
+                raise RuntimeError(
+                    "detections output closed unexpectedly" + (f": {detail}" if detail else "")
+                )
             continue
         payload = detection_egress.serialize(
             decode_boxes(sample, stream, max_detections),
@@ -267,12 +265,12 @@ def main(argv: list[str] | None = None) -> int:
         source = camera_graph(camera_options, camera)
         frames = decoder_graph(codec, stream, frame_format)
         graph.connect(source, frames)
-        graph.connect(source, video, camera_video_link())
+        graph.connect(source, video)
     else:
         source = pyneat.groups.rtsp_encoded_input(rtsp_options(config, stream))
         frames = decoder_graph(codec, stream, frame_format)
         graph.connect(source, frames)
-        # A plain link lets Core tee the encoded stream to the decoder and the video sender.
+        # Core tees H.264 or H.265 to the decoder and the video sender. RTSP MJPEG stays separate.
         graph.connect(source, video)
     graph.connect(frames, detector)
 

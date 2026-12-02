@@ -245,7 +245,7 @@ def load_app_config(config_path: Path) -> AppConfig:
     runtime = section(raw, "runtime")
     output = section(raw, "output")
     insight = section(output, "insight")
-    default_labels = Path(__file__).resolve().parents[1] / "common" / "coco_label.txt"
+    default_labels = Path(__file__).resolve().parents[5] / "support" / "labels" / "coco80.txt"
 
     streams = raw.get("streams")
     if not isinstance(streams, list) or not streams:
@@ -482,13 +482,6 @@ def realtime_link(
     link.max_inflight_per_stream = max_inflight_per_stream
     link.max_inflight_total = max_inflight_total
     link.stream_id = stream_id_for(stream_index)
-    return link
-
-
-def latest_link():
-    """Drops the oldest encoded frame instead of slowing the source when Insight lags."""
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     return link
 
 
@@ -733,7 +726,7 @@ def build_graph(cfg: AppConfig, streams: list[StreamRuntime], model):
         if cfg.video_enabled:
             video = pyneat.Graph("video_sender")
             video.add(pyneat.groups.video_sender(make_video_options(cfg, stream.index)))
-            graph.connect(source, video, latest_link())
+            graph.connect(source, video)
         if save_frames_enabled(cfg):
             frames = pyneat.Graph("debug_frame")
             frames.connect(

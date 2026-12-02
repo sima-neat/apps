@@ -10,7 +10,8 @@ are built and gives the high-density example's starting values.
 
 The latest-only controls in the builder's graph topologies reference ("Keep every frame or the
 newest") lower latency by dropping stale frames. None of them raises the model's throughput.
-Use them for live views, and keep every-frame paths where every frame must be processed.
+Use them for live input to a model, and keep every-frame paths where every frame must be
+processed, such as the link to a `VideoSender`.
 
 ## Remove copies
 
@@ -21,6 +22,9 @@ Use them for live views, and keep every-frame paths where every frame must be pr
 - Send video to Insight with `VideoSenderOptions::Passthrough(codec)` from the encoded stream,
   which skips decoding and re-encoding for the display path. The builder's application output
   reference owns the sender's link.
+- When an application converts NV12 on the host, draws an overlay, and re-encodes for Insight,
+  NV12 preprocessing and passthrough cut its CPU time from 146 s to 44 s: a Python application
+  on a DevKit, MLA 1 GHz, per 1080 frames of a 720x720, 30 fps H.264 stream.
 - Connect an encoded source to its decoder with a plain `connect`, so Neat runs the source and
   decoder as one pipeline. A `graphs::Branch`, a decoder fed through `nodes::Input`, or a
   realtime link between source and decoder splits them into separate pipelines with a hand-off
@@ -31,6 +35,43 @@ Use them for live views, and keep every-frame paths where every frame must be pr
 - A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
   `TensorMemory` its first stage runs on: `EV74` for a model with preprocessing, `MLA` for
   direct model input, `CPU` for CPU work.
+
+## Send every frame to the VideoSender
+
+Connect the sender with a plain `connect`, as the builder's application output reference says.
+An A/B run on 30 Nov 2026 measured this on a Modalix DevKit. The DevKit had an 8 GiB
+single-DRAM SoM, Neat Core 0.6.2, and the MLA at 1 GHz. The application took N RTSP H.264
+streams at 720p30 over TCP, each decoded into one shared model, with the sender fused. It sent
+its video and metadata to a receiver on the DevKit. Each link, language, and stream count ran
+three times for 100 s, in C++ and in Python. A message counted as unpaired when its timestamp
+matched no RTP frame of its stream within 1 ms.
+
+| Streams | Link to the sender | Unpaired metadata per run | Worst stream | Detections per second, all streams |
+|---|---|---|---|---|
+| 12 | `RealtimeLatestByStream` | 0.33 to 0.87% | 4.60% | 359 to 360 |
+| 12 | plain `connect` | 0% | 0% | 359 to 360 |
+| 20 | `RealtimeLatestByStream` | 2.09 to 2.95% | 8.59% | 508 to 519 |
+| 20 | plain `connect` | 0% | 0% | 508 to 515 |
+
+- With 12 streams, every stream received 29.0 to 30.2 frames per second, and the model kept
+  up.
+- With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream. The median
+  stream received 29.2 to 29.9 frames per second and got 25.2 to 26.0 detections per second.
+  So the model limited detections, with either link.
+- With 20 streams, 6 to 11 of the 20 streams had a metadata gap over 1 s in each run, with
+  either link. The longest gap in C++ was 3.23 s with the plain link and 2.22 s with the
+  realtime link. In Python it was 2.20 s and 2.34 s. The gaps came from the input network: the
+  receiver saw no RTP loss, and each stream's longest video gap matched its longest metadata
+  gap within 0.1 s.
+- With 12 streams, 0 or 1 of the 12 streams had a gap over 1 s in each run, with either link.
+  The longest gap in C++ was 1.06 s with the plain link and 1.21 s with the realtime link. In
+  Python it was 1.04 s and 1.19 s.
+- With `RealtimeLatestByStream`, the fused queue before the sender holds one frame and drops the
+  older one for a newer one. With a plain `connect`, it holds one frame and waits.
+- With 2 RTSP H.264 streams, each decoded into one shared OBB model with the sender fused, both
+  links paired every message.
+- A sender in its own segment, a `FromRaw` sender, and a slow network to Insight were not
+  measured.
 
 ## Keep metadata small
 
@@ -44,7 +85,11 @@ share one model:
 
 - `max_inflight_per_stream`: frames of one stream the model holds at once. `-1` uses Core's
   default of 4. Lower it to share the model more evenly and keep each stream fresh. The
-  high-density example uses `1` for 20 and 60 streams.
+  high-density example uses `1` for 20 and 60 streams. When each stream's decoder feeds its
+  own model graph, the cap did not bound that model's frames on Neat Core 0.6.2: the link
+  registered no frame credit, and a second consumer of the decoder output released each credit
+  when it pulled the frame. Bound those frames with `SimaDecodeOptions::num_buffers`. A model
+  that several streams share was not measured this way, so the caps here still apply to it.
 - `max_inflight_total`: frames of all streams the model holds at once. `-1` uses
   `min(max_inflight_per_stream * stream_count, 8)`. Set it explicitly, as the example does, so
   the cap does not depend on the default. Raise it above 8 when `max_inflight_per_stream *
@@ -54,6 +99,17 @@ share one model:
 - `queue_depth` on the link is reserved. A latest-by-stream link always keeps one pending frame
   per stream.
 
+## Several runs on one host thread
+
+When one host thread pulls from several runs in turn, such as one run per camera, pull each with
+a timeout of 0 and wait on one run only after a round that found no new sample. A timeout on
+every pull waits once for each run that has no new sample, so the waits add up across runs and
+can hold every run below its source's frame rate.
+
+Build independent runs on separate threads, since each `build` waits for its own pipeline to
+start. On a Modalix DevKit, four RTSP camera runs took 1.2 to 2.2 s each to build one after
+another, and about 2 s together on four threads.
+
 ## Queues, buffers, and placement
 
 Change these only after a measurement points at them, one at a time:
@@ -62,7 +118,7 @@ Change these only after a measurement points at them, one at a time:
 |---|---|
 | `OutputOptions::EveryFrame(n)`, `max_buffers` | Results waiting on a named `Output` for the application to pull |
 | `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. The high-density example keeps it equal to its `EveryFrame(n)` |
-| `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the CVU, MLA, and decode stages, so model stages overlap. Unset keeps one chain |
+| `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the CVU, MLA, and decode stages, so model stages overlap. Unset, live fan-in keeps one chain with no stage queues, and on a linear graph the queues Neat inserts hold 5 frames. On live fan-in at 1, the MLA stage takes one frame at a time, so the model runs at most one frame per MLA stage time, host work and device time together. Use 2 when the streams' total frame rate is close to that limit: on a Modalix DevKit, YOLO26n's MLA stage took about 1.66 ms per frame, so 20 streams of 720p30 lost frames at 1 and kept up at 2 |
 | `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
 | `SimaDecodeOptions::num_buffers`, `input_buffers` | Decoded frames and encoded input buffers each decoder keeps. The high-density example uses `input_buffers = 2` |

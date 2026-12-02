@@ -19,9 +19,6 @@ namespace sima_examples {
 void require(bool cond, const std::string& msg);
 double time_ms();
 
-std::filesystem::path default_goldfish_path();
-bool download_file(const std::string& url, const std::filesystem::path& out_path);
-
 bool infer_dims(const simaai::neat::Tensor& t, int& w, int& h);
 
 bool nv12_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err);
@@ -32,14 +29,7 @@ bool nv16_to_yuy2(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err)
 // The same frame to BGR on the CPU, for occasional saved frames.
 bool nv16_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err);
 
-struct ScoredIndex {
-  int index = -1;
-  float value = 0.0f;
-  float prob = 0.0f;
-};
-
 std::vector<float> tensor_to_floats(const simaai::neat::Tensor& t);
-std::vector<ScoredIndex> topk_with_softmax(const std::vector<float>& v, int k);
 
 struct MetadataBox {
   std::string id;

@@ -135,7 +135,7 @@ python3 ${APP_DIR}/src/python/main.py \
   --insight-channel 0
 ```
 
-The Insight graph uses `RealtimeLatestByStream` independently for the model and video branches, preventing either consumer from building a stale camera-frame backlog. Segmentation metadata includes per-instance polygons, class labels, confidence, and bounding boxes.
+The Insight graph links the camera to the model with `RealtimeLatestByStream`, so the model never works on a stale camera frame. It links the camera to the `VideoSender` with a plain link. Core drops no frame between the split and the sender, so each metadata message has its frame in Insight unless the network loses the RTP packets. The `FromRaw` sender runs in its own segment. When the encoder or the network is slow, Core waits until the sender takes the frame or the Run stops, and reports no error. The fan-out is serial, so the model waits too, and the camera drops frames before the split. The exact effect is not verified, because no MIPI camera was available. Segmentation metadata includes per-instance polygons, class labels, confidence, and bounding boxes.
 
 The application rejects the graph before execution, with or without Insight, unless Neat's camera
 bridge refuses CPU copies. At run time the bridge forwards each camera frame's DMA-BUF to the

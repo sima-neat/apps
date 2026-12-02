@@ -383,7 +383,7 @@ def test_graph_has_named_camera_route_and_manual_output(tmp_path: Path) -> None:
 
 
 @pytest.mark.unit
-def test_insight_graph_keeps_model_and_video_branches_realtime(tmp_path: Path) -> None:
+def test_insight_graph_keeps_model_branch_realtime_and_video_branch_plain(tmp_path: Path) -> None:
     module = load_module()
     package_path = tmp_path / "fixture_mpk.tar.gz"
     write_package(package_path)
@@ -428,7 +428,6 @@ def test_insight_graph_keeps_model_and_video_branches_realtime(tmp_path: Path) -
         advanced_execution=SimpleNamespace(preprocess_target="", postprocess_target=""),
     )
     fake.InputOptions = lambda: SimpleNamespace()
-    fake.InputMemoryPolicy = SimpleNamespace(Ev74="ev74")
     fake.PayloadType = SimpleNamespace(Image="image")
     fake.Format = SimpleNamespace(NV12="nv12")
     fake.GraphLinkOptions = lambda: SimpleNamespace(policy=None)
@@ -455,7 +454,10 @@ def test_insight_graph_keeps_model_and_video_branches_realtime(tmp_path: Path) -
     assert graph.name == "mipi_segment_insight"
     assert len(connections) == 3
     assert connections[1][-1].policy == "latest"
-    assert connections[2][-1].policy == "latest"
+    # A plain link to the VideoSender: Core drops no frame between the split and the sender, so
+    # each metadata message has its frame in Insight unless the network loses the RTP packets.
+    assert connections[2][1].name == "insight_video"
+    assert len(connections[2]) == 2
 
 
 @pytest.mark.unit
@@ -530,7 +532,7 @@ def test_camera_copy_escape_hatch_is_not_offered() -> None:
 @pytest.mark.unit
 def test_insight_labels_ship_with_the_example() -> None:
     module = load_module()
-    assert module.DEFAULT_LABELS.parent == EXAMPLE_DIR / "src" / "common"
+    assert module.DEFAULT_LABELS == EXAMPLE_DIR.parents[2] / "support" / "labels" / "coco80.txt"
     assert module.load_labels()[0] == "person"
 
 

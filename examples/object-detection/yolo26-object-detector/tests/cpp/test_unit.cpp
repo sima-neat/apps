@@ -17,8 +17,8 @@ using sima_examples::testing::expect_true;
 namespace {
 
 bool is_inside(const fs::path& path, const fs::path& folder) {
-  const fs::path relative =
-      fs::weakly_canonical(path).lexically_relative(fs::weakly_canonical(folder));
+  const fs::path relative = fs::weakly_canonical(fs::absolute(path))
+                                .lexically_relative(fs::weakly_canonical(fs::absolute(folder)));
   return !relative.empty() && *relative.begin() != "..";
 }
 

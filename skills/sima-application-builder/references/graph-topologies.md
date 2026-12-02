@@ -25,6 +25,10 @@ option and show each default. Set only the options whose default does not fit. C
 - `url` and `codec` (`RtspCodec::H264`, `H265`, or `MJPEG`) for every stream.
 - `tcp` (default `true`) and `latency_ms`, the jitter buffer (default `200`). The high-density
   example sets `latency_ms = 100`.
+- `payload_type` filters the RTP packets by payload type. The default, `-1`, accepts only the
+  codec's default: 96 for H.264 and H.265, 26 for MJPEG. `0` accepts any type. Set `0` when a
+  camera may announce another dynamic type: Core puts the type in the caps before the
+  depayloader, so a stream of another type is never linked to it.
 - `drop_on_latency` (default `true`) drops late packets. Turn it off only when every frame
   matters more than freshness.
 - `buffer_mode = "none"` keeps the RTP timestamps as sent. The RF-DETR example sets it for TCP
@@ -94,9 +98,8 @@ Each of these drops stale frames or results in favor of newer ones:
   overflow, and which both examples use for live input
 
 Keep plain links and `OutputOptions::EveryFrame(n)`, which holds up to `n` results, on paths
-that must process every frame. That includes the encoded link to a `VideoSender` when metadata
-pairs with its frames: a realtime link there drops frames of a burst, and their metadata has no
-frame in Insight.
+that must process every frame. That includes every link to a `VideoSender`, as
+[Application output](application-output.md) explains.
 
 Keep a plain link on encoded H.264 or H.265 that goes into a decoder whose frames the
 application processes. A realtime link drops encoded frames there, and every frame after a
@@ -115,6 +118,14 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   decoder and to a `VideoSender`. Neat reads the stream once and feeds both.
   [Application output](application-output.md) owns the sender options and the link to it.
 - **Many streams, one model:** see [Many streams, one model](#many-streams-one-model).
+- **Many streams, a different model on each:** build one parent graph and run it with one `Run`.
+  For each stream, connect `RtspEncodedInput → SimaDecode → model graph → Output("results_<i>")`
+  with a `RealtimeLatestByStream` link from the decoder to the model. Pull every `results_<i>` in
+  one loop. A slowed model slows only its own stream: on a DevKit with Neat Core 0.6.2, MLA at
+  1 GHz, and four 1280x720@30 H.264 streams, one model held to 10 or 1 results/s left the other
+  three at 30 results/s. An oversubscribed MLA was not measured. Bound each model's frames with
+  `SimaDecodeOptions::num_buffers`, because the link's in-flight cap does not, as the optimizer
+  skill's tuning reference ("Share the model across streams") says.
 - **Results joined by frame:** before a `graphs::Combine` with `CombinePolicy::ByFrame` or
   `ByPts`, use plain links. A latest-by-stream link drops frames, and the join then waits for
   frames that never arrive.
@@ -163,8 +174,8 @@ for index, url in enumerate(urls):
     decoder.add(pyneat.nodes.output("detector_frame"))
     graph.connect(rtsp, decoder)
     graph.connect(decoder, detector, detector_link(index))  # the same detector every time
-    # Insight video: application-output.md owns these options and this link.
-    graph.connect(rtsp, pyneat.groups.video_sender(video_options(index)), video_link)
+    # Insight video: application-output.md owns these options and this plain link.
+    graph.connect(rtsp, pyneat.groups.video_sender(video_options(index)))
 run = graph.build(run_options)
 ```
 
@@ -189,7 +200,7 @@ Start from the row closest to your stream count and rate.
 
 | Streams and rate | `max_inflight_per_stream` | `max_inflight_total` | `EveryFrame(n)` and `queue_depth` | `internal_queue_depth` | Decoder `num_buffers` |
 |---|---|---|---|---|---|
-| 20 at 30 FPS | 1 | 8 | 16 | 1 | 8 |
+| 20 at 30 FPS | 1 | 8 | 16 | 2 | 8 |
 | 30 at 20 FPS | 4 | 30 | 4 | 2 | 16 |
 | 60 at 10 FPS | 1 | 8 | 1 | 2 | 4 |
 
@@ -207,7 +218,8 @@ Changing these values for speed belongs to the `sima-application-optimizer` skil
    - C++: `run.pull("name", timeout_ms, sample, &error)` returns a `PullStatus`.
    - Python: `run.pull("name", timeout_ms)` returns `None` on a timeout and on a closed run.
      After `None`, stop when `run.last_error()` is set or `run.running()` is false, and
-     otherwise pull again.
+     otherwise pull again. On a graph with one output, also stop when `run.can_pull()` is
+     false: on a Core with sima-neat/core#1431 that means the output reached end of stream.
 
 Pushing from one thread and pulling from another is safe. Several threads pushing into the same
 `Run` must take turns behind one lock.

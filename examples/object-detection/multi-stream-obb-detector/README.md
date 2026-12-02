@@ -16,7 +16,7 @@
 
 Runs one YOLO26, YOLOv8, or YOLO11 oriented-box detector on several RTSP streams of top-down aerial video. Each stream's video and rotated boxes go to Insight on their own channel.
 
-An oriented bounding box (OBB) turns with the object. It fits ships, planes, and vehicles seen from above, which an upright box would cover with mostly background. The model detects the 15 DOTA classes in `src/common/dota_label.txt`, such as plane, ship, storage tank, and small vehicle.
+An oriented bounding box (OBB) turns with the object. It fits ships, planes, and vehicles seen from above, which an upright box would cover with mostly background. The model detects the 15 DOTA classes in `support/labels/dota15.txt`, such as plane, ship, storage tank, and small vehicle.
 
 ```text
 How does a frame move through multi-stream-obb-detector?
@@ -25,7 +25,7 @@ How does a frame move through multi-stream-obb-detector?
 ┆ RUN                                                             ┆
 ┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
 ┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
-┆  └──────────────────────┘  latest/stream   └──────────────────┘ ┆    │
+┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
 ┆             │ encoded frames                                    ┆    │ video
 ┆             ▼                                                   ┆    │
 ┆  ┌──────────────────────┐                                       ┆    │
@@ -170,7 +170,7 @@ The metadata sender does not wait for a full network buffer. It drops the messag
 - C++ reference source: `src/cpp/main.cpp`, with the Insight objects in `src/cpp/utils/oriented_boxes.cpp`
 - Python source: `src/python/main.py`, with the Insight objects in `src/python/utils/oriented_boxes.py`
 - Shared config: `src/common/config.yaml`
-- Class labels: `src/common/dota_label.txt`
+- Class labels: `support/labels/dota15.txt` at the root of the installed bundle
 - Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle. `main.py` finds it in a folder above itself. Their C++ reference source is in `support/cpp/sima_examples/`.
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`. The installed bundle does not include CMake files.

@@ -283,8 +283,7 @@ void validate_config(const AppConfig& cfg) {
 
 AppConfig load_app_config(const fs::path& config_path) {
   const auto raw = sima_examples::Config::load(config_path);
-  const auto default_labels =
-      fs::path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR).parent_path() / "common" / "coco_label.txt";
+  const fs::path default_labels = "support/labels/coco80.txt";
 
   AppConfig cfg;
   cfg.model_path = raw.string_or("model.path", "");
@@ -489,13 +488,6 @@ simaai::neat::GraphLinkOptions realtime_link(int stream_index, int queue_depth,
   return link;
 }
 
-// Drops the oldest encoded frame instead of slowing the source when Insight lags.
-simaai::neat::GraphLinkOptions latest_link() {
-  simaai::neat::GraphLinkOptions link;
-  link.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
-  return link;
-}
-
 simaai::neat::nodes::groups::VideoSenderOptions make_video_options(const AppConfig& cfg,
                                                                    int stream_index) {
   auto video_options = simaai::neat::nodes::groups::VideoSenderOptions::Passthrough(cfg.codec);
@@ -697,7 +689,7 @@ simaai::neat::Graph build_graph(const AppConfig& cfg, const std::vector<StreamRu
     if (cfg.video_enabled) {
       simaai::neat::Graph video("video_sender");
       video.add(simaai::neat::nodes::groups::VideoSender(make_video_options(cfg, stream.index)));
-      graph.connect(source, video, latest_link());
+      graph.connect(source, video);
     }
     if (save_frames_enabled(cfg)) {
       simaai::neat::Graph frames("debug_frame");

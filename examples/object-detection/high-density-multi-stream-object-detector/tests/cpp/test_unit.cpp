@@ -2,14 +2,18 @@
 #include "sima_examples/detection_egress.h"
 #include "sima_examples/rtsp_probe.h"
 #include "sima_examples/testing/test_checks.h"
+#include "received_metadata_tracker.h"
+#include "som_floor.h"
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -203,6 +207,63 @@ bool test_shipped_profiles_load() {
   return ok;
 }
 
+// 8388608 kB is 8 GiB. The other two values are DevKits', one per SOM.
+bool test_floor_follows_the_som_memory() {
+  namespace hd = high_density::testing;
+  const std::vector<std::pair<std::uint64_t, std::pair<double, double>>> cases{
+      {8'388'608, {520.0, 13.0}},
+      {8'388'609, {560.0, 14.0}},
+      {6'839'664, {520.0, 13.0}},
+      {14'042'352, {560.0, 14.0}}};
+  bool ok = true;
+  for (const auto& [mem_total, floors] : cases) {
+    const auto total = hd::mem_total_kb("MemTotal:       " + std::to_string(mem_total) +
+                                        " kB\nMemFree:         1048576 kB\n");
+    ok &= expect_true(hd::throughput_floors(total) == floors,
+                      "MemTotal " + std::to_string(mem_total) + " kB chooses its SOM's floors");
+  }
+  return ok;
+}
+
+bool test_meminfo_without_mem_total_fails() {
+  bool ok = true;
+  for (const std::string meminfo : {"MemFree: 1048576 kB\n", "MemTotal:\n"}) {
+    std::string error;
+    try {
+      high_density::testing::mem_total_kb(meminfo);
+    } catch (const std::runtime_error& caught) {
+      error = caught.what();
+    }
+    ok &= expect_true(error == "/proc/meminfo has no MemTotal value",
+                      "meminfo without a MemTotal value fails");
+  }
+  return ok;
+}
+
+bool test_tracker_measures_one_window_after_warmup() {
+  using Tracker = high_density::testing::ReceivedMetadataTracker;
+  using std::chrono::milliseconds;
+  const Tracker::TimePoint zero{};
+  Tracker tracker(2, 1, milliseconds(30000), milliseconds(90000), milliseconds(30000), zero);
+  tracker.observe(0, "w0", true, zero + milliseconds(500));
+  tracker.observe(1, "w1", true, zero + milliseconds(500));
+  tracker.start_measurement(zero + milliseconds(1000));
+  bool ok = expect_true(!tracker.observe(0, "m0", true, zero + milliseconds(30999)),
+                        "the window is still open at 29.999 s");
+  ok &= expect_true(tracker.stalled_streams(zero + milliseconds(31000)) ==
+                        std::vector<std::size_t>{1},
+                    "stream 1 sent nothing for 30 s");
+  ok &= expect_true(tracker.observe(1, "m1", true, zero + milliseconds(31000)),
+                    "the window closes at 30 s");
+  ok &= expect_true(tracker.elapsed_seconds() == 30.0 &&
+                        tracker.measured_frames() == std::vector<std::uint64_t>{1, 1},
+                    "the window lasts 30 s and counts one frame per stream");
+  ok &= expect_true(!tracker.observe(0, "late", true, zero + milliseconds(31500)) &&
+                        tracker.measured_frames() == std::vector<std::uint64_t>{1, 1},
+                    "a frame after the window is not counted");
+  return ok;
+}
+
 } // namespace
 
 int main() {
@@ -213,5 +274,8 @@ int main() {
   ok &= test_configured_streams_need_no_probe();
   ok &= test_a_value_of_the_wrong_type_names_its_key();
   ok &= test_shipped_profiles_load();
+  ok &= test_floor_follows_the_som_memory();
+  ok &= test_meminfo_without_mem_total_fails();
+  ok &= test_tracker_measures_one_window_after_warmup();
   return ok ? 0 : 1;
 }

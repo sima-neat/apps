@@ -93,10 +93,8 @@ jobs:
           -e GITHUB_REF_NAME="${{ github.ref_name }}" \
           -e GITHUB_REF_TYPE="${{ github.ref_type }}" \
           -e GITHUB_SHA="${{ github.sha }}" \
-          -e NEAT_ARTIFACTS_BASE_URL="${artifact_base_url%/}/core" \
-          -e NEAT_CORE_INSTALL_MODE="vulcan" \
+          -e SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
           -e NEAT_INSTALLER_SKIP_PLATFORM_CHECK=ON \
-          -e NEAT_SYNC_SYSROOT=ON \
           -e NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
           "${sdk_container}" \
           bash -lc '
@@ -123,8 +121,12 @@ jobs:
             fi
             echo "Cross compiler symlinks:"
             ls -l /usr/bin/aarch64-linux-gnu-gcc /usr/bin/aarch64-linux-gnu-g++ || true
-            chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh
-            ./build.sh --all --clean
+            chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh \
+              scripts/ci/sync-sdk-sysroot.sh
+            core_target="$(./build.sh --only-resolve-neat-core)"
+            ./scripts/ci/sync-sdk-sysroot.sh "${core_target}"
+            # Install the Core the sysroot sync used, even if its latest tag has moved since.
+            ./build.sh --all --clean --neat-core-version "${core_target}"
             ./scripts/ci/check_public_includes.sh
           '
 
@@ -183,7 +185,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install test dependencies
-        run: python3 -m pip install pytest PyYAML
+        run: python3 -m pip install pytest PyYAML numpy opencv-python-headless
 
       - name: Run repository contract tests
         run: python3 -m pytest -c tests/pytest.ini --rootdir=. -v tests/scripts
@@ -334,6 +336,17 @@ jobs:
           rm -rf _vulcan-test neat-apps neat-apps-* sima-neat-*-Linux-extras
           rm -f neat-apps-*.tar.gz metadata*.json install_vulcan_apps_package.sh
 
+      - name: Remove scratch left in /tmp by interrupted runs
+        run: |
+          shopt -s nullglob
+          leftovers=(/tmp/neat-apps-* /tmp/sima-neat-* /tmp/neat-sysroot-deps-* /tmp/core-scheduler-admission-*
+            /tmp/sima-cli-artifact-install.* /tmp/install-neat-from-a-branch.* /tmp/pytest-of-*)
+          df -h /tmp
+          if (( ${#leftovers[@]} > 0 )); then
+            rm -rf -- "${leftovers[@]}" || echo "::warning::Could not remove every leftover in /tmp"
+            df -h /tmp
+          fi
+
       - name: Download shard plan
         uses: actions/download-artifact@v7
         with:
@@ -370,8 +383,7 @@ jobs:
             tar -xOzf "${runtime_archives[0]}" prebuilt-apps/deps/neat-core.json \
               | python3 -c 'import json, sys; core = json.load(sys.stdin)["neat-core"]; print("{}-{}".format(core["ref"], core["spec"]))'
           )"
-          NEAT_ARTIFACTS_BASE_URL="${artifact_base_url%/}/core" \
-            NEAT_CORE_INSTALL_MODE=vulcan \
+          SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
             NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
             ./build.sh --only-install-neat-core --neat-core-version "${core_target}"
 
@@ -423,7 +435,7 @@ jobs:
           # shellcheck disable=SC1090
           source "${PYNEAT_ACTIVATE}"
           echo "Using Python test interpreter: ${PYTHON_TEST_BIN}"
-          "${PYTHON_TEST_BIN}" -m pip install pytest "opencv-python-headless<4.12" PyYAML
+          "${PYTHON_TEST_BIN}" -m pip install pytest opencv-python PyYAML
           "${PYTHON_TEST_BIN}" -c "import pyneat; print('Using pyneat:', pyneat.__file__)"
 
       - name: Set up Colo media fixtures
