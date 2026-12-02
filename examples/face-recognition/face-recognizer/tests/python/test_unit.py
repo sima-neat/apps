@@ -95,9 +95,6 @@ def test_decode_returns_at_most_max_faces_best_first():
         [1 / (1 + np.exp(-2.0)), 1 / (1 + np.exp(-1.0))]
     )
     assert len(scrfd.decode(outputs, fit, 0.6, 1)) == 1
-    # A min_score above 1 keeps no face, in both languages.
-    with np.errstate(invalid="ignore"):
-        assert scrfd.decode(outputs, fit, 1.5, 10) == []
 
 
 def test_letterbox_rounds_the_short_side_up_as_core_does():

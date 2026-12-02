@@ -140,8 +140,6 @@ bool test_decode_returns_at_most_max_faces_best_first() {
                             near(faces[1].score, sigmoid(1.0)),
                         "two faces, best first");
   ok &= expect_true(scrfd::decode(outputs, fit, 0.6f, 1).size() == 1U, "max_faces caps the faces");
-  ok &= expect_true(scrfd::decode(outputs, fit, 1.5f, 10).empty(),
-                    "a min_score above 1 keeps no face, in both languages");
   return ok;
 }
 

@@ -115,7 +115,7 @@ Environment:
   SIMANEAT_TEST_RTSP_H265_URLS      Comma-separated RTSP H.265 URLs
   SIMANEAT_TEST_RTSP_MJPEG_URL      Single RTSP MJPEG stream URL
   SIMANEAT_TEST_RTSP_MJPEG_URLS     Comma-separated RTSP MJPEG URLs
-  SIMANEAT_TEST_RTSP_FACES_URL      RTSP H.264 face stream for face-recognizer e2e
+  SIMANEAT_TEST_RTSP_FACES_URL      Face stream for the face-recognizer e2e
   SIMANEAT_TEST_HTTP_MJPEG_URL      Single HTTP MJPEG stream URL
   SIMANEAT_TEST_HTTP_MJPEG_URLS     Comma-separated HTTP MJPEG URLs
   SIMANEAT_TEST_USB_CAMERA          USB camera ID for the single-stream usb_camera e2e (DevKit only)

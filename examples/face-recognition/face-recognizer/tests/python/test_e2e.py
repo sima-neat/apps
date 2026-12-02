@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import socket
 import subprocess
@@ -17,9 +16,9 @@ import sys
 import threading
 import time
 import warnings
+from collections import Counter
 from pathlib import Path
 
-import cv2
 import pytest
 
 from tests.utils.metadata_json_listener import MetadataJsonListener
@@ -32,11 +31,14 @@ COCO = APPS_ROOT / "assets" / "datasets" / "coco"
 PEOPLE = {"PersonA": "000000493864.jpg", "PersonB": "000000116439.jpg"}
 LABELS = {*PEOPLE, "unknown"}
 FACES_URL = "SIMANEAT_TEST_RTSP_FACES_URL"
-# The face stream is 20 s long, so 600 results cover every scene once.
+# The face stream is 20 s long, so 600 results cover every scene at least once, while the server
+# loops the file.
 FACE_FRAMES = 600
 RTSP_FRAMES = 150
-# Results per second on the face stream, provisional until the DevKit run.
-MIN_FPS = 10.0
+# Results per second, provisional until the DevKit run: 80% of a 25 fps CI stream, and a third
+# of the 30 fps face stream, where every face costs one ArcFace run.
+MIN_RTSP_FPS = 20.0
+MIN_FACE_FPS = 10.0
 # RTP payload types: H.264 96 and H.265 98.
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}
 
@@ -48,23 +50,21 @@ def face_stream_cases() -> list:
     variable the case is not collected and a warning names the variable instead.
     """
     if os.environ.get(FACES_URL, "").strip():
-        return [pytest.param("faces", id="faces")]
+        return [pytest.param({"faces": True, "codec": "h264"}, id="faces")]
     warnings.warn(f"face-stream e2e not collected: set {FACES_URL}", stacklevel=2)
     return []
+
+
+CASES = [
+    pytest.param({"fixture": "rtsp_h264_url", "codec": "h264"}, id="rtsp-h264"),
+    pytest.param({"fixture": "rtsp_h265_url", "codec": "h265"}, id="rtsp-h265"),
+    *face_stream_cases(),
+]
 
 
 def _env_int(name: str, default: int) -> int:
     value = os.environ.get(name, "").strip()
     return int(value) if value else default
-
-
-def _stream_codec(url: str) -> str:
-    """h264 or h265, read from the stream, so a DevKit run can point the face case at either."""
-    os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
-    capture = cv2.VideoCapture(url, cv2.CAP_FFMPEG)
-    fourcc = int(capture.get(cv2.CAP_PROP_FOURCC)).to_bytes(4, "little").decode("latin-1")
-    capture.release()
-    return "h265" if fourcc.lower().startswith(("hev", "hvc", "h265")) else "h264"
 
 
 def _drain_video(sock: socket.socket, stop: threading.Event, payload_types: set[int]) -> None:
@@ -78,14 +78,12 @@ def _drain_video(sock: socket.socket, stop: threading.Event, payload_types: set[
                 return
 
 
-def _left_edges(message) -> dict[str, float]:
-    """The left edge of each gallery person's box in one message."""
-    faces = json.loads(message.payload)["data"]["objects"]
-    return {face["label"]: face["bbox"][0] for face in faces if face["label"] in PEOPLE}
+def _faces(message) -> list[dict]:
+    return json.loads(message.payload)["data"]["objects"]
 
 
 @pytest.mark.e2e
-@pytest.mark.parametrize("case", [pytest.param("rtsp", id="rtsp-h264"), *face_stream_cases()])
+@pytest.mark.parametrize("case", CASES)
 def test_stream_reaches_insight_with_names(
     case,
     request,
@@ -95,10 +93,11 @@ def test_stream_reaches_insight_with_names(
     e2e_config_writer,
     skip_unless_e2e_ready,
 ):
-    faces = case == "faces"
-    url = os.environ[FACES_URL].strip() if faces else request.getfixturevalue("rtsp_h264_url")
-    codec = _stream_codec(url) if faces else "h264"
+    faces = case.get("faces", False)
+    url = os.environ[FACES_URL].strip() if faces else request.getfixturevalue(case["fixture"])
+    codec = case["codec"]
     frames = FACE_FRAMES if faces else RTSP_FRAMES
+    min_fps = MIN_FACE_FPS if faces else MIN_RTSP_FPS
     models = [models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz", models_dir / "w600k_r50.surgery_mpk.tar.gz"]
     for model in models:
         skip_unless_e2e_ready(model.exists(), f"missing model: {model}")
@@ -114,8 +113,7 @@ def test_stream_reaches_insight_with_names(
     config_path = e2e_config_writer(
         {
             "model": {"path": detector},
-            # The CI stream runs input.fps through source_fps; the face case probes the rate.
-            "input": {"source": url, "codec": codec, "fps": 0 if faces else 30},
+            "input": {"source": url, "codec": codec},
             "inference": {"frames": frames},
             # This test is the Insight receiver, so the example sends to loopback.
             "output": {
@@ -130,7 +128,7 @@ def test_stream_reaches_insight_with_names(
     )
     assert config_path.parent == config_dir
 
-    messages, errors, payload_types = [], [], set()
+    messages, arrivals, errors, payload_types = [], [], [], set()
     stop = threading.Event()
     process = None
     stdout = stderr = ""
@@ -156,6 +154,7 @@ def test_stream_reaches_insight_with_names(
                 if result.error and not result.timed_out:
                     errors.append(result.error)
                 messages.extend(result.messages)
+                arrivals.extend([time.monotonic()] * len(result.messages))
         finally:
             if process is not None:
                 if process.poll() is None:
@@ -175,25 +174,32 @@ def test_stream_reaches_insight_with_names(
     assert process.returncode == 0, f"exit code {process.returncode}"
     assert not errors, errors
     assert "gallery=PersonA,PersonB people=2 " in stdout
-    assert re.search(rf"^source={re.escape(url)} codec={codec} ", stdout, re.MULTILINE)
-    match = re.search(rf"^processed={frames} fps=([0-9.]+)$", stdout, re.MULTILINE)
-    assert match, f"the run did not report processed={frames}"
+    assert f"processed={frames} " in stdout, f"the run did not report processed={frames}"
     assert payload_types == {PAYLOAD_TYPES[codec]}, f"video RTP payload types {payload_types}"
     # UDP on loopback may drop a message under load, so allow a few to go missing.
     assert len(messages) >= frames * 95 // 100, f"{len(messages)} of {frames} messages arrived"
-    labels = {
-        face["label"]
-        for message in messages
-        for face in json.loads(message.payload)["data"]["objects"]
-    }
+    # The rate the receiver sees, after the first tenth of the run warms up.
+    times = arrivals[len(arrivals) // 10 :]
+    assert len(times) > 10, f"{len(times)} messages arrived during the run"
+    fps = (len(times) - 1) / (times[-1] - times[0])
+    print(f"{case}: {fps:.1f} results/s")
+    assert fps >= min_fps, f"{fps:.1f} results/s"
+    labels = {face["label"] for message in messages for face in _faces(message)}
     # Every face is a gallery person or unknown.
     assert labels <= LABELS, labels
+    # A person shows at most once per frame, so a name on two faces is a wrong match.
+    for message in messages:
+        named = Counter(face["label"] for face in _faces(message) if face["label"] in PEOPLE)
+        assert max(named.values(), default=0) <= 1, f"frame {message.frame_id}: {named}"
     if not faces:
         return
-    assert float(match.group(1)) >= MIN_FPS, f"{match.group(1)} results/s"
     # The face stream shows all three.
     assert labels == LABELS, labels
     # PersonA stands left of PersonB whenever both are in view, so swapped names fail here.
-    both = [edges for edges in map(_left_edges, messages) if len(edges) == 2]
+    both = [
+        {face["label"]: face["bbox"][0] for face in _faces(message) if face["label"] in PEOPLE}
+        for message in messages
+    ]
+    both = [edges for edges in both if len(edges) == 2]
     assert both, "no message named both people"
     assert all(edges["PersonA"] < edges["PersonB"] for edges in both), both
