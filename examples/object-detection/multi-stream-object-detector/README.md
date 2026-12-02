@@ -14,7 +14,39 @@
 
 ## Concept
 
-Runs YOLO26 object detection across multiple RTSP streams and sends each stream's video and detection metadata to Insight.
+Runs one YOLO26 object detector on several RTSP streams. Each stream's video and detection boxes go to Insight on their own channel.
+
+```text
+How does a frame move through multi-stream-object-detector?
+
+╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+┆ RUN                                                             ┆
+┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
+┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
+┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
+┆             │ encoded frames                                    ┆    │ video
+┆             ▼                                                   ┆    │
+┆  ┌──────────────────────┐                                       ┆    │
+┆  │ SimaDecode × N       │                                       ┆    │
+┆  └──────────────────────┘                                       ┆    │
+┆             │ NV12, latest/stream                               ┆    │
+┆             ▼                                                   ┆    │
+┆  ┌──────────────────────┐                                       ┆    │
+┆  │ YOLO26 Model         │  one model for every stream           ┆    │
+┆  └──────────────────────┘                                       ┆    │
+┆             │ BBOX tensor                                       ┆    │
+┆             ▼                                                   ┆    │
+┆  ┌──────────────────────┐                                       ┆    │
+┆  │ Output "detections"  │                                       ┆    │
+┆  └──────────────────────┘                                       ┆    │
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    │
+              ▼ pull                                                   ▼
+   ┌──────────────────────┐   boxes as JSON                     ┌──────────────┐
+   │ MetadataSender × N   │────────────────────────────────────►│ Insight      │
+   └──────────────────────┘                                     └──────────────┘
+```
+
+Each stream is read once. Its encoded frames go to Insight unchanged, and only the branch to the model is decoded. Every stream's decoder feeds the same model. The link into the model keeps each stream's newest frames and tags them with the stream's ID. One pull loop on `detections` sends each result to its stream's channel.
 
 ## Preview
 
@@ -22,9 +54,10 @@ Runs YOLO26 object detection across multiple RTSP streams and sends each stream'
 
 ## Prerequisites
 
-- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- H.264 or H.265 RTSP sources matching `input.codec`, and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
-- For H.265, the computer running the Insight viewer must support hardware HEVC decoding; Chromium does not provide a software decoder fallback for WebRTC H.265.
+- `sima-cli` 2.1.20 or newer ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
+- H.264 or H.265 RTSP streams, all with the same frame size.
+- An [Insight](https://developer.sima.ai/software/tools/insight/) instance reachable from the DevKit.
+- For H.265, the computer running the Insight viewer must support hardware HEVC decoding. Chromium has no software decoder for WebRTC H.265.
 
 ## Install Apps
 
@@ -42,46 +75,45 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection models in five sizes, from n (nano) to x (extra large). The default is `yolo26m` with the `w8a8` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
+The default model is `yolo26m` with the `w8a8` variant. Download it and unpack it:
 
 ```bash
 sima-cli models download --id yolo26m --variant w8a8
 unzip -o models/yolo26m/w8a8/yolo26m_w8a8_default.zip -d models/yolo26m/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. Set `model.path` in the config to that `.tar.gz` file, not to the ZIP file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. The packaged `model.path` already points to that file. A relative `model.path` starts at the config file, and `../../../../../models/` from `${APP_DIR}/src/common/` is `prebuilt-apps/models/`.
 
-| ID | Variants | Role |
-| --- | --- | --- |
-| `yolo26m` | `w8a8`, `w8a16`, `w16a16` | Default (`w8a8`) |
-| `yolo26n` | `w8a8`, `w8a16`, `w16a16` | Supported |
-| `yolo26s` | `w8a8`, `w8a16`, `w16a16` | Supported |
-| `yolo26l` | `w8a16`, `w16a16` | Supported |
-| `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
+The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection models in five sizes, from n (nano) to x (extra large):
 
-To use another model, replace `yolo26m` and `w8a8` in both commands and in `model.path`. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+| ID | Variants |
+| --- | --- |
+| `yolo26n` | `w8a8`, `w8a16`, `w16a16` |
+| `yolo26s` | `w8a8`, `w8a16`, `w16a16` |
+| `yolo26m` | `w8a8`, `w8a16`, `w16a16` |
+| `yolo26l` | `w8a16`, `w16a16` |
+| `yolo26x` | `w8a8`, `w8a16`, `w16a16` |
+
+To use another model, replace `yolo26m` and `w8a8` in both commands and in `model.path`. The variant is the number format the model was compiled with. `w8a8` stores weights and activations as 8-bit integers. `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format. `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+
+All streams share one model, so its rate is split among them. Larger sizes and 16-bit variants find more objects but run slower. A slower model also lowers the rate of boxes in Insight. For a box on every frame with a larger model, use fewer streams.
 
 ## Prepare Insight
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos directly from the Insight catalog or through Insight's YouTube support.
-
-In the Insight Web UI, start the required streams and copy their RTSP URLs into `streams`. Use the host and UDP port ranges reported by `neat` for the output settings. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the resolved source and its dimensions on startup.
+In the Insight Web UI, install or pick videos and start one stream per video. Copy their RTSP URLs into `input.source`. Use the host and UDP port ranges that `neat` reports for the output settings. Use a host and port the DevKit can reach, not `localhost`.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `model.path`, add each RTSP URL under `streams`, and set the Insight host and starting video and metadata ports. Set `input.codec` to match the streams.
+Open `${APP_DIR}/src/common/config.yaml` and set:
 
-The checked-in inference limits are a safe starting point. Change them only when tuning throughput or latency.
+- `input.source`: one RTSP URL per stream. Stream i goes to Insight channel i.
+- `input.codec`: `h264` or `h265`, the same for every stream.
+- `input.width`, `input.height`, and `input.fps`: leave each at 0 to read it from the stream. Set a value only for a stream that does not report it. Every stream needs the same frame size, because the streams share one model.
+- `output.insight.host`. Stream i sends video to `video_port_base` + i and boxes to `metadata_port_base` + i.
+
+Keep `inference.frames` at `0` to run until you stop the application.
 
 ## Run
-
-Validate the config without opening streams:
-
-```bash
-./${APP_DIR}/src/cpp/pre-built/multi-stream-object-detector \
-  --config ${APP_DIR}/src/common/config.yaml \
-  --validate-config-only
-```
 
 ### C++
 
@@ -99,56 +131,51 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
+Stop the application with `Ctrl-C`.
+
 ## Expected Result
 
-The application prints one startup line per stream, then per-stream profile and
-processed counts:
+The application prints one line per stream with its source, frame size, and Insight ports, for example:
 
 ```text
-[profile stream=2] frames=70 output_fps=20.364721259721044 avg_detection_pull_ms=0.43236884301794426 avg_metadata_send_ms=0.5690935856795737 avg_boxes=2.0
-[stream 2] processed=200
+[stream 0] rtsp=rtsp://<insight-host>:8554/src1 stream=1280x720@30 insight=<insight-host> video=9000 metadata=9100
+[stream 1] rtsp=rtsp://<insight-host>:8554/src2 stream=1280x720@30 insight=<insight-host> video=9001 metadata=9101
+[stream 2] rtsp=rtsp://<insight-host>:8554/src3 stream=1280x720@30 insight=<insight-host> video=9002 metadata=9102
+[stream 3] rtsp=rtsp://<insight-host>:8554/src4 stream=1280x720@30 insight=<insight-host> video=9003 metadata=9103
 ```
 
-The two implementations format these numbers differently: Python prints the full
-float, the C++ binary prints at the default stream precision of six significant
-digits. Compare the magnitudes rather than the digits.
+Insight shows each stream on its own channel, with a box, a label, and a score around each detected object.
 
-The `[profile stream=N]` lines appear while the run is in progress, once
-`runtime.warmup_frames` has passed, so they are visible without stopping the
-application. Every configured stream should appear.
+When it stops, the application prints how many frames each stream processed. A positive `inference.frames` stops it after that many frames per stream. With `inference.frames: 300`, for example:
 
-The `[stream N] processed=` summaries are printed at the end, and the packaged
-config ships `inference.frames: 0`, which runs continuously. Unlike the
-single-stream examples, both implementations here still print them on Ctrl-C. Set
-a positive limit for a bounded check that ends by itself instead:
-
-```yaml
-inference:
-  frames: 200
+```text
+[stream 0] processed=300
+[stream 1] processed=300
+[stream 2] processed=300
+[stream 3] processed=300
 ```
 
-A stream stuck with no progress while others advance is worth investigating on
-its own: verify that source independently before assuming a model or config
-problem. To inspect results without Insight, set `output.debug_dir` to a
-directory **and** `output.save_every` to a positive interval. Both are required:
-the packaged config ships `save_every: 0`, which disables saving even when
-`debug_dir` is set.
+The metadata sender does not wait for a full network buffer. It drops the message instead, and the application then prints the count, such as `[stream 0] 3 metadata messages dropped`.
 
 ## Troubleshooting
 
-- Replace all placeholder stream URLs and the Insight host before running.
-- The application supports up to four active streams.
-- Set either inflight limit to `-1` to use the Core default.
-- Verify host and UDP port ranges if Insight receives no output.
-- Use `output.debug_dir`, `output.save_every`, and profiling output for diagnosis.
+- `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
+- `input.codec: unknown value '<codec>'` lists the codecs the example reads. Use `h264` or `h265`.
+- `failed to probe RTSP frame size: <url>` or `failed to probe RTSP frame rate: <url>`: a value left at 0 could not be read. Check that the URL is reachable from the DevKit itself. For a reachable stream, set the value the message names.
+- `every input.source stream needs the same frame size` names two streams whose sizes differ. Use streams of one size, because they share one model.
+- Few or no boxes: lower `inference.min_score` if objects are missed, and raise it if boxes appear on background.
+- One object gets two boxes: lower `inference.nms_iou`. Raise it when boxes of objects that overlap, such as people in a crowd, disappear.
+- No video or boxes in Insight: check the Insight host and the UDP ports.
 
 ## Source Files
 
 - C++ reference source: `src/cpp/main.cpp`
 - Python source: `src/python/main.py`
-- Shared runtime files: `src/common/`
+- Shared config: `src/common/config.yaml`
+- Class labels: `support/labels/coco80.txt` at the root of the installed bundle
+- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle. `main.py` finds it in a folder above itself. Their C++ reference source is in `support/cpp/sima_examples/`.
 
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
+The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`. The installed bundle does not include CMake files.
 
 ## Development From Source
 
