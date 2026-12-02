@@ -1,5 +1,7 @@
-#ifndef PCIE_HIGH_DENSITY_STALL_TRACKER_H
-#define PCIE_HIGH_DENSITY_STALL_TRACKER_H
+// Copyright 2026 SiMa Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+#pragma once
 
 #include <chrono>
 #include <cstdint>
@@ -47,5 +49,3 @@ private:
 };
 
 } // namespace pcie_high_density
-
-#endif // PCIE_HIGH_DENSITY_STALL_TRACKER_H

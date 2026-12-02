@@ -23,13 +23,13 @@ How does a frame move through pcie-high-density-multi-stream-object-detector?
 
   ┌──────────────────────┐   encoded frames   ┌──────────────────────┐
   │ rtspsrc × N          │───────────────────►│ rtph264pay × N       │──────────────────────┐
-  └──────────────────────┘   leaky, 1 frame   └──────────────────────┘                      │
+  └──────────────────────┘   latest frame     └──────────────────────┘                      │
              │                                                                              │ video
-             │ encoded frames, frame ID                                                     │
+             │ encoded frames, frame ID, drops new frames when full                         │
              ▼                                                                              ▼
-  ┌──────────────────────────────────────────┐       ┌───────────────────┐            ┌───────────┐
-  │ neatpciehost                             │──────►│ frame match × N   │───────────►│ Insight   │
-  └──────────────────────────────────────────┘ boxes └───────────────────┘ as JSON    └───────────┘
+  ┌──────────────────────────────────────────┐       ┌──────────────────────┐         ┌───────────┐
+  │ neatpciehost                             │──────►│ send_detections × N  │────────►│ Insight   │
+  └──────────────────────────────────────────┘ boxes └──────────────────────┘ JSON    └───────────┘
              │                          ▲
              │ PCIe, per stream         │ PCIe, per stream
              │                          │
@@ -57,7 +57,7 @@ How does a frame move through pcie-high-density-multi-stream-object-detector?
 ```
 
 - `rtspsrc` receives each stream once. Its encoded frames go to `rtph264pay`, which sends them to Insight unchanged, and to `neatpciehost`, which sends them to the card on that stream's PCIe channel.
-- The host stamps each frame with a frame ID before it goes to the card. `frame match` uses the ID the card returns to find the frame's presentation time, which Insight uses to pair the boxes with the video.
+- The host stamps each frame with a frame ID before it goes to the card. Its queue to the card holds `inference.max_inflight_per_stream` frames and drops new ones while full. `send_detections` uses the ID the card returns to find the frame's presentation time, which Insight uses to pair the boxes with the video.
 - On the card, `PCIeSrc` has one output per stream. The link into the shared model keeps only the latest frame of each stream, so a slow stream cannot hold back the others.
 - `PcieResultSink` sends each stream's boxes back on that stream's PCIe channel. Core's `PCIeSink` takes one stream, so the card program provides this node.
 
@@ -124,6 +124,22 @@ cmake -S "${APP_DIR}/src/host" -B build-host-pcie -DCMAKE_BUILD_TYPE=Release
 cmake --build build-host-pcie --parallel
 ```
 
+## Prepare Insight
+
+[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos from the Insight catalog, start the streams in the Insight Web UI, and copy their RTSP URLs into `input.source`. One URL may repeat in every entry, so a single Insight stream can feed all 20, 30, or 60 channels. The host receives the streams and sends the results, so use URLs and an Insight address that the host can reach, not `localhost` on another machine.
+
+Verify each source from the host, or from any workstation with FFmpeg installed:
+
+```bash
+ffprobe -v error \
+  -select_streams v:0 \
+  -show_entries stream=codec_name,width,height,avg_frame_rate,has_b_frames \
+  -of default=noprint_wrappers=1 \
+  <rtsp-url>
+```
+
+The result must report `h264`, `1280x720`, the selected profile's frame rate as a whole number, and no B-frames.
+
 ## Configure
 
 On the host, copy the config of the profile you run:
@@ -157,7 +173,7 @@ Press `Ctrl-C` once. The launcher stops the host program first and the card prog
 
 - Insight shows each stream's video with its detection boxes, on channel 0 for the first stream, channel 1 for the second, and so on.
 - On a Modalix PCIe Card with the `yolo26n` `w8a8` model, every profile returns about 600 results per second: 30 per stream with 20 streams, 20 with 30, and 10 with 60.
-- When stopped, the host prints a line such as `[host] final frames_received=... frames_without_result=... results_matched=... metadata_sent=...`. `frames_without_result` counts frames that got no result within 30 s. While the card runs, these are frames it replaced with a newer frame of the same stream before the model reached them.
+- When stopped, the host prints `[host] final` with six counts, summed over all streams: `frames_received` from the RTSP sources, `frames_admitted` to the card, `frames_without_result` that got no result within 30 s, `results_matched` to their frame, and `metadata_sent` and `metadata_dropped` to Insight. While the card runs, a frame without a result is one it replaced with a newer frame of the same stream before the model reached it.
 
 ## Troubleshooting
 
@@ -167,8 +183,8 @@ The launcher keeps the card program's log. Read it from the host:
 ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@<card-address> tail -n 100 tmp/pcie-high-density/card.log
 ```
 
-- `[host] failed: stream N stopped returning results`: the card returned no result for stream `N` for 60 s while it had frames to process. A card in this state does not recover. Stop the launcher and reboot the card before the next session.
-- `[host] teardown did not finish within 10 s`: the host stopped waiting for the card and exited. Reboot the card before the next session.
+- `[host] failed: stream N stopped returning results for 60 s`: the card returned no result for stream `N` while it had frames to process. A card in this state does not recover. Stop the launcher and reboot the card before the next session.
+- `[host] teardown did not finish within 10 s, exiting without waiting for the card`: the card stopped answering. Reboot the card before the next session.
 - `The previous session did not stop cleanly`: a previous session had to kill the card program, which can leave the card's PCIe endpoint in a state that makes later sessions stall or crash the card. Reboot the card. `--allow-dirty-card` starts anyway, for debugging.
 - `[host] failed: ... not-negotiated` on every start: a stream's frame size or frame rate differs from `input.width`, `input.height`, and `input.fps`. Set them to the stream's values.
 - The 60-stream profile can fail right after a start, with `[host] failed: ... not-negotiated` or with `stream N stopped returning results` after 60 s, while the card's kernel log shows `Ran out of output buffers`. Stop the launcher and start it again.

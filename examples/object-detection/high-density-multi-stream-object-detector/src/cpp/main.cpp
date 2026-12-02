@@ -169,7 +169,8 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 
 neat::GraphOptions graph_options(const sima_examples::Config& config) {
   neat::GraphOptions options;
-  options.advanced_execution.internal_queue_depth = config.integer("inference.internal_queue_depth");
+  options.advanced_execution.internal_queue_depth =
+      config.integer("inference.internal_queue_depth");
   return options;
 }
 

@@ -38,16 +38,9 @@ bool parse_index(const char* text, guint* value) {
   if (!text || !*text || !value) {
     return false;
   }
-  const char* digits = text;
-  if (g_str_has_prefix(text, "stream")) {
-    digits += std::strlen("stream");
-  }
-  if (!*digits) {
-    return false;
-  }
   errno = 0;
   char* end = nullptr;
-  const unsigned long parsed = std::strtoul(digits, &end, 10);
+  const unsigned long parsed = std::strtoul(text, &end, 10);
   if (errno != 0 || !end || *end != '\0' || parsed > G_MAXUINT) {
     return false;
   }

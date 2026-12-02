@@ -63,12 +63,12 @@ if(BUILD_TESTING)
     PROPERTIES LABELS "unit"
   )
 
-  # test_process.cpp needs OpenCV for its saved-frame checks, so the e2e test leaves it out.
   add_executable(pcie-high-density-e2e-test
     "${APP_ROOT}/tests/cpp/test_e2e.cpp"
     "${APPS_ROOT}/support/cpp/sima_examples/config.cpp"
     "${APPS_ROOT}/support/cpp/sima_examples/testing/metadata_json_listener.cpp"
     "${APPS_ROOT}/support/cpp/sima_examples/testing/test_config.cpp"
+    "${APPS_ROOT}/support/cpp/sima_examples/testing/test_process.cpp"
   )
   target_link_libraries(pcie-high-density-e2e-test
     PRIVATE

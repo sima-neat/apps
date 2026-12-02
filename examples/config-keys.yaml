@@ -67,10 +67,10 @@ inference.mask_threshold:
   meaning: Mask probability at which a pixel belongs to its instance, from 0 to 1.
 inference.max_inflight_per_stream:
   type: integer
-  meaning: Frames of one stream the shared model holds at once.
+  meaning: Frames of one stream the shared model holds at once, counting frames on their way to it, such as over PCIe.
 inference.max_inflight_total:
   type: integer
-  meaning: Frames of all streams the shared model holds at once.
+  meaning: Frames of all streams the shared model holds at once, counting frames on their way to it, such as over PCIe.
 inference.internal_queue_depth:
   type: integer
   meaning: Frames queued between the model's stages, so its stages overlap. 0 keeps one chain.

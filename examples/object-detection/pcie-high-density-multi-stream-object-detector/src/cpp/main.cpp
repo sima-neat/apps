@@ -35,6 +35,8 @@ namespace neat = simaai::neat;
 
 namespace {
 
+constexpr std::chrono::milliseconds kRunPollInterval{250};
+
 fs::path parse_args(int argc, char** argv) {
   const fs::path adjacent_config = fs::path(argv[0]).parent_path() / "config.yaml";
   fs::path config_path = fs::exists(adjacent_config)
@@ -65,9 +67,9 @@ neat::Model::Options model_options(const sima_examples::Config& config) {
   return options;
 }
 
-neat::PCIeSrcOptions pcie_options(const sima_examples::Config& config) {
+neat::PCIeSrcOptions pcie_options(const sima_examples::Config& config, int pcie_queue) {
   neat::PCIeSrcOptions options;
-  options.queue = config.integer("app.pcie_queue");
+  options.queue = pcie_queue;
   options.pool_size = config.integer("app.pcie_pool_size");
   return options;
 }
@@ -107,7 +109,8 @@ neat::GraphLinkOptions detector_link(const sima_examples::Config& config, int in
 
 neat::GraphOptions graph_options(const sima_examples::Config& config) {
   neat::GraphOptions options;
-  options.advanced_execution.internal_queue_depth = config.integer("inference.internal_queue_depth");
+  options.advanced_execution.internal_queue_depth =
+      config.integer("inference.internal_queue_depth");
   return options;
 }
 
@@ -129,7 +132,7 @@ int run_app(const fs::path& config_path) {
   results.add(std::make_shared<pcie_high_density::PcieResultSink>(stream_count, pcie_queue));
 
   neat::Graph graph(graph_options(config));
-  const auto source = neat::nodes::PCIeSrc(pcie_options(config));
+  const auto source = neat::nodes::PCIeSrc(pcie_options(config, pcie_queue));
   for (int index = 0; index < stream_count; ++index) {
     const neat::Graph decoder = decoder_graph(config, index);
     graph.connect(source, "src_" + std::to_string(index), decoder);
@@ -142,7 +145,7 @@ int run_app(const fs::path& config_path) {
   neat::Run run = graph.build(run_options());
   std::cout << "[card] PCIe source, shared detector, and result sink are running" << std::endl;
   while (!stop && run.running()) {
-    std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    std::this_thread::sleep_for(kRunPollInterval);
   }
   // The Run's destructor closes it when this throws.
   if (!stop) {

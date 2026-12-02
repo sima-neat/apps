@@ -352,6 +352,24 @@ std::optional<std::uint8_t> pulled_marker(GstElement* pipeline, const char* sink
   return marker;
 }
 
+bool test_result_sink_links_each_stream_to_its_own_pcie_pad() {
+  const pcie::PcieResultSink result_sink(2, 3);
+  bool ok = expect_true(
+      result_sink.backend_fragment(4) ==
+          "neatappstreamdemux name=n4_pcie_result_demux"
+          " n4_pcie_result_demux.src_0 ! queue name=n4_pcie_result_queue_0 max-size-buffers=1"
+          " max-size-bytes=0 max-size-time=0 ! neatpciesink name=n4_pcie_result_sink queue=3"
+          " n4_pcie_result_demux.src_1 ! queue name=n4_pcie_result_queue_1 max-size-buffers=1"
+          " max-size-bytes=0 max-size-time=0 ! n4_pcie_result_sink.sink_1",
+      "the first stream creates the PCIe sink on its queue and the second links to sink_1");
+  ok &=
+      expect_true(result_sink.element_names(4) ==
+                      std::vector<std::string>{"n4_pcie_result_demux", "n4_pcie_result_sink",
+                                               "n4_pcie_result_queue_0", "n4_pcie_result_queue_1"},
+                  "the element names are the demux, the sink, and one queue per stream");
+  return ok;
+}
+
 // Routes the card's results to each stream's PCIe pad by the GstSimaMeta stream-id.
 bool test_result_demux_routes_each_stream_to_its_own_pad() {
   const pcie::PcieResultSink result_sink(2, 0);
@@ -521,6 +539,7 @@ int main() {
   ok &= test_frame_tracker_drops_the_oldest_frame_beyond_its_capacity();
   ok &= test_bbox_payload_gives_its_boxes_clamped_to_the_frame();
   ok &= test_malformed_bbox_payloads_throw();
+  ok &= test_result_sink_links_each_stream_to_its_own_pcie_pad();
   ok &= test_result_demux_routes_each_stream_to_its_own_pad();
   ok &= test_result_dispatcher_handles_items_in_order();
   ok &= test_result_dispatcher_drops_the_oldest_item_when_full();

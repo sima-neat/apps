@@ -55,8 +55,6 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-constexpr int kPcieQueueSize = 256;
-constexpr int kPcieBufferSize = 4194304;
 // How long neatpciehost and the host wait for a frame's result.
 constexpr std::chrono::seconds kResultTimeout{30};
 constexpr std::size_t kFrameTrackerCapacity = 256;
@@ -64,6 +62,11 @@ constexpr std::chrono::seconds kStallTimeout = 2 * kResultTimeout;
 constexpr std::chrono::seconds kTeardownTimeout{10};
 // The streams start apart, so the card's decoders do not all start at once.
 constexpr std::chrono::milliseconds kStartupStagger{50};
+constexpr std::chrono::milliseconds kBusPollInterval{250};
+constexpr std::chrono::milliseconds kTeardownPollInterval{50};
+// Results waiting for the metadata send: at least this many, and this many more per stream.
+constexpr std::size_t kResultQueueMinimum = 256;
+constexpr std::size_t kResultQueuePerStream = 64;
 
 fs::path parse_args(int argc, char** argv) {
   const fs::path adjacent_config = fs::path(argv[0]).parent_path() / "config.yaml";
@@ -109,14 +112,13 @@ std::string host_pipeline(const sima_examples::Config& config,
 
   std::ostringstream pipeline;
   pipeline << "neatpciehost name=pcie queue=" << config.integer("app.pcie_queue")
-           << " queuesize=" << kPcieQueueSize << " buffersize=" << kPcieBufferSize
            << " queuedepth=" << config.integer("inference.max_inflight_total")
            << " request-timeout=" << kResultTimeout.count()
            << " card-number=" << config.integer("app.card_id");
   for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
     pipeline << " rtspsrc name=rtsp_" << index
              << " location=" << gst_quote(sources[static_cast<std::size_t>(index)])
-             << " latency=" << latency_ms << " do-rtsp-keep-alive=true";
+             << " latency=" << latency_ms;
     if (tcp) {
       pipeline << " protocols=tcp";
     }
@@ -128,16 +130,16 @@ std::string host_pipeline(const sima_examples::Config& config,
              << index << " encoded_" << index << ". ! queue name=pcie_input_queue_" << index
              << " max-size-buffers=" << max_inflight_per_stream
              << " max-size-bytes=0 max-size-time=0 leaky=upstream" << " ! identity name=pcie_stamp_"
-             << index << " silent=true ! pcie.sink_" << index;
+             << index << " ! pcie.sink_" << index;
     if (video_enabled) {
       pipeline << " encoded_" << index
                << ". ! queue max-size-buffers=1 max-size-bytes=0 max-size-time=0 leaky=downstream"
-               << " ! rtph264pay pt=96 config-interval=1 timestamp-offset=0"
+               << " ! rtph264pay config-interval=1 timestamp-offset=0"
                << " ! udpsink host=" << gst_quote(insight_host)
                << " port=" << video_port_base + index << " sync=false async=false";
     }
     pipeline << " pcie.src_" << index << " ! appsink name=result_" << index
-             << " emit-signals=true sync=false async=false max-buffers=1 drop=false";
+             << " emit-signals=true sync=false async=false max-buffers=1";
   }
   return pipeline.str();
 }
@@ -187,8 +189,6 @@ struct StreamState {
   std::atomic<std::uint64_t> frames_without_result{0};
   std::atomic<std::uint64_t> results_received{0};
   std::atomic<std::uint64_t> results_matched{0};
-  std::atomic<std::uint64_t> results_unmatched{0};
-  std::atomic<std::uint64_t> results_dropped{0};
   std::atomic<std::uint64_t> metadata_sent{0};
   std::atomic<std::uint64_t> metadata_dropped{0};
 
@@ -280,9 +280,9 @@ void send_detections(PendingResult result, const std::vector<std::string>& label
                      int height, int max_detections) {
   StreamState* stream = result.stream;
   try {
+    // A result whose frame already expired has no frame identity left to send.
     const auto frame = stream->frames.take(result.frame_id, result.identifier);
     if (!frame) {
-      ++stream->results_unmatched;
       return;
     }
     const std::vector<pcie::Box> boxes = pcie::parse_bbox_payload(
@@ -316,11 +316,7 @@ void send_detections(PendingResult result, const std::vector<std::string>& label
 
 // A result the full dispatcher queue dropped: its frame no longer waits for one.
 void discard_result(PendingResult result) {
-  StreamState* stream = result.stream;
-  if (!stream->frames.take(result.frame_id, result.identifier)) {
-    ++stream->results_unmatched;
-  }
-  ++stream->results_dropped;
+  result.stream->frames.take(result.frame_id, result.identifier);
 }
 
 // Copies a card result off the appsink and queues it, so the streaming thread never waits on the
@@ -464,102 +460,46 @@ void check_for_stall(const Streams& streams, Failure& failure, Clock::time_point
           std::chrono::duration_cast<std::chrono::seconds>(stream->stall_tracker.stalled_for(now))
               .count();
       record_failure(failure, "stream " + std::to_string(stream->index) +
-                                  " stopped returning results: no result for " +
-                                  std::to_string(seconds) + " s, frames_awaiting_result=" +
-                                  std::to_string(awaiting_result) + ", frames_without_result=" +
-                                  std::to_string(stream->frames_without_result.load()) +
-                                  ". Stop this session and inspect the card application and "
-                                  "PCIe endpoint.");
+                                  " stopped returning results for " + std::to_string(seconds) +
+                                  " s (frames_awaiting_result=" + std::to_string(awaiting_result) +
+                                  ", frames_without_result=" +
+                                  std::to_string(stream->frames_without_result.load()) + ")");
     }
   }
 }
 
-void print_final_stats(const Streams& streams, const Dispatcher& results) {
+void print_final_stats(const Streams& streams) {
   std::uint64_t frames_received = 0;
   std::uint64_t frames_admitted = 0;
-  std::uint64_t frames_dropped_before_admission = 0;
   std::uint64_t frames_without_result = 0;
-  std::size_t frames_awaiting_result = 0;
   std::uint64_t results_matched = 0;
-  std::uint64_t results_unmatched = 0;
-  std::uint64_t results_dropped = 0;
   std::uint64_t metadata_sent = 0;
   std::uint64_t metadata_dropped = 0;
   for (const auto& stream : streams) {
     frames_received += stream->frames_received;
     frames_admitted += stream->frames_admitted;
-    frames_dropped_before_admission += stream->frames_dropped_before_admission;
     frames_without_result += stream->frames_without_result;
-    frames_awaiting_result += stream->frames.outstanding();
     results_matched += stream->results_matched;
-    results_unmatched += stream->results_unmatched;
-    results_dropped += stream->results_dropped;
     metadata_sent += stream->metadata_sent;
     metadata_dropped += stream->metadata_dropped;
   }
   std::cout << "[host] final frames_received=" << frames_received
             << " frames_admitted=" << frames_admitted
-            << " frames_dropped_before_admission=" << frames_dropped_before_admission
             << " frames_without_result=" << frames_without_result
-            << " frames_awaiting_result=" << frames_awaiting_result
-            << " results_matched=" << results_matched << " results_unmatched=" << results_unmatched
-            << " results_dropped=" << results_dropped << " results_pending=" << results.pending()
-            << " metadata_sent=" << metadata_sent << " metadata_dropped=" << metadata_dropped
-            << std::endl;
+            << " results_matched=" << results_matched << " metadata_sent=" << metadata_sent
+            << " metadata_dropped=" << metadata_dropped << std::endl;
 }
 
-int run_app(const fs::path& config_path) {
-  const auto config = sima_examples::Config::load(config_path);
-  const auto sources = config.string_list("input.source");
-  const auto labels = sima_examples::load_labels(config.string("model.labels"));
-  // The stream caps the card receives and the box parse use the same frame size and box count.
-  const int width = config.integer("input.width");
-  const int height = config.integer("input.height");
-  const int max_detections = config.integer("inference.max_detections");
-
-  gst_init(nullptr, nullptr);
-  GstElementFactory* pcie_factory = gst_element_factory_find("neatpciehost");
-  if (!pcie_factory) {
-    throw std::runtime_error("GStreamer element neatpciehost is not installed");
-  }
-  gst_object_unref(pcie_factory);
-
-  const std::atomic<bool>& stop = sima_examples::stop_on_signals();
-  Failure failure;
-  // Declared in this order so that the pipeline stops first, then the result worker, and the
-  // streams their callbacks use go last.
-  Streams streams;
-  Dispatcher results(
-      std::max<std::size_t>(256U, sources.size() * 64U),
-      [&](PendingResult result) {
-        send_detections(std::move(result), labels, width, height, max_detections);
-      },
-      discard_result);
-  const Pipeline pipeline = parse_pipeline(host_pipeline(config, sources, width, height));
-  for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
-    auto stream = std::make_unique<StreamState>();
-    stream->index = index;
-    stream->stop = &stop;
-    stream->failure = &failure;
-    stream->results = &results;
-    stream->metadata_sender = std::make_unique<pcie::UdpSender>(
-        config.string("output.insight.host"),
-        config.integer("output.insight.metadata_port_base") + index);
-    attach_stream(pipeline.get(), stream.get());
-    streams.push_back(std::move(stream));
-  }
-
-  start_streams(pipeline.get(), static_cast<int>(streams.size()), stop);
-  std::cout << "[host] running streams=" << streams.size()
-            << " card_id=" << config.integer("app.card_id")
-            << " pcie_queue=" << config.integer("app.pcie_queue")
-            << " insight=" << config.string("output.insight.host") << std::endl;
-
-  GstBus* bus = gst_element_get_bus(pipeline.get());
+// Runs until a stop signal, end of stream, or a failure. Each pass expires frames that got no
+// result and checks every stream for a stall.
+void wait_for_stop(GstElement* pipeline, const Streams& streams, Failure& failure,
+                   const std::atomic<bool>& stop) {
+  GstBus* bus = gst_element_get_bus(pipeline);
   bool end_of_stream = false;
   while (!stop && !end_of_stream && !failure.failed) {
     GstMessage* message = gst_bus_timed_pop_filtered(
-        bus, 250 * GST_MSECOND, static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_EOS));
+        bus, std::chrono::nanoseconds(kBusPollInterval).count(),
+        static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_EOS));
     if (message) {
       if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
         GError* error = nullptr;
@@ -586,36 +526,86 @@ int run_app(const fs::path& config_path) {
     check_for_stall(streams, failure, now);
   }
   gst_object_unref(bus);
+}
 
+// Stops the pipeline and the result worker. Tearing down rtspsrc and neatpciehost can block when
+// the card no longer answers, so after kTeardownTimeout the host exits without waiting for it.
+void stop_pipeline(GstElement* pipeline, Dispatcher& results, const Streams& streams) {
+  std::atomic<bool> teardown_done{false};
+  std::thread teardown_watchdog([&] {
+    const auto deadline = Clock::now() + kTeardownTimeout;
+    while (!teardown_done && Clock::now() < deadline) {
+      std::this_thread::sleep_for(kTeardownPollInterval);
+    }
+    if (!teardown_done) {
+      print_final_stats(streams);
+      std::cerr << "[host] teardown did not finish within " << kTeardownTimeout.count()
+                << " s, exiting without waiting for the card" << std::endl;
+      std::_Exit(3);
+    }
+  });
+  gst_element_send_event(pipeline, gst_event_new_eos());
+  gst_element_set_state(pipeline, GST_STATE_NULL);
+  results.stop();
+  teardown_done = true;
+  teardown_watchdog.join();
+}
+
+int run_app(const fs::path& config_path) {
+  const auto config = sima_examples::Config::load(config_path);
+  const auto sources = config.string_list("input.source");
+  const auto labels = sima_examples::load_labels(config.string("model.labels"));
+  // The stream caps the card receives and the box parse use the same frame size and box count.
+  const int width = config.integer("input.width");
+  const int height = config.integer("input.height");
+  const int max_detections = config.integer("inference.max_detections");
+
+  gst_init(nullptr, nullptr);
+  GstElementFactory* pcie_factory = gst_element_factory_find("neatpciehost");
+  if (!pcie_factory) {
+    throw std::runtime_error("GStreamer element neatpciehost is not installed");
+  }
+  gst_object_unref(pcie_factory);
+
+  const std::atomic<bool>& stop = sima_examples::stop_on_signals();
+  Failure failure;
+  // Declared in this order so that the pipeline stops first, then the result worker, and the
+  // streams their callbacks use go last.
+  Streams streams;
+  Dispatcher results(
+      std::max(kResultQueueMinimum, sources.size() * kResultQueuePerStream),
+      [&](PendingResult result) {
+        send_detections(std::move(result), labels, width, height, max_detections);
+      },
+      discard_result);
+  const Pipeline pipeline = parse_pipeline(host_pipeline(config, sources, width, height));
+  for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
+    auto stream = std::make_unique<StreamState>();
+    stream->index = index;
+    stream->stop = &stop;
+    stream->failure = &failure;
+    stream->results = &results;
+    stream->metadata_sender = std::make_unique<pcie::UdpSender>(
+        config.string("output.insight.host"),
+        config.integer("output.insight.metadata_port_base") + index);
+    attach_stream(pipeline.get(), stream.get());
+    streams.push_back(std::move(stream));
+  }
+
+  start_streams(pipeline.get(), static_cast<int>(streams.size()), stop);
+  std::cout << "[host] running streams=" << streams.size()
+            << " card_id=" << config.integer("app.card_id")
+            << " pcie_queue=" << config.integer("app.pcie_queue")
+            << " insight=" << config.string("output.insight.host") << std::endl;
+
+  wait_for_stop(pipeline.get(), streams, failure, stop);
   // Report the failure before tearing down: the teardown may be cut short by the watchdog.
   if (failure.failed) {
     std::lock_guard lock(failure.mutex);
     std::cerr << "[host] failed: " << failure.message << std::endl;
   }
-
-  // Tearing down rtspsrc and neatpciehost can block when the card no longer answers. Give the
-  // orderly path a bounded time, then exit without waiting for it.
-  std::atomic<bool> teardown_done{false};
-  std::thread teardown_watchdog([&] {
-    const auto deadline = Clock::now() + kTeardownTimeout;
-    while (!teardown_done && Clock::now() < deadline) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(50));
-    }
-    if (!teardown_done) {
-      print_final_stats(streams, results);
-      std::cerr << "[host] teardown did not finish within " << kTeardownTimeout.count()
-                << " s; exiting without waiting for the card. Reboot the card before starting "
-                   "a new session."
-                << std::endl;
-      std::_Exit(3);
-    }
-  });
-  gst_element_send_event(pipeline.get(), gst_event_new_eos());
-  gst_element_set_state(pipeline.get(), GST_STATE_NULL);
-  results.stop();
-  teardown_done = true;
-  teardown_watchdog.join();
-  print_final_stats(streams, results);
+  stop_pipeline(pipeline.get(), results, streams);
+  print_final_stats(streams);
   return failure.failed ? 1 : 0;
 }
 

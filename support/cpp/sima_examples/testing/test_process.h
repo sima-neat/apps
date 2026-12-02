@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <functional>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -116,5 +117,13 @@ std::string saved_frames_problem(const std::string& dir, int minimum, int min_si
 // nothing at all, is a failure rather than a pass carried by its neighbour.
 std::string streamed_frames_problem(const std::string& dir, int minimum, int expected_streams = 0,
                                     int min_side = 16);
+
+// Shared by test_process.cpp and test_frames.cpp only.
+namespace detail {
+bool is_output_file(const std::filesystem::directory_entry& entry);
+ProcessResult spawn_until_ready(const std::string& binary, const std::vector<std::string>& args,
+                                const std::function<bool()>& ready,
+                                const std::function<void()>& on_stopped, int timeout_ms);
+} // namespace detail
 
 } // namespace sima_examples::testing
