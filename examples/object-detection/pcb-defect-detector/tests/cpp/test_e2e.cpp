@@ -128,21 +128,11 @@ int main(int argc, char** argv) {
     labels_file = labels_env;
   }
 
-  const std::string example_dir = fs::path(binary).parent_path().string();
-  const std::vector<std::string> label_search = {
-      "examples/object-detection/pcb-defect-detector/src/common/pcb_label.txt",
-      example_dir + "/src/common/pcb_label.txt",
-  };
-  for (const auto& candidate : label_search) {
-    if (!labels_file.empty()) {
-      break;
-    }
-    if (fs::exists(candidate)) {
-      labels_file = candidate;
-    }
+  if (labels_file.empty() && fs::exists("support/labels/pcb6.txt")) {
+    labels_file = "support/labels/pcb6.txt";
   }
   if (labels_file.empty()) {
-    return skip_or_fail("src/common/pcb_label.txt not found; set SIMANEAT_APPS_TEST_LABELS_FILE "
+    return skip_or_fail("support/labels/pcb6.txt not found; set SIMANEAT_APPS_TEST_LABELS_FILE "
                         "or ensure the example label file is available");
   }
 

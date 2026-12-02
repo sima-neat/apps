@@ -68,7 +68,7 @@ std::string regex_escape(const std::string& text) {
 
 std::set<std::string> read_labels() {
   std::set<std::string> labels;
-  std::ifstream input(example_common_config_path(kExampleName).parent_path() / "dota_label.txt");
+  std::ifstream input("support/labels/dota15.txt");
   for (std::string line; std::getline(input, line);) {
     if (!line.empty()) {
       labels.insert(line);

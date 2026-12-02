@@ -9,4 +9,11 @@ if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../../../../cmake/ExampleModule.cmake")
-sima_neat_apps_module("image-classification-explorer" UNIT_TEST E2E_TEST)
+sima_neat_apps_module("image-classification-explorer" UNIT_TEST E2E_TEST
+                      OUTPUT_TARGET_VAR EXPLORER_TARGET)
+
+# The top-1 class and the report; the unit test includes the same headers.
+target_sources(${EXPLORER_TARGET} PRIVATE
+  "${CMAKE_CURRENT_LIST_DIR}/utils/classify.h"
+  "${CMAKE_CURRENT_LIST_DIR}/utils/report.h"
+)

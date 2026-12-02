@@ -214,7 +214,7 @@ application publishes only the five landmarks, not those boxes.
 - C++ reference source: `src/cpp/main.cpp`, `src/cpp/utils/yolov5_face.h`
 - Python source: `src/python/main.py`, `src/python/utils/yolov5_face.py`
 - Shared config: `src/common/config.yaml`
-- Class label: `src/common/face_label.txt`
+- Class label: `support/labels/face.txt` at the root of the installed bundle
 - Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
 
 The packaged C++ source is an implementation reference. Run the executable
