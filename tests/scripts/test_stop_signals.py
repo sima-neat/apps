@@ -40,3 +40,11 @@ def test_an_ignored_hangup_stays_ignored(restore_handlers):
     os.kill(os.getpid(), signal.SIGHUP)
     assert not stop.wait(0.2), "SIGHUP stopped a run started under nohup"
     assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+
+
+def test_an_ignored_interrupt_still_stops(restore_handlers):
+    # A script's background job starts with SIGINT ignored, and kill -INT must still stop it.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    stop = stop_on_signals()
+    os.kill(os.getpid(), signal.SIGINT)
+    assert stop.wait(1.0), "an inherited ignore kept SIGINT from stopping the run"
