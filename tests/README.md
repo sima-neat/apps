@@ -370,7 +370,7 @@ MJPEG URLs.
 ### The face stream
 
 The face-recognizer e2e test needs a stream that shows the people of its gallery.
-`examples/face-recognition/face-recognizer/src/common/make-face-stream.sh <apps root> <out.mp4>`
+`examples/face-recognition/face-recognizer/tests/make-face-stream.sh <apps root> <out.mp4>`
 builds it with FFmpeg from three COCO images in `assets/datasets/coco/`. The result is 20 s of
 1280x720 H.264 at 30 fps, with no B-frames and a keyframe every second. The repository holds no
 video. Serve the file on an RTSP server, such as Insight's, and set `SIMANEAT_TEST_RTSP_FACES_URL`
