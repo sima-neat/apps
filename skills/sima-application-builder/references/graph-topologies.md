@@ -62,7 +62,11 @@ option and show each default. Set only the options whose default does not fit. C
   reference covers them.
 
 The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps,
-CapsMemory::Any)` before its `Output`, which fixes the format handed to the model.
+CapsMemory::Any)` before its `Output`, which fixes the format handed to the model. Each stream
+must match those caps exactly: a stream of another size or rate, such as 29.97 FPS against 30,
+stops the graph with `not-negotiated`. `fps` is a whole number, so a fractional rate cannot be
+set. Take the caps from the stream, or require streams at exactly the configured size and
+whole-number rate.
 
 ## Build the graph
 
@@ -212,7 +216,9 @@ takes an output name, so this graph is C++ only. Do not end it with `nodes::PCIe
 one `neatpciesink` element with no per-stream inputs, and that element takes each stream on its
 own `sink_N` pad and refuses a buffer whose `stream-id` differs from the pad's. Route each result
 by its `stream-id` to its stream's pad instead, as the PCIe high-density example's
-`PcieResultSink` node does.
+`PcieResultSink` node does. A card that stops returning results does not recover: reboot it
+before the next session. With 60 streams a start sometimes fails, with `Ran out of output
+buffers` in the card's kernel log, and the next start works.
 
 Changing these values for speed belongs to the `sima-application-optimizer` skill.
 
