@@ -162,7 +162,6 @@ neat::Graph model_graph(const neat::Model& model, const std::string& camera_buff
   // The model's first stage finds the camera's frames by the camera's buffer name.
   neat::Model::RouteOptions route;
   route.upstream_name = camera_buffer;
-  route.buffer_name = camera_buffer;
   neat::Graph graph = model.graph(route);
   graph.add(neat::nodes::Output("results"));
   return graph;

@@ -62,7 +62,6 @@ the route is where the application pulls the results:
 ```python
 route = pyneat.ModelRouteOptions()
 route.upstream_name = camera_buffer
-route.buffer_name = camera_buffer
 graph = model.graph(route)
 graph.add(pyneat.nodes.output("results"))
 ```
@@ -269,7 +268,7 @@ change them.
 - `model.graph()` inside a `Graph`:
   [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/),
   [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (with
-  `upstream_name` and `buffer_name` set to the camera's buffer name),
+  `upstream_name` set to the camera's buffer name),
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
   (Python),
   [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/),

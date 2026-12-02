@@ -126,7 +126,6 @@ def model_graph(model: pyneat.Model, camera_buffer: str) -> pyneat.Graph:
     # The model's first stage finds the camera's frames by the camera's buffer name.
     route = pyneat.ModelRouteOptions()
     route.upstream_name = camera_buffer
-    route.buffer_name = camera_buffer
     graph = model.graph(route)
     graph.add(pyneat.nodes.output("results"))
     return graph
