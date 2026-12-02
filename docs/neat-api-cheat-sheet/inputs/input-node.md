@@ -183,7 +183,7 @@ does.
 - [face-detector](../../../examples/face-detection/face-detector/) (`model.input_appsrc_options(true)`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`model.input_appsrc_options(true)`)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`model.input_appsrc_options(false)`, one input per model)
-- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`max_bytes`, `pool_max_buffers`, `block`)
+- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`model.input_appsrc_options(false)` as the shared model's input)
 
 ## Source
 

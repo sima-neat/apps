@@ -60,8 +60,8 @@ option and show each default. Set only the options whose default does not fit. C
   raises only `num_buffers` (to 32) for MJPEG. The `sima-application-optimizer` skill's tuning
   reference covers them.
 
-The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps,
-CapsMemory::Any)` before its `Output`, which fixes the format handed to the model.
+The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
+its `Output`, which fixes the format handed to the model.
 
 ## Build the graph
 
@@ -154,10 +154,8 @@ All streams share one model inside one parent graph with one `Run`. Graphs built
 
 ```python
 # The shared detector: three graphs, joined with connect.
-input_options = model.input_appsrc_options(False)
-input_options.max_bytes = width * height * 3 // 2 * input_options.pool_max_buffers
 frames = pyneat.Graph()
-frames.add(pyneat.nodes.input("detector_frame", input_options))
+frames.add(pyneat.nodes.input("detector_frame", model.input_appsrc_options(False)))
 results = pyneat.Graph()
 results.add(pyneat.nodes.output("detections", pyneat.OutputOptions.every_frame(queue_depth)))
 model_graph = model.graph()
@@ -170,7 +168,7 @@ for index, url in enumerate(urls):
     rtsp = pyneat.groups.rtsp_encoded_input(rtsp_options(url))
     decoder = pyneat.Graph("decoder")  # built with add
     decoder.add(pyneat.nodes.sima_decode(decode_options))
-    decoder.add(pyneat.nodes.caps_raw("NV12", width, height, fps, pyneat.CapsMemory.Any))
+    decoder.add(pyneat.nodes.caps_raw("NV12", width, height, fps))
     decoder.add(pyneat.nodes.output("detector_frame"))
     graph.connect(rtsp, decoder)
     graph.connect(decoder, detector, detector_link(index))  # the same detector every time
