@@ -175,8 +175,8 @@ does.
   not wait when the input already holds `max_bytes`, so a producer faster than
   the graph keeps adding frames, and memory use and latency grow. Core also
   copies the payload of a non-blocking encoded input instead of passing it
-  without a copy. The multi-stream examples set `block = true` explicitly.
-  Not verified on a device.
+  without a copy. Leave the default `true`, which keeps every frame. Not
+  verified on a device.
 
 ## Used in
 

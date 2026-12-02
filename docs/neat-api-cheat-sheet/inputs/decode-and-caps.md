@@ -112,7 +112,7 @@ processor, the board's general-purpose CPU.
 
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
-| Any | `CapsMemory::Any` | `pyneat.CapsMemory.Any` | Leaves the memory open | Default. The examples set `Any` |
+| Any | `CapsMemory::Any` | `pyneat.CapsMemory.Any` | Leaves the memory open | Default. Leave it unset |
 | System memory | `CapsMemory::SystemMemory` | `pyneat.CapsMemory.SystemMemory` | The caps require system memory. Nothing is copied, so the node before it must already output system memory, for example `VideoConvert` | Not changed in any shipped example; keep the default |
 
 `VideoConvert()`, `VideoScale()`, `VideoRate()`
