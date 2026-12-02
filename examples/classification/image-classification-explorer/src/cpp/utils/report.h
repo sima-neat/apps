@@ -69,6 +69,7 @@ inline void write_csv(const std::filesystem::path& path,
           << fixed(prediction.probability, 4) << "\n";
     }
   }
+  out.close();
   if (!out) {
     throw std::runtime_error("cannot write " + path.string());
   }
