@@ -76,6 +76,10 @@ def rtsp_options(
     options.codec = config.choice("input.codec", RTSP_CODECS)
     options.tcp = config.boolean("input.rtsp.tcp")
     options.latency_ms = config.integer("input.rtsp.latency_ms")
+    # input.fps declares the rate of a stream that does not announce one. A probed rate stays out:
+    # it is whole, and 30 for an H.265 stream at 30000/1001 fails the build.
+    if config.integer("input.fps") > 0:
+        options.source_fps = config.integer("input.fps")
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height
