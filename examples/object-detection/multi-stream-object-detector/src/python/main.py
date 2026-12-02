@@ -76,7 +76,6 @@ def rtsp_options(
     options.codec = config.choice("input.codec", RTSP_CODECS)
     options.tcp = config.boolean("input.rtsp.tcp")
     options.latency_ms = config.integer("input.rtsp.latency_ms")
-    # No source_fps: a whole-number rate fails the caps of an H.265 stream at 30000/1001.
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height
@@ -91,10 +90,13 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.decoder_name = "decoder"
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
-    graph.add(pyneat.nodes.caps_raw("NV12", stream.width, stream.height, stream.fps))
+    # Core takes the rate from the stream unless input.fps sets one. A whole-number rate, such as
+    # a probed 30 for 30000/1001, can fail caps negotiation.
+    graph.add(
+        pyneat.nodes.caps_raw("NV12", stream.width, stream.height, config.integer("input.fps"))
+    )
     graph.add(pyneat.nodes.output("detector_frame"))
     return graph
 

@@ -105,7 +105,6 @@ groups::RtspEncodedInputOptions rtsp_options(const sima_examples::Config& config
   options.codec = config.choice("input.codec", kRtspCodecs);
   options.tcp = config.boolean("input.rtsp.tcp");
   options.latency_ms = config.integer("input.rtsp.latency_ms");
-  // No source_fps: a whole-number rate fails the caps of an H.265 stream at 30000/1001.
   if (options.codec == groups::RtspCodec::H264) {
     options.fallback_h264_width = stream.width;
     options.fallback_h264_height = stream.height;
@@ -122,10 +121,11 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.decoder_name = "decoder";
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
-  graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, stream.fps));
+  // Core takes the rate from the stream unless input.fps sets one. A whole-number rate, such as a
+  // probed 30 for 30000/1001, can fail caps negotiation.
+  graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps")));
   graph.add(neat::nodes::Output("detector_frame"));
   return graph;
 }
