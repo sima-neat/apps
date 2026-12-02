@@ -6,21 +6,18 @@ models:
     spec: latest
     variant: w16a16
     file: yolo26m_w16a16_mpk.tar.gz
-  vlm-genai-server:
-    source: huggingface
-    repo: TBD
-    path: TBD
 unit:
   python: true
   cpp: false
 e2e:
   python:
     enabled: false
-    reason: Requires a Modalix target with a MIPI camera module fitted or a USB camera
-      attached, which CI has for neither input mode; the unit tests cover both paths as
-      far as they go without a camera.
-    models: []
+    reason: Needs a MIPI camera module or a USB camera on the Modalix target; run it by hand
+      on a DevKit with one.
+    requires_rtsp: false
+    models:
+      - yolo26m_w16a16_mpk
   cpp:
     enabled: false
-    reason: No C++ test coverage for this Python-only GenAI example.
+    reason: No C++ test coverage for this Python-only example.
     models: []

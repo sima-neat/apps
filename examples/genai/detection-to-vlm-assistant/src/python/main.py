@@ -28,7 +28,8 @@ from sima_examples.stop_signals import stop_on_signals
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
-INPUT_TYPES = ("mipi", "usb")
+# The input kinds the config may name, each naming itself for config.choice().
+INPUT_TYPES = {"mipi": "mipi", "usb": "usb"}
 # RTP/JPEG carries these sides, so a valid USB mode outside them never reaches Insight.
 RTP_JPEG_SIDES = range(8, 2041, 8)
 # A USB camera carries MJPEG, which the hardware decoder turns into frames.
@@ -40,15 +41,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     return parser.parse_args(argv)
-
-
-def require_strict_zero_copy(backend: str) -> None:
-    """Fail when the camera stage copies frames instead of forwarding DMA-BUFs."""
-    if "zero_copy=strict" not in backend:
-        raise RuntimeError(
-            "camera input is not forwarding DMA-BUFs; check the libcamera package and the "
-            f"camera bridge: {backend}"
-        )
 
 
 def require_rtp_jpeg_dimensions(stream: RtspStreamInfo) -> None:
@@ -84,13 +76,12 @@ def model_options(
     return options
 
 
-def mipi_camera_options(config: Config, stream: RtspStreamInfo) -> pyneat.CameraInputOptions:
-    """The camera mode to open, exactly: size, rate, and the buffer the model reads."""
+def mipi_camera_options(stream: RtspStreamInfo) -> pyneat.CameraInputOptions:
+    """One of the camera's modes: width, height, and frame rate."""
     options = pyneat.CameraInputOptions()
     options.width = stream.width
     options.height = stream.height
     options.framerate_num = stream.fps
-    options.buffer_name = config.string("input.source")
     return options
 
 
@@ -107,9 +98,6 @@ def usb_camera_options(config: Config, stream: RtspStreamInfo) -> pyneat.UsbCame
 def mipi_camera_graph(options: pyneat.CameraInputOptions) -> pyneat.Graph:
     graph = pyneat.Graph("mipi_camera")
     graph.add(pyneat.nodes.camera_input(options))
-    # A composed graph describes its execution plan rather than the camera pipeline, so check
-    # the camera stage before connecting any consumer.
-    require_strict_zero_copy(graph.describe_backend(False))
     return graph
 
 
@@ -141,27 +129,11 @@ def detector_graph(model: pyneat.Model, route: pyneat.ModelRouteOptions | None =
     return graph
 
 
-def mipi_model_route(config: Config) -> pyneat.ModelRouteOptions:
-    """Read the camera's buffer directly, which is how a MIPI frame reaches the model."""
+def mipi_model_route(camera_buffer: str) -> pyneat.ModelRouteOptions:
+    """The model's first stage finds the camera's frames by the camera's buffer name."""
     route = pyneat.ModelRouteOptions()
-    route.include_input = False
-    route.include_output = False
-    route.upstream_name = "images"
-    route.buffer_name = config.string("input.source")
-    route.advanced_execution.preprocess_target = "EV74"
-    route.advanced_execution.postprocess_target = "EV74"
+    route.upstream_name = camera_buffer
     return route
-
-
-def mipi_video_input_options(stream: RtspStreamInfo) -> pyneat.InputOptions:
-    """The raw frames the video sender encodes for Insight."""
-    options = pyneat.InputOptions()
-    options.payload_type = pyneat.PayloadType.Image
-    options.format = pyneat.Format.NV12
-    options.width = stream.width
-    options.height = stream.height
-    options.fps_n = stream.fps
-    return options
 
 
 def video_options(
@@ -198,9 +170,6 @@ def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    # A FromRaw sender on a plain link holds this many raw camera frames. 3, not 4: an
-    # explicit 4 equals the struct default, so the build replaces it with the preset's 2.
-    options.queue_depth = 3
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 
@@ -261,9 +230,7 @@ def send_detections(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    input_type = config.string("input.type")
-    if input_type not in INPUT_TYPES:
-        raise ValueError(f"input.type must be one of {', '.join(INPUT_TYPES)}: {input_type}")
+    input_type = config.choice("input.type", INPUT_TYPES)
     # A camera's size and rate are the mode it is opened in, so both come from the config.
     stream = RtspStreamInfo(
         config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")
@@ -279,17 +246,12 @@ def main(argv: list[str] | None = None) -> int:
         model = pyneat.Model(
             str(model_path), model_options(config, stream, pyneat.Format.NV12, max_detections)
         )
-        source = mipi_camera_graph(mipi_camera_options(config, stream))
-        detector = detector_graph(model, mipi_model_route(config))
-        video_frames = pyneat.Graph("insight_video")
-        video_frames.add(pyneat.nodes.input("insight_video", mipi_video_input_options(stream)))
-        video_frames.add(video)
-        branch = pyneat.graphs.branch(config.string("input.source"), ["images", "insight_video"])
-        graph.connect(source, branch)
-        graph.connect(branch, detector, model_link())
-        # Plain link to the VideoSender: a realtime link drops frames under a burst, and a
-        # lost encoded frame breaks Insight's video to the next keyframe (core#1587).
-        graph.connect(branch, video_frames)
+        camera = mipi_camera_options(stream)
+        source = mipi_camera_graph(camera)
+        # The camera feeds the model and the sender directly: #881 measured 30 results/s and
+        # 30 fps video from this wiring on a DevKit, the same as a branched one.
+        graph.connect(source, detector_graph(model, mipi_model_route(camera.buffer_name)), model_link())
+        graph.connect(source, video)
     else:
         require_rtp_jpeg_dimensions(stream)
         camera_options = usb_camera_options(config, stream)

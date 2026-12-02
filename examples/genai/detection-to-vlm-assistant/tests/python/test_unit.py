@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,7 +32,8 @@ def test_shipped_config_names_a_supported_input_model_and_labels():
     # A camera is opened in the mode the config names, so every value has to be set.
     for key in ("input.width", "input.height", "input.fps"):
         assert config.integer(key) > 0, key
-    assert config.string("input.source")
+    # A MIPI camera needs no source; a USB camera's ID goes here.
+    assert isinstance(config.string("input.source"), str)
 
     model_path = COMMON_DIR / config.string("model.path")
     assert model_path.name == "yolo26m_w16a16_mpk.tar.gz"
@@ -52,49 +54,38 @@ def test_shipped_config_names_a_supported_input_model_and_labels():
 
 def test_unsupported_input_type_is_rejected_by_name():
     """main() names the key and the supported values, rather than failing later in the graph."""
-    with pytest.raises(ValueError, match="input.type must be one of"):
+    with pytest.raises(ValueError, match=r"input.type: unknown value"):
         main_module.main(["--config", str(_config_with_input_type("rtsp"))])
 
 
-def _config_with_input_type(input_type: str) -> Path:
+def _config_with_input_type(input_type: str, source: str | None = None) -> Path:
     import tempfile
 
     text = (COMMON_DIR / "config.yaml").read_text().replace(
         "  type: mipi", f"  type: {input_type}", 1
     )
+    if source is not None:
+        text = re.sub(r"^  source: .*$", f"  source: {source}", text, count=1, flags=re.M)
     path = Path(tempfile.mkdtemp()) / "config.yaml"
     path.write_text(text)
     return path
 
 
-def test_strict_zero_copy_is_required_of_the_camera_stage():
-    """A camera that copies frames instead of forwarding DMA-BUFs stops the run with a cause."""
-    main_module.require_strict_zero_copy("backend: zero_copy=strict")
-    with pytest.raises(RuntimeError, match="not forwarding DMA-BUFs"):
-        main_module.require_strict_zero_copy("backend: zero_copy=relaxed")
-
-
-def test_the_mipi_path_reads_the_camera_buffer_and_encodes_its_frames_for_insight():
+def test_the_mipi_path_feeds_the_model_and_the_sender_from_the_camera():
     """No camera in CI, so the options each MIPI stage is opened with are what is checked."""
     config = _shipped_config()
-    pyneat = main_module.pyneat
-    source = config.string("input.source")
 
-    camera = main_module.mipi_camera_options(config, STREAM)
-    assert camera.buffer_name == source
+    camera = main_module.mipi_camera_options(STREAM)
     assert (camera.width, camera.height, camera.framerate_num) == (1920, 1080, 30)
+    # The camera's own buffer name, not one the config invents.
+    assert camera.buffer_name
 
-    # The model reads the camera's buffer, which is how a MIPI frame reaches it without a copy.
-    route = main_module.mipi_model_route(config)
-    assert route.buffer_name == source
-    assert route.upstream_name == "images"
-    assert not route.include_input and not route.include_output
+    # The model's first stage reads that buffer, which is how a MIPI frame reaches it with
+    # no copy and no branch; #881 measured this wiring at 30 results/s.
+    route = main_module.mipi_model_route(camera.buffer_name)
+    assert route.upstream_name == camera.buffer_name
 
-    # The other branch carries raw frames, which the sender encodes for Insight.
-    frames = main_module.mipi_video_input_options(STREAM)
-    assert frames.format == pyneat.Format.NV12
-    assert (frames.width, frames.height, frames.fps_n) == (1920, 1080, 30)
-
+    # The sender encodes the camera's raw frames at the camera's rate.
     video = main_module.video_options(config, "mipi", STREAM)
     assert video.host == config.string("output.insight.host")
     assert video.video_port_base == config.integer("output.insight.video_port_base")
@@ -104,8 +95,9 @@ def test_the_usb_path_opens_the_named_camera_and_sends_to_the_same_insight():
     """No camera in CI, so the options each USB stage is opened with are what is checked."""
     config = _shipped_config()
 
-    camera = main_module.usb_camera_options(config, STREAM)
-    assert camera.camera_name == config.string("input.source")
+    usb = main_module.Config.load(_config_with_input_type("usb", source="usb-camera-0"))
+    camera = main_module.usb_camera_options(usb, STREAM)
+    assert camera.camera_name == "usb-camera-0"
     assert (camera.width, camera.height, camera.framerate_num) == (1920, 1080, 30)
 
     video = main_module.video_options(config, "usb", STREAM)

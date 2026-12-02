@@ -6,11 +6,11 @@ model:
   labels: support/labels/coco80.txt
 
 input:
-  # mipi or usb. For mipi, set source to the camera buffer name. For usb, set source to a
-  # camera ID from pyneat.usb_camera_ids(). Set width, height, and fps to one of the
-  # camera's modes either way: a camera is opened in the mode the config names.
+  # mipi or usb. With usb, set source to a camera ID from pyneat.usb_camera_ids(); a MIPI
+  # camera needs no source. Set width, height, and fps to one of the camera's modes either
+  # way: a camera is opened in the mode the config names.
   type: mipi
-  source: camera0               # MIPI camera buffer, or USB camera ID.
+  source: ""                    # USB camera ID; unread with mipi.
   width: 1920
   height: 1080
   fps: 30
