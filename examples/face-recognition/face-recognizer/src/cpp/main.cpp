@@ -12,10 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Names the people in one RTSP stream with SCRFD and ArcFace, shown in Insight. At start, the
-// photos in app.gallery_dir become the gallery of known people. SCRFD finds each face in the
-// stream, ArcFace embeds it, and Insight receives the video and every face's box with its
-// person's name or "unknown".
+// Names the people in one RTSP stream with SCRFD and ArcFace, shown in Insight. The photos in
+// app.gallery_dir become the gallery at start, and each face gets a name or unknown.
 
 #include "neat.h"
 #include "sima_examples/config.h"
@@ -95,8 +93,8 @@ neat::Model::Options detector_options(const sima_examples::RtspStreamInfo& strea
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;
   options.preprocess.resize.enable = neat::AutoFlag::On;
-  // SCRFD was trained with black bars. The model package sets neither the bars nor the
-  // normalization, and Auto leaves normalization off.
+  // Pin the centered letterbox with black bars and the [0, 1] scaling that SCRFD was trained
+  // with, and that scrfd::decode and scrfd::photo_input reproduce on the host.
   options.preprocess.resize.pad_value = 0;
   options.preprocess.normalize.enable = neat::AutoFlag::On;
   options.advanced_execution.postprocess_target = "EV74";
@@ -172,8 +170,6 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 neat::RunOptions run_options() {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  // 3, not 4: Core reads a queue_depth of 4 as unset and applies Realtime's 2.
-  options.queue_depth = 3;
   options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }
@@ -182,7 +178,8 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
-// Each tensor's values as float32. A bfloat16 value is the upper half of a float32.
+// Each model output as float32 values. A bfloat16 value is the upper half of a float32.
+// Core candidate: no Tensor read as float32.
 std::vector<std::vector<float>> arrays(const neat::TensorList& tensors) {
   std::vector<std::vector<float>> values;
   for (const auto& tensor : tensors) {

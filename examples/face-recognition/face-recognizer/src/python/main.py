@@ -1,8 +1,6 @@
 """Name the people in one RTSP stream with SCRFD and ArcFace, shown in Insight.
 
-At start, the photos in app.gallery_dir become the gallery of known people. SCRFD finds each
-face in the stream, ArcFace embeds it, and Insight receives the video and every face's box with
-its person's name or "unknown".
+The photos in app.gallery_dir become the gallery at start, and each face gets a name or unknown.
 """
 
 from __future__ import annotations
@@ -67,8 +65,8 @@ def detector_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     options.preprocess.input_max_width = stream.width
     options.preprocess.input_max_height = stream.height
     options.preprocess.resize.enable = pyneat.AutoFlag.On
-    # SCRFD was trained with black bars. The model package sets neither the bars nor the
-    # normalization, and Auto leaves normalization off.
+    # Pin the centered letterbox with black bars and the [0, 1] scaling that SCRFD was trained
+    # with, and that scrfd.decode and scrfd.photo_input reproduce on the host.
     options.preprocess.resize.pad_value = 0
     options.preprocess.normalize.enable = pyneat.AutoFlag.On
     options.advanced_execution.postprocess_target = "EV74"
@@ -140,14 +138,21 @@ def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    # 3, not 4: Core reads a queue_depth of 4 as unset and applies Realtime's 2.
-    options.queue_depth = 3
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 
 
 def arrays(tensors) -> list[np.ndarray]:
-    return [np.asarray(tensor.to_numpy(copy=False), dtype=np.float32) for tensor in tensors]
+    """Each model output as float32 values. A bfloat16 value is the upper half of a float32."""
+    # Core candidate: no Tensor read as float32, and to_numpy cannot export bfloat16 to NumPy.
+    return [
+        (np.frombuffer(tensor.copy_dense_bytes_tight(), np.uint16).astype(np.uint32) << 16).view(
+            np.float32
+        )
+        if tensor.dtype == pyneat.TensorDType.BFloat16
+        else np.asarray(tensor.to_numpy(copy=False), dtype=np.float32)
+        for tensor in tensors
+    ]
 
 
 def run_model(model: pyneat.Model, name: str, image: np.ndarray) -> list[np.ndarray]:
@@ -160,6 +165,7 @@ def run_model(model: pyneat.Model, name: str, image: np.ndarray) -> list[np.ndar
 
 def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
     """The tensors of the field `label` of a joined sample."""
+    # Core candidate: pyneat has no tensors_from_sample, so a field's tensors are read by hand.
     field = next((field for field in sample.fields if field.stream_label == label), None)
     if field is None:
         raise RuntimeError(f"the joined sample has no {label} field")
@@ -169,6 +175,8 @@ def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
 def frame_bgr(frame: pyneat.Tensor) -> np.ndarray:
     """A decoded NV12 frame as a BGR image, read plane by plane past the decoder's row padding."""
     # Core candidate: pyneat has no NV12 plane view, and copy_payload_bytes copies the frame twice.
+    if not frame.is_nv12():
+        raise RuntimeError("the decoded frame is not NV12")
     payload = np.frombuffer(frame.copy_payload_bytes(), dtype=np.uint8)
     planes = {plane.role: plane for plane in frame.planes}
     width, height = frame.width(), frame.height()

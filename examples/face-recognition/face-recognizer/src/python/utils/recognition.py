@@ -58,19 +58,18 @@ def similarity_transform(landmarks: np.ndarray) -> np.ndarray:
 
 
 def aligned_face(bgr: np.ndarray, landmarks: np.ndarray) -> np.ndarray:
-    """ArcFace's input for one face: the 112x112 crop that puts its landmarks where ArcFace
-    expects them, RGB, float32 in [-1, 1]. Pixels outside the image are black, as in
-    InsightFace's alignment."""
+    """ArcFace's input for one face: the 112x112 crop with its landmarks where ArcFace expects
+    them, RGB, float32 in [-1, 1], black outside the image as InsightFace pads it."""
     crop = cv2.warpAffine(bgr, similarity_transform(landmarks), (ARCFACE_SIZE, ARCFACE_SIZE))
-    return cv2.cvtColor(crop, cv2.COLOR_BGR2RGB).astype(np.float32) / 127.5 - 1.0
+    pixels = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB).astype(np.float32)
+    pixels *= 1 / 127.5
+    pixels -= 1.0
+    return pixels
 
 
 def load_gallery(folder: Path, embed_photo: Callable[[np.ndarray], np.ndarray | None]) -> Gallery:
-    """One person per subfolder of `folder`, named after it: the mean embedding of their photos.
-
-    `embed_photo` returns the embedding of a photo's best face, or None when it finds no face. A
-    photo without a face is skipped with a warning, and a person without one is left out.
-    """
+    """One person per subfolder of `folder`, named after it, as the mean embedding of their
+    photos. A photo `embed_photo` finds no face in is skipped with a warning."""
     if not folder.is_dir():
         raise RuntimeError(f"app.gallery_dir is not a folder: {folder}")
     names, embeddings = [], []
@@ -91,10 +90,10 @@ def load_gallery(folder: Path, embed_photo: Callable[[np.ndarray], np.ndarray | 
 
 
 def match(embedding: np.ndarray, gallery: Gallery, threshold: float, margin: float) -> int:
-    """The gallery index of the person the unit-length `embedding` shows, or -1. The best cosine
-    similarity must reach `threshold` and lead the second best by `margin`, so a near tie names
-    nobody."""
-    similarities = gallery.embeddings @ embedding
+    """The gallery index of the person a unit `embedding` shows, or -1: the best similarity must
+    reach `threshold` and lead the second best by `margin`, so a near tie names nobody."""
+    # A NaN similarity ranks last, as C++ skips it.
+    similarities = np.nan_to_num(gallery.embeddings @ embedding, nan=-1.0)
     ranked = np.sort(similarities)[::-1]
     runner_up = ranked[1] if len(ranked) > 1 else -1.0
     if ranked[0] < threshold or ranked[0] - runner_up < margin:

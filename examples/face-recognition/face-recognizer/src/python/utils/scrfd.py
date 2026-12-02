@@ -22,9 +22,8 @@ NMS_IOU = 0.4
 
 @dataclass
 class Face:
-    """A face in frame pixels. `landmarks` holds five x, y rows: left eye, right eye, nose tip,
-    left mouth corner, right mouth corner. `class_id` is the gallery index of the person it
-    matches, or -1."""
+    """A face in frame pixels with five landmarks (eyes, nose tip, mouth corners) and the gallery
+    index of the person it matches, or -1."""
 
     x1: float
     y1: float

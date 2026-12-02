@@ -28,9 +28,8 @@ constexpr int kAnchorsPerCell = 2;
 // Overlap at which non-maximum suppression drops the weaker face, as InsightFace's SCRFD uses.
 constexpr float kNmsIou = 0.4f;
 
-// A face in frame pixels. `landmarks` holds five x, y pairs: left eye, right eye, nose tip, left
-// mouth corner, right mouth corner. `class_id` is the gallery index of the person it matches, or
-// -1.
+// A face in frame pixels with five landmarks (eyes, nose tip, mouth corners) and the gallery
+// index of the person it matches, or -1.
 struct Face {
   float x1 = 0.0f;
   float y1 = 0.0f;

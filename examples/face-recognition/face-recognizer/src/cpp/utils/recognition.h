@@ -81,8 +81,8 @@ inline cv::Mat similarity_transform(const std::array<cv::Point2f, 5>& landmarks)
   return (cv::Mat_<double>(2, 3) << a, -b, c, b, a, d);
 }
 
-// ArcFace's input for one face: the 112x112 crop that puts its landmarks where ArcFace expects
-// them, RGB, float32 in [-1, 1]. Pixels outside the image are black, as in InsightFace's alignment.
+// ArcFace's input for one face: the 112x112 crop with its landmarks where ArcFace expects them,
+// RGB, float32 in [-1, 1], black outside the image as InsightFace pads it.
 inline cv::Mat aligned_face(const cv::Mat& bgr, const std::array<cv::Point2f, 5>& landmarks) {
   cv::Mat crop;
   cv::warpAffine(bgr, crop, similarity_transform(landmarks), cv::Size(kArcFaceSize, kArcFaceSize),
@@ -93,9 +93,8 @@ inline cv::Mat aligned_face(const cv::Mat& bgr, const std::array<cv::Point2f, 5>
   return input;
 }
 
-// One person per subfolder of `folder`, named after it: the mean embedding of their photos.
-// `embed_photo` returns the embedding of a photo's best face, or nothing when it finds no face. A
-// photo without a face is skipped with a warning, and a person without one is left out.
+// One person per subfolder of `folder`, named after it, as the mean embedding of their photos.
+// A photo `embed_photo` finds no face in is skipped with a warning.
 inline Gallery
 load_gallery(const std::filesystem::path& folder,
              const std::function<std::optional<Embedding>(const cv::Mat&)>& embed_photo) {
@@ -139,9 +138,8 @@ load_gallery(const std::filesystem::path& folder,
   return gallery;
 }
 
-// The gallery index of the person the unit-length `embedding` shows, or -1. The best cosine
-// similarity must reach `threshold` and lead the second best by `margin`, so a near tie names
-// nobody.
+// The gallery index of the person a unit `embedding` shows, or -1: the best similarity must
+// reach `threshold` and lead the second best by `margin`, so a near tie names nobody.
 inline int match(const Embedding& embedding, const Gallery& gallery, double threshold,
                  double margin) {
   int best = -1;
