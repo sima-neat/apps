@@ -17,6 +17,7 @@ option and show each default. Set only the options whose default does not fit. C
 | An HTTP MJPEG camera | `nodes::groups::HttpMjpegDecodedInput` |
 | A MIPI camera on the board | `nodes::CameraInput` ([cameras](cameras.md)) |
 | A USB webcam | `nodes::UsbCameraInput` ([cameras](cameras.md)) |
+| Streams the PC sends to a Modalix PCIe Card | `nodes::PCIeSrc`, one decoder graph per output `src_N` |
 
 ## RTSP and decoder options
 
@@ -203,6 +204,15 @@ Start from the row closest to your stream count and rate.
 | 20 at 30 FPS | 1 | 8 | 16 | 1 | 8 |
 | 30 at 20 FPS | 4 | 30 | 4 | 2 | 16 |
 | 60 at 10 FPS | 1 | 8 | 1 | 2 | 4 |
+
+On a Modalix PCIe Card, when the PC sends the streams and receives the results, start from
+`nodes::PCIeSrc` and connect each stream's output to its own decoder graph with
+`Graph::connect(source, "src_" + std::to_string(index), decoder)`. Python has no `connect` that
+takes an output name, so this graph is C++ only. Do not end it with `nodes::PCIeSink`: it emits
+one `neatpciesink` element with no per-stream inputs, and that element takes each stream on its
+own `sink_N` pad and refuses a buffer whose `stream-id` differs from the pad's. Route each result
+by its `stream-id` to its stream's pad instead, as the PCIe high-density example's
+`PcieResultSink` node does.
 
 Changing these values for speed belongs to the `sima-application-optimizer` skill.
 
