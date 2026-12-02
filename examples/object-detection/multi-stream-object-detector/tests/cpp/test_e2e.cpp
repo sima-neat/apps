@@ -116,10 +116,9 @@ int main(int argc, char** argv) {
     return skip_or_fail("configured detector model not found under SIMANEAT_APPS_TEST_MODELS_DIR");
   }
 
-  const fs::path labels_file =
-      example_common_config_path(kExampleName).parent_path() / "coco_label.txt";
+  const fs::path labels_file = "support/labels/coco80.txt";
   if (!fs::exists(labels_file)) {
-    return skip_or_fail("src/common/coco_label.txt not found for multi-stream-object-detector");
+    return skip_or_fail("support/labels/coco80.txt not found for multi-stream-object-detector");
   }
 
   const std::vector<MultiStreamSourceCase> source_cases = {

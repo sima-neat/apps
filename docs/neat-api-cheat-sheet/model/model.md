@@ -107,7 +107,7 @@ and Python shows an unset field as `None`.
 | `inference_output_buffers` | `processmla.output_pool_buffers` | Number of MLA output buffers. |
 | `defer_output_cache_sync` | `processmla.defer_output_invalidate` | Leave unset; `false` is rejected. |
 | `prepared_runner` | `prepared_runner` | Leave unset; retired. |
-| `internal_queue_depth` | `async_queue_depth` | Depth of the queues between model stages. |
+| `internal_queue_depth` | `async_queue_depth` | Depth of the queues between model stages. Unset (`0`) inserts no stage queues on live fan-in; on a linear graph the queues Neat inserts hold 5 frames. On live fan-in the depth also sets how many MLA jobs run at once, so at `1` the MLA stage takes one frame at a time and the model runs at most one frame per MLA stage time, host work and device time together. Measured on a Modalix DevKit with 20 streams of 720p30: the MLA took 1 job at depth 1 and 2 at depth 2. |
 
 The same execution settings exist on `Model::RouteOptions`. Values given there
 when you call `build` or `graph` win over `Model::Options` for that runner or

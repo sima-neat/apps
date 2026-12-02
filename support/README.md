@@ -30,12 +30,11 @@ A module in both columns has the same file name, function names, and behavior in
 | `rtsp_probe` | Reads an RTSP stream's frame size and frame rate before the graph is built, for each value the config leaves at 0 or below. `probe_rtsp_streams` reads every stream that shares one model and fails unless all have the same frame size | `rtsp_probe.py` | `rtsp_probe.h` |
 | `stop_signals` | Sets a stop flag on Ctrl-C, SIGTERM, or a dropped ssh session (SIGHUP), so the pull loop ends and the run closes. A SIGHUP ignored at start, as under `nohup`, stays ignored. SIGINT and SIGTERM stop even a background job that a script started with them ignored | `stop_signals.py` | `stop_signals.h` |
 | `anomaly_regions` | Turns an anomaly map into defect regions: the connected areas at or above a threshold, scaled from the map to the frame, best first, and builds the `segmentation` metadata message that Insight draws as outlines | `anomaly_regions.py` | `anomaly_regions.h` |
-| `detection_egress` | Builds the metadata messages that Insight draws over the video: `serialize` the object-detection message, and `serialize_tracks` the tracking message, which carries each box's track ID. `track_entries` builds only the tracking message's `data.tracks` entries, for an application that sends its own message. Each box is clipped to the frame before its size is measured. Until the multi-stream tracker is converted (#789), only the tiny-drone tracker calls `serialize_tracks`, and the multi-stream tracker calls `track_entries`. `frame_metadata` copies a pulled sample's frame identity into either | `detection_egress.py` | `detection_egress.h` |
+| `detection_egress` | Builds the metadata messages that Insight draws over the video: `serialize` the object-detection message, and `serialize_tracks` the tracking message, which carries each box's track ID. `track_entries` builds only the tracking message's `data.tracks` entries, for an application that sends its own message. Each box is clipped to the frame before its size is measured. Both tracking examples call `serialize_tracks`. `frame_metadata` copies a pulled sample's frame identity into either | `detection_egress.py` | `detection_egress.h` |
 | `segmentation_egress` | Builds the `segments` entries of a segmentation message, which Insight draws as instance outlines, from the boxes and letterboxed mask grids that `decode_segmentation` returns. `segments(boxes, masks, labels, frame_w, frame_h)` maps each mask through the model's letterbox to its box, thresholds it at half of full scale, and traces its largest region as a polygon in frame pixels; a detection whose mask has no outline is left out. `decoded_segments` does the same for one `decode_segmentation` result. `data_json(key, entries)` builds the message's `data`, keeping the entries that fit 32 KB, highest confidence first, and returns how many it left out. Used by the single-stream instance segmenter and the multi-stream multi-model example | `segmentation_egress.py` | `segmentation_egress.h` |
 | `pull_status` | Reads the status of one `Run::pull`: a sample arrived, or the pull timed out and the loop tries again. A closed output or a pull error throws with the reason | | `pull_status.h` |
 | `example_utils` | Converts tensors to OpenCV images and float vectors, and other small C++ helpers | | `example_utils.h` |
 | `obj_detection_utils` | Parses and draws bounding boxes from a box tensor | | `obj_detection_utils.h` |
-| `asset_utils` | Downloads sample files | | `asset_utils.h` |
 
 Test helpers live in `support/cpp/sima_examples/testing/` for C++ and `tests/utils/` for
 Python. C++ `write_e2e_config` writes an e2e config from the shipped one: its scalars, and
@@ -45,17 +44,21 @@ of them.
 
 ## Label files
 
-`support/labels/` holds the class-label files that more than one example's config names, one
-label per line in the model's class-ID order. A config names one as
+`support/labels/` holds every class-label file the examples' configs name, one label per line
+in the model's class-ID order, named for its class set. A config names one as
 `model.labels: support/labels/coco80.txt`. That path starts at the working directory. The
 working directory is the root of `prebuilt-apps/`, of the repository, or of a folder that
-`scripts/get-example.sh` fetched. An example whose model has its own classes keeps its label
-file in its `src/common/`.
+`scripts/get-example.sh` fetched. An example keeps no label file in its `src/common/`, even
+when only its model uses those classes.
 
 | File | Classes | Used by |
 | --- | --- | --- |
-| `coco80.txt` | The 80 COCO classes as IDs 0 to 79, as YOLO models score them | single-stream, high-density, PCIe high-density, multi-stream multi-model, YOLO26, single-stream instance segmenter |
+| `coco80.txt` | The 80 COCO classes as IDs 0 to 79, as YOLO models score them | single-stream, multi-stream, high-density, PCIe high-density, multi-stream multi-model, MIPI multi-model, YOLO26, instance segmenter, tracker, detection-to-VLM |
 | `coco91.txt` | The COCO class IDs 0 to 90, with `N/A` for the 11 IDs that name no class, as DETR and SSD models score them | DETR, RF-DETR, SSD-MobileNet |
+| `dota15.txt` | The 15 DOTA classes, as the OBB model scores them | multi-stream OBB |
+| `face.txt` | One class, `face` | thermal face |
+| `imagenet1k.txt` | The 1000 ImageNet-1k classes as IDs 0 to 999, as ImageNet classifiers score them | image classification explorer |
+| `pcb6.txt` | The 6 PCB defect classes, in the order of the trained checkpoint | PCB defect |
 
 ## Changing the library
 
