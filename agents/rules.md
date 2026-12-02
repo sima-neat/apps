@@ -101,6 +101,14 @@ Place each piece of code by the first question it answers yes to:
 
 ## Tests
 
+- CI tests the installed bundle, not the source tree. The build job builds every example and
+  packages the runtime bundle and the test bundle. A DevKit job installs the runtime bundle
+  with the customer's installer, unpacks the test bundle over it, and runs
+  `tests/test.sh --all --strict`. CI publishes the runtime bundle only after those tests pass.
+  An example therefore runs with only the files the runtime bundle ships, and a test reads
+  only files the two bundles ship. Contract tests that read `build.sh`, workflows, or portal
+  sources live in `tests/scripts/` and run on the source checkout.
+  `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
