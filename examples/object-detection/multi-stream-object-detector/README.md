@@ -96,7 +96,7 @@ The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection 
 
 To use another model, replace `yolo26m` and `w8a8` in both commands and in `model.path`. The variant is the number format the model was compiled with. `w8a8` stores weights and activations as 8-bit integers. `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format. `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
 
-All streams share one model, so its rate is split among them. On a Modalix DevKit, `yolo26m` w8a8 kept up with eight 720p streams at 30 fps each. Larger sizes and 16-bit variants find more objects but run slower. A slower model also lowers the rate of boxes in Insight. For a box on every frame with a larger model, use fewer streams.
+All streams share one model, so its rate is split among them. On a Modalix DevKit, `yolo26m` w8a8 kept up with eight 720p streams at 30 fps each. Larger sizes and 16-bit variants find more objects but run slower. A slower model also lowers the rate of boxes in Insight: `yolo26m` w16a16 gave each of four streams about 20 results/s. For a box on every frame with a larger model, use fewer streams.
 
 ## Prepare Insight
 
