@@ -92,8 +92,12 @@ std::vector<classify::Prediction> classify_images(neat::Model& model,
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
   const auto paths = sima_examples::image_paths(config.string("input.source"));
+  const auto entries = config.mapping_list("model");
+  if (entries.size() < 2) {
+    throw std::runtime_error("model: needs at least two entries to compare");
+  }
   report::ModelResults results;
-  for (const auto& entry : config.mapping_list("model")) {
+  for (const auto& entry : entries) {
     const std::string model_id = entry.choice("id", kModelIds);
     const auto labels = sima_examples::load_labels(entry.string("labels"));
     const fs::path model_path = fs::absolute(config_path).parent_path() / entry.string("path");

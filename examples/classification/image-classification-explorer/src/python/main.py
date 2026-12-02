@@ -69,8 +69,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
     paths = image_paths(Path(config.string("input.source")))
+    entries = config.mapping_list("model")
+    if len(entries) < 2:
+        raise ValueError("model: needs at least two entries to compare")
     results: report.ModelResults = []
-    for entry in config.mapping_list("model"):
+    for entry in entries:
         model_id = entry.choice("id", MODEL_IDS)
         labels = load_labels(Path(entry.string("labels")))
         model_path = args.config.absolute().parent / entry.string("path")

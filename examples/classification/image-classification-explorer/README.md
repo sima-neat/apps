@@ -98,7 +98,7 @@ Open `${APP_DIR}/src/common/config.yaml`. It reads the four downloaded models fr
 
 - `input.source`: the folder of images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/coco` folder holds 21 images.
 - `output.dir`: the folder for `classifications.csv`. Keep it apart from `input.source`.
-- `model`: delete an entry to compare fewer models. Each entry's `id` is one of `resnet_50`, `resnet_18`, `densenet_121`, and `resnext_101_64x4d`, and names the model in the output. Another 224 x 224 ImageNet classifier needs its ID added to `MODEL_IDS` in `main.py` and `kModelIds` in `main.cpp`. Each entry's `path` is its package, relative to the config file, and `labels` is the ImageNet label file, relative to the working directory.
+- `model`: delete entries to compare fewer models, keeping at least two. Each entry's `id` is one of `resnet_50`, `resnet_18`, `densenet_121`, and `resnext_101_64x4d`, and names the model in the output. Another 224 x 224 ImageNet classifier needs its ID added to `MODEL_IDS` in `main.py` and `kModelIds` in `main.cpp`. Each entry's `path` is its package, relative to the config file, and `labels` is the ImageNet label file, relative to the working directory.
 
 ## Run
 
