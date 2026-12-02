@@ -33,36 +33,32 @@ the decoder cannot output. Use `VideoRate` to lower the frame rate.
 
 ## Minimal example
 
-Decode H.264 to NV12 and fix the caps for the model input.
+Decode H.265 to NV12, the default output format, and fix the caps for the model input.
 
 C++
 
 ```cpp
-simaai::neat::SimaDecodeOptions opt;
-opt.type = simaai::neat::SimaDecodeType::H264;
-opt.out_format = "NV12";
-opt.decoder_name = "decoder";
-opt.dec_width = stream.frame_w;
-opt.dec_height = stream.frame_h;
-opt.dec_fps = stream.source_fps;
-decoder.add(simaai::neat::nodes::SimaDecode(opt));
-decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.frame_w, stream.frame_h,
-                                         stream.source_fps, simaai::neat::CapsMemory::Any));
+simaai::neat::SimaDecodeOptions decode;
+decode.type = simaai::neat::SimaDecodeType::H265;
+decode.decoder_name = "decoder";
+decode.dec_width = stream.width;
+decode.dec_height = stream.height;
+decode.dec_fps = stream.fps;
+decoder.add(simaai::neat::nodes::SimaDecode(std::move(decode)));
+decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.width, stream.height, stream.fps));
 ```
 
 Python
 
 ```python
-opt = pyneat.SimaDecodeOptions()
-opt.type = pyneat.SimaDecodeType.H264
-opt.out_format = pyneat.Format.NV12
-opt.decoder_name = "decoder"
-opt.dec_width = stream.frame_w
-opt.dec_height = stream.frame_h
-opt.dec_fps = stream.source_fps
-decoder.add(pyneat.nodes.sima_decode(opt))
-decoder.add(pyneat.nodes.caps_raw("NV12", stream.frame_w, stream.frame_h,
-                                  stream.source_fps, pyneat.CapsMemory.Any))
+decode = pyneat.SimaDecodeOptions()
+decode.type = pyneat.SimaDecodeType.H265
+decode.decoder_name = "decoder"
+decode.dec_width = stream.width
+decode.dec_height = stream.height
+decode.dec_fps = stream.fps
+decoder.add(pyneat.nodes.sima_decode(decode))
+decoder.add(pyneat.nodes.caps_raw("NV12", stream.width, stream.height, stream.fps))
 ```
 
 Complete flow: [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/)
