@@ -85,6 +85,18 @@ Complete flow: [pcie-high-density-multi-stream-object-detector](../../../example
   stream's results to its pad, as the pcie example's `PcieResultSink` does.
   Read in the Core and Scheduler source, and confirmed by the example's runs
   on a card.
+- **Many streams can fail right after a start.** With 60 streams, a start
+  sometimes fails with `not-negotiated` on one stream, or most streams return
+  no results, while the card's kernel log shows `Ran out of output buffers`.
+  The next start works without a reboot. Seen on a Modalix PCIe Card in 2 of
+  11 starts of the pcie example before its conversion to the shared structure
+  and 1 of 13 after it.
+- **A card that stops returning results does not recover.** Once the card
+  stops answering, or its program was killed, later sessions stall or crash
+  the card. Fix: reboot the card before the next session. The pcie example's
+  host program stops after 60 s without results, and its launcher refuses to
+  start after a session that did not stop cleanly. Seen on a Modalix PCIe
+  Card.
 
 ## Used in
 
