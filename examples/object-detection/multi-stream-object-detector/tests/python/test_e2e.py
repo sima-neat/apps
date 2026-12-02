@@ -26,8 +26,7 @@ FRAMES = 150
 MIN_SCORE = 0.4
 # The box and rate checks run on the suite's model only. The w16a16 variants run slower.
 DEFAULT_MODEL = "yolo26m_w8a8_mpk.tar.gz"
-# Each stream's results per second with the suite's model. At four streams it also fails when the
-# shared model admits too few frames per stream. Pending board measurement for two and four streams.
+# Each stream's results per second with the suite's model: 80% of a 25 fps source.
 MIN_STREAM_FPS = 20.0
 # RTP payload types: H.264 96 and H.265 98.
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}

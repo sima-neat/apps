@@ -105,13 +105,11 @@ def stream_id(index: int) -> str:
     return f"stream{index}"
 
 
-def detector_link(index: int, streams: int) -> pyneat.GraphLinkOptions:
+def detector_link(index: int) -> pyneat.GraphLinkOptions:
     """Feed the shared model the latest frames of each stream, tagged with the stream's ID."""
     link = pyneat.GraphLinkOptions()
     link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     link.stream_id = stream_id(index)
-    # Core's default total cap is 8, so above two streams each would get fewer than its 4 frames.
-    link.max_inflight_total = 4 * streams
     return link
 
 
@@ -233,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         # A plain link keeps every encoded frame. A dropped one corrupts the decoded frames
         # after it until the next keyframe.
         graph.connect(rtsp, decoder)
-        graph.connect(decoder, detector, detector_link(index, len(sources)))
+        graph.connect(decoder, detector, detector_link(index))
         video = "disabled"
         if video_enabled:
             graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))

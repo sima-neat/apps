@@ -135,12 +135,10 @@ std::string stream_id(int index) {
 }
 
 // Feed the shared model the latest frames of each stream, tagged with the stream's ID.
-neat::GraphLinkOptions detector_link(int index, int streams) {
+neat::GraphLinkOptions detector_link(int index) {
   neat::GraphLinkOptions link;
   link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
   link.stream_id = stream_id(index);
-  // Core's default total cap is 8, so above two streams each would get fewer than its 4 frames.
-  link.max_inflight_total = 4 * streams;
   return link;
 }
 
@@ -255,7 +253,7 @@ int run_app(const fs::path& config_path) {
     // A plain link keeps every encoded frame. A dropped one corrupts the decoded frames after it
     // until the next keyframe.
     graph.connect(rtsp, decoder);
-    graph.connect(decoder, detector, detector_link(index, static_cast<int>(sources.size())));
+    graph.connect(decoder, detector, detector_link(index));
     std::string video = "disabled";
     if (video_enabled) {
       graph.connect(rtsp, groups::VideoSender(video_options(config, index)));
