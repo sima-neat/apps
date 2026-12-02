@@ -19,6 +19,9 @@ README's graph and adds change markers.
   sees that it drops no frame.
 - For many identical streams, draw one stream and write the count on its input box:
   `RtspEncodedInput × N`.
+- In a pull request description, the input box also names in brackets the codecs the example
+  accepts on that input, such as `RtspEncodedInput (H.264, H.265, MJPEG)`, and the line under
+  the graph names each other input type the config can select.
 - Draw a boundary, `╭┄╮ ┆ ╰┄╯`, around what runs inside one `Run`, and leave host code and
   Insight outside it.
 
