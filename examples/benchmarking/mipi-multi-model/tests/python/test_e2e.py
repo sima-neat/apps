@@ -1,5 +1,4 @@
-"""End-to-end tests: the MIPI camera reaches Insight as video and, for a detection, segmentation,
-or pose model, as metadata; classification and depth results are printed.
+"""End-to-end tests: the MIPI camera reaches Insight as video and each model's results as metadata.
 tests/cpp/test_e2e.cpp runs the same tests in C++.
 
 The camera must see a person: COCO's `person` is in both label files, and the pose model finds
@@ -29,10 +28,6 @@ from sima_examples.pose_egress import COCO_KEYPOINT_NAMES  # noqa: E402
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 LABELS_DIR = APPS_ROOT / "support" / "labels"
 FRAMES = 20
-# 150 results last 5 s at the shipped 30 fps, so at least two result lines print. One line a
-# second stays within 30 lines down to 5 results a second; a line for every result is 150.
-PRINTED_FRAMES = 150
-MAX_RESULT_LINES = 30
 # VideoSender encodes the camera's frames as H.264: RTP payload type 96.
 H264_PAYLOAD_TYPE = 96
 # Each model ID's package in the models directory, and the thresholds its config comments give.
@@ -41,8 +36,6 @@ PACKAGES = {
     "yolo26-seg": "yolo26n_seg_w16a16_mpk.tar.gz",
     "yolo26-pose": "yolo26n_pose_w16a16_mpk.tar.gz",
     "ssd-mobilenet-v2": "ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz",
-    "resnet-50": "resnet_50_w8a8_mpk.tar.gz",
-    "midas-small": "midas_v21_small_256_mpk.tar.gz",
 }
 THRESHOLDS = {
     "yolo26": {"min_score": 0.55, "nms_iou": 0.45, "max_detections": 50},
@@ -50,16 +43,12 @@ THRESHOLDS = {
     "yolo26-pose": {"min_score": 0.30, "nms_iou": 0.60, "max_detections": 50},
     "ssd-mobilenet-v2": {"min_score": 0.55, "nms_iou": 0.60, "max_detections": 100},
 }
-# The metadata type and data key of each ID that sends metadata, and its label file.
+# The metadata type and data key of each ID, and its label file.
 METADATA = {
     "yolo26": ("object-detection", "objects", "coco80.txt"),
     "yolo26-seg": ("segmentation", "segments", "coco80.txt"),
     "yolo26-pose": ("pose-estimation", "poses", None),
     "ssd-mobilenet-v2": ("object-detection", "objects", "coco91.txt"),
-}
-RESULT_LINES = {
-    "resnet-50": r"class_id=\d+ score=-?\d+\.\d{3}",
-    "midas-small": r"depth min=-?\d+\.\d{3} max=-?\d+\.\d{3}",
 }
 
 
@@ -91,14 +80,14 @@ def _write_config(
     # The app runs from the Apps root, so only a path joined to the config file finds the model.
     assert not (APPS_ROOT / path).exists(), path
     model = {"id": model_id, "path": path}
-    if model_id in METADATA and METADATA[model_id][2]:
+    if METADATA[model_id][2]:
         # Relative to the working directory, the Apps root, as shipped.
         model["labels"] = str((LABELS_DIR / METADATA[model_id][2]).relative_to(APPS_ROOT))
     video_port, metadata_port = _ports()
     return e2e_config_writer(
         {
             "model": model,
-            "inference": THRESHOLDS.get(model_id, {}) | inference,
+            "inference": THRESHOLDS[model_id] | inference,
             # This test is the Insight receiver, so the example publishes to loopback.
             "output": {
                 "insight": {
@@ -227,31 +216,6 @@ def test_sends_video_and_metadata(
     assert any(entry["label"] == "person" for entry in entries), (
         f"no {data_key} labelled person; is a person in view?"
     )
-
-
-@pytest.mark.e2e
-@pytest.mark.parametrize("model_id", list(RESULT_LINES))
-def test_sends_video_and_prints_results(
-    model_id, models_dir, tmp_output_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
-):
-    config = _write_config(
-        model_id,
-        {"frames": PRINTED_FRAMES},
-        models_dir,
-        tmp_output_dir,
-        skip_unless_e2e_ready,
-        e2e_config_writer,
-    )
-    returncode, stdout, stderr, messages, packet = _run_example(
-        config, "object-detection", "objects", test_timeout_ms / 1000
-    )
-
-    assert returncode == 0, f"stdout:\n{stdout}\nstderr:\n{stderr}"
-    assert f"mipi-multi-model {model_id}: processed {PRINTED_FRAMES} results" in stdout, stdout
-    lines = [line for line in stdout.splitlines() if re.fullmatch(RESULT_LINES[model_id], line)]
-    assert 2 <= len(lines) <= MAX_RESULT_LINES, stdout
-    _assert_h264_video(packet)
-    assert not messages, "classification and depth results are printed, not sent"
 
 
 @pytest.mark.e2e

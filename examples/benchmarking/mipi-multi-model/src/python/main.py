@@ -1,7 +1,6 @@
-"""Run one detection, segmentation, pose, classification, or depth model on a MIPI camera.
+"""Run one detection, segmentation, or pose model on a MIPI camera.
 
-Insight receives the camera's video and, for every detection, segmentation, or pose result, its
-boxes, outlines, or skeletons. Classification and depth results are printed.
+Insight receives the camera's video and, for every result, its boxes, outlines, or skeletons.
 """
 
 from __future__ import annotations
@@ -28,29 +27,20 @@ from sima_examples import detection_egress, pose_egress, segmentation_egress
 from sima_examples.config import Config
 from sima_examples.labels import load_labels
 from sima_examples.stop_signals import stop_on_signals
-from utils import results
 
 DETECTION = "object-detection"
 SEGMENTATION = "segmentation"
 POSE = "pose-estimation"
-CLASSIFICATION = "classification"
-DEPTH = "depth"
-# Each ID's box decode, None for a model whose output the host reads, and its result type.
+# Each ID's box decode and its result type.
 MODEL_IDS = {
     "yolo26": (pyneat.BoxDecodeType.YoloV26, DETECTION),
     "yolo26-seg": (pyneat.BoxDecodeType.YoloV26Seg, SEGMENTATION),
     "yolo26-pose": (pyneat.BoxDecodeType.YoloV26Pose, POSE),
     "ssd-mobilenet-v2": (pyneat.BoxDecodeType.Ssd, DETECTION),
-    "resnet-50": (None, CLASSIFICATION),
-    "midas-small": (None, DEPTH),
 }
 # SSD-MobileNet V2 scores the 91 COCO class IDs, whichever label file the config names.
 SSD_CLASSES = 91
 DATA_KEYS = {SEGMENTATION: "segments", POSE: "poses"}
-# Printed, not sent: Insight has no depth message, and this example sends no classification
-# message but prints the top class.
-RESULT_LINES = {CLASSIFICATION: results.classification_line, DEPTH: results.depth_line}
-PRINT_INTERVAL_S = 1.0
 # How long the app waits for a result, from the start and between results, before it stops with
 # an error; the first result also waits for Core to build the pipeline on the first frame.
 RESULT_DEADLINE_S = 30.0
@@ -65,13 +55,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def model_options(
     config: Config,
-    decode_type: pyneat.BoxDecodeType | None,
-    result_type: str,
+    decode_type: pyneat.BoxDecodeType,
     camera: pyneat.CameraInputOptions,
     max_detections: int,
 ) -> pyneat.ModelOptions:
-    """The camera's NV12 frames in, preprocessed for each model; for a detector, boxes out of
-    Core's box decode."""
+    """The camera's NV12 frames in, preprocessed for each model, and boxes out of Core's box
+    decode."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.enable = pyneat.AutoFlag.On
@@ -79,16 +68,6 @@ def model_options(
     # Lets camera modes above Core's 1920x1080 default in.
     options.preprocess.input_max_width = camera.width
     options.preprocess.input_max_height = camera.height
-    if result_type == CLASSIFICATION:
-        # Core gap: a Crop resize rejects NV12 input, so the frame is letterboxed, not center-cropped.
-        options.preprocess.preset = pyneat.NormalizePreset.ImageNet
-        return options
-    if result_type == DEPTH:
-        # MiDaS takes the whole frame resized to its square input, with ImageNet's statistics.
-        options.preprocess.resize.enable = pyneat.AutoFlag.On
-        options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
-        options.preprocess.preset = pyneat.NormalizePreset.ImageNet
-        return options
     if decode_type == pyneat.BoxDecodeType.Ssd:
         # The SSD decoder needs a Stretch resize; Core's default is Letterbox.
         options.preprocess.resize.enable = pyneat.AutoFlag.On
@@ -247,11 +226,10 @@ def send_results(
     frames: int,
     stop: threading.Event,
 ) -> tuple[int, int]:
-    """Send every result to Insight, or print one at most every PRINT_INTERVAL_S, until `frames`
-    (0: no limit) or a stop signal. Returns the results and the entries the budget left out."""
+    """Send every result to Insight until `frames` (0: no limit) or a stop signal. Returns the
+    results and the entries the budget left out."""
     processed = 0
     left_out = 0
-    next_print_s = 0.0
     deadline_s = time.monotonic() + RESULT_DEADLINE_S
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("results", PULL_TIMEOUT_MS)
@@ -267,14 +245,7 @@ def send_results(
                 raise RuntimeError(f"no result from the camera for {RESULT_DEADLINE_S:g} s")
             continue
         deadline_s = time.monotonic() + RESULT_DEADLINE_S
-        if result_type in RESULT_LINES:
-            if time.monotonic() >= next_print_s:
-                print(RESULT_LINES[result_type](sample_tensors(sample)[0].to_numpy()), flush=True)
-                next_print_s = time.monotonic() + PRINT_INTERVAL_S
-        else:
-            left_out += send_result(
-                metadata_sender, sample, result_type, labels, camera, max_detections
-            )
+        left_out += send_result(metadata_sender, sample, result_type, labels, camera, max_detections)
         processed += 1
     return processed, left_out
 
@@ -285,18 +256,16 @@ def main(argv: list[str] | None = None) -> int:
     model_id = config.string("model.id")
     decode_type, result_type = config.choice("model.id", MODEL_IDS)
     camera = camera_options(config)
-    # The detectors' class IDs index the labels directly; the other results carry no label.
+    # The detectors' class IDs index the labels directly; pose results carry no label.
     labels = (
         load_labels(Path(config.string("model.labels")))
         if result_type in (DETECTION, SEGMENTATION)
         else []
     )
-    # Used by both the model and the decode of its results; classification and depth decode none.
-    max_detections = config.integer("inference.max_detections") if decode_type is not None else 0
+    # Used by both the model and the decode of its results.
+    max_detections = config.integer("inference.max_detections")
     model_path = args.config.resolve().parent / config.string("model.path")
-    model = pyneat.Model(
-        str(model_path), model_options(config, decode_type, result_type, camera, max_detections)
-    )
+    model = pyneat.Model(str(model_path), model_options(config, decode_type, camera, max_detections))
 
     source = pyneat.Graph("camera")
     source.add(pyneat.nodes.camera_input(camera))
@@ -330,10 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         run.close()
 
     # Core candidate (apps#673): stdout may not be flushed at exit, so each line is.
-    if result_type in RESULT_LINES:
-        print(f"mipi-multi-model {model_id}: processed {processed} results", flush=True)
-    else:
-        print(f"mipi-multi-model {model_id}: sent {processed} results to Insight", flush=True)
+    print(f"mipi-multi-model {model_id}: sent {processed} results to Insight", flush=True)
     if left_out:
         print(f"{left_out} {DATA_KEYS[result_type]} over the metadata budget", flush=True)
     if metadata_sender.stats().send_failures:

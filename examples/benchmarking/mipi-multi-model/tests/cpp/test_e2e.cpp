@@ -1,5 +1,4 @@
-// End-to-end tests: the MIPI camera reaches Insight as video and, for a detection, segmentation,
-// or pose model, as metadata; classification and depth results are printed.
+// End-to-end tests: the MIPI camera reaches Insight as video and each model's results as metadata.
 // tests/python/test_e2e.py runs the same tests in Python.
 //
 // The camera must see a person: COCO's `person` is in both label files, and the pose model finds
@@ -24,11 +23,9 @@
 #include <map>
 #include <regex>
 #include <set>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
-#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -39,10 +36,6 @@ namespace {
 
 constexpr const char* kExampleName = "mipi-multi-model";
 constexpr int kFrames = 20;
-// 150 results last 5 s at the shipped 30 fps, so at least two result lines print. One line a
-// second stays within 30 lines down to 5 results a second; a line for every result is 150.
-constexpr int kPrintedFrames = 150;
-constexpr int kMaxResultLines = 30;
 // VideoSender encodes the camera's frames as H.264: RTP payload type 96.
 constexpr int kH264PayloadType = 96;
 // Each model ID's package in the models directory, and the thresholds its config comments give.
@@ -51,8 +44,6 @@ const std::map<std::string, std::string> kPackages = {
     {"yolo26-seg", "yolo26n_seg_w16a16_mpk.tar.gz"},
     {"yolo26-pose", "yolo26n_pose_w16a16_mpk.tar.gz"},
     {"ssd-mobilenet-v2", "ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz"},
-    {"resnet-50", "resnet_50_w8a8_mpk.tar.gz"},
-    {"midas-small", "midas_v21_small_256_mpk.tar.gz"},
 };
 const std::map<std::string, ConfigScalars> kThresholds = {
     {"yolo26",
@@ -73,7 +64,7 @@ const std::map<std::string, ConfigScalars> kThresholds = {
       {"inference.max_detections", "100"}}},
 };
 
-// The metadata type and data key of each ID that sends metadata, and its label file.
+// The metadata type and data key of each ID, and its label file.
 struct MetadataCase {
   std::string model_id;
   std::string type;
@@ -85,10 +76,6 @@ const std::vector<MetadataCase> kMetadataCases = {
     {"yolo26-seg", "segmentation", "segments", "coco80.txt"},
     {"yolo26-pose", "pose-estimation", "poses", ""},
     {"ssd-mobilenet-v2", "object-detection", "objects", "coco91.txt"},
-};
-const std::vector<std::pair<std::string, std::string>> kResultLines = {
-    {"resnet-50", R"(class_id=\d+ score=-?\d+\.\d{3})"},
-    {"midas-small", R"(depth min=-?\d+\.\d{3} max=-?\d+\.\d{3})"},
 };
 
 int video_port() {
@@ -138,9 +125,7 @@ fs::path write_config(const std::string& test_name, const std::string& model_id,
       overrides["model.labels"] = (labels_dir() / metadata.labels_file).string();
     }
   }
-  if (kThresholds.contains(model_id)) {
-    overrides.insert(kThresholds.at(model_id).begin(), kThresholds.at(model_id).end());
-  }
+  overrides.insert(kThresholds.at(model_id).begin(), kThresholds.at(model_id).end());
   for (const auto& [key, value] : inference) {
     overrides[key] = value;
   }
@@ -345,43 +330,6 @@ int test_sends_video_and_metadata(const std::string& binary, const MetadataCase&
   return report(name, problem, received.result);
 }
 
-int test_sends_video_and_prints_results(const std::string& binary, const std::string& model_id,
-                                        const std::string& result_line) {
-  const std::string name = "test_sends_video_and_prints_results_" + model_id;
-  const fs::path config =
-      write_config(name, model_id, {{"inference.frames", std::to_string(kPrintedFrames)}});
-  if (config.empty()) {
-    return skip_or_fail("missing model package: " + kPackages.at(model_id));
-  }
-  Received received;
-  std::string problem =
-      run_example(binary, config, "object-detection", "objects", /*interrupt=*/false, received);
-  if (problem.empty()) {
-    problem = exit_problem(received.result);
-  }
-  const std::string& stdout_text = received.result.stdout_text;
-  if (problem.empty() &&
-      stdout_text.find("mipi-multi-model " + model_id + ": processed " +
-                       std::to_string(kPrintedFrames) + " results") == std::string::npos) {
-    problem = "the output lacks the closing line";
-  }
-  int lines = 0;
-  std::istringstream stdout_lines(stdout_text);
-  for (std::string line; std::getline(stdout_lines, line);) {
-    lines += std::regex_match(line, std::regex(result_line)) ? 1 : 0;
-  }
-  if (problem.empty() && (lines < 2 || lines > kMaxResultLines)) {
-    problem = "printed " + std::to_string(lines) + " result lines";
-  }
-  if (problem.empty()) {
-    problem = h264_video_problem(received.packet);
-  }
-  if (problem.empty() && !received.messages.empty()) {
-    problem = "classification and depth results are printed, not sent";
-  }
-  return report(name, problem, received.result);
-}
-
 int test_min_score_near_one_sends_empty_results(const std::string& binary) {
   const std::string name = "test_min_score_near_one_sends_empty_results";
   // The highest min_score Core takes: its box decode rejects 1 when it builds the model.
@@ -448,9 +396,6 @@ int main(int argc, char** argv) {
   std::vector<int> codes;
   for (const auto& metadata : kMetadataCases) {
     codes.push_back(test_sends_video_and_metadata(binary, metadata));
-  }
-  for (const auto& [model_id, result_line] : kResultLines) {
-    codes.push_back(test_sends_video_and_prints_results(binary, model_id, result_line));
   }
   codes.push_back(test_min_score_near_one_sends_empty_results(binary));
   codes.push_back(test_sigint_stops_the_run_cleanly(binary));

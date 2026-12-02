@@ -12,15 +12,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../../../../cmake/ExampleModule.cmake")
 
 sima_neat_apps_module(
   "mipi-multi-model"
-  OUTPUT_TARGET_VAR MIPI_MULTI_MODEL_TARGET
   UNIT_TEST
   E2E_TEST
 )
-
-set(MIPI_MULTI_MODEL_UTILS "${CMAKE_CURRENT_LIST_DIR}/utils/results.cpp")
-target_sources(${MIPI_MULTI_MODEL_TARGET} PRIVATE ${MIPI_MULTI_MODEL_UTILS})
-
-# The unit test checks the result lines in process, so it compiles the utils too.
-if (TARGET mipi-multi-model_unit_test)
-  target_sources(mipi-multi-model_unit_test PRIVATE ${MIPI_MULTI_MODEL_UTILS})
-endif()

@@ -12,9 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Runs one detection, segmentation, pose, classification, or depth model on a MIPI camera.
-// Insight receives the camera's video and, for every detection, segmentation, or pose result, its
-// boxes, outlines, or skeletons. Classification and depth results are printed.
+// Runs one detection, segmentation, or pose model on a MIPI camera.
+// Insight receives the camera's video and, for every result, its boxes, outlines, or skeletons.
 
 #include "neat.h"
 #include "sima_examples/config.h"
@@ -25,7 +24,6 @@
 #include "sima_examples/pull_status.h"
 #include "sima_examples/segmentation_egress.h"
 #include "sima_examples/stop_signals.h"
-#include "utils/results.h"
 
 #include <atomic>
 #include <chrono>
@@ -33,7 +31,6 @@
 #include <filesystem>
 #include <iostream>
 #include <map>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -51,11 +48,9 @@ namespace {
 constexpr const char* kDetection = "object-detection";
 constexpr const char* kSegmentation = "segmentation";
 constexpr const char* kPose = "pose-estimation";
-constexpr const char* kClassification = "classification";
-constexpr const char* kDepth = "depth";
-// Each ID's box decode, none for a model whose output the host reads, and its result type.
+// Each ID's box decode and its result type.
 struct ModelKind {
-  std::optional<neat::BoxDecodeType> decode_type;
+  neat::BoxDecodeType decode_type;
   std::string result_type;
 };
 const std::map<std::string, ModelKind> kModelIds = {
@@ -63,20 +58,11 @@ const std::map<std::string, ModelKind> kModelIds = {
     {"yolo26-seg", {neat::BoxDecodeType::YoloV26Seg, kSegmentation}},
     {"yolo26-pose", {neat::BoxDecodeType::YoloV26Pose, kPose}},
     {"ssd-mobilenet-v2", {neat::BoxDecodeType::Ssd, kDetection}},
-    {"resnet-50", {std::nullopt, kClassification}},
-    {"midas-small", {std::nullopt, kDepth}},
 };
 // SSD-MobileNet V2 scores the 91 COCO class IDs, whichever label file the config names.
 constexpr int kSsdClasses = 91;
 const std::map<std::string, std::string> kDataKeys = {{kSegmentation, "segments"},
                                                       {kPose, "poses"}};
-// Printed, not sent: Insight has no depth message, and this example sends no classification
-// message but prints the top class.
-const std::map<std::string, std::string (*)(const std::vector<float>&)> kResultLines = {
-    {kClassification, results::classification_line},
-    {kDepth, results::depth_line},
-};
-constexpr std::chrono::seconds kPrintInterval{1};
 // How long the app waits for a result, from the start and between results, before it stops with
 // an error; the first result also waits for Core to build the pipeline on the first frame.
 constexpr std::chrono::seconds kResultDeadline{30};
@@ -98,11 +84,9 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// The camera's NV12 frames in, preprocessed for each model; for a detector, boxes out of Core's box
-// decode.
+// The camera's NV12 frames in, preprocessed for each model, and boxes out of Core's box decode.
 neat::Model::Options model_options(const sima_examples::Config& config,
-                                   std::optional<neat::BoxDecodeType> decode_type,
-                                   const std::string& result_type,
+                                   neat::BoxDecodeType decode_type,
                                    const neat::CameraInputOptions& camera, int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
@@ -111,18 +95,6 @@ neat::Model::Options model_options(const sima_examples::Config& config,
   // Lets camera modes above Core's 1920x1080 default in.
   options.preprocess.input_max_width = static_cast<int>(camera.width);
   options.preprocess.input_max_height = static_cast<int>(camera.height);
-  if (result_type == kClassification) {
-    // Core gap: a Crop resize rejects NV12 input, so the frame is letterboxed, not center-cropped.
-    options.preprocess.preset = neat::NormalizePreset::ImageNet;
-    return options;
-  }
-  if (result_type == kDepth) {
-    // MiDaS takes the whole frame resized to its square input, with ImageNet's statistics.
-    options.preprocess.resize.enable = neat::AutoFlag::On;
-    options.preprocess.resize.mode = neat::ResizeMode::Stretch;
-    options.preprocess.preset = neat::NormalizePreset::ImageNet;
-    return options;
-  }
   if (decode_type == neat::BoxDecodeType::Ssd) {
     // The SSD decoder needs a Stretch resize; Core's default is Letterbox.
     options.preprocess.resize.enable = neat::AutoFlag::On;
@@ -141,7 +113,7 @@ neat::Model::Options model_options(const sima_examples::Config& config,
   if (decode_type == neat::BoxDecodeType::YoloV26Pose) {
     options.num_classes = 1;
   }
-  options.decode_type = *decode_type;
+  options.decode_type = decode_type;
   options.score_threshold = static_cast<float>(config.number("inference.min_score"));
   options.nms_iou_threshold = static_cast<float>(config.number("inference.nms_iou"));
   options.top_k = max_detections;
@@ -261,8 +233,8 @@ int send_result(const neat::MetadataSender& metadata_sender, const neat::Sample&
   return left_out;
 }
 
-// Send every result to Insight, or print one at most every kPrintInterval, until `frames` (0: no
-// limit) or a stop signal. Returns the results and the entries the budget left out.
+// Send every result to Insight until `frames` (0: no limit) or a stop signal. Returns the results
+// and the entries the budget left out.
 std::pair<int, int> send_results(neat::Run& run, const neat::MetadataSender& metadata_sender,
                                  const std::string& result_type,
                                  const std::vector<std::string>& labels,
@@ -270,7 +242,6 @@ std::pair<int, int> send_results(neat::Run& run, const neat::MetadataSender& met
                                  int frames, const std::atomic<bool>& stop) {
   int processed = 0;
   int left_out = 0;
-  std::chrono::steady_clock::time_point next_print;
   auto deadline = std::chrono::steady_clock::now() + kResultDeadline;
   while (!stop && (frames == 0 || processed < frames)) {
     neat::Sample sample;
@@ -284,16 +255,7 @@ std::pair<int, int> send_results(neat::Run& run, const neat::MetadataSender& met
       continue;
     }
     deadline = std::chrono::steady_clock::now() + kResultDeadline;
-    if (kResultLines.contains(result_type)) {
-      if (std::chrono::steady_clock::now() >= next_print) {
-        std::cout << kResultLines.at(result_type)(
-                         sima_examples::tensor_to_floats(neat::tensors_from_sample(sample).front()))
-                  << std::endl;
-        next_print = std::chrono::steady_clock::now() + kPrintInterval;
-      }
-    } else {
-      left_out += send_result(metadata_sender, sample, result_type, labels, camera, max_detections);
-    }
+    left_out += send_result(metadata_sender, sample, result_type, labels, camera, max_detections);
     ++processed;
   }
   return {processed, left_out};
@@ -304,15 +266,15 @@ int run_app(const fs::path& config_path) {
   const std::string model_id = config.string("model.id");
   const auto& [decode_type, result_type] = config.choice("model.id", kModelIds);
   const neat::CameraInputOptions camera = camera_options(config);
-  // The detectors' class IDs index the labels directly; the other results carry no label.
+  // The detectors' class IDs index the labels directly; pose results carry no label.
   const auto labels = result_type == kDetection || result_type == kSegmentation
                           ? sima_examples::load_labels(config.string("model.labels"))
                           : std::vector<std::string>{};
-  // Used by both the model and the decode of its results; classification and depth decode none.
-  const int max_detections = decode_type ? config.integer("inference.max_detections") : 0;
+  // Used by both the model and the decode of its results.
+  const int max_detections = config.integer("inference.max_detections");
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
   neat::Model model(model_path.string(),
-                    model_options(config, decode_type, result_type, camera, max_detections));
+                    model_options(config, decode_type, camera, max_detections));
 
   neat::Graph source("camera");
   source.add(neat::nodes::CameraInput(camera));
@@ -338,13 +300,8 @@ int run_app(const fs::path& config_path) {
   run.close();
 
   // Core candidate (apps#673): stdout may not be flushed at exit, so std::endl does it.
-  if (kResultLines.contains(result_type)) {
-    std::cout << "mipi-multi-model " << model_id << ": processed " << processed << " results"
-              << std::endl;
-  } else {
-    std::cout << "mipi-multi-model " << model_id << ": sent " << processed << " results to Insight"
-              << std::endl;
-  }
+  std::cout << "mipi-multi-model " << model_id << ": sent " << processed << " results to Insight"
+            << std::endl;
   if (left_out > 0) {
     std::cout << left_out << " " << kDataKeys.at(result_type) << " over the metadata budget"
               << std::endl;

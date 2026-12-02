@@ -2,7 +2,6 @@
 // library, in the multi-stream multi-model example's unit test. tests/python/test_unit.py runs the
 // same tests in Python.
 
-#include "../../src/cpp/utils/results.h"
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
@@ -52,22 +51,10 @@ bool test_shipped_config_names_a_supported_model_camera_mode_and_labels() {
   return ok;
 }
 
-bool test_classification_line_names_the_best_class_and_its_score() {
-  const std::string line = results::classification_line({0.1F, 0.7F, 0.2F});
-  return expect_true(line == "class_id=1 score=0.700", "classification line: " + line);
-}
-
-bool test_depth_line_gives_the_smallest_and_largest_value() {
-  const std::string line = results::depth_line({2.0F, 0.5F, 3.125F, 1.0F});
-  return expect_true(line == "depth min=0.500 max=3.125", "depth line: " + line);
-}
-
 } // namespace
 
 int main() {
   bool ok = true;
   ok &= test_shipped_config_names_a_supported_model_camera_mode_and_labels();
-  ok &= test_classification_line_names_the_best_class_and_its_score();
-  ok &= test_depth_line_gives_the_smallest_and_largest_value();
   return ok ? 0 : 1;
 }

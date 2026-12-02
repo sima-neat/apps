@@ -1,8 +1,8 @@
 # One model on one MIPI camera, shown in Insight.
 model:
-  id: yolo26                    # What model.path runs: yolo26, yolo26-seg, yolo26-pose, ssd-mobilenet-v2, resnet-50, or midas-small.
+  id: yolo26                    # What model.path runs: yolo26, yolo26-seg, yolo26-pose, or ssd-mobilenet-v2.
   path: ../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz  # Compiled model package; relative paths start at this file.
-  labels: support/labels/coco80.txt  # yolo26 and yolo26-seg; support/labels/coco91.txt for ssd-mobilenet-v2; the other IDs read none. Relative to the working directory.
+  labels: support/labels/coco80.txt  # yolo26 and yolo26-seg; support/labels/coco91.txt for ssd-mobilenet-v2; yolo26-pose reads none. Relative to the working directory.
 
 input:
   width: 1920                   # One of the camera's modes: frame size and rate.

@@ -24,17 +24,6 @@ models:
     source: url
     url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz
     file: ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz
-  resnet_50_w8a8_mpk:
-    source: model-registry
-    name: resnet_50
-    ref: main
-    spec: latest
-    variant: w8a8
-    file: resnet_50_w8a8_mpk.tar.gz
-  midas_v21_small_256:
-    source: url
-    url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/midas_v21_small_256_mpk.tar.gz
-    file: midas_v21_small_256_mpk.tar.gz
 unit:
   python: true
   cpp: true
@@ -48,8 +37,6 @@ e2e:
       - yolo26n_seg_w16a16_mpk
       - yolo26n_pose_w16a16_mpk
       - ssd_mobilenet_v2
-      - resnet_50_w8a8_mpk
-      - midas_v21_small_256
   cpp:
     enabled: false
     reason: Needs a MIPI camera on the Modalix target; run it by hand on a DevKit with one.
@@ -59,5 +46,3 @@ e2e:
       - yolo26n_seg_w16a16_mpk
       - yolo26n_pose_w16a16_mpk
       - ssd_mobilenet_v2
-      - resnet_50_w8a8_mpk
-      - midas_v21_small_256
