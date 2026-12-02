@@ -177,7 +177,9 @@ bool has(const std::string& text, const std::string& part, const std::string& la
 
 int run_case(const std::string& binary, const std::string& models_dir,
              const MultiStreamSourceCase& source_case) {
-  const std::string label = "rtsp_" + source_case.codec;
+  const std::string label = "rtsp_" + source_case.codec + "_" +
+                            std::to_string(std::min<std::size_t>(source_case.urls.size(), 4)) +
+                            "_streams";
   const std::vector<std::string> urls(source_case.urls.begin(),
                                       source_case.urls.begin() +
                                           std::min<std::size_t>(source_case.urls.size(), 4));
@@ -235,8 +237,8 @@ int run_case(const std::string& binary, const std::string& models_dir,
     }
     total += stream_poses;
   }
-  // The test streams show people, so the example finds some.
-  if (total == 0) {
+  // The test streams show people, so several streams find some; one stream's 60 frames may not.
+  if (count > 1 && total == 0) {
     std::cerr << "[FAIL] " << label << ": no frame carried a pose\n";
     return 1;
   }
@@ -260,10 +262,17 @@ int main(int argc, char** argv) {
   if (!fs::is_regular_file(fs::path(models_dir) / kEstimator)) {
     return skip_or_fail(std::string(kEstimator) + " not found under SIMANEAT_APPS_TEST_MODELS_DIR");
   }
-  return run_multistream_source_cases(
-      "Multi-stream pose estimator",
-      {{"h264", rtsp_h264_urls_from_env()}, {"h265", rtsp_h265_urls_from_env()}}, 2,
-      [&](const MultiStreamSourceCase& source_case) {
-        return run_case(binary, models_dir, source_case);
-      });
+  const auto run = [&](const MultiStreamSourceCase& source_case) {
+    return run_case(binary, models_dir, source_case);
+  };
+  const std::vector<std::string> h264_urls = rtsp_h264_urls_from_env();
+  int rc = run_multistream_source_cases("Multi-stream pose estimator",
+                                        {{"h264", h264_urls}, {"h265", rtsp_h265_urls_from_env()}},
+                                        2, run);
+  // One stream takes its own path: Core names its samples after the decoder, not the stream.
+  if (!h264_urls.empty()) {
+    rc |= run_multistream_source_cases("One-stream pose estimator", {{"h264", {h264_urls.front()}}},
+                                       1, run);
+  }
+  return rc;
 }
