@@ -1,7 +1,8 @@
 // Copyright 2026 SiMa Technologies, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-// The Insight metadata entries of one frame: objects, segments, or poses in frame pixels.
+// The Insight metadata entries of one frame: objects or segments in frame pixels. The poses come
+// from the shared sima_examples::pose_egress.
 // Mirrors utils/insight_metadata.py in the Python implementation, so both send the same JSON.
 
 #pragma once
@@ -11,7 +12,6 @@
 #include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -28,12 +28,6 @@ using Entry = nlohmann::ordered_json;
 constexpr std::size_t kMetadataByteBudget = 32768;
 // A mask cell belongs to the object when its value is at least half of full scale (255).
 constexpr double kMaskThreshold = 0.5;
-// The order in which the BoxDecode pose payload emits the 17 COCO keypoints. Insight joins the
-// skeleton by these names.
-constexpr std::array<const char*, 17> kCocoKeypointNames = {
-    "nose",           "left_eye",   "right_eye",   "left_ear",   "right_ear",   "left_shoulder",
-    "right_shoulder", "left_elbow", "right_elbow", "left_wrist", "right_wrist", "left_hip",
-    "right_hip",      "left_knee",  "right_knee",  "left_ankle", "right_ankle"};
 
 double round_confidence(double value);
 
@@ -57,10 +51,6 @@ std::vector<cv::Point> mask_polygon(const cv::Mat& mask, const cv::Rect& rect, i
 std::vector<Entry> segments(const std::vector<float>& boxes, const std::vector<std::uint8_t>& masks,
                             int mask_w, int mask_h, const std::vector<std::string>& labels,
                             int frame_w, int frame_h);
-
-// The `poses` entries of `boxes` [N, 6] in frame pixels and their `keypoints` [N, 17, 3]
-// (x, y, visibility).
-std::vector<Entry> poses(const std::vector<float>& boxes, const std::vector<float>& keypoints);
 
 // The `data` of one message, {key: [...]}, with the entries that fit kMetadataByteBudget,
 // highest confidence first, and how many were left out.

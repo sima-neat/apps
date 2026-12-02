@@ -115,31 +115,11 @@ def test_segment_outline_follows_the_mask():
     assert (min(xs), max(xs), min(ys), max(ys)) == (80, 239, 160, 319)
 
 
-def test_poses_round_to_whole_pixels_and_name_the_keypoints():
-    boxes = np.array([[10.5, 20.4, 110.5, 220.6, 0.87654, 0.0]], dtype=np.float32)
-    keypoints = np.array(
-        [[[k * 10 + 0.5, k * 5 + 0.4, 0.5] for k in range(17)]], dtype=np.float32
-    )
-    [pose] = insight_metadata.poses(boxes, keypoints)
-    assert pose["id"] == "pose_1"
-    assert pose["label"] == "person"
-    assert pose["confidence"] == 0.877
-    assert pose["bbox"] == [11, 20, 100, 200]
-    assert pose["keypoints"][0] == {"name": "nose", "x": 1, "y": 0, "confidence": 0.5}
-    assert pose["keypoints"][16] == {"name": "right_ankle", "x": 161, "y": 80, "confidence": 0.5}
-    assert [point["name"] for point in pose["keypoints"]] == list(
-        insight_metadata.COCO_KEYPOINT_NAMES
-    )
-
-
-def test_decodes_with_fewer_rows_than_boxes_fail():
+def test_a_segmentation_decode_with_fewer_masks_than_boxes_fails():
     boxes = np.zeros((2, 6), dtype=np.float32)
     with pytest.raises(RuntimeError) as error:
         insight_metadata.segments(boxes, np.zeros((1, 160, 160), np.uint8), LABELS, 640, 640)
     assert str(error.value) == "segmentation decode returned 2 boxes but 1 masks"
-    with pytest.raises(RuntimeError) as error:
-        insight_metadata.poses(boxes, np.zeros((1, 17, 3), np.float32))
-    assert str(error.value) == "pose decode returned 2 boxes but 1 keypoint sets"
 
 
 def test_data_json_leaves_out_the_lowest_confidence_entries():

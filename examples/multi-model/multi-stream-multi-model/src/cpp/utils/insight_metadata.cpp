@@ -133,36 +133,6 @@ std::vector<Entry> segments(const std::vector<float>& boxes, const std::vector<s
   return entries;
 }
 
-std::vector<Entry> poses(const std::vector<float>& boxes, const std::vector<float>& keypoints) {
-  const std::size_t keypoint_set = kCocoKeypointNames.size() * 3;
-  if (boxes.size() / 6 != keypoints.size() / keypoint_set) {
-    throw std::runtime_error("pose decode returned " + std::to_string(boxes.size() / 6) +
-                             " boxes but " + std::to_string(keypoints.size() / keypoint_set) +
-                             " keypoint sets");
-  }
-  std::vector<Entry> entries;
-  for (std::size_t i = 0; i < boxes.size() / 6; ++i) {
-    const float* box = boxes.data() + i * 6;
-    const float* points = keypoints.data() + i * keypoint_set;
-    Entry joints = Entry::array();
-    for (std::size_t k = 0; k < kCocoKeypointNames.size(); ++k) {
-      joints.push_back({{"name", kCocoKeypointNames[k]},
-                        {"x", std::lround(points[k * 3])},
-                        {"y", std::lround(points[k * 3 + 1])},
-                        {"confidence", round_confidence(points[k * 3 + 2])}});
-    }
-    entries.push_back({{"id", "pose_" + std::to_string(i + 1)},
-                       {"label", "person"},
-                       {"confidence", round_confidence(box[4])},
-                       {"bbox",
-                        {std::lround(box[0]), std::lround(box[1]),
-                         std::lround(std::max(0.0f, box[2] - box[0])),
-                         std::lround(std::max(0.0f, box[3] - box[1]))}},
-                       {"keypoints", std::move(joints)}});
-  }
-  return entries;
-}
-
 std::pair<std::string, int> data_json(const std::string& key, std::vector<Entry> entries) {
   // Stable, so entries with the same confidence keep their order, as in Python.
   std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {

@@ -4,6 +4,7 @@
 #include "examples/multi-model/multi-stream-multi-model/src/cpp/utils/insight_metadata.h"
 #include "examples/multi-model/multi-stream-multi-model/src/cpp/utils/pending_results.h"
 #include "sima_examples/config.h"
+#include "sima_examples/pose_egress.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_config.h"
 #include "sima_examples/testing/test_process.h"
@@ -225,14 +226,15 @@ bool test_poses_round_to_whole_pixels_and_name_the_keypoints() {
   for (int k = 0; k < 17; ++k) {
     keypoints.insert(keypoints.end(), {k * 10 + 0.5f, k * 5 + 0.4f, 0.5f});
   }
-  const auto poses = insight_metadata::poses(boxes, keypoints);
+  const auto poses = sima_examples::pose_egress::poses(boxes, keypoints);
   if (!expect_true(poses.size() == 1U, "one pose")) {
     return false;
   }
   const Entry& pose = poses[0];
-  bool ok = expect_true(pose["id"] == "pose_1" && pose["label"] == "person" &&
+  bool ok = expect_true(!pose.contains("id") && pose["label"] == "person" &&
                             pose["confidence"] == 0.877,
-                        "the pose is a person with a three-decimal score: " + pose.dump());
+                        "the pose is a person with a three-decimal score and no id: " +
+                            pose.dump());
   ok &= expect_true(pose["bbox"].dump() == "[11,20,100,200]",
                     "the box rounds to whole pixels: " + pose["bbox"].dump());
   ok &= expect_true(pose["keypoints"][0].dump() ==
@@ -241,9 +243,10 @@ bool test_poses_round_to_whole_pixels_and_name_the_keypoints() {
   ok &= expect_true(pose["keypoints"][16].dump() ==
                         R"({"name":"right_ankle","x":161,"y":80,"confidence":0.5})",
                     "the last keypoint is the right ankle: " + pose["keypoints"][16].dump());
-  bool names = pose["keypoints"].size() == insight_metadata::kCocoKeypointNames.size();
-  for (std::size_t k = 0; names && k < insight_metadata::kCocoKeypointNames.size(); ++k) {
-    names = pose["keypoints"][k]["name"] == insight_metadata::kCocoKeypointNames[k];
+  const auto& names_in_order = sima_examples::pose_egress::kCocoKeypointNames;
+  bool names = pose["keypoints"].size() == names_in_order.size();
+  for (std::size_t k = 0; names && k < names_in_order.size(); ++k) {
+    names = pose["keypoints"][k]["name"] == names_in_order[k];
   }
   ok &= expect_true(names, "the keypoints carry the 17 COCO names in order");
   return ok;
@@ -253,7 +256,7 @@ std::string decode_error(bool pose) {
   const std::vector<float> boxes(12, 0.0f);
   try {
     if (pose) {
-      insight_metadata::poses(boxes, std::vector<float>(17 * 3, 0.0f));
+      sima_examples::pose_egress::poses(boxes, std::vector<float>(17 * 3, 0.0f));
     } else {
       insight_metadata::segments(boxes, std::vector<std::uint8_t>(160 * 160, 0), 160, 160,
                                  kLabels, 640, 640);

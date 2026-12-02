@@ -19,6 +19,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/example_utils.h"
 #include "sima_examples/labels.h"
+#include "sima_examples/pose_egress.h"
 #include "sima_examples/pull_status.h"
 #include "sima_examples/rtsp_probe.h"
 #include "sima_examples/stop_signals.h"
@@ -324,8 +325,7 @@ std::vector<insight_metadata::Entry> metadata_entries(const neat::Sample& sample
   }
   for (const auto& item :
        neat::decode_pose(tensors, width, height, max_detections, /*strict=*/true)) {
-    const auto poses = insight_metadata::poses(tensor_values<float>(item.boxes),
-                                               tensor_values<float>(item.keypoints));
+    const auto poses = sima_examples::pose_egress::decoded_poses(item);
     entries.insert(entries.end(), poses.begin(), poses.end());
   }
   return entries;
