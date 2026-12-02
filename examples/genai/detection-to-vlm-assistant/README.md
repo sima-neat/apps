@@ -61,9 +61,13 @@ decoded frame:
 
 A MIPI camera delivers raw NV12, so one branch carries the frames to the model through the camera's buffer and the other encodes them for Insight. The camera stage is checked for strict zero copy before any consumer is connected, because a composed graph describes its execution plan rather than the camera pipeline. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the model. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
 
+No vision-language model runs in this application. It detects and sends video and boxes to Insight, and nothing else: the name, the `genai` category and the preview image describe the object tracking and the per-track VLM description that a later change adds.
+
 ## Preview
 
 ![Detection-to-VLM assistant preview](../../../portal/assets/examples/genai/detection-to-vlm-assistant/image.png)
+
+The preview shows that later behavior. This version draws boxes and labels in Insight, with no VLM text.
 
 ## Prerequisites
 
@@ -79,10 +83,8 @@ Install the latest Neat Apps runtime and enter the installed bundle:
 
 ```bash
 sima-cli neat install apps
-```
-
-```bash
 cd prebuilt-apps
+APP_DIR=examples/genai/detection-to-vlm-assistant
 ```
 
 Run the remaining commands from `prebuilt-apps/`.
@@ -129,20 +131,11 @@ Open `examples/genai/detection-to-vlm-assistant/src/common/config.yaml`.
 
 ## Run
 
-Install the Python dependencies:
-
 ```bash
 source ~/pyneat/bin/activate
-```
-
-```bash
-pip install -r examples/genai/detection-to-vlm-assistant/src/python/requirements.txt
-```
-
-Start the application:
-
-```bash
-python3 examples/genai/detection-to-vlm-assistant/src/python/main.py --config examples/genai/detection-to-vlm-assistant/src/common/config.yaml
+pip install -r ${APP_DIR}/src/python/requirements.txt
+python3 ${APP_DIR}/src/python/main.py \
+  --config ${APP_DIR}/src/common/config.yaml
 ```
 
 Stop it with Ctrl-C, or with `SIGTERM`; it closes the run and reports any dropped metadata messages.
