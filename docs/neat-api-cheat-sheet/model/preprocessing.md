@@ -6,8 +6,8 @@
 Neat should turn it into the tensor the model expects. A model here is a
 compiled model package (an MPK, `*_mpk.tar.gz`) loaded with
 `simaai::neat::Model`; see [model.md](model.md). Preprocessing covers resize,
-color conversion, layout change, normalization (subtract a mean, divide by a
-standard deviation), quantization (convert to the model's INT8 input) and
+color conversion, normalization (subtract a mean, divide by a standard
+deviation), quantization (convert to the model's INT8 input) and
 tessellation (rearrange the tensor into the tile layout of the MLA, the
 board's machine-learning accelerator).
 
