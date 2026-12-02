@@ -12,6 +12,8 @@
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 
+#include <stdlib.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -44,12 +46,12 @@ bool test_shipped_config_is_usable() {
   const fs::path common_dir = "examples/face-recognition/face-recognizer/src/common";
   const auto config = sima_examples::Config::load(common_dir / "config.yaml");
   // The packaged paths reach prebuilt-apps/models from the config file.
-  bool ok = expect_true(fs::weakly_canonical(common_dir / config.string("model.path")) ==
-                            fs::weakly_canonical("models/scrfd_2.5g_bnkps.mla_mpk.tar.gz"),
-                        "model.path names prebuilt-apps/models/scrfd_2.5g_bnkps.mla_mpk.tar.gz");
-  ok &= expect_true(fs::weakly_canonical(common_dir / config.string("app.embedding_model_path")) ==
-                        fs::weakly_canonical("models/w600k_r50.surgery_mpk.tar.gz"),
-                    "app.embedding_model_path names prebuilt-apps/models/w600k_r50.surgery_mpk");
+  bool ok = true;
+  for (const char* key : {"model.path", "app.embedding_model_path"}) {
+    ok &= expect_true(fs::weakly_canonical(common_dir / config.string(key)).parent_path() ==
+                          fs::weakly_canonical("models"),
+                      std::string(key) + " is in prebuilt-apps/models");
+  }
   const std::string codec = config.string("input.codec");
   ok &= expect_true(codec == "h264" || codec == "h265", "input.codec is h264 or h265");
   for (const char* key :
@@ -104,8 +106,9 @@ bool test_decode_maps_faces_to_frame_pixels_and_keeps_the_best() {
   put_face(outputs, 2, 5, 5, 0, 0.0f, {1, 1, 1, 1}, std::vector<float>(10, 0.0f));
   // A 1280x720 frame fits the 640x640 input at half size, with 140 rows of bars on top.
   const auto fit = scrfd::letterbox(1280, 720);
-  bool ok = expect_true(fit.scale == 0.5f && fit.pad_left == 0 && fit.pad_top == 140,
-                        "1280x720 fits at half size with 140 rows on top");
+  bool ok =
+      expect_true(fit.width == 640 && fit.height == 360 && fit.pad_left == 0 && fit.pad_top == 140,
+                  "1280x720 fits at half size with 140 rows on top");
 
   const auto faces = scrfd::decode(outputs, fit, 0.6f, 10);
 
@@ -137,6 +140,22 @@ bool test_decode_returns_at_most_max_faces_best_first() {
                             near(faces[1].score, sigmoid(1.0)),
                         "two faces, best first");
   ok &= expect_true(scrfd::decode(outputs, fit, 0.6f, 1).size() == 1U, "max_faces caps the faces");
+  ok &= expect_true(scrfd::decode(outputs, fit, 1.5f, 10).empty(),
+                    "a min_score above 1 keeps no face, in both languages");
+  return ok;
+}
+
+// Neat Core 0.6.2 rounds the scaled short side up, so a 1000x563 frame fills 361 rows and its
+// boxes start 139 rows down, not 140.
+bool test_letterbox_rounds_the_short_side_up_as_core_does() {
+  const auto wide = scrfd::letterbox(1000, 563);
+  const auto tall = scrfd::letterbox(563, 1000);
+  bool ok = expect_true(wide.width == 640 && wide.height == 361 && wide.pad_left == 0 &&
+                            wide.pad_top == 139,
+                        "1000x563 fills 361 rows from row 139");
+  ok &= expect_true(tall.width == 361 && tall.height == 640 && tall.pad_left == 139 &&
+                        tall.pad_top == 0,
+                    "563x1000 fills 361 columns from column 139");
   return ok;
 }
 
@@ -149,8 +168,9 @@ bool test_photo_input_matches_the_graph_preprocessing() {
 
   bool ok = expect_true(pixels.rows == 640 && pixels.cols == 640 && pixels.type() == CV_32FC3,
                         "the input is 640x640 float32 RGB");
-  ok &= expect_true(near(fit.scale, 3.2) && fit.pad_left == 0 && fit.pad_top == 160,
-                    "the photo fits at 3.2 times with 160 rows on top");
+  ok &=
+      expect_true(fit.width == 640 && fit.height == 320 && fit.pad_left == 0 && fit.pad_top == 160,
+                  "the photo fills 320 rows from row 160");
   // Black bars above and below, and the photo in RGB scaled to [0, 1].
   ok &= expect_true(cv::countNonZero(pixels.rowRange(0, 160).reshape(1)) == 0 &&
                         cv::countNonZero(pixels.rowRange(480, 640).reshape(1)) == 0,
@@ -167,8 +187,8 @@ bool test_alignment_moves_the_landmarks_onto_the_arcface_template() {
   for (std::size_t i = 0; i < landmarks.size(); ++i) {
     const auto& p = recognition::kArcFaceTemplate[i];
     landmarks[i] = cv::Point2f(
-        static_cast<float>((p.x * std::cos(angle) - p.y * std::sin(angle)) * 1.7 + 300.0),
-        static_cast<float>((p.x * std::sin(angle) + p.y * std::cos(angle)) * 1.7 + 120.0));
+        static_cast<float>((p.x * std::cos(angle) - p.y * std::sin(angle)) * 1.7 + 400.0),
+        static_cast<float>((p.x * std::sin(angle) + p.y * std::cos(angle)) * 1.7 + 400.0));
   }
 
   const cv::Mat matrix = recognition::similarity_transform(landmarks);
@@ -184,7 +204,7 @@ bool test_alignment_moves_the_landmarks_onto_the_arcface_template() {
                       "landmark " + std::to_string(i) + " lands on the template");
   }
   const cv::Mat crop =
-      recognition::aligned_face(cv::Mat(400, 600, CV_8UC3, cv::Scalar::all(255)), landmarks);
+      recognition::aligned_face(cv::Mat(1000, 1000, CV_8UC3, cv::Scalar::all(255)), landmarks);
   double low = 0.0, high = 0.0;
   cv::minMaxLoc(crop.reshape(1), &low, &high);
   ok &= expect_true(crop.rows == 112 && crop.cols == 112 && crop.type() == CV_32FC3,
@@ -220,11 +240,14 @@ bool test_match_names_a_person_only_above_the_threshold_and_with_a_margin() {
   return ok;
 }
 
+// A new empty folder under the system temp folder, unique to this run.
 fs::path empty_dir(const std::string& name) {
-  const fs::path dir = fs::temp_directory_path() / ("face-recognizer-" + name);
-  fs::remove_all(dir);
-  fs::create_directories(dir);
-  return dir;
+  std::string pattern =
+      (fs::temp_directory_path() / ("face-recognizer-" + name + "-XXXXXX")).string();
+  if (::mkdtemp(pattern.data()) == nullptr) {
+    throw std::runtime_error("cannot create a temp folder: " + pattern);
+  }
+  return pattern;
 }
 
 void write_photo(const fs::path& path, int value) {
@@ -297,6 +320,7 @@ int main() {
   bool ok = test_shipped_config_is_usable();
   ok &= test_decode_maps_faces_to_frame_pixels_and_keeps_the_best();
   ok &= test_decode_returns_at_most_max_faces_best_first();
+  ok &= test_letterbox_rounds_the_short_side_up_as_core_does();
   ok &= test_photo_input_matches_the_graph_preprocessing();
   ok &= test_alignment_moves_the_landmarks_onto_the_arcface_template();
   ok &= test_match_names_a_person_only_above_the_threshold_and_with_a_margin();

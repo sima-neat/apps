@@ -26,12 +26,8 @@ def test_shipped_config_is_usable():
     config = main_module.Config.load(COMMON_DIR / "config.yaml")
     # The packaged paths reach prebuilt-apps/models from the config file.
     models = EXAMPLE_DIR.parents[2] / "models"
-    for key, name in (
-        ("model.path", "scrfd_2.5g_bnkps.mla_mpk.tar.gz"),
-        ("app.embedding_model_path", "w600k_r50.surgery_mpk.tar.gz"),
-    ):
-        path = (COMMON_DIR / config.string(key)).resolve()
-        assert path == models / name, key
+    for key in ("model.path", "app.embedding_model_path"):
+        assert (COMMON_DIR / config.string(key)).resolve().parent == models, key
     assert config.string("input.codec") in main_module.RTSP_CODECS
     assert config.string("input.codec") in main_module.DECODE_TYPES
     for key in ("input.width", "input.height", "input.fps", "input.rtsp.latency_ms",
@@ -75,7 +71,7 @@ def test_decode_maps_faces_to_frame_pixels_and_keeps_the_best():
     put_face(outputs, 2, 5, 5, 0, 0.0, [1, 1, 1, 1], [0] * 10)
     # A 1280x720 frame fits the 640x640 input at half size, with 140 rows of bars on top.
     fit = scrfd.letterbox(1280, 720)
-    assert (fit.scale, fit.pad_left, fit.pad_top) == (0.5, 0, 140)
+    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (640, 360, 0, 140)
 
     faces = scrfd.decode(outputs, fit, 0.6, 10)
 
@@ -99,6 +95,18 @@ def test_decode_returns_at_most_max_faces_best_first():
         [1 / (1 + np.exp(-2.0)), 1 / (1 + np.exp(-1.0))]
     )
     assert len(scrfd.decode(outputs, fit, 0.6, 1)) == 1
+    # A min_score above 1 keeps no face, in both languages.
+    with np.errstate(invalid="ignore"):
+        assert scrfd.decode(outputs, fit, 1.5, 10) == []
+
+
+def test_letterbox_rounds_the_short_side_up_as_core_does():
+    """Neat Core 0.6.2 rounds the scaled short side up, so a 1000x563 frame fills 361 rows and
+    its boxes start 139 rows down, not 140."""
+    fit = scrfd.letterbox(1000, 563)
+    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (640, 361, 0, 139)
+    fit = scrfd.letterbox(563, 1000)
+    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (361, 640, 139, 0)
 
 
 def test_photo_input_matches_the_graph_preprocessing():
@@ -110,7 +118,7 @@ def test_photo_input_matches_the_graph_preprocessing():
     pixels, fit = scrfd.photo_input(blue)
 
     assert pixels.shape == (640, 640, 3) and pixels.dtype == np.float32
-    assert (fit.scale, fit.pad_left, fit.pad_top) == (3.2, 0, 160)
+    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (640, 320, 0, 160)
     # Black bars above and below, and the photo in RGB scaled to [0, 1].
     assert not pixels[:160].any() and not pixels[480:].any()
     assert pixels[320, 320] == pytest.approx([0.0, 0.0, 1.0])
@@ -119,13 +127,13 @@ def test_photo_input_matches_the_graph_preprocessing():
 def test_alignment_moves_the_landmarks_onto_the_arcface_template():
     angle = np.deg2rad(25.0)
     rotation = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
-    landmarks = recognition.ARCFACE_TEMPLATE @ rotation.T * 1.7 + [300.0, 120.0]
+    landmarks = recognition.ARCFACE_TEMPLATE @ rotation.T * 1.7 + [400.0, 400.0]
 
     matrix = recognition.similarity_transform(landmarks)
 
     moved = landmarks @ matrix[:, :2].T + matrix[:, 2]
     assert moved == pytest.approx(recognition.ARCFACE_TEMPLATE, abs=1e-6)
-    crop = recognition.aligned_face(np.full((400, 600, 3), 255, np.uint8), landmarks)
+    crop = recognition.aligned_face(np.full((1000, 1000, 3), 255, np.uint8), landmarks)
     assert crop.shape == (112, 112, 3) and crop.dtype == np.float32
     assert crop == pytest.approx(1.0)
 

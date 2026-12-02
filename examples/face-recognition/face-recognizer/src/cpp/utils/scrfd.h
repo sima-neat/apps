@@ -41,35 +41,44 @@ struct Face {
   int class_id = -1;
 };
 
-// How a frame fits the model input: frame pixels times `scale`, plus the padding.
+// Where a frame lands in the model input: scaled to `width` x `height` pixels at `pad_left`,
+// `pad_top`. Frame pixels times `scale_x` and `scale_y` are model-input pixels.
 struct Letterbox {
-  float scale = 1.0f;
+  int width = 0;
+  int height = 0;
   int pad_left = 0;
   int pad_top = 0;
+  float scale_x = 1.0f;
+  float scale_y = 1.0f;
 };
 
-// The letterbox of a `width` x `height` frame, centered as Neat's preprocessing places it.
+// The letterbox of a `width` x `height` frame, centered as Neat Core 0.6.2 places it: the long
+// side fills the input, and the short side rounds up in float32.
 inline Letterbox letterbox(int width, int height) {
-  const double scale =
-      std::min(static_cast<double>(kInputSize) / width, static_cast<double>(kInputSize) / height);
-  return {static_cast<float>(scale),
-          (kInputSize - static_cast<int>(std::lround(width * scale))) / 2,
-          (kInputSize - static_cast<int>(std::lround(height * scale))) / 2};
+  Letterbox fit;
+  fit.width = kInputSize;
+  fit.height = kInputSize;
+  if (height < width) {
+    fit.height = static_cast<int>(std::ceil(float(height * kInputSize) / float(width)));
+  } else {
+    fit.width = static_cast<int>(std::ceil(float(width * kInputSize) / float(height)));
+  }
+  fit.pad_left = (kInputSize - fit.width) / 2;
+  fit.pad_top = (kInputSize - fit.height) / 2;
+  fit.scale_x = static_cast<float>(fit.width) / static_cast<float>(width);
+  fit.scale_y = static_cast<float>(fit.height) / static_cast<float>(height);
+  return fit;
 }
 
 // A BGR photo as the model input, preprocessed as the graph's frames are: letterboxed with black
 // bars, RGB, float32 in [0, 1].
 inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& bgr) {
   const Letterbox fit = letterbox(bgr.cols, bgr.rows);
-  const double scale = std::min(static_cast<double>(kInputSize) / bgr.cols,
-                                static_cast<double>(kInputSize) / bgr.rows);
-  const cv::Size size(static_cast<int>(std::lround(bgr.cols * scale)),
-                      static_cast<int>(std::lround(bgr.rows * scale)));
   cv::Mat scaled;
-  cv::resize(bgr, scaled, size, 0, 0, cv::INTER_LINEAR);
+  cv::resize(bgr, scaled, cv::Size(fit.width, fit.height), 0, 0, cv::INTER_LINEAR);
   cv::cvtColor(scaled, scaled, cv::COLOR_BGR2RGB);
   cv::Mat canvas(kInputSize, kInputSize, CV_32FC3, cv::Scalar::all(0));
-  scaled.convertTo(canvas(cv::Rect(cv::Point(fit.pad_left, fit.pad_top), size)), CV_32FC3,
+  scaled.convertTo(canvas(cv::Rect(fit.pad_left, fit.pad_top, fit.width, fit.height)), CV_32FC3,
                    1.0 / 255.0);
   return {canvas, fit};
 }
@@ -93,8 +102,10 @@ inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
   }
   // sigmoid(logit) >= t is logit >= log(t / (1 - t)), so most anchors skip the exponential.
   const float min_logit = std::log(min_score / (1.0f - min_score));
-  const auto frame_x = [&](float x) { return (x - static_cast<float>(fit.pad_left)) / fit.scale; };
-  const auto frame_y = [&](float y) { return (y - static_cast<float>(fit.pad_top)) / fit.scale; };
+  const auto frame_x = [&](float x) {
+    return (x - static_cast<float>(fit.pad_left)) / fit.scale_x;
+  };
+  const auto frame_y = [&](float y) { return (y - static_cast<float>(fit.pad_top)) / fit.scale_y; };
   std::vector<Face> candidates;
   for (std::size_t s = 0; s < kStrides.size(); ++s) {
     const int stride = kStrides[s];
@@ -105,7 +116,8 @@ inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
       throw std::runtime_error("unexpected SCRFD output sizes at stride " + std::to_string(stride));
     }
     for (std::size_t i = 0; i < logits.size(); ++i) {
-      if (logits[i] < min_logit) {
+      // Written as Python's logits >= min_logit, so a NaN skips the anchor in both languages.
+      if (!(logits[i] >= min_logit)) {
         continue;
       }
       // Both anchors of a cell take its top-left corner as their center.

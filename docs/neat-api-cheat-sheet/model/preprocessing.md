@@ -331,6 +331,15 @@ use `input_specs()` to know what to send.
   scale, zero point and tile shape overwrite them on load. Setting their
   `enable` selects a tensor route, and fixed image options then throw
   `fixed image preprocessing requires the Preproc image route`.
+- **A centered letterbox rounds the short side up.** When the host maps boxes
+  back to the frame or letterboxes images itself for the same model, it must
+  place the image as Neat does. In Neat Core 0.6.2
+  (`src/pipeline/internal/sima/PreprocFrameAdapter.cpp`), the long side fills
+  the input and the short side is
+  `std::int64_t(std::ceil(float(source_h * w) / float(source_w)))`, with the
+  padding `(input - scaled) / 2` on each side. A 1000x563 frame in a 640x640
+  input fills 361 rows from row 139, not 360 rows from row 140 as rounding to
+  the nearest gives.
 
 ## Used in
 
@@ -342,6 +351,7 @@ use `input_specs()` to know what to send.
 - [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` resize
 - [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
 - [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python): NV12 camera input; `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD
+- [Face Recognizer](../../../examples/face-recognition/face-recognizer/): NV12 video frames, `Letterbox` with `pad_value = 0` and normalization on for SCRFD
 - [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch`, and the default statistics marked explicit
 - Other detection, pose, segmentation and tracking examples set `preprocess` too; list them with `git grep -n "preprocess\." -- examples`.
 

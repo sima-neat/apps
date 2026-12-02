@@ -59,14 +59,9 @@ def similarity_transform(landmarks: np.ndarray) -> np.ndarray:
 
 def aligned_face(bgr: np.ndarray, landmarks: np.ndarray) -> np.ndarray:
     """ArcFace's input for one face: the 112x112 crop that puts its landmarks where ArcFace
-    expects them, RGB, float32 in [-1, 1]."""
-    crop = cv2.warpAffine(
-        bgr,
-        similarity_transform(landmarks),
-        (ARCFACE_SIZE, ARCFACE_SIZE),
-        flags=cv2.INTER_LINEAR,
-        borderMode=cv2.BORDER_REFLECT,
-    )
+    expects them, RGB, float32 in [-1, 1]. Pixels outside the image are black, as in
+    InsightFace's alignment."""
+    crop = cv2.warpAffine(bgr, similarity_transform(landmarks), (ARCFACE_SIZE, ARCFACE_SIZE))
     return cv2.cvtColor(crop, cv2.COLOR_BGR2RGB).astype(np.float32) / 127.5 - 1.0
 
 
@@ -96,9 +91,10 @@ def load_gallery(folder: Path, embed_photo: Callable[[np.ndarray], np.ndarray | 
 
 
 def match(embedding: np.ndarray, gallery: Gallery, threshold: float, margin: float) -> int:
-    """The gallery index of the person `embedding` shows, or -1. The best cosine similarity must
-    reach `threshold` and lead the second best by `margin`, so a near tie names nobody."""
-    similarities = gallery.embeddings @ unit(embedding)
+    """The gallery index of the person the unit-length `embedding` shows, or -1. The best cosine
+    similarity must reach `threshold` and lead the second best by `margin`, so a near tie names
+    nobody."""
+    similarities = gallery.embeddings @ embedding
     ranked = np.sort(similarities)[::-1]
     runner_up = ranked[1] if len(ranked) > 1 else -1.0
     if ranked[0] < threshold or ranked[0] - runner_up < margin:

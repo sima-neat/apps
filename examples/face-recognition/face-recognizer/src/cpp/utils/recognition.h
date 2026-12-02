@@ -82,11 +82,11 @@ inline cv::Mat similarity_transform(const std::array<cv::Point2f, 5>& landmarks)
 }
 
 // ArcFace's input for one face: the 112x112 crop that puts its landmarks where ArcFace expects
-// them, RGB, float32 in [-1, 1].
+// them, RGB, float32 in [-1, 1]. Pixels outside the image are black, as in InsightFace's alignment.
 inline cv::Mat aligned_face(const cv::Mat& bgr, const std::array<cv::Point2f, 5>& landmarks) {
   cv::Mat crop;
   cv::warpAffine(bgr, crop, similarity_transform(landmarks), cv::Size(kArcFaceSize, kArcFaceSize),
-                 cv::INTER_LINEAR, cv::BORDER_REFLECT);
+                 cv::INTER_LINEAR);
   cv::cvtColor(crop, crop, cv::COLOR_BGR2RGB);
   cv::Mat input;
   crop.convertTo(input, CV_32FC3, 1.0 / 127.5, -1.0);
@@ -139,18 +139,18 @@ load_gallery(const std::filesystem::path& folder,
   return gallery;
 }
 
-// The gallery index of the person `embedding` shows, or -1. The best cosine similarity must reach
-// `threshold` and lead the second best by `margin`, so a near tie names nobody.
+// The gallery index of the person the unit-length `embedding` shows, or -1. The best cosine
+// similarity must reach `threshold` and lead the second best by `margin`, so a near tie names
+// nobody.
 inline int match(const Embedding& embedding, const Gallery& gallery, double threshold,
                  double margin) {
-  const Embedding probe = unit(embedding);
   int best = -1;
   double best_similarity = -1.0;
   double runner_up = -1.0;
   for (std::size_t person = 0; person < gallery.embeddings.size(); ++person) {
     double similarity = 0.0;
-    for (std::size_t i = 0; i < probe.size(); ++i) {
-      similarity += static_cast<double>(probe[i]) * gallery.embeddings[person][i];
+    for (std::size_t i = 0; i < embedding.size(); ++i) {
+      similarity += static_cast<double>(embedding[i]) * gallery.embeddings[person][i];
     }
     if (similarity > best_similarity) {
       runner_up = best_similarity;
