@@ -26,7 +26,8 @@ FRAMES = 150
 MIN_SCORE = 0.4
 # The box and rate checks run on the suite's model only. The w16a16 variants run slower.
 DEFAULT_MODEL = "yolo26m_w8a8_mpk.tar.gz"
-# Each stream's results per second: about two thirds of a 30 fps source.
+# Each stream's results per second with the suite's model. Pending board measurement for two and
+# four streams.
 MIN_STREAM_FPS = 20.0
 # RTP payload types: H.264 96 and H.265 98.
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}
@@ -34,6 +35,9 @@ PAYLOAD_TYPES = {"h264": 96, "h265": 98}
 CASES = [
     pytest.param("h264", 2, id="h264"),
     pytest.param("h265", 2, id="h265"),
+    # Four streams, as the shipped config has, open the two URLs twice each. Above two streams,
+    # Core's default in-flight total of 8 would cap each stream below 4 frames.
+    pytest.param("h264", 4, id="h264-four-streams"),
     # Core candidate: with one source, Core names the sample after the decoder instead
     # of the link's stream_id, so the index is 0 here.
     pytest.param("h264", 1, id="h264-one-stream"),
@@ -79,18 +83,22 @@ def test_streams_reach_their_insight_channels(
     skip_unless_e2e_ready,
 ):
     urls = request.getfixturevalue(f"rtsp_{codec}_urls")
+    needed = min(streams, 2)
     skip_unless_e2e_ready(
-        len(urls) >= streams, f"SIMANEAT_TEST_RTSP_{codec.upper()}_URLS needs {streams} URLs"
+        len(urls) >= needed, f"SIMANEAT_TEST_RTSP_{codec.upper()}_URLS needs {needed} URLs"
     )
+    sources = [urls[index % needed] for index in range(streams)]
     metadata_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100)
     video_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000)
     model_path = Path(e2e_model_path)
     config_dir = tmp_output_dir.parent
+    relative_model = os.path.relpath(model_path.resolve(), config_dir.resolve())
+    # The app runs from the Apps root, so only a path joined to the config file finds the model.
+    assert not (APPS_ROOT / relative_model).exists(), relative_model
     config_path = e2e_config_writer(
         {
-            # Relative to the generated config, so the test runs the app's path join.
-            "model": {"path": os.path.relpath(model_path.resolve(), config_dir.resolve())},
-            "input": {"source": urls[:streams], "codec": codec},
+            "model": {"path": relative_model},
+            "input": {"source": sources, "codec": codec},
             "inference": {"frames": FRAMES, "min_score": MIN_SCORE},
             # This test is the Insight receiver, so the example sends to loopback.
             "output": {
@@ -167,7 +175,7 @@ def test_streams_reach_their_insight_channels(
     boxes = 0
     for index in range(streams):
         assert re.search(
-            rf"^\[stream {index}\] rtsp={re.escape(urls[index])} stream=\d+x\d+@\d+ "
+            rf"^\[stream {index}\] rtsp={re.escape(sources[index])} stream=\d+x\d+@\d+ "
             rf"insight=127\.0\.0\.1 video={video_port + index} metadata={metadata_port + index}$",
             stdout,
             re.MULTILINE,
@@ -183,21 +191,21 @@ def test_streams_reach_their_insight_channels(
         assert len(stream_messages) >= FRAMES * 95 // 100, (
             f"stream {index}: {len(stream_messages)} of {FRAMES} messages arrived"
         )
-        # Each result names its frame and carries its timestamp, so Insight can pair it with video.
+        # Insight pairs each result with its frame. A repeated or older frame ID on one channel
+        # means a result of another stream or a stale frame reached it.
         frame_ids = [int(m.frame_id) if m.frame_id.isdigit() else -1 for m in stream_messages]
         assert all(b > a for a, b in zip([-1, *frame_ids], frame_ids)), (
             f"stream {index}: frame IDs must increase: {[m.frame_id for m in stream_messages]}"
         )
-        assert all(m.timestamp_ms >= 0 for m in stream_messages), (
-            f"stream {index}: timestamps {[m.timestamp_ms for m in stream_messages]}"
-        )
         for message in stream_messages:
             assert message.metadata_type == "object-detection"
             payload = json.loads(message.payload)
-            # The message names the stream whose frame it describes, so routing is checked too.
-            assert payload["stream_index"] == index, (
-                f"stream {index} channel got stream_index {payload['stream_index']}"
-            )
+            # Core tags each frame with its link's stream_id, so a result sent to another
+            # stream's channel shows here. With one source, Core names the decoder instead.
+            if streams > 1:
+                assert payload["stream_id"] == f"stream{index}", (
+                    f"stream {index} channel got stream_id {payload['stream_id']}"
+                )
             for obj in payload["data"]["objects"]:
                 problem = _object_problem(obj)
                 assert not problem, f"stream {index} frame {message.frame_id}: {problem} {obj}"

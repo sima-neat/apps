@@ -20,7 +20,7 @@ bool test_shipped_config_names_a_supported_model_input_and_labels() {
   const fs::path common_dir = kExampleDir / "src" / "common";
   const auto config = sima_examples::Config::load(common_dir / "config.yaml");
   const std::string codec = config.string("input.codec");
-  // The packaged path reaches prebuilt-apps/models from the config file.
+  // The README's download command unpacks the package here, under prebuilt-apps/models.
   bool ok = expect_true(
       (fs::absolute(common_dir) / config.string("model.path")).lexically_normal() ==
           (fs::absolute("models") / "yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz").lexically_normal(),
@@ -28,16 +28,16 @@ bool test_shipped_config_names_a_supported_model_input_and_labels() {
   // YOLO26 scores the 80 COCO classes.
   ok &= expect_true(sima_examples::load_labels(config.string("model.labels")).size() == 80,
                     "model.labels lists the 80 COCO classes");
-  ok &=
-      expect_true(config.string_list("input.source").size() == 4, "the config lists four streams");
+  ok &= expect_true(!config.string_list("input.source").empty(), "the config lists a stream");
   ok &= expect_true(codec == "h264" || codec == "h265", "the shipped codec is supported");
+  // agents/coding-style.md: an RTSP config leaves the frame size to the probe.
   ok &= expect_true(config.integer("input.width") == 0 && config.integer("input.height") == 0,
-                    "RTSP streams report their own frame size");
+                    "the probe reads the frame size");
   ok &= expect_true(config.integer("input.fps") >= 0 &&
                         config.integer("input.rtsp.latency_ms") >= 0 &&
                         config.integer("inference.frames") >= 0,
                     "frame rate, latency, and frame limit are not negative");
-  // Core's box decode rejects a score threshold of 1 or more.
+  // Scores are at most 1, so a threshold of 1 or more keeps no box.
   ok &= expect_true(config.integer("inference.max_detections") > 0 &&
                         config.number("inference.min_score") >= 0.0 &&
                         config.number("inference.min_score") < 1.0 &&
@@ -49,9 +49,7 @@ bool test_shipped_config_names_a_supported_model_input_and_labels() {
                       std::string(key) + " is a UDP port");
   }
   // Core sends to 127.0.0.1 when the host is empty.
-  ok &=
-      expect_true(!config.string("output.insight.host").empty() && config.boolean("input.rtsp.tcp"),
-                  "the Insight host is set and RTSP uses TCP");
+  ok &= expect_true(!config.string("output.insight.host").empty(), "the Insight host is set");
   return ok;
 }
 

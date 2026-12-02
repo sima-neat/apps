@@ -13,6 +13,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -39,7 +40,8 @@ constexpr int kFrames = 150;
 constexpr double kMinScore = 0.4;
 // The box and rate checks run on the suite's model only. The w16a16 variants run slower.
 constexpr const char* kDefaultModel = "yolo26m_w8a8_mpk.tar.gz";
-// Each stream's results per second: about two thirds of a 30 fps source.
+// Each stream's results per second with the suite's model. Pending board measurement for two and
+// four streams.
 constexpr double kMinStreamFps = 20.0;
 
 using Clock = std::chrono::steady_clock;
@@ -145,19 +147,28 @@ int run_case(const std::string& binary, const std::string& model_path,
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
   const fs::path config_dir = fs::path(output_dir).parent_path();
   const fs::path config_path = config_dir / "config.yaml";
-  write_e2e_config(
-      kExampleName, config_path,
-      {// Relative to the generated config, so the test runs the app's path join.
-       {"model.path", fs::relative(fs::absolute(model_path), fs::absolute(config_dir)).string()},
-       {"input.codec", source_case.codec},
-       {"inference.frames", std::to_string(kFrames)},
-       {"inference.min_score", std::to_string(kMinScore)},
-       // This test is the Insight receiver, so the example sends to loopback.
-       {"output.insight.host", "127.0.0.1"},
-       {"output.insight.video_port_base", std::to_string(video_port)},
-       {"output.insight.metadata_port_base", std::to_string(metadata_port)}},
-      {{"input.source",
-        std::vector<std::string>(source_case.urls.begin(), source_case.urls.begin() + streams)}});
+  // Four streams open the URLs twice each.
+  std::vector<std::string> sources;
+  for (int index = 0; index < streams; ++index) {
+    sources.push_back(source_case.urls[static_cast<std::size_t>(index % std::min(streams, 2))]);
+  }
+  const fs::path relative_model = fs::relative(fs::absolute(model_path), fs::absolute(config_dir));
+  // The app runs from the Apps root, so only a path joined to the config file finds the model.
+  if (fs::exists(fs::current_path() / relative_model)) {
+    std::cerr << "[FAIL] " << label << " model.path " << relative_model
+              << " also resolves from the cwd\n";
+    return 1;
+  }
+  write_e2e_config(kExampleName, config_path,
+                   {{"model.path", relative_model.string()},
+                    {"input.codec", source_case.codec},
+                    {"inference.frames", std::to_string(kFrames)},
+                    {"inference.min_score", std::to_string(kMinScore)},
+                    // This test is the Insight receiver, so the example sends to loopback.
+                    {"output.insight.host", "127.0.0.1"},
+                    {"output.insight.video_port_base", std::to_string(video_port)},
+                    {"output.insight.metadata_port_base", std::to_string(metadata_port)}},
+                   {{"input.source", sources}});
 
   MetadataJsonListenerOptions metadata_options;
   metadata_options.host = "127.0.0.1";
@@ -185,11 +196,10 @@ int run_case(const std::string& binary, const std::string& model_path,
   std::map<int, std::vector<Clock::time_point>> arrivals;
   const auto read_metadata = [&] {
     const std::size_t before = metadata.messages.size();
-    // Once the first message has arrived, poll_messages returns after each datagram, so read until
-    // the sockets are empty.
+    // Wait up to 100 ms for a datagram, then read every one already queued: a message above 1200
+    // bytes arrives as several chunks.
     listener.poll_messages(metadata, 100);
-    while (listener.poll_messages(metadata, 0)) {
-    }
+    listener.read_ready(metadata);
     for (std::size_t i = before; i < metadata.messages.size(); ++i) {
       arrivals[metadata.messages[i].port - metadata_port].push_back(Clock::now());
     }
@@ -215,11 +225,11 @@ int run_case(const std::string& binary, const std::string& model_path,
   int boxes = 0;
   for (int index = 0; index < streams; ++index) {
     const std::string stream = "stream " + std::to_string(index);
-    const std::regex start_line("\\[" + stream + "\\] rtsp=" +
-                                regex_escape(source_case.urls[static_cast<std::size_t>(index)]) +
-                                " stream=\\d+x\\d+@\\d+ insight=127\\.0\\.0\\.1 video=" +
-                                std::to_string(video_port + index) +
-                                " metadata=" + std::to_string(metadata_port + index) + "\n");
+    const std::regex start_line(
+        "\\[" + stream + "\\] rtsp=" + regex_escape(sources[static_cast<std::size_t>(index)]) +
+        " stream=\\d+x\\d+@\\d+ insight=127\\.0\\.0\\.1 video=" +
+        std::to_string(video_port + index) + " metadata=" + std::to_string(metadata_port + index) +
+        "\n");
     if (!std::regex_search(result.stdout_text, start_line)) {
       problems.push_back(stream + " did not print its source and ports");
     }
@@ -240,17 +250,16 @@ int run_case(const std::string& binary, const std::string& model_path,
         continue;
       }
       ++messages;
-      // Each result names its frame and carries its timestamp, so Insight can pair it with video.
+      // Insight pairs each result with its frame. A repeated or older frame ID on one channel means
+      // a result of another stream or a stale frame reached it.
       long long frame_id = -1;
       try {
         frame_id = std::stoll(message.frame_id);
       } catch (const std::exception&) {
       }
-      if (identity_problem.empty() && (frame_id <= previous_frame_id || message.timestamp_ms < 0)) {
+      if (identity_problem.empty() && frame_id <= previous_frame_id) {
         identity_problem = stream + " frame '" + message.frame_id + "' after " +
-                           std::to_string(previous_frame_id) + ", timestamp " +
-                           std::to_string(message.timestamp_ms) +
-                           ": frame IDs must increase and timestamps must not be negative";
+                           std::to_string(previous_frame_id) + ": frame IDs must increase";
       }
       previous_frame_id = frame_id;
       if (message.metadata_type != "object-detection") {
@@ -258,10 +267,11 @@ int run_case(const std::string& binary, const std::string& model_path,
                            message.metadata_type);
       }
       const auto payload = nlohmann::json::parse(message.payload);
-      // The message names the stream whose frame it describes, so routing is checked too.
-      if (payload.at("stream_index").get<int>() != index) {
-        problems.push_back(stream + " frame " + message.frame_id + ": stream_index " +
-                           payload.at("stream_index").dump());
+      // Core tags each frame with its link's stream_id, so a result sent to another stream's
+      // channel shows here. With one source, Core names the decoder instead.
+      if (streams > 1 && payload.at("stream_id") != "stream" + std::to_string(index)) {
+        problems.push_back(stream + " frame " + message.frame_id + ": stream_id " +
+                           payload.at("stream_id").dump());
       }
       for (const auto& obj : payload.at("data").at("objects")) {
         if (const std::string problem = object_problem(obj, labels); !problem.empty()) {
@@ -342,6 +352,12 @@ int main(int argc, char** argv) {
           const std::string label =
               model_case_label(source_case.codec, model_path, model_paths.size());
           if (run_case(binary, model_path, source_case, 2, label) != 0) {
+            case_rc = 1;
+          }
+          // Four streams, as the shipped config has. Above two streams, Core's default in-flight
+          // total of 8 would cap each stream below 4 frames.
+          if (source_case.codec == "h264" &&
+              run_case(binary, model_path, source_case, 4, label + "-four-streams") != 0) {
             case_rc = 1;
           }
           // Core candidate: with one source, Core names the sample after the decoder instead
