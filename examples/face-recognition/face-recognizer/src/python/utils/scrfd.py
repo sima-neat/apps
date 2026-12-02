@@ -45,10 +45,11 @@ class Letterbox:
 def letterbox(width: int, height: int) -> Letterbox:
     """The letterbox of a `width` x `height` frame, centered as Neat's preprocessing places it."""
     scale = min(INPUT_SIZE / width, INPUT_SIZE / height)
+    # int(x + 0.5) rounds half up, as C++ std::lround does for these positive sizes.
     return Letterbox(
         scale,
-        (INPUT_SIZE - round(width * scale)) // 2,
-        (INPUT_SIZE - round(height * scale)) // 2,
+        (INPUT_SIZE - int(width * scale + 0.5)) // 2,
+        (INPUT_SIZE - int(height * scale + 0.5)) // 2,
     )
 
 
@@ -56,7 +57,7 @@ def photo_input(bgr: np.ndarray) -> tuple[np.ndarray, Letterbox]:
     """A BGR photo as the model input, preprocessed as the graph's frames are: letterboxed with
     black bars, RGB, float32 in [0, 1]."""
     fit = letterbox(bgr.shape[1], bgr.shape[0])
-    width, height = round(bgr.shape[1] * fit.scale), round(bgr.shape[0] * fit.scale)
+    width, height = int(bgr.shape[1] * fit.scale + 0.5), int(bgr.shape[0] * fit.scale + 0.5)
     canvas = np.zeros((INPUT_SIZE, INPUT_SIZE, 3), dtype=np.float32)
     scaled = cv2.resize(bgr, (width, height), interpolation=cv2.INTER_LINEAR)
     canvas[fit.pad_top : fit.pad_top + height, fit.pad_left : fit.pad_left + width] = (
@@ -87,6 +88,8 @@ def decode(
     candidates = []
     for index, stride in enumerate(STRIDES):
         logits = np.asarray(outputs[index], dtype=np.float32).reshape(-1)
+        if outputs[3 + index].size != logits.size * 4 or outputs[6 + index].size != logits.size * 10:
+            raise RuntimeError(f"unexpected SCRFD output sizes at stride {stride}")
         keep = np.flatnonzero(logits >= min_logit)
         # Both anchors of a cell take its top-left corner as their center.
         rows, columns = np.divmod(keep // ANCHORS_PER_CELL, INPUT_SIZE // stride)

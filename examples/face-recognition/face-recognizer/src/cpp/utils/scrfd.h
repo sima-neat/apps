@@ -49,9 +49,10 @@ struct Letterbox {
 
 // The letterbox of a `width` x `height` frame, centered as Neat's preprocessing places it.
 inline Letterbox letterbox(int width, int height) {
-  const float scale = std::min(static_cast<float>(kInputSize) / static_cast<float>(width),
-                               static_cast<float>(kInputSize) / static_cast<float>(height));
-  return {scale, (kInputSize - static_cast<int>(std::lround(width * scale))) / 2,
+  const double scale =
+      std::min(static_cast<double>(kInputSize) / width, static_cast<double>(kInputSize) / height);
+  return {static_cast<float>(scale),
+          (kInputSize - static_cast<int>(std::lround(width * scale))) / 2,
           (kInputSize - static_cast<int>(std::lround(height * scale))) / 2};
 }
 
@@ -59,8 +60,10 @@ inline Letterbox letterbox(int width, int height) {
 // bars, RGB, float32 in [0, 1].
 inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& bgr) {
   const Letterbox fit = letterbox(bgr.cols, bgr.rows);
-  const cv::Size size(static_cast<int>(std::lround(bgr.cols * fit.scale)),
-                      static_cast<int>(std::lround(bgr.rows * fit.scale)));
+  const double scale = std::min(static_cast<double>(kInputSize) / bgr.cols,
+                                static_cast<double>(kInputSize) / bgr.rows);
+  const cv::Size size(static_cast<int>(std::lround(bgr.cols * scale)),
+                      static_cast<int>(std::lround(bgr.rows * scale)));
   cv::Mat scaled;
   cv::resize(bgr, scaled, size, 0, 0, cv::INTER_LINEAR);
   cv::cvtColor(scaled, scaled, cv::COLOR_BGR2RGB);

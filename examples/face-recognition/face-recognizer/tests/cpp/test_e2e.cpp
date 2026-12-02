@@ -27,6 +27,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -123,12 +124,19 @@ int main(int argc, char** argv) {
   if (output_dir.empty()) {
     return 1;
   }
-  // The tests run from the apps root.
+  const char* apps_root = env_or_null("APPS_ROOT");
+  const fs::path coco = fs::path(apps_root != nullptr ? apps_root : ".") / "assets/datasets/coco";
   const fs::path gallery_dir = fs::path(output_dir) / "gallery";
   for (const auto& [name, photo] : kPeople) {
-    fs::create_directories(gallery_dir / name);
-    fs::copy_file(fs::path("assets/datasets/coco") / photo, gallery_dir / name / photo,
-                  fs::copy_options::overwrite_existing);
+    std::error_code error;
+    fs::create_directories(gallery_dir / name, error);
+    fs::copy_file(coco / photo, gallery_dir / name / photo, fs::copy_options::overwrite_existing,
+                  error);
+    if (error) {
+      std::cerr << "[FAIL] cannot copy " << (coco / photo).string() << ": " << error.message()
+                << "\n";
+      return 1;
+    }
   }
   const int video_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000);
   const int metadata_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100);
