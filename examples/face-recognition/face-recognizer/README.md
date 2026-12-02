@@ -19,44 +19,49 @@ Names the known people in one RTSP H.264 or H.265 stream with SCRFD face detecti
 ```text
 How does a frame move through face-recognizer?
 
-   ┌────────────────────────┐  once at start: SCRFD and ArcFace
-   │ build_gallery          │  Model.run on each photo in
-   └────────────────────────┘  app.gallery_dir
-                │ one embedding per person, to send_faces
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                 ┆
-┆  ┌────────────────────────┐  encoded frames  ┌──────────────────┐   ┆
-┆  │ RtspEncodedInput       │─────────────────►│ VideoSender      │───────────┐
-┆  │ (H.264, H.265)         │  every frame     └──────────────────┘   ┆       │
-┆  └────────────────────────┘                                         ┆       │
-┆               │ encoded frames                                      ┆       │
-┆               ▼                                                     ┆       │
-┆  ┌────────────────────────┐                                         ┆       │
-┆  │ SimaDecode             │                                         ┆       │
-┆  └────────────────────────┘                                         ┆       │
-┆               │ NV12 frames                                         ┆       │
-┆               ▼                                                     ┆       │
-┆  ┌────────────────────────┐  NV12 frames     ┌──────────────────┐   ┆       │ video
-┆  │ Branch "decoded"       │─────────────────►│ Output "frame"   │   ┆       │
-┆  └────────────────────────┘                  └──────────────────┘   ┆       │
-┆               │ NV12 frames                            │ frame      ┆       │
-┆               ▼                                        ▼            ┆       │
-┆  ┌────────────────────────┐  nine tensors    ┌──────────────────┐   ┆       │
-┆  │ SCRFD Model, Output    │─────────────────►│ Combine "faces", │   ┆       │
-┆  │ "detections"           │                  │ by frame         │   ┆       │
-┆  └────────────────────────┘                  └──────────────────┘   ┆       │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄╯       │
-                                                         ▼ pull               │
-   ┌────────────────────────┐  aligned faces   ┌──────────────────┐           │
-   │ ArcFace Model          │◄────────────────►│ send_faces       │           │
-   │ (Model.run per face)   │                  └──────────────────┘           │
-   └────────────────────────┘  embeddings                │ boxes and names    │
-                                                         │ as JSON            │
-                                                         ▼                    │
-                                               ┌──────────────────┐      ┌────▼────┐
-                                               │ MetadataSender   │─────►│ Insight │
-                                               └──────────────────┘      └─────────┘
+╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+┆ RUN                                                                  ┆
+┆  ┌────────────────────────┐  encoded frames  ┌──────────────────┐    ┆
+┆  │ RtspEncodedInput       │─────────────────►│ VideoSender      │────────────┐
+┆  │ (H.264, H.265)         │  every frame     └──────────────────┘    ┆       │
+┆  └────────────────────────┘                                          ┆       │
+┆               │ encoded frames                                       ┆       │
+┆               ▼                                                      ┆       │
+┆  ┌────────────────────────┐                                          ┆       │
+┆  │ SimaDecode             │                                          ┆       │
+┆  └────────────────────────┘                                          ┆       │
+┆               │ NV12 frames                                          ┆       │
+┆               ▼                                                      ┆       │
+┆  ┌────────────────────────┐  NV12 frames     ┌──────────────────┐    ┆       │
+┆  │ Branch "decoded"       │─────────────────►│ Output "frame"   │    ┆       │
+┆  └────────────────────────┘                  └──────────────────┘    ┆       │ video
+┆               │ NV12 frames                            │             ┆       │
+┆               ▼                                        │ frame       ┆       │
+┆  ┌────────────────────────┐                            │             ┆       │
+┆  │ SCRFD Model            │                            │             ┆       │
+┆  └────────────────────────┘                            │             ┆       │
+┆               │ nine tensors                           │             ┆       │
+┆               ▼                                        │             ┆       │
+┆  ┌────────────────────────┐  detections      ┌──────────────────┐    ┆       │
+┆  │ Output "detections"    │─────────────────►│ Combine "faces", │    ┆       │
+┆  └────────────────────────┘                  │ by frame         │    ┆       │
+┆                                              └──────────────────┘    ┆       │
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄╯       │
+                                                         │ pull: frame and     │
+   ┌────────────────────────┐  one embedding             │ its detections      │
+   │ build_gallery          │─────────────────────────┐  │                     │
+   │ once at start          │  per person             │  │                     │
+   └────────────────────────┘                         ▼  ▼                     │
+   ┌────────────────────────┐                  ┌──────────────────┐            │
+   │ ArcFace Model          │  aligned faces   │ send_faces       │            │
+   │ (Model.run per face)   │◄────────────────►│                  │            │
+   └────────────────────────┘  embeddings      └──────────────────┘            │
+                                                         │ boxes and names     │
+                                                         │ as JSON             │
+                                                         ▼                     │
+                                               ┌──────────────────┐        ┌───▼─────┐
+                                               │ MetadataSender   │───────►│ Insight │
+                                               └──────────────────┘        └─────────┘
 ```
 
 - At start, `build_gallery` reads one folder of photos per person. For each photo, SCRFD finds the best face and its five landmarks. ArcFace turns the aligned face into a 512-value embedding. The application averages each person's embeddings.
@@ -77,6 +82,7 @@ How does a frame move through face-recognizer?
 - An RTSP H.264 or H.265 source and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
 - For H.265, the computer running the Insight viewer must support hardware HEVC decoding. Chromium has no software decoder for WebRTC H.265.
 - One or more photos of each person to recognize.
+- For the optional demo video in [Prepare the Gallery](#prepare-the-gallery), FFmpeg with libx264 on the machine that makes it.
 
 ## Install Apps
 
@@ -135,7 +141,13 @@ cp assets/datasets/coco/000000493864.jpg people/PersonA/
 cp assets/datasets/coco/000000116439.jpg people/PersonB/
 ```
 
-The stream must then show these two people. The source repository's [`make-face-stream.sh`](https://github.com/sima-neat/apps/blob/main/examples/face-recognition/face-recognizer/tests/make-face-stream.sh) builds such a 20-second video from the same images with FFmpeg. Serve the video from Insight, as [Prepare Insight](#prepare-insight) says.
+The stream must then show these two people. `make-face-stream.sh` builds such a 20-second video from the same images with FFmpeg:
+
+```bash
+bash ${APP_DIR}/src/common/make-face-stream.sh . faces.mp4
+```
+
+Serve `faces.mp4` from Insight, as [Prepare Insight](#prepare-insight) says.
 
 A photo without a face that scores at least `inference.min_score` is skipped with a warning that names it. If no photo has a face, the application stops with an error that names the folder.
 
@@ -143,7 +155,7 @@ A photo without a face that scores at least `inference.min_score` is skipped wit
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video with a box and name on each face. Install videos directly from the Insight catalog or through Insight's YouTube support.
 
-In the Insight Web UI, start the stream and copy its RTSP source URL. Use a host and published port that the target can reach, not `localhost`.
+In the Insight Web UI, start the stream and copy its RTSP source URL. Use a host and published port that the target can reach, not `localhost`. To stream a video of your own, such as `faces.mp4`, import it under **Media Sources**, then assign it under **Streaming Sources** and start the source.
 
 ## Configure
 
@@ -210,6 +222,7 @@ processed=<n> fps=<results per second>
 - C++ reference source: `src/cpp/main.cpp`, the SCRFD decode in `src/cpp/utils/scrfd.h`, and the alignment, gallery, and matching in `src/cpp/utils/recognition.h`
 - Python source: `src/python/main.py`, with `src/python/utils/scrfd.py` and `src/python/utils/recognition.py`
 - Shared config: `src/common/config.yaml`
+- Demo video recipe: `src/common/make-face-stream.sh`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
 
