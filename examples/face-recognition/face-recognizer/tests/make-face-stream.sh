@@ -2,17 +2,15 @@
 # Copyright 2026 SiMa Technologies, Inc.
 # SPDX-License-Identifier: Apache-2.0
 #
-# make-face-stream.sh <apps root> <out.mp4> [size]: build the 20 s face stream of the demo and the
-# e2e test from the COCO images in assets/datasets/coco. Needs FFmpeg with libx264.
-# 1280x720 unless size says otherwise, such as 1920x1080, 30 fps, H.264 high, no B-frames, and a
-# keyframe every second.
+# make-face-stream.sh <apps root> <out.mp4>: build the 20 s face stream of the demo and the e2e
+# test from the COCO images in assets/datasets/coco. Needs FFmpeg with libx264.
+# 1280x720, 30 fps, H.264 high, no B-frames, and a keyframe every second.
 #   0-4 s  PersonA (000000493864) moves and scales     4-8 s   PersonB (000000116439)
 #   8-12 s both together                               12-16 s both + two unknown people (000000300276 crop)
 #   16-20 s three unknown people, zooming in
 set -euo pipefail
 REPO=${1:?apps root}
 OUT=${2:?out.mp4}
-SIZE=${3:-1280x720}
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 C="$REPO/assets/datasets/coco"
@@ -45,9 +43,4 @@ ffmpeg -loglevel error -loop 1 -i "$T/u.png" -vf \
   "scale=2560:1440:force_original_aspect_ratio=increase,crop=2560:1440,zoompan=z='1+0.25*on/120':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=120:s=1280x720:fps=30" \
   -t 4 "${ENC[@]}" -y "$T/5.mp4"
 printf "file '%s'\n" "$T/1.mp4" "$T/2.mp4" "$T/3.mp4" "$T/4.mp4" "$T/5.mp4" > "$T/list.txt"
-if [ "$SIZE" = 1280x720 ]; then
-  ffmpeg -loglevel error -f concat -safe 0 -i "$T/list.txt" -c copy -y "$OUT"
-else
-  ffmpeg -loglevel error -f concat -safe 0 -i "$T/list.txt" -vf "scale=${SIZE/x/:}" "${ENC[@]}" \
-    -y "$OUT"
-fi
+ffmpeg -loglevel error -f concat -safe 0 -i "$T/list.txt" -c copy -y "$OUT"

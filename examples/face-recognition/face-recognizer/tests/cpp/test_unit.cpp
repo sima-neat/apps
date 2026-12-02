@@ -286,6 +286,7 @@ bool test_gallery_averages_each_persons_photos_and_skips_photos_without_a_face()
       warnings.str().find((dir / "Bob" / "blank.png").string()) != std::string::npos &&
           warnings.str().find((dir / "Eve" / "blank.png").string()) != std::string::npos,
       "each photo without a face is named");
+  fs::remove_all(dir);
   return ok;
 }
 
@@ -310,6 +311,7 @@ bool test_gallery_without_a_face_stops_the_application() {
   ok &= expect_true(
       throws_naming([&] { recognition::load_gallery(dir / "missing", no_face); }, "missing"),
       "a missing gallery folder fails naming it");
+  fs::remove_all(dir);
   return ok;
 }
 

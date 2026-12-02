@@ -47,9 +47,10 @@ constexpr const char* kFacesUrl = "SIMANEAT_TEST_RTSP_FACES_URL";
 // server loops the file.
 constexpr int kFaceFrames = 600;
 constexpr int kRtspFrames = 150;
-// Results per second: 80% of a 25 fps source. A DevKit gave 30 on the 30 fps face stream with up
-// to four faces in view.
-constexpr double kMinFps = 20.0;
+// Results per second: 80% of the 25 fps test streams, and 80% of the 30 a DevKit gave on the
+// 30 fps face stream.
+constexpr double kMinRtspFps = 20.0;
+constexpr double kMinFaceFps = 24.0;
 // The gallery: each person's photo, which the face stream also shows.
 const std::map<std::string, std::string> kPeople = {{"PersonA", "000000493864.jpg"},
                                                     {"PersonB", "000000116439.jpg"}};
@@ -66,10 +67,11 @@ int payload_type(const std::string& codec) {
   return codec == "h264" ? 96 : 98;
 }
 
-// Receives the video and keeps each packet's RTP payload type until `stop` is set.
+// Receives the video and keeps each packet's RTP payload type until it is destroyed or asked
+// for the payload types.
 class VideoDrain {
 public:
-  VideoDrain(int port, const std::atomic<bool>& stop) {
+  explicit VideoDrain(int port) {
     fd_ = ::socket(AF_INET, SOCK_DGRAM, 0);
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
@@ -79,13 +81,13 @@ public:
     ::setsockopt(fd_, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
     ok_ = fd_ >= 0 && ::bind(fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0;
     if (ok_) {
-      thread_ = std::thread([this, &stop] {
+      thread_ = std::thread([this] {
         std::vector<unsigned char> packet(65536);
         for (;;) {
           const auto size = ::recv(fd_, packet.data(), packet.size(), 0);
           if (size >= 2) {
             payload_types_.insert(packet[1] & 0x7F);
-          } else if (stop) {
+          } else if (stop_) {
             return;
           }
         }
@@ -93,9 +95,7 @@ public:
     }
   }
   ~VideoDrain() {
-    if (thread_.joinable()) {
-      thread_.join();
-    }
+    finish();
     if (fd_ >= 0) {
       ::close(fd_);
     }
@@ -103,17 +103,23 @@ public:
   bool ok() const {
     return ok_;
   }
-  // Call after `stop` is set.
+  // Stops the drain once the socket is empty, then returns what it received.
   const std::set<int>& payload_types() {
-    if (thread_.joinable()) {
-      thread_.join();
-    }
+    finish();
     return payload_types_;
   }
 
 private:
+  void finish() {
+    stop_ = true;
+    if (thread_.joinable()) {
+      thread_.join();
+    }
+  }
+
   int fd_ = -1;
   bool ok_ = false;
+  std::atomic<bool> stop_{false};
   std::set<int> payload_types_;
   std::thread thread_;
 };
@@ -121,8 +127,10 @@ private:
 // Runs one case and returns its problems.
 std::vector<std::string> run_case(const Case& test, const std::string& url,
                                   const std::string& binary, const fs::path& models_dir,
-                                  const fs::path& coco) {
+                                  const fs::path& apps_root) {
+  const fs::path coco = apps_root / "assets/datasets/coco";
   const int frames = test.faces ? kFaceFrames : kRtspFrames;
+  const double min_fps = test.faces ? kMinFaceFps : kMinRtspFps;
   const std::string output_dir = create_test_output_dir(kExampleName, "test_" + test.name);
   if (output_dir.empty()) {
     return {"cannot create the output folder"};
@@ -157,7 +165,8 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
           {"output.insight.video_port_base", std::to_string(video_port)},
           {"output.insight.metadata_port_base", std::to_string(metadata_port)},
           {"app.embedding_model_path", relative(models_dir / "w600k_r50.surgery_mpk.tar.gz")},
-          {"app.gallery_dir", gallery_dir.string()},
+          // A relative gallery_dir starts at the working directory, the Apps root here.
+          {"app.gallery_dir", fs::relative(fs::absolute(gallery_dir), apps_root).string()},
       });
 
   MetadataJsonListenerOptions listener_options;
@@ -166,10 +175,8 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
   if (!listener.ok()) {
     return {"cannot bind metadata port " + std::to_string(metadata_port)};
   }
-  std::atomic<bool> stop{false};
-  VideoDrain video(video_port, stop);
+  VideoDrain video(video_port);
   if (!video.ok()) {
-    stop = true;
     return {"cannot bind video port " + std::to_string(video_port)};
   }
   // Read during the run, so no message waits long enough to overflow the socket buffer.
@@ -188,7 +195,6 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
       spawn_until(binary, {"--config", config_path.string()}, read_metadata, timeout_ms);
   const auto rest = listener.drain_pending();
   metadata.messages.insert(metadata.messages.end(), rest.messages.begin(), rest.messages.end());
-  stop = true;
 
   std::vector<std::string> problems;
   if (const std::string problem = exit_problem(result); !problem.empty()) {
@@ -199,6 +205,7 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
       problems.push_back("metadata listener: " + error);
     }
   }
+  // The only proof that the gallery folder rules ran: one person per folder, in name order.
   if (result.stdout_text.find("gallery=PersonA,PersonB people=2 ") == std::string::npos) {
     problems.push_back("the gallery is not PersonA and PersonB");
   }
@@ -222,7 +229,7 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
     const double seconds = std::chrono::duration<double>(arrivals.back() - arrivals[first]).count();
     const double fps = static_cast<double>(arrivals.size() - first - 1) / seconds;
     std::cout << test.name << ": " << fps << " results/s\n";
-    if (fps < kMinFps) {
+    if (fps < min_fps) {
       problems.push_back(std::to_string(fps) + " results/s");
     }
   }
@@ -233,14 +240,20 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
     std::map<std::string, double> left_edges;
     // Parsed into a named value: a range-for over parse(...).at(...) would iterate a destroyed
     // temporary.
-    const auto payload = nlohmann::json::parse(message.payload);
-    for (const auto& face : payload.at("data").at("objects")) {
-      const auto label = face.at("label").get<std::string>();
-      labels.insert(label);
-      if (kPeople.count(label) == 1) {
-        ++named[label];
-        left_edges[label] = face.at("bbox").at(0).get<double>();
+    nlohmann::json payload;
+    try {
+      payload = nlohmann::json::parse(message.payload);
+      for (const auto& face : payload.at("data").at("objects")) {
+        const auto label = face.at("label").get<std::string>();
+        labels.insert(label);
+        if (kPeople.count(label) == 1) {
+          ++named[label];
+          left_edges[label] = face.at("bbox").at(0).get<double>();
+        }
       }
+    } catch (const std::exception& error) {
+      problems.push_back("frame " + message.frame_id + ": bad message: " + error.what());
+      continue;
     }
     // A person shows at most once per frame, so a name on two faces is a wrong match.
     for (const auto& [label, count] : named) {
@@ -288,10 +301,11 @@ int main(int argc, char** argv) {
       return skip_or_fail("missing model: " + (models_dir / model).string());
     }
   }
-  const char* apps_root = env_or_null("APPS_ROOT");
-  const fs::path coco = fs::path(apps_root != nullptr ? apps_root : ".") / "assets/datasets/coco";
+  // The tests run from the Apps root unless APPS_ROOT names it.
+  const char* root = env_or_null("APPS_ROOT");
+  const fs::path apps_root = fs::absolute(root != nullptr ? root : ".");
   const auto run = [&](const Case& test, const std::string& url) {
-    const auto problems = run_case(test, url, argv[1], models_dir, coco);
+    const auto problems = run_case(test, url, argv[1], models_dir, apps_root);
     for (const auto& problem : problems) {
       std::cerr << "[FAIL] " << test.name << ": " << problem << "\n";
     }
@@ -316,5 +330,5 @@ int main(int argc, char** argv) {
   }
   const int faces_rc = run({"faces", "h264", true}, faces_url);
   // A face-stream run without the RTSP streams is a pass, not "no stream URLs configured".
-  return faces_rc != 0 ? 1 : (rtsp_rc == 77 ? 0 : rtsp_rc);
+  return faces_rc != 0 ? 1 : (rtsp_rc == kSkipCode ? 0 : rtsp_rc);
 }

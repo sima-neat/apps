@@ -35,9 +35,10 @@ FACES_URL = "SIMANEAT_TEST_RTSP_FACES_URL"
 # loops the file.
 FACE_FRAMES = 600
 RTSP_FRAMES = 150
-# Results per second: 80% of a 25 fps source. A DevKit gave 30 on the 30 fps face stream with up
-# to four faces in view.
-MIN_FPS = 20.0
+# Results per second: 80% of the 25 fps test streams, and 80% of the 30 a DevKit gave on the
+# 30 fps face stream.
+MIN_RTSP_FPS = 20.0
+MIN_FACE_FPS = 24.0
 # RTP payload types: H.264 96 and H.265 98.
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}
 
@@ -96,7 +97,11 @@ def test_stream_reaches_insight_with_names(
     url = os.environ[FACES_URL].strip() if faces else request.getfixturevalue(case["fixture"])
     codec = case["codec"]
     frames = FACE_FRAMES if faces else RTSP_FRAMES
-    models = [models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz", models_dir / "w600k_r50.surgery_mpk.tar.gz"]
+    min_fps = MIN_FACE_FPS if faces else MIN_RTSP_FPS
+    models = [
+        models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz",
+        models_dir / "w600k_r50.surgery_mpk.tar.gz",
+    ]
     for model in models:
         skip_unless_e2e_ready(model.exists(), f"missing model: {model}")
     gallery_dir = tmp_output_dir / "gallery"
@@ -105,7 +110,11 @@ def test_stream_reaches_insight_with_names(
         shutil.copy(COCO / photo, gallery_dir / name / photo)
     config_dir = tmp_output_dir.parent
     # The app runs from the Apps root, so only a path joined to the config file finds a model.
-    detector, embedding = (os.path.relpath(model.resolve(), config_dir.resolve()) for model in models)
+    detector, embedding = (
+        os.path.relpath(model.resolve(), config_dir.resolve()) for model in models
+    )
+    # A relative gallery_dir starts at the working directory, the Apps root here.
+    gallery = os.path.relpath(gallery_dir.resolve(), APPS_ROOT.resolve())
     metadata_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100)
     video_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000)
     config_path = e2e_config_writer(
@@ -121,10 +130,9 @@ def test_stream_reaches_insight_with_names(
                     "metadata_port_base": metadata_port,
                 }
             },
-            "app": {"embedding_model_path": embedding, "gallery_dir": str(gallery_dir)},
+            "app": {"embedding_model_path": embedding, "gallery_dir": gallery},
         }
     )
-    assert config_path.parent == config_dir
 
     messages, arrivals, errors, payload_types = [], [], [], set()
     stop = threading.Event()
@@ -171,6 +179,7 @@ def test_stream_reaches_insight_with_names(
     print(f"application exit code {process.returncode}\nstdout:\n{stdout}\nstderr:\n{stderr}")
     assert process.returncode == 0, f"exit code {process.returncode}"
     assert not errors, errors
+    # The only proof that the gallery folder rules ran: one person per folder, in name order.
     assert "gallery=PersonA,PersonB people=2 " in stdout
     assert f"processed={frames} " in stdout, f"the run did not report processed={frames}"
     assert payload_types == {PAYLOAD_TYPES[codec]}, f"video RTP payload types {payload_types}"
@@ -181,7 +190,7 @@ def test_stream_reaches_insight_with_names(
     assert len(times) > 10, f"{len(times)} messages arrived during the run"
     fps = (len(times) - 1) / (times[-1] - times[0])
     print(f"{case}: {fps:.1f} results/s")
-    assert fps >= MIN_FPS, f"{fps:.1f} results/s"
+    assert fps >= min_fps, f"{fps:.1f} results/s"
     labels = {face["label"] for message in messages for face in _faces(message)}
     # Every face is a gallery person or unknown.
     assert labels <= LABELS, labels

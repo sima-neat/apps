@@ -3,6 +3,7 @@ C++."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import cv2
@@ -187,7 +188,7 @@ def test_gallery_averages_each_persons_photos_and_skips_photos_without_a_face(
 def test_gallery_without_a_face_stops_the_application(tmp_path):
     write_photo(tmp_path / "Eve" / "blank.png", 0)
 
-    with pytest.raises(RuntimeError, match=str(tmp_path)):
+    with pytest.raises(RuntimeError, match=re.escape(str(tmp_path))):
         recognition.load_gallery(tmp_path, lambda bgr: None)
     with pytest.raises(RuntimeError, match="missing"):
         recognition.load_gallery(tmp_path / "missing", lambda bgr: None)
