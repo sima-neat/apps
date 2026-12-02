@@ -39,7 +39,6 @@ PENDING_EXAMPLES = {
     "multi-stream-pose-estimator",
     "neat-genai-studio",
     "pcie-high-density-multi-stream-object-detector",
-    "single-stream-instance-segmenter",
 }
 
 

@@ -1,9 +1,11 @@
 // tests/python/test_unit.py's tests, less those that need a Run or main.cpp's private tables: the
-// deadline is tested on PendingResults.observe().
+// deadline is tested on PendingResults.observe(). It also tests the shared C++
+// segmentation_egress, since support/ has no C++ test program.
 
 #include "examples/multi-model/multi-stream-multi-model/src/cpp/utils/insight_metadata.h"
 #include "examples/multi-model/multi-stream-multi-model/src/cpp/utils/pending_results.h"
 #include "sima_examples/config.h"
+#include "sima_examples/segmentation_egress.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_config.h"
 #include "sima_examples/testing/test_process.h"
@@ -22,6 +24,7 @@
 
 namespace fs = std::filesystem;
 
+namespace segmentation_egress = sima_examples::segmentation_egress;
 using insight_metadata::Entry;
 using pending_results::PendingResults;
 using namespace sima_examples::testing;
@@ -113,12 +116,12 @@ bool test_shipped_config_is_usable() {
     model_ids.push_back(model.string("id"));
     model_paths.push_back(model.string("path"));
   }
-  ok &= expect_true(model_ids == std::vector<std::string>{"yolov8", "yolo26-seg", "yolo26-pose",
-                                                          "yolo26"},
+  ok &= expect_true(model_ids ==
+                        std::vector<std::string>{"yolov8", "yolo26-seg", "yolo26-pose", "yolo26"},
                     "the model entries name the four supported packages");
-  const std::vector<std::string> files = {
-      "yolo11s_w8a8_mpk.tar.gz", "yolo26s_seg_w8a16_mpk.tar.gz", "yolo26m_pose_w8a8_mpk.tar.gz",
-      "yolo26m_w8a8_mpk.tar.gz"};
+  const std::vector<std::string> files = {"yolo11s_w8a8_mpk.tar.gz", "yolo26s_seg_w8a16_mpk.tar.gz",
+                                          "yolo26m_pose_w8a8_mpk.tar.gz",
+                                          "yolo26m_w8a8_mpk.tar.gz"};
   for (std::size_t i = 0; i < model_paths.size() && i < files.size(); ++i) {
     const fs::path model_path = common_dir / model_paths[i];
     ok &= expect_true(model_path.filename() == files[i], model_paths[i] + " names " + files[i]);
@@ -173,9 +176,9 @@ bool test_objects_clamp_boxes_to_the_frame() {
 
 bool test_mask_rect_maps_the_frame_through_the_letterbox() {
   // A 1920x1080 frame fills the 640x640 input at 1/3 scale, with 140 rows of padding above.
-  const cv::Rect whole = insight_metadata::mask_rect({0, 0, 1920, 1080}, 1920, 1080, 160, 160);
+  const cv::Rect whole = segmentation_egress::mask_rect({0, 0, 1920, 1080}, 1920, 1080, 160, 160);
   const cv::Rect corner =
-      insight_metadata::mask_rect({960, 540, 960, 540}, 1920, 1080, 160, 160);
+      segmentation_egress::mask_rect({960, 540, 960, 540}, 1920, 1080, 160, 160);
   bool ok = expect_true(whole == cv::Rect(0, 35, 160, 90), "the whole frame maps to rows 35-124");
   ok &= expect_true(corner == cv::Rect(80, 80, 80, 45),
                     "the bottom-right quarter maps to cells 80-159 by 80-124");
@@ -191,7 +194,7 @@ bool test_segment_outline_follows_the_mask() {
   }
   const std::vector<float> boxes = {64.0f, 144.0f, 256.0f, 336.0f, 0.80004f, 1.0f,
                                     0.0f,  0.0f,   100.0f, 100.0f, 0.9f,     0.0f};
-  auto segments = insight_metadata::segments(boxes, masks, 160, 160, kLabels, 640, 640);
+  auto segments = segmentation_egress::segments(boxes, masks, 160, 160, kLabels, 640, 640);
   // The second detection's mask is empty, so it has no outline and is left out.
   if (!expect_true(segments.size() == 1U, "one segment has an outline")) {
     return false;
@@ -219,6 +222,41 @@ bool test_segment_outline_follows_the_mask() {
   return ok;
 }
 
+bool test_decoded_segments_read_the_decode_result() {
+  // A 1280x720 frame fills the 160x160 grid at 1/8 scale, with 35 rows of padding above. The
+  // object covers cells 40-79 by 60-99, pixels 320-639 by 200-519.
+  std::vector<std::uint8_t> masks(160 * 160, 0);
+  for (int y = 60; y < 100; ++y) {
+    std::fill_n(masks.begin() + y * 160 + 40, 40, 255);
+  }
+  simaai::neat::SegmentationDecodeTensors decoded;
+  decoded.boxes = simaai::neat::Tensor::from_vector(
+      std::vector<float>{300.0f, 180.0f, 660.0f, 540.0f, 0.8f, 2.0f}, {1, 6},
+      simaai::neat::TensorMemory::CPU);
+  decoded.masks =
+      simaai::neat::Tensor::from_vector(masks, {1, 160, 160}, simaai::neat::TensorMemory::CPU);
+  const auto segments = segmentation_egress::decoded_segments(decoded, kLabels, 1280, 720);
+  if (!expect_true(segments.size() == 1U, "one segment has an outline")) {
+    return false;
+  }
+  bool ok = expect_true(segments[0]["label"] == "car" &&
+                            segments[0]["bbox"].dump() == "[300,180,360,360]",
+                        "the segment names its class and box: " + segments[0].dump());
+  std::vector<int> xs;
+  std::vector<int> ys;
+  for (const auto& point : segments[0]["mask"]) {
+    xs.push_back(point[0].get<int>());
+    ys.push_back(point[1].get<int>());
+  }
+  // Upscaled 8 times, the mask crosses half scale 3 pixels inside the object's cells.
+  ok &= expect_true(*std::min_element(xs.begin(), xs.end()) == 323 &&
+                        *std::max_element(xs.begin(), xs.end()) == 636 &&
+                        *std::min_element(ys.begin(), ys.end()) == 203 &&
+                        *std::max_element(ys.begin(), ys.end()) == 516,
+                    "the outline spans pixels 323-636 by 203-516: " + segments[0]["mask"].dump());
+  return ok;
+}
+
 bool test_poses_round_to_whole_pixels_and_name_the_keypoints() {
   const std::vector<float> boxes = {10.5f, 20.4f, 110.5f, 220.6f, 0.87654f, 0.0f};
   std::vector<float> keypoints;
@@ -235,9 +273,9 @@ bool test_poses_round_to_whole_pixels_and_name_the_keypoints() {
                         "the pose is a person with a three-decimal score: " + pose.dump());
   ok &= expect_true(pose["bbox"].dump() == "[11,20,100,200]",
                     "the box rounds to whole pixels: " + pose["bbox"].dump());
-  ok &= expect_true(pose["keypoints"][0].dump() ==
-                        R"({"name":"nose","x":1,"y":0,"confidence":0.5})",
-                    "the first keypoint is the nose: " + pose["keypoints"][0].dump());
+  ok &=
+      expect_true(pose["keypoints"][0].dump() == R"({"name":"nose","x":1,"y":0,"confidence":0.5})",
+                  "the first keypoint is the nose: " + pose["keypoints"][0].dump());
   ok &= expect_true(pose["keypoints"][16].dump() ==
                         R"({"name":"right_ankle","x":161,"y":80,"confidence":0.5})",
                     "the last keypoint is the right ankle: " + pose["keypoints"][16].dump());
@@ -255,8 +293,8 @@ std::string decode_error(bool pose) {
     if (pose) {
       insight_metadata::poses(boxes, std::vector<float>(17 * 3, 0.0f));
     } else {
-      insight_metadata::segments(boxes, std::vector<std::uint8_t>(160 * 160, 0), 160, 160,
-                                 kLabels, 640, 640);
+      segmentation_egress::segments(boxes, std::vector<std::uint8_t>(160 * 160, 0), 160, 160,
+                                    kLabels, 640, 640);
     }
   } catch (const std::runtime_error& error) {
     return error.what();
@@ -278,7 +316,7 @@ bool test_data_json_leaves_out_the_lowest_confidence_entries() {
   const std::vector<Entry> entries = {{{"id", "a"}, {"confidence", 0.5}, {"pad", pad}},
                                       {{"id", "b"}, {"confidence", 0.9}, {"pad", pad}},
                                       {{"id", "c"}, {"confidence", 0.7}, {"pad", pad}}};
-  const auto [data, left_out] = insight_metadata::data_json("objects", entries);
+  const auto [data, left_out] = segmentation_egress::data_json("objects", entries);
   std::vector<std::string> ids;
   // A named Entry: a range-for over Entry::parse(data)["objects"] would keep only the reference
   // operator[] returns, into a parse result destroyed before the loop.
@@ -289,7 +327,7 @@ bool test_data_json_leaves_out_the_lowest_confidence_entries() {
   bool ok = expect_true(left_out == 1, "one entry is left out");
   ok &= expect_true(ids == std::vector<std::string>{"b", "c"},
                     "the two highest-confidence entries are kept, best first");
-  const auto empty = insight_metadata::data_json("poses", {});
+  const auto empty = segmentation_egress::data_json("poses", {});
   ok &= expect_true(empty.first == R"({"poses":[]})" && empty.second == 0,
                     "no entries make an empty array");
   return ok;
@@ -557,6 +595,7 @@ int main(int argc, char** argv) {
   ok &= test_objects_clamp_boxes_to_the_frame();
   ok &= test_mask_rect_maps_the_frame_through_the_letterbox();
   ok &= test_segment_outline_follows_the_mask();
+  ok &= test_decoded_segments_read_the_decode_result();
   ok &= test_poses_round_to_whole_pixels_and_name_the_keypoints();
   ok &= test_decodes_with_fewer_rows_than_boxes_fail();
   ok &= test_data_json_leaves_out_the_lowest_confidence_entries();
