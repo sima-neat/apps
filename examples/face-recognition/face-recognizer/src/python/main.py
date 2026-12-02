@@ -36,6 +36,8 @@ from utils import recognition, scrfd
 RTSP_CODECS = {"h264": pyneat.RtspCodec.H264, "h265": pyneat.RtspCodec.H265}
 DECODE_TYPES = {"h264": pyneat.SimaDecodeType.H264, "h265": pyneat.SimaDecodeType.H265}
 PULL_TIMEOUT_MS = 100
+# How long one SCRFD or ArcFace run on the host may take before the application stops.
+MODEL_TIMEOUT_MS = 5000
 # Each face costs one ArcFace run, so the frame time grows with the faces in view.
 MAX_FACES = 20
 
@@ -138,12 +140,22 @@ def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
+    # 3, not 4: Core reads a queue_depth of 4 as unset and applies Realtime's 2.
+    options.queue_depth = 3
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 
 
 def arrays(tensors) -> list[np.ndarray]:
     return [np.asarray(tensor.to_numpy(copy=False), dtype=np.float32) for tensor in tensors]
+
+
+def run_model(model: pyneat.Model, name: str, image: np.ndarray) -> list[np.ndarray]:
+    """The outputs of one host-side run of `model` on `image`."""
+    try:
+        return arrays(model.run([image], timeout_ms=MODEL_TIMEOUT_MS))
+    except Exception as error:  # noqa: BLE001 - name the model that failed or timed out
+        raise RuntimeError(f"{name}: {error}") from error
 
 
 def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
@@ -156,7 +168,7 @@ def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
 
 def frame_bgr(frame: pyneat.Tensor) -> np.ndarray:
     """A decoded NV12 frame as a BGR image, read plane by plane past the decoder's row padding."""
-    # Core candidate: pyneat has no NV12 plane view, so copy_payload_bytes copies the frame.
+    # Core candidate: pyneat has no NV12 plane view, and copy_payload_bytes copies the frame twice.
     payload = np.frombuffer(frame.copy_payload_bytes(), dtype=np.uint8)
     planes = {plane.role: plane for plane in frame.planes}
     width, height = frame.width(), frame.height()
@@ -180,7 +192,7 @@ def frame_bgr(frame: pyneat.Tensor) -> np.ndarray:
 
 def embed_face(arcface: pyneat.Model, bgr: np.ndarray, face: scrfd.Face) -> np.ndarray:
     """The unit-length ArcFace embedding of one face of `bgr`."""
-    output = arrays(arcface.run([recognition.aligned_face(bgr, face.landmarks)]))
+    output = run_model(arcface, "ArcFace", recognition.aligned_face(bgr, face.landmarks))
     return recognition.unit(output[0].reshape(-1))
 
 
@@ -194,7 +206,7 @@ def build_gallery(
 
     def embed_photo(bgr: np.ndarray) -> np.ndarray | None:
         pixels, fit = scrfd.photo_input(bgr)
-        faces = scrfd.decode(arrays(detector.run([pixels])), fit, min_score, 1)
+        faces = scrfd.decode(run_model(detector, "SCRFD", pixels), fit, min_score, 1)
         return embed_face(arcface, bgr, faces[0]) if faces else None
 
     return recognition.load_gallery(Path(config.string("app.gallery_dir")), embed_photo)

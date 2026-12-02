@@ -49,6 +49,8 @@ namespace groups = simaai::neat::nodes::groups;
 namespace {
 
 constexpr int kPullTimeoutMs = 100;
+// How long one SCRFD or ArcFace run on the host may take before the application stops.
+constexpr int kModelTimeoutMs = 5000;
 // Each face costs one ArcFace run, so the frame time grows with the faces in view.
 constexpr int kMaxFaces = 20;
 
@@ -170,6 +172,8 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 neat::RunOptions run_options() {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
+  // 3, not 4: Core reads a queue_depth of 4 as unset and applies Realtime's 2.
+  options.queue_depth = 3;
   options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }
@@ -182,23 +186,38 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
 std::vector<std::vector<float>> arrays(const neat::TensorList& tensors) {
   std::vector<std::vector<float>> values;
   for (const auto& tensor : tensors) {
-    const auto bytes = tensor.copy_dense_bytes_tight();
     auto& out = values.emplace_back();
-    if (tensor.dtype == neat::TensorDType::BFloat16) {
-      out.resize(bytes.size() / 2);
-      for (std::size_t i = 0; i < out.size(); ++i) {
-        const std::uint32_t bits = static_cast<std::uint32_t>(bytes[i * 2]) << 16 |
-                                   static_cast<std::uint32_t>(bytes[i * 2 + 1]) << 24;
+    const std::size_t bytes = tensor.dense_bytes_tight();
+    if (tensor.dtype == neat::TensorDType::Float32) {
+      out.resize(bytes / sizeof(float));
+      sima_examples::require(
+          tensor.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(out.data()), bytes),
+          "cannot read a model output");
+    } else if (tensor.dtype == neat::TensorDType::BFloat16) {
+      std::vector<std::uint16_t> halves(bytes / sizeof(std::uint16_t));
+      sima_examples::require(
+          tensor.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(halves.data()), bytes),
+          "cannot read a model output");
+      out.resize(halves.size());
+      for (std::size_t i = 0; i < halves.size(); ++i) {
+        const std::uint32_t bits = static_cast<std::uint32_t>(halves[i]) << 16;
         std::memcpy(&out[i], &bits, sizeof(float));
       }
-    } else if (tensor.dtype == neat::TensorDType::Float32) {
-      out.resize(bytes.size() / sizeof(float));
-      std::memcpy(out.data(), bytes.data(), out.size() * sizeof(float));
     } else {
       throw std::runtime_error("model output is neither float32 nor bfloat16");
     }
   }
   return values;
+}
+
+// The outputs of one host-side run of `model` on `image`.
+std::vector<std::vector<float>> run_model(neat::Model& model, const std::string& name,
+                                          const cv::Mat& image) {
+  try {
+    return arrays(model.run(std::vector<cv::Mat>{image}, kModelTimeoutMs));
+  } catch (const std::exception& error) {
+    throw std::runtime_error(name + ": " + error.what());
+  }
 }
 
 // The tensors of the field `label` of a joined sample.
@@ -229,8 +248,7 @@ cv::Mat frame_bgr(const neat::Tensor& frame) {
 // The unit-length ArcFace embedding of one face of `bgr`.
 recognition::Embedding embed_face(neat::Model& arcface, const cv::Mat& bgr,
                                   const scrfd::Face& face) {
-  const auto output =
-      arrays(arcface.run(std::vector<cv::Mat>{recognition::aligned_face(bgr, face.landmarks)}));
+  const auto output = run_model(arcface, "ArcFace", recognition::aligned_face(bgr, face.landmarks));
   return recognition::unit(output.at(0));
 }
 
@@ -242,8 +260,7 @@ recognition::Gallery build_gallery(const sima_examples::Config& config,
   const auto min_score = static_cast<float>(config.number("inference.min_score"));
   const auto embed_photo = [&](const cv::Mat& bgr) -> std::optional<recognition::Embedding> {
     const auto [pixels, fit] = scrfd::photo_input(bgr);
-    const auto faces =
-        scrfd::decode(arrays(detector.run(std::vector<cv::Mat>{pixels})), fit, min_score, 1);
+    const auto faces = scrfd::decode(run_model(detector, "SCRFD", pixels), fit, min_score, 1);
     if (faces.empty()) {
       return std::nullopt;
     }
