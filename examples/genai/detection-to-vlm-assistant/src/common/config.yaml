@@ -17,7 +17,9 @@ input:
 
 inference:
   frames: 0                     # Frames to process before stopping; 0 runs until stopped.
-  min_score: 0.30               # Lowest score a detection needs.
+  min_score: 0.10               # Lowest score a detection needs. At most every class's
+                                # low_score_threshold, or the tracker's recovery stage
+                                # never sees the weak detections it exists for.
   nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
   max_detections: 50            # Boxes kept per frame.
 
@@ -26,3 +28,27 @@ output:
     host: <insight-host-ip>     # Machine running Insight.
     video_port_base: 9000       # Insight video port.
     metadata_port_base: 9100    # Insight metadata port.
+
+app:
+  tracking:                     # ByteTrack tracker, one instance per class.
+    classes:                    # The classes whose visible attributes the prompt describes.
+      - class: person           # A label from model.labels.
+        high_score_threshold: 0.40     # Score that lets a detection continue or start matching.
+        low_score_threshold: 0.10      # Lower scores only keep an active track alive.
+        new_track_threshold: 0.50      # Score an unmatched detection needs to start a track.
+        match_iou_threshold: 0.20      # Overlap a high-score detection needs with a track.
+        low_match_iou_threshold: 0.50  # Overlap a low-score detection needs with a track.
+        max_missing_frames: 30         # Frames a lost track waits to be matched again.
+        min_confirmed_hits: 2          # Matches before a track goes to Insight.
+        position_noise: 0.05           # Kalman position noise, relative to box height.
+        velocity_noise: 0.00625        # Kalman velocity noise, relative to box height.
+      - class: car
+        high_score_threshold: 0.30     # Cars score lower than people on this model.
+        low_score_threshold: 0.10
+        new_track_threshold: 0.40      # Small, angled, or partly hidden cars rarely reach 0.50.
+        match_iou_threshold: 0.20
+        low_match_iou_threshold: 0.25  # Road speed leaves too little overlap for 0.50.
+        max_missing_frames: 20         # A fast lost track drifts; a new ID beats a wrong one.
+        min_confirmed_hits: 2
+        position_noise: 0.05
+        velocity_noise: 0.0125         # Faster motion needs a quicker velocity estimate.
