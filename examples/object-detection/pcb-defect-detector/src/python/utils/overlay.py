@@ -7,7 +7,7 @@ import math
 import cv2
 import numpy as np
 
-# BGR, one per class in pcb_label.txt order.
+# BGR, one per class in support/labels/pcb6.txt order.
 CLASS_COLORS = [
     (56, 56, 255),
     (29, 178, 255),

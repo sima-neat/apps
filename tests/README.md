@@ -269,7 +269,7 @@ installed. NumPy and OpenCV are what the e2e output assertions and the harness
 self-tests decode saved frames with; this is the same set CI installs:
 
 ```bash
-${PYTHON_TEST_BIN:-python3} -m pip install pytest PyYAML "opencv-python-headless<4.12"
+${PYTHON_TEST_BIN:-python3} -m pip install pytest PyYAML opencv-python
 ```
 
 Without NumPy or OpenCV the harness self-tests under `tests/harness` skip with
@@ -372,8 +372,9 @@ MJPEG URLs.
   `scripts/ci/sync-sdk-sysroot.sh`, which aligns the SDK sysroot with that
   Core's Scheduler. Then
   `./build.sh --all --clean --neat-core-version <ref>-<spec>` installs the same
-  Core and builds the Apps. `scripts/ci/package-apps.sh` then creates a runtime
-  candidate and an ephemeral test bundle, which the post-build step validates.
+  Core and builds the Apps. `scripts/ci/package-apps.sh` then installs the
+  `runtime` and `tests` CMake components into a runtime candidate and an
+  ephemeral test bundle, which the post-build step validates.
   The published portal builds in its own job on branch pushes.
 - Stage 2 (Modalix runner): overlays the test bundle, runs
   `./tests/test.sh --all --strict`, and publishes only the runtime candidate after
