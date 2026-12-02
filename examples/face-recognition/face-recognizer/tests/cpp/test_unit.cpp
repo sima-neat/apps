@@ -48,9 +48,10 @@ bool test_shipped_config_is_usable() {
   // The packaged paths reach prebuilt-apps/models from the config file.
   bool ok = true;
   for (const char* key : {"model.path", "app.embedding_model_path"}) {
-    ok &= expect_true(fs::weakly_canonical(common_dir / config.string(key)).parent_path() ==
-                          fs::weakly_canonical("models"),
-                      std::string(key) + " is in prebuilt-apps/models");
+    ok &= expect_true(
+        fs::weakly_canonical(fs::absolute(common_dir / config.string(key))).parent_path() ==
+            fs::weakly_canonical(fs::absolute("models")),
+        std::string(key) + " is in prebuilt-apps/models");
   }
   const std::string codec = config.string("input.codec");
   ok &= expect_true(codec == "h264" || codec == "h265", "input.codec is h264 or h265");

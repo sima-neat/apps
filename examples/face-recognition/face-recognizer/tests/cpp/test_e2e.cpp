@@ -47,10 +47,9 @@ constexpr const char* kFacesUrl = "SIMANEAT_TEST_RTSP_FACES_URL";
 // server loops the file.
 constexpr int kFaceFrames = 600;
 constexpr int kRtspFrames = 150;
-// Results per second, provisional until the DevKit run: 80% of a 25 fps CI stream, and a third
-// of the 30 fps face stream, where every face costs one ArcFace run.
-constexpr double kMinRtspFps = 20.0;
-constexpr double kMinFaceFps = 10.0;
+// Results per second: 80% of a 25 fps source. A DevKit gave 30 on the 30 fps face stream with up
+// to four faces in view.
+constexpr double kMinFps = 20.0;
 // The gallery: each person's photo, which the face stream also shows.
 const std::map<std::string, std::string> kPeople = {{"PersonA", "000000493864.jpg"},
                                                     {"PersonB", "000000116439.jpg"}};
@@ -124,7 +123,6 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
                                   const std::string& binary, const fs::path& models_dir,
                                   const fs::path& coco) {
   const int frames = test.faces ? kFaceFrames : kRtspFrames;
-  const double min_fps = test.faces ? kMinFaceFps : kMinRtspFps;
   const std::string output_dir = create_test_output_dir(kExampleName, "test_" + test.name);
   if (output_dir.empty()) {
     return {"cannot create the output folder"};
@@ -224,7 +222,7 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
     const double seconds = std::chrono::duration<double>(arrivals.back() - arrivals[first]).count();
     const double fps = static_cast<double>(arrivals.size() - first - 1) / seconds;
     std::cout << test.name << ": " << fps << " results/s\n";
-    if (fps < min_fps) {
+    if (fps < kMinFps) {
       problems.push_back(std::to_string(fps) + " results/s");
     }
   }
@@ -233,7 +231,10 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
   for (const auto& message : metadata.messages) {
     std::map<std::string, int> named;
     std::map<std::string, double> left_edges;
-    for (const auto& face : nlohmann::json::parse(message.payload).at("data").at("objects")) {
+    // Parsed into a named value: a range-for over parse(...).at(...) would iterate a destroyed
+    // temporary.
+    const auto payload = nlohmann::json::parse(message.payload);
+    for (const auto& face : payload.at("data").at("objects")) {
       const auto label = face.at("label").get<std::string>();
       labels.insert(label);
       if (kPeople.count(label) == 1) {
