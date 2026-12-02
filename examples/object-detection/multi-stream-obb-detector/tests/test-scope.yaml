@@ -56,11 +56,11 @@ models:
     variant: w8a8
     file: yolo11n_obb_w8a8_mpk.tar.gz
 unit:
-  python: false
-  cpp: false
+  python: true
+  cpp: true
 e2e:
   python:
-    enabled: false
+    enabled: true
     requires_rtsp: true
     models:
     - yolo26n_obb_w8a8_mpk
@@ -73,7 +73,7 @@ e2e:
     - yolov8n_obb_w8a8_mpk
     - yolo11n_obb_w8a8_mpk
   cpp:
-    enabled: false
+    enabled: true
     requires_rtsp: true
     models:
     - yolo26n_obb_w8a8_mpk

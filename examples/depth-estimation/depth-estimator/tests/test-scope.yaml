@@ -4,16 +4,16 @@ models:
     url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/depth_anything_v2_vits_mpk.tar.gz
     file: depth_anything_v2_vits_mpk.tar.gz
 unit:
-  python: false
-  cpp: false
+  python: true
+  cpp: true
 e2e:
   python:
-    enabled: false
+    enabled: true
     requires_rtsp: false
     models:
     - depth_anything_v2_vits
   cpp:
-    enabled: false
+    enabled: true
     requires_rtsp: false
     models:
     - depth_anything_v2_vits

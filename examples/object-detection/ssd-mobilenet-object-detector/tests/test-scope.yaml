@@ -4,16 +4,16 @@ models:
     url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz
     file: ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz
 unit:
-  python: false
-  cpp: false
+  python: true
+  cpp: true
 e2e:
   python:
-    enabled: false
+    enabled: true
     requires_rtsp: false
     models:
       - ssd_v2_int8_tess_mla
   cpp:
-    enabled: false
+    enabled: true
     requires_rtsp: false
     models:
       - ssd_v2_int8_tess_mla

@@ -28,11 +28,11 @@ models:
     spec: latest
     file: yolo26m_w8a8_mpk.tar.gz
 unit:
-  python: false
-  cpp: false
+  python: true
+  cpp: true
 e2e:
   python:
-    enabled: false
+    enabled: true
     requires_rtsp: true
     models:
     - yolo11s_w8a8
@@ -40,7 +40,7 @@ e2e:
     - yolo26m_pose_w8a8
     - yolo26m_w8a8
   cpp:
-    enabled: false
+    enabled: true
     requires_rtsp: true
     models:
     - yolo11s_w8a8

@@ -98,11 +98,11 @@ models:
     spec: latest
     file: rf_detr_seg_medium_w8a16_w8a8_mixed_decoder_mpk.tar.gz
 unit:
-  python: false
-  cpp: false
+  python: true
+  cpp: true
 e2e:
   python:
-    enabled: false
+    enabled: true
     requires_rtsp: true
     models:
       - rf_detr_nano_w8a8_mixed_w16a16_backbone_mpk
@@ -120,7 +120,7 @@ e2e:
       - rf_detr_seg_medium_w8a16_w8a8_mixed_backbone_mpk
       - rf_detr_seg_medium_w8a16_w8a8_mixed_decoder_mpk
   cpp:
-    enabled: false
+    enabled: true
     requires_rtsp: true
     models:
       - rf_detr_nano_w8a8_mixed_w16a16_backbone_mpk

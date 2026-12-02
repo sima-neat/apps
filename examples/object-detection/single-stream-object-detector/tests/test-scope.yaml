@@ -21,8 +21,8 @@ models:
     variant: w8a8
     file: yolo26m_w8a8_mpk.tar.gz
 unit:
-  python: false
-  cpp: false
+  python: true
+  cpp: true
 e2e:
   python:
     enabled: true

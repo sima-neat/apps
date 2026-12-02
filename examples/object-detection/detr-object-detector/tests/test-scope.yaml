@@ -14,18 +14,18 @@ models:
     spec: latest
     file: detr_resnet_101_w16a16_mpk.tar.gz
 unit:
-  python: false
-  cpp: false
+  python: true
+  cpp: true
 e2e:
   python:
-    enabled: false
+    enabled: true
     requires_rtsp: false
     models:
     - detr_resnet_50_w16a16
     variants:
     - detr_resnet_101_w16a16
   cpp:
-    enabled: false
+    enabled: true
     requires_rtsp: false
     models:
     - detr_resnet_50_w16a16
