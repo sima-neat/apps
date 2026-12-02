@@ -43,7 +43,8 @@ option and show each default. Set only the options whose default does not fit. C
   - The high-density example sets the fallback fields to the stream's size and rate, turns
     auto caps off when its configuration gives the rate, and leaves them on when it does not.
 - `source_fps` declares the rate for H.265 and MJPEG too. Set it when the stream does not
-  announce one, as some MJPEG cameras do not.
+  announce one, as some MJPEG cameras do not. Leave it unset otherwise: it is a whole number,
+  and on Neat Core 0.6.2 `source_fps = 30` failed the caps of an H.265 stream at 30000/1001.
 
 `SimaDecodeOptions` (Python `pyneat.SimaDecodeOptions`) for `nodes::SimaDecode`:
 
