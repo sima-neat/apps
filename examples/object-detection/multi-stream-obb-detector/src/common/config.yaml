@@ -4,7 +4,7 @@ model:
   # Compiled model package. A relative path starts at this file.
   path: ../../../../../models/yolo26n_obb/w8a8/yolo26n_obb_w8a8_mpk.tar.gz
   # Class labels, one per line. A relative path starts at the working directory.
-  labels: examples/object-detection/multi-stream-obb-detector/src/common/dota_label.txt
+  labels: support/labels/dota15.txt
 
 input:
   source:                       # One RTSP URL per stream. Stream i goes to Insight channel i.

@@ -16,7 +16,7 @@
 
 namespace pcb {
 
-// BGR, one per class in pcb_label.txt order.
+// BGR, one per class in support/labels/pcb6.txt order.
 inline const std::array<cv::Scalar, 6> kClassColors = {
     cv::Scalar(56, 56, 255), cv::Scalar(29, 178, 255), cv::Scalar(10, 249, 72),
     cv::Scalar(255, 194, 0), cv::Scalar(255, 0, 200),  cv::Scalar(49, 210, 207)};
