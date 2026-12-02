@@ -80,7 +80,7 @@ def test_face_stream_reaches_insight_with_names(
                     "metadata_port_base": metadata_port,
                 }
             },
-            "app": {"arcface_model_path": str(models[1]), "gallery_dir": str(gallery_dir)},
+            "app": {"embedding_model_path": str(models[1]), "gallery_dir": str(gallery_dir)},
         }
     )
 

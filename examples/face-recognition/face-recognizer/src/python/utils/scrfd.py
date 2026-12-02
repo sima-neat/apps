@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+# Core gap: Neat Core 0.6.2 has no BoxDecodeType for SCRFD, so the host decodes its raw outputs.
 # scrfd_2.5g_bnkps: a 640x640 input, three strides, and two anchors per cell.
 INPUT_SIZE = 640
 STRIDES = (8, 16, 32)

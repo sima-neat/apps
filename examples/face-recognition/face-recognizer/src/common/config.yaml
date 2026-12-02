@@ -25,7 +25,7 @@ output:
 
 app:
   # ArcFace embedding model; a relative path starts at this file.
-  arcface_model_path: ../../../../../models/w600k_r50.surgery_mpk.tar.gz
+  embedding_model_path: ../../../../../models/w600k_r50.surgery_mpk.tar.gz
   # Known people: one subfolder per person, named after them, with photos of that person.
   # A relative path starts at the working directory.
   gallery_dir: people

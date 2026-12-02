@@ -28,7 +28,7 @@ def test_shipped_config_is_usable():
     models = EXAMPLE_DIR.parents[2] / "models"
     for key, name in (
         ("model.path", "scrfd_2.5g_bnkps.mla_mpk.tar.gz"),
-        ("app.arcface_model_path", "w600k_r50.surgery_mpk.tar.gz"),
+        ("app.embedding_model_path", "w600k_r50.surgery_mpk.tar.gz"),
     ):
         path = (COMMON_DIR / config.string(key)).resolve()
         assert path == models / name, key

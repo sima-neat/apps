@@ -152,7 +152,7 @@ int main(int argc, char** argv) {
                            {"output.insight.host", "127.0.0.1"},
                            {"output.insight.video_port_base", std::to_string(video_port)},
                            {"output.insight.metadata_port_base", std::to_string(metadata_port)},
-                           {"app.arcface_model_path", arcface.string()},
+                           {"app.embedding_model_path", arcface.string()},
                            {"app.gallery_dir", gallery_dir.string()},
                        });
 

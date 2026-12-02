@@ -300,7 +300,7 @@ int run_app(const fs::path& config_path) {
       {config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")});
   const fs::path config_dir = fs::absolute(config_path).parent_path();
   const fs::path detector_path = config_dir / config.string("model.path");
-  neat::Model arcface((config_dir / config.string("app.arcface_model_path")).string(),
+  neat::Model arcface((config_dir / config.string("app.embedding_model_path")).string(),
                       tensor_input_options(recognition::kArcFaceSize));
   auto started = std::chrono::steady_clock::now();
   const recognition::Gallery gallery = build_gallery(

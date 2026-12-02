@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     config_dir = args.config.absolute().parent
     detector_path = config_dir / config.string("model.path")
     arcface = pyneat.Model(
-        str(config_dir / config.string("app.arcface_model_path")),
+        str(config_dir / config.string("app.embedding_model_path")),
         tensor_input_options(recognition.ARCFACE_SIZE),
     )
     started = time.monotonic()

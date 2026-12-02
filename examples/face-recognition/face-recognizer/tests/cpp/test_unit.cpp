@@ -47,9 +47,9 @@ bool test_shipped_config_is_usable() {
   bool ok = expect_true(fs::weakly_canonical(common_dir / config.string("model.path")) ==
                             fs::weakly_canonical("models/scrfd_2.5g_bnkps.mla_mpk.tar.gz"),
                         "model.path names prebuilt-apps/models/scrfd_2.5g_bnkps.mla_mpk.tar.gz");
-  ok &= expect_true(fs::weakly_canonical(common_dir / config.string("app.arcface_model_path")) ==
+  ok &= expect_true(fs::weakly_canonical(common_dir / config.string("app.embedding_model_path")) ==
                         fs::weakly_canonical("models/w600k_r50.surgery_mpk.tar.gz"),
-                    "app.arcface_model_path names prebuilt-apps/models/w600k_r50.surgery_mpk");
+                    "app.embedding_model_path names prebuilt-apps/models/w600k_r50.surgery_mpk");
   const std::string codec = config.string("input.codec");
   ok &= expect_true(codec == "h264" || codec == "h265", "input.codec is h264 or h265");
   for (const char* key :

@@ -20,6 +20,7 @@
 
 namespace scrfd {
 
+// Core gap: Neat Core 0.6.2 has no BoxDecodeType for SCRFD, so the host decodes its raw outputs.
 // scrfd_2.5g_bnkps: a 640x640 input, three strides, and two anchors per cell.
 constexpr int kInputSize = 640;
 constexpr std::array<int, 3> kStrides = {8, 16, 32};
