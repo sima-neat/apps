@@ -385,8 +385,9 @@ a new photo of a person. Without the variable, the face-recognizer e2e runs only
   `scripts/ci/sync-sdk-sysroot.sh`, which aligns the SDK sysroot with that
   Core's Scheduler. Then
   `./build.sh --all --clean --neat-core-version <ref>-<spec>` installs the same
-  Core and builds the Apps. `scripts/ci/package-apps.sh` then creates a runtime
-  candidate and an ephemeral test bundle, which the post-build step validates.
+  Core and builds the Apps. `scripts/ci/package-apps.sh` then installs the
+  `runtime` and `tests` CMake components into a runtime candidate and an
+  ephemeral test bundle, which the post-build step validates.
   The published portal builds in its own job on branch pushes.
 - Stage 2 (Modalix runner): overlays the test bundle, runs
   `./tests/test.sh --all --strict`, and publishes only the runtime candidate after
