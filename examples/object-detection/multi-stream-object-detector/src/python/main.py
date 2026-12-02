@@ -258,11 +258,9 @@ def main(argv: list[str] | None = None) -> int:
     # Core gap: lines printed just before exit can be lost on a pipe. flush=True narrows the race.
     for index, sender in enumerate(metadata_senders):
         print(f"[stream {index}] processed={processed[index]}", flush=True)
-        if sender.stats().send_failures:
-            print(
-                f"[stream {index}] {sender.stats().send_failures} metadata messages dropped",
-                flush=True,
-            )
+        failures = sender.stats().send_failures
+        if failures:
+            print(f"[stream {index}] {failures} metadata messages dropped", flush=True)
     return 0
 
 
