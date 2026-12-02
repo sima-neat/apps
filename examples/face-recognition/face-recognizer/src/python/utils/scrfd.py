@@ -1,0 +1,112 @@
+"""SCRFD face detection on the host: the letterbox of a photo and the decode of the model's outputs.
+
+Mirrors utils/scrfd.h in the C++ implementation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+
+# scrfd_2.5g_bnkps: a 640x640 input, three strides, and two anchors per cell.
+INPUT_SIZE = 640
+STRIDES = (8, 16, 32)
+ANCHORS_PER_CELL = 2
+# Overlap at which non-maximum suppression drops the weaker face, as InsightFace's SCRFD uses.
+NMS_IOU = 0.4
+
+
+@dataclass
+class Face:
+    """A face in frame pixels. `landmarks` holds five x, y rows: left eye, right eye, nose tip,
+    left mouth corner, right mouth corner. `class_id` is the gallery index of the person it
+    matches, or -1."""
+
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    score: float
+    landmarks: np.ndarray
+    class_id: int = -1
+
+
+@dataclass(frozen=True)
+class Letterbox:
+    """How a frame fits the model input: frame pixels times `scale`, plus the padding."""
+
+    scale: float
+    pad_left: int
+    pad_top: int
+
+
+def letterbox(width: int, height: int) -> Letterbox:
+    """The letterbox of a `width` x `height` frame, centered as Neat's preprocessing places it."""
+    scale = min(INPUT_SIZE / width, INPUT_SIZE / height)
+    return Letterbox(
+        scale,
+        (INPUT_SIZE - round(width * scale)) // 2,
+        (INPUT_SIZE - round(height * scale)) // 2,
+    )
+
+
+def photo_input(bgr: np.ndarray) -> tuple[np.ndarray, Letterbox]:
+    """A BGR photo as the model input, preprocessed as the graph's frames are: letterboxed with
+    black bars, RGB, float32 in [0, 1]."""
+    fit = letterbox(bgr.shape[1], bgr.shape[0])
+    width, height = round(bgr.shape[1] * fit.scale), round(bgr.shape[0] * fit.scale)
+    canvas = np.zeros((INPUT_SIZE, INPUT_SIZE, 3), dtype=np.float32)
+    scaled = cv2.resize(bgr, (width, height), interpolation=cv2.INTER_LINEAR)
+    canvas[fit.pad_top : fit.pad_top + height, fit.pad_left : fit.pad_left + width] = (
+        cv2.cvtColor(scaled, cv2.COLOR_BGR2RGB) / np.float32(255.0)
+    )
+    return canvas, fit
+
+
+def overlap(a: Face, b: Face) -> float:
+    """Intersection over union of two faces' boxes."""
+    width = max(0.0, min(a.x2, b.x2) - max(a.x1, b.x1))
+    height = max(0.0, min(a.y2, b.y2) - max(a.y1, b.y1))
+    intersection = width * height
+    union = (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - intersection
+    return intersection / union if union > 0.0 else 0.0
+
+
+def decode(
+    outputs: list[np.ndarray], fit: Letterbox, min_score: float, max_faces: int
+) -> list[Face]:
+    """The faces in SCRFD's nine outputs, best first: the score logits, the boxes, and the
+    landmarks at strides 8, 16, and 32. Boxes and landmarks come back in frame pixels."""
+    if len(outputs) != 9:
+        raise RuntimeError(f"expected 9 SCRFD outputs, got {len(outputs)}")
+    # sigmoid(logit) >= t is logit >= log(t / (1 - t)), so most anchors skip the exponential.
+    min_logit = np.log(min_score / (1.0 - min_score))
+    padding = np.array([fit.pad_left, fit.pad_top], dtype=np.float32)
+    candidates = []
+    for index, stride in enumerate(STRIDES):
+        logits = np.asarray(outputs[index], dtype=np.float32).reshape(-1)
+        keep = np.flatnonzero(logits >= min_logit)
+        # Both anchors of a cell take its top-left corner as their center.
+        rows, columns = np.divmod(keep // ANCHORS_PER_CELL, INPUT_SIZE // stride)
+        centers = np.stack([columns, rows], axis=1).astype(np.float32) * stride
+        # Boxes and landmarks are distances from the anchor center, in strides.
+        sides = np.asarray(outputs[3 + index], dtype=np.float32).reshape(-1, 4)[keep] * stride
+        points = np.asarray(outputs[6 + index], dtype=np.float32).reshape(-1, 5, 2)[keep] * stride
+        corners = np.hstack([centers - sides[:, :2], centers + sides[:, 2:]])
+        boxes = (corners - np.tile(padding, 2)) / fit.scale
+        landmarks = (centers[:, None, :] + points - padding) / fit.scale
+        scores = 1.0 / (1.0 + np.exp(-logits[keep]))
+        candidates += [
+            Face(*map(float, box), float(score), points_xy)
+            for box, score, points_xy in zip(boxes, scores, landmarks)
+        ]
+
+    faces: list[Face] = []
+    for candidate in sorted(candidates, key=lambda face: face.score, reverse=True):
+        if len(faces) == max_faces:
+            break
+        if all(overlap(candidate, face) <= NMS_IOU for face in faces):
+            faces.append(candidate)
+    return faces
