@@ -16,7 +16,9 @@ unit:
 e2e:
   python:
     enabled: false
-    reason: GenAI model assets and runtime coverage are not enabled for GA yet.
+    reason: Requires a Modalix target with a MIPI camera module fitted or a USB camera
+      attached, which CI has for neither input mode; the unit tests cover both paths as
+      far as they go without a camera.
     models: []
   cpp:
     enabled: false
