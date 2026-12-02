@@ -42,9 +42,9 @@ How does a frame move through mipi-multi-model?
 ```
 
 - One process runs one `Model`, the one that `model.id` and `model.path` in the config select. `model.id` also selects the model's preprocessing and the decode of its results.
-- `CameraInput` reads the camera mode that `input.width`, `input.height`, and `input.fps` set, as NV12 frames. The model reads the camera's frames by the camera's buffer name, without a copy. Core stops the run on a frame it would have to copy.
-- The link into the `Model` passes only the latest frame, so the model never works on a stale one. A model slower than the camera still slows the camera, and the video with it, to the model's rate.
-- The link to `VideoSender` is plain, so Insight receives every frame the camera delivers and each result has its frame. `VideoSender` encodes the frames as H.264 at the camera's frame rate.
+- `CameraInput` reads the camera mode that `input.width`, `input.height`, and `input.fps` set, as NV12 frames. The model reads the camera's frames by the camera's buffer name. Core's camera bridge refuses CPU copies: the run stops on a frame it would have to copy.
+- The link into the `Model` passes only the latest frame, so the model never works on a stale one.
+- The link to `VideoSender` is plain, so no frame is dropped on its way to the sender and each result has its frame. `VideoSender` encodes the frames as H.264 at the camera's frame rate.
 - The application pulls `results` and, for `yolo26`, `yolo26-seg`, `yolo26-pose`, and `ssd-mobilenet-v2`, sends each result's boxes, outlines, or skeletons on `MetadataSender`.
 - For `resnet-50` and `midas-small`, the application prints one result at most once per second instead of sending it. Insight has no depth message, and this application sends no classification message; it prints the top class instead.
 
@@ -129,7 +129,7 @@ cd ..
 Open `${APP_DIR}/src/common/config.yaml` and set:
 
 - `model.id`, `model.path`, and `model.labels`: one row of the table in Prepare the Model.
-- `input.width`, `input.height`, and `input.fps`: one of the camera's modes. The packaged config sets 1920x1080 at 30 FPS.
+- `input.width`, `input.height`, and `input.fps`: one of the camera's modes. The packaged config sets 1920x1080 at 30 FPS. `sima-cli peripherals describe <camera>` lists every mode of a camera that `sima-cli peripherals list` shows.
 - `inference.frames`: `0` runs until you stop the application. A positive number stops it after that many results.
 - `inference.min_score`, `inference.nms_iou`, and `inference.max_detections`: the values for the chosen `model.id` from the table below.
 - `output.insight.host`: the Insight host.
@@ -143,7 +143,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 | `ssd-mobilenet-v2` | 0.55 | 0.60 | 100 |
 | `resnet-50`, `midas-small` | not read | not read | not read |
 
-The application reads only the keys the chosen `model.id` uses. `yolo26-pose`, `resnet-50`, and `midas-small` read no `model.labels`, and `resnet-50` and `midas-small` read none of the three `inference` thresholds. A key the application does not read can stay in the file.
+`yolo26-pose`, `resnet-50`, and `midas-small` read no `model.labels`, and `resnet-50` and `midas-small` read none of the three `inference` thresholds. A key the application does not read can stay in the file.
 
 ## Run
 
@@ -204,7 +204,7 @@ The closing line prints when `inference.frames` results are done, and after Ctrl
 - If camera discovery fails, confirm that `cam -l` reports a camera and that the camera's overlay is installed.
 - If the run stops with `Camera buffer is not one forwardable DMA-BUF and copying is disabled`, the camera delivered a frame that is not one DMA-BUF. Use the platform `libcamera` package, which delivers each frame as one DMA-BUF.
 - `results output closed unexpectedly: <reason>` means the run stopped before the application had all its results. The reason names the cause.
-- `no result from the camera for 30 s` means the model returned no result for 30 seconds, from the start or since its last result, so the camera most likely delivered no frames. Confirm that `cam -l` lists the camera and that no other application is using it, then start the application again.
+- `no result from the camera for 30 s` means no result arrived for 30 seconds, from the start or since the last result. Confirm that `cam -l` lists the camera and that no other application is using it, then start the application again.
 - If Insight shows no video or no results, check `output.insight.host` and the UDP ports. Make sure no other application sends to the same ports.
 
 ## Source Files

@@ -164,10 +164,10 @@ None. Python has every field and both policy values.
     (see [cameras](../inputs/cameras.md)). There, set a small
     `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. At the
     `Realtime` default, a 1920 × 1080 camera-fed sender kept 30 fps beside a
-    model that kept up with the camera. A slower model slows the camera and the
-    sender with it, even across a `RealtimeLatestByStream` link: ResNet-50 at
-    about 1.5 results per second cut the video to 1.9 fps. A lagging network
-    was not measured.
+    model that kept up with the camera. Beside a route whose preprocessing took
+    about 0.6 s per frame, behind a `RealtimeLatestByStream` link, the sender's
+    video fell to 1.9 fps; the cause was not established. A lagging network was
+    not measured.
 
   Symptom: the model's rate drops when Insight or the network lags. Fix: check
   fusion with `describe_backend()`, and give a `FromRaw` sender headroom.

@@ -38,8 +38,7 @@ When the user names a model, look for a compiled package in the
 - **A model with one gray input channel** (SuperPoint) takes no NV12: pull the NV12 frames and
   run their Y plane as `GRAY8` through a `Model::Runner`.
 - When frames reach the model as NV12, do not set `ResizeMode::Crop`: the run fails with
-  `[misconfig.kernel_request]`. Letterbox or stretch them, or convert them to BGR or RGB first
-  when the model needs a center crop.
+  `[misconfig.kernel_request]`. Letterbox or stretch them.
 - When frames reach a model through `VideoConvert`, or `SimaDecode` with `raw_output = false`,
   the model failed on a DevKit with `GstSimaMeta needs nonnegative frame-id and timestamp`.
   Convert on the host and run a `Model::Runner`.

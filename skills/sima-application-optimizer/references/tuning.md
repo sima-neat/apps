@@ -76,8 +76,8 @@ matched no RTP frame of its stream within 1 ms.
 ## Resize a full frame without antialiasing
 
 An antialiased resize costs much more on a large frame. On a DevKit, ResNet-50 fed 1920 × 1080
-NV12 camera frames with `resize.interpolation = BilinearAntialiased` took 40.4 s for 60 results,
-and 6.7 s without it. When the source is much larger than the model input, leave
+NV12 camera frames with `resize.interpolation = BilinearAntialiased` returned about one result
+every 0.6 s; without it, the route kept up with the 30 fps camera. When the source is much larger than the model input, leave
 `interpolation` unset, or downscale the frames before the model.
 
 ## Keep metadata small

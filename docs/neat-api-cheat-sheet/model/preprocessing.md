@@ -312,8 +312,7 @@ use `input_specs()` to know what to send.
   0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
   `[misconfig.kernel_request] The kernel request violates its operation
   contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
-  the same frames. Fix: for NV12 frames, letterbox or stretch, or convert the
-  frames to BGR or RGB first when the model needs a center crop.
+  the same frames. Fix: letterbox or stretch NV12 frames.
 - **A gray model does not take NV12.** On a DevKit, the run failed to start
   with `Gray output requires Gray/RGB/BGR input; no implicit YUV conversion`. Fix: send
   the frames' Y plane as a `GRAY8` tensor and set `input_format = GRAY8`.

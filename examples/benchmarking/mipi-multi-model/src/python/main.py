@@ -70,8 +70,8 @@ def model_options(
     camera: pyneat.CameraInputOptions,
     max_detections: int,
 ) -> pyneat.ModelOptions:
-    """The camera's NV12 frames in, prepared as each model was trained; for a detector, boxes out
-    of Core's box decode."""
+    """The camera's NV12 frames in, preprocessed for each model; for a detector, boxes out of
+    Core's box decode."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.enable = pyneat.AutoFlag.On
@@ -302,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
     source.add(pyneat.nodes.camera_input(camera))
     graph = pyneat.Graph()
     graph.connect(source, model_graph(model, camera.buffer_name), model_link())
-    # A plain link sends Insight every frame the camera delivers, so each result has its frame.
+    # A plain link drops no frame on its way to the sender, so each result has its frame.
     graph.connect(source, pyneat.groups.video_sender(video_options(config, camera)))
     metadata_sender = pyneat.MetadataSender(metadata_options(config))
     print(

@@ -98,8 +98,8 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// The camera's NV12 frames in, prepared as each model was trained; for a detector, boxes out of
-// Core's box decode.
+// The camera's NV12 frames in, preprocessed for each model; for a detector, boxes out of Core's box
+// decode.
 neat::Model::Options model_options(const sima_examples::Config& config,
                                    std::optional<neat::BoxDecodeType> decode_type,
                                    const std::string& result_type,
@@ -318,7 +318,7 @@ int run_app(const fs::path& config_path) {
   source.add(neat::nodes::CameraInput(camera));
   neat::Graph graph;
   graph.connect(source, model_graph(model, camera.buffer_name), model_link());
-  // A plain link sends Insight every frame the camera delivers, so each result has its frame.
+  // A plain link drops no frame on its way to the sender, so each result has its frame.
   graph.connect(source, groups::VideoSender(video_options(config, camera)));
   std::string metadata_error;
   neat::MetadataSender metadata_sender(metadata_options(config), &metadata_error);
