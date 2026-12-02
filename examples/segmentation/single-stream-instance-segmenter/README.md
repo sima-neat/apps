@@ -23,7 +23,8 @@ How does a frame move through single-stream-instance-segmenter?
 ┆ RUN                                                             ┆
 ┆  ┌──────────────────────┐  encoded, as received ┌─────────────┐ ┆
 ┆  │ RtspEncodedInput     │──────────────────────►│ VideoSender │─────┐
-┆  └──────────────────────┘                       └─────────────┘ ┆   │
+┆  │ (H.264, H.265, MJPEG)│                       └─────────────┘ ┆   │
+┆  └──────────────────────┘                                       ┆   │
 ┆             │ encoded frames                                    ┆   │ video
 ┆             ▼                                                   ┆   │
 ┆  ┌──────────────────────┐                                       ┆   │
