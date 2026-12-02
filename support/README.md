@@ -43,17 +43,20 @@ of them.
 
 ## Label files
 
-`support/labels/` holds the class-label files that more than one example's config names, one
-label per line in the model's class-ID order. A config names one as
+`support/labels/` holds every class-label file the examples' configs name, one label per line
+in the model's class-ID order, named for its class set. A config names one as
 `model.labels: support/labels/coco80.txt`. That path starts at the working directory. The
 working directory is the root of `prebuilt-apps/`, of the repository, or of a folder that
-`scripts/get-example.sh` fetched. An example whose model has its own classes keeps its label
-file in its `src/common/`.
+`scripts/get-example.sh` fetched. An example keeps no label file in its `src/common/`, even
+when only its model uses those classes.
 
 | File | Classes | Used by |
 | --- | --- | --- |
 | `coco80.txt` | The 80 COCO classes as IDs 0 to 79, as YOLO models score them | single-stream, high-density, PCIe high-density, multi-stream multi-model, YOLO26 |
 | `coco91.txt` | The COCO class IDs 0 to 90, with `N/A` for the 11 IDs that name no class, as DETR and SSD models score them | DETR, RF-DETR, SSD-MobileNet |
+| `dota15.txt` | The 15 DOTA classes, as the OBB model scores them | multi-stream OBB |
+| `face.txt` | One class, `face` | thermal face |
+| `pcb6.txt` | The 6 PCB defect classes, in the order of the trained checkpoint | PCB defect |
 
 ## Changing the library
 
