@@ -1,7 +1,6 @@
 {
   "neat-core": {
-    "ref": "fix/1579-http-mjpeg-pts",
-    "spec": "9e4a28468c8a"
+    "ref": "develop"
   },
   "sdk": {
     "channel": "develop"
