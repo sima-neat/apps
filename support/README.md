@@ -56,6 +56,7 @@ when only its model uses those classes.
 | `coco91.txt` | The COCO class IDs 0 to 90, with `N/A` for the 11 IDs that name no class, as DETR and SSD models score them | DETR, RF-DETR, SSD-MobileNet |
 | `dota15.txt` | The 15 DOTA classes, as the OBB model scores them | multi-stream OBB |
 | `face.txt` | One class, `face` | thermal face |
+| `imagenet1k.txt` | The 1000 ImageNet-1k classes as IDs 0 to 999, as ImageNet classifiers score them | image classification explorer |
 | `pcb6.txt` | The 6 PCB defect classes, in the order of the trained checkpoint | PCB defect |
 
 ## Changing the library

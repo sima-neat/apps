@@ -161,7 +161,7 @@ implementations print the same lines and write the same file.
 - C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/classify.h` for the top-1 class and `src/cpp/utils/report.h` for the printed lines and the CSV file
 - Python source: `src/python/main.py`, with the same helpers in `src/python/utils/`
 - Shared config: `src/common/config.yaml`
-- Class labels: `src/common/imagenet_labels.txt`, the 1000 ImageNet classes
+- Class labels: `support/labels/imagenet1k.txt` at the root of the installed bundle, the 1000 ImageNet classes
 - Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.

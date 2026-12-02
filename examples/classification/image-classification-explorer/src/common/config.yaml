@@ -6,16 +6,16 @@ model:                          # One entry per model to compare, run in this or
   #   directory.
   - id: resnet_50
     path: ../../../../../models/resnet_50/w16a16/resnet_50_w16a16_mpk.tar.gz
-    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
+    labels: support/labels/imagenet1k.txt
   - id: resnet_18
     path: ../../../../../models/resnet_18/w16a16/resnet_18_w16a16_mpk.tar.gz
-    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
+    labels: support/labels/imagenet1k.txt
   - id: densenet_121
     path: ../../../../../models/densenet_121/w16a16/densenet_121_w16a16_mpk.tar.gz
-    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
+    labels: support/labels/imagenet1k.txt
   - id: resnext_101_64x4d
     path: ../../../../../models/resnext_101_64x4d/w16a16/resnext_101_64x4d_w16a16_mpk.tar.gz
-    labels: examples/classification/image-classification-explorer/src/common/imagenet_labels.txt
+    labels: support/labels/imagenet1k.txt
 
 input:
   source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
