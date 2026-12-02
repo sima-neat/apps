@@ -96,7 +96,7 @@ The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection 
 
 To use another model, replace `yolo26m` and `w8a8` in both commands and in `model.path`. The variant is the number format the model was compiled with. `w8a8` stores weights and activations as 8-bit integers. `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format. `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
 
-All streams share one model, so its rate is split among them. Larger sizes and 16-bit variants find more objects but run slower. A slower model also lowers the rate of boxes in Insight. For a box on every frame with a larger model, use fewer streams.
+All streams share one model, so its rate is split among them. On a Modalix DevKit, `yolo26m` w8a8 kept up with eight 720p streams at 30 fps each. Larger sizes and 16-bit variants find more objects but run slower. A slower model also lowers the rate of boxes in Insight. For a box on every frame with a larger model, use fewer streams.
 
 ## Prepare Insight
 
@@ -139,10 +139,10 @@ Stop the application with `Ctrl-C`.
 The application prints one line per stream with its source, frame size, and Insight ports, for example:
 
 ```text
-[stream 0] rtsp=rtsp://<insight-host>:8554/src1 stream=1280x720@30 insight=<insight-host> video=9000 metadata=9100
-[stream 1] rtsp=rtsp://<insight-host>:8554/src2 stream=1280x720@30 insight=<insight-host> video=9001 metadata=9101
-[stream 2] rtsp=rtsp://<insight-host>:8554/src3 stream=1280x720@30 insight=<insight-host> video=9002 metadata=9102
-[stream 3] rtsp=rtsp://<insight-host>:8554/src4 stream=1280x720@30 insight=<insight-host> video=9003 metadata=9103
+[stream 0] rtsp=rtsp://<insight-host>:8554/src15 stream=1280x720@30 insight=<insight-host> video=9000 metadata=9100
+[stream 1] rtsp=rtsp://<insight-host>:8554/src16 stream=1280x720@30 insight=<insight-host> video=9001 metadata=9101
+[stream 2] rtsp=rtsp://<insight-host>:8554/src17 stream=1280x720@30 insight=<insight-host> video=9002 metadata=9102
+[stream 3] rtsp=rtsp://<insight-host>:8554/src18 stream=1280x720@30 insight=<insight-host> video=9003 metadata=9103
 ```
 
 Insight shows each stream on its own channel, with a box, a label, and a score around each detected object.

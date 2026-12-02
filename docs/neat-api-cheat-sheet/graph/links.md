@@ -192,7 +192,7 @@ None. Python has every field and both policy values.
 
 ## Used in
 
-- [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`stream_id`, `max_inflight_total`)
+- [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`stream_id`)
 - [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/) (`stream_id`, `max_inflight_per_stream`, `max_inflight_total`)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one realtime link into each stream's model)
 - [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`stream_id`, `max_inflight_total`)
