@@ -25,8 +25,8 @@ Place each piece of code by the first question it answers yes to:
 | Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
 | `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the trackers' `tracker.*` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
-| `support/labels/` | Class-label files two or more examples' configs name, one label per line in the model's class-ID order | `coco80.txt`, `coco91.txt` |
-| `src/common/` | Files one example's C++ and Python share, such as the label file of a model only it uses | `config.yaml`, `pcb_label.txt` |
+| `support/labels/` | Every class-label file, one label per line in the model's class-ID order, named for its class set | `coco80.txt`, `pcb6.txt` |
+| `src/common/` | Files one example's C++ and Python share, other than label files | `config.yaml` |
 | Model Registry | Reusable model preparation. Temporary preparation stays in the example's `src/common/` as one development-only flow, outside the packaged runtime | |
 | `tests/utils/`, `support/cpp/sima_examples/testing/` | Test helpers two or more examples' tests use, in Python and C++ | the metadata listener |
 | The example's `tests/python/`, `tests/cpp/` | Test helpers only that example's tests use | high-density `received_metadata_tracker.*` |
@@ -61,12 +61,12 @@ Place each piece of code by the first question it answers yes to:
   folder list.
   The script refuses an example whose files other than `README.md` name another example as
   `<category>/<name>`, because that example needs the whole bundle.
-- A label file moves from an example's `src/common/` to `support/labels/` when a second
-  example's model uses the same classes in the same class-ID order. An example that keeps a
-  copy deletes it and names the shared file in its own conversion pull request. A config
-  names it as `model.labels: support/labels/<file>`, read from the working directory. A label
-  set with another order or count, such as COCO's 80 classes and its 91 class IDs, is its own
-  file. A class ID that names no class has the line `N/A`.
+- Every label file lives in `support/labels/`, named for its class set, even when only one
+  example's model uses those classes. An example keeps no label file of its own: one that
+  still has a copy deletes it and names the shared file in its conversion pull request. A
+  config names it as `model.labels: support/labels/<file>`, read from the working directory.
+  A label set with another order or count, such as COCO's 80 classes and its 91 class IDs, is
+  its own file. A class ID that names no class has the line `N/A`.
 - Platform tooling owns provisioning, recovery, and setup of the host, network, mounts,
   devices, and the SDK. Examples start from a prepared system.
 

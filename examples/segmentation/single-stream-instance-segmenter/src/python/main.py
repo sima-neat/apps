@@ -20,7 +20,7 @@ import time
 import yaml
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
-DEFAULT_LABELS = DEFAULT_CONFIG.parent / "coco_label.txt"
+DEFAULT_LABELS = Path(__file__).resolve().parents[5] / "support" / "labels" / "coco80.txt"
 MASK_ALPHA = 0.55
 MASK_THRESHOLD = 0.50
 DEFAULT_INPUT_SIZE = 640
