@@ -236,10 +236,10 @@ recognition::Embedding embed_face(neat::Model& arcface, const cv::Mat& bgr,
 
 // Embed the best face of each photo in app.gallery_dir.
 recognition::Gallery build_gallery(const sima_examples::Config& config,
-                                   const fs::path& detector_path, neat::Model& arcface,
-                                   float min_score) {
+                                   const fs::path& detector_path, neat::Model& arcface) {
   // The photos have many sizes, so the host letterboxes them, and this SCRFD takes tensors.
   neat::Model detector(detector_path.string(), tensor_input_options(scrfd::kInputSize));
+  const auto min_score = static_cast<float>(config.number("inference.min_score"));
   const auto embed_photo = [&](const cv::Mat& bgr) -> std::optional<recognition::Embedding> {
     const auto [pixels, fit] = scrfd::photo_input(bgr);
     const auto faces =
@@ -303,8 +303,7 @@ int run_app(const fs::path& config_path) {
   neat::Model arcface((config_dir / config.string("app.embedding_model_path")).string(),
                       tensor_input_options(recognition::kArcFaceSize));
   auto started = std::chrono::steady_clock::now();
-  const recognition::Gallery gallery = build_gallery(
-      config, detector_path, arcface, static_cast<float>(config.number("inference.min_score")));
+  const recognition::Gallery gallery = build_gallery(config, detector_path, arcface);
   const double gallery_seconds = seconds_since(started);
   std::string names;
   for (const auto& name : gallery.names) {

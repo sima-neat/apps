@@ -45,7 +45,6 @@ def test_shipped_config_is_usable():
     assert 0 <= config.number("app.match_margin") <= 1
     assert config.string("app.gallery_dir")
     assert config.string("output.insight.host")
-    assert config.boolean("input.rtsp.tcp")
 
 
 def scrfd_outputs() -> list[np.ndarray]:

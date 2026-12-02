@@ -185,7 +185,8 @@ processed=<n> fps=<results per second>
 ## Troubleshooting
 
 - `app.gallery_dir is not a folder` or `no face found`: make the gallery as [Prepare the Gallery](#prepare-the-gallery) says, with photos where the face is large and in front.
-- A known person shows as `unknown`: add photos of them in the lighting and angle of the camera, or lower `app.match_threshold`.
+- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: a person folder holds no photo in these formats. Add one, or remove the folder.
+- A known person shows as `unknown`: add photos of them in the lighting and angle of the camera, or lower `app.match_threshold`. The score Insight shows next to a face is SCRFD's detection score, not the match similarity.
 - `failed to probe RTSP frame size` or `faces output closed`: check that the stream plays and that `input.codec` matches it.
 - No video or names in Insight: check `output.insight.host` and the UDP ports.
 

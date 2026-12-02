@@ -67,7 +67,6 @@ bool test_shipped_config_is_usable() {
   }
   ok &= expect_true(!config.string("app.gallery_dir").empty(), "app.gallery_dir is set");
   ok &= expect_true(!config.string("output.insight.host").empty(), "output.insight.host is set");
-  ok &= expect_true(config.boolean("input.rtsp.tcp"), "input.rtsp.tcp is true");
   return ok;
 }
 

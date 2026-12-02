@@ -185,11 +185,12 @@ def embed_face(arcface: pyneat.Model, bgr: np.ndarray, face: scrfd.Face) -> np.n
 
 
 def build_gallery(
-    config: Config, detector_path: Path, arcface: pyneat.Model, min_score: float
+    config: Config, detector_path: Path, arcface: pyneat.Model
 ) -> recognition.Gallery:
     """Embed the best face of each photo in app.gallery_dir."""
     # The photos have many sizes, so the host letterboxes them, and this SCRFD takes tensors.
     detector = pyneat.Model(str(detector_path), tensor_input_options(scrfd.INPUT_SIZE))
+    min_score = config.number("inference.min_score")
 
     def embed_photo(bgr: np.ndarray) -> np.ndarray | None:
         pixels, fit = scrfd.photo_input(bgr)
@@ -267,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
         tensor_input_options(recognition.ARCFACE_SIZE),
     )
     started = time.monotonic()
-    gallery = build_gallery(config, detector_path, arcface, config.number("inference.min_score"))
+    gallery = build_gallery(config, detector_path, arcface)
     print(
         f"gallery={','.join(gallery.names)} people={len(gallery.names)} "
         f"seconds={time.monotonic() - started:.1f}"
