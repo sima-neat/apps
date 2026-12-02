@@ -43,9 +43,8 @@ decode.type = simaai::neat::SimaDecodeType::H265;
 decode.decoder_name = "decoder";
 decode.dec_width = stream.width;
 decode.dec_height = stream.height;
-decode.dec_fps = stream.fps;
 decoder.add(simaai::neat::nodes::SimaDecode(std::move(decode)));
-decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.width, stream.height, stream.fps));
+decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.width, stream.height));
 ```
 
 Python
@@ -56,9 +55,8 @@ decode.type = pyneat.SimaDecodeType.H265
 decode.decoder_name = "decoder"
 decode.dec_width = stream.width
 decode.dec_height = stream.height
-decode.dec_fps = stream.fps
 decoder.add(pyneat.nodes.sima_decode(decode))
-decoder.add(pyneat.nodes.caps_raw("NV12", stream.width, stream.height, stream.fps))
+decoder.add(pyneat.nodes.caps_raw("NV12", stream.width, stream.height))
 ```
 
 Complete flow: [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/)
@@ -90,7 +88,7 @@ processor, the board's general-purpose CPU.
 | Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `CVU` or `APU` | `high-density-multi-stream-object-detector` sets `CVU` for decoded frames that go to the model |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
-| Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | The examples set the stream frame rate they probed |
+| Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |
 | Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `rfdetr-detection-segmentation` sets `32` for MJPEG "while inference and preview retain frames" |
 | Input buffers | `input_buffers` | `input_buffers` | `-1` | How many encoded frames the decoder can queue. `-1` keeps the decoder default | `high-density-multi-stream-object-detector` sets `2` from its config |
 | Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset. The high-density example accepts `auto`, `default`, `low-memory` and `throughput-low-latency` | Many streams on one board. `high-density-multi-stream-object-detector` sets `throughput-low-latency` in its config |
@@ -157,8 +155,13 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   DevKit with `input.meta: GstSimaMeta needs nonnegative frame-id and
   timestamp`. Fix: convert on the host and push the image to a
   `Model::Runner`.
-- **A fractional frame rate in `CapsRaw`.** `fps` is a whole number written
-  as `fps/1`, so a rate such as `30000/1001` cannot be set.
+- **A fractional frame rate in `CapsRaw` or `dec_fps`.** Both are whole
+  numbers, so a rate such as `30000/1001` cannot be set, and a probed `30` is
+  another rate. Measured on Neat Core 0.6.2 with one H.264 stream at
+  `30000/1001` and no `source_fps`: `dec_fps = 30` failed `build()` at the
+  decoder with `[misconfig.media_caps] ... incompatible media caps` in 2 of 16
+  runs. With no rate in `dec_fps`, `CapsRaw`, and `source_fps`, 11 runs passed.
+  Fix: leave the rates unset for a stream that announces its rate.
 - **The decoded format does not match the model.** A model's preprocessing is
   prepared for one input format. When frames arrive in another format, or larger than the prepared size, the
   preprocessing rejects them at run time with
