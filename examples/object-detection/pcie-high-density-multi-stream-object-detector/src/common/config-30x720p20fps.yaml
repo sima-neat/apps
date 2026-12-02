@@ -40,6 +40,7 @@ input:
   width: 1280                   # Frame size and rate of every stream. The card cannot reach
   height: 720                   # the sources to probe them, so 0 is not supported here.
   fps: 20                       # Frames per second of every stream.
+  decoder_buffers: 16           # Decoded frames each stream's decoder keeps.
   rtsp:
     tcp: true                   # Receive RTSP over TCP.
     latency_ms: 100             # RTSP jitter buffer.
@@ -50,6 +51,7 @@ inference:
   max_detections: 50            # Boxes kept per frame.
   max_inflight_per_stream: 1    # Frames of one stream in flight to the card and the model.
   max_inflight_total: 30        # Frames of all streams in flight to the card and the model.
+  internal_queue_depth: 2       # Frames queued between the model's stages.
 
 output:
   video_enabled: true           # Send each stream's video to Insight; false sends only boxes.
@@ -62,5 +64,3 @@ app:
   card_id: 0                    # PCIe card the host sends to.
   pcie_queue: 0                 # PCIe data queue both programs use.
   pcie_pool_size: 2             # Receive buffers per stream on the card.
-  decoder_buffers: 16           # Decoded frames each stream's decoder keeps.
-  internal_queue_depth: 2       # Frames queued between the model's stages.

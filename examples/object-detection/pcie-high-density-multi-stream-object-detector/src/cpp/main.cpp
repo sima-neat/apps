@@ -83,7 +83,7 @@ neat::Graph decoder_graph(const sima_examples::Config& config, int index) {
   decode.dec_width = width;
   decode.dec_height = height;
   decode.dec_fps = fps;
-  decode.num_buffers = config.integer("app.decoder_buffers");
+  decode.num_buffers = config.integer("input.decoder_buffers");
   // Never fewer than the PCIe source's receive buffers per stream.
   decode.input_buffers = config.integer("app.pcie_pool_size");
   decode.decoder_tuning = "throughput-low-latency";
@@ -107,7 +107,7 @@ neat::GraphLinkOptions detector_link(const sima_examples::Config& config, int in
 
 neat::GraphOptions graph_options(const sima_examples::Config& config) {
   neat::GraphOptions options;
-  options.advanced_execution.internal_queue_depth = config.integer("app.internal_queue_depth");
+  options.advanced_execution.internal_queue_depth = config.integer("inference.internal_queue_depth");
   return options;
 }
 

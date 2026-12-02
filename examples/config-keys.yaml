@@ -1,7 +1,7 @@
 # The config.yaml keys that examples share, one entry per dotted key path.
 #
 # An example uses these names for the settings listed here, and puts every setting that only
-# it has under `app.`, such as `app.decoder_buffers`. When a converted example needs a shared
+# it has under `app.`, such as `app.queue_depth`. When a converted example needs a shared
 # setting that is not listed, add it here in the same pull request.
 # tests/scripts/test_config_keys.py checks the config files of every converted example.
 #
@@ -46,6 +46,9 @@ input.rtsp.tcp:
 input.rtsp.latency_ms:
   type: integer
   meaning: RTSP jitter buffer, in milliseconds.
+input.decoder_buffers:
+  type: integer
+  meaning: Decoded frames each stream's hardware decoder keeps in its output pool.
 
 inference.frames:
   type: integer
@@ -68,6 +71,9 @@ inference.max_inflight_per_stream:
 inference.max_inflight_total:
   type: integer
   meaning: Frames of all streams the shared model holds at once.
+inference.internal_queue_depth:
+  type: integer
+  meaning: Frames queued between the model's stages, so its stages overlap. 0 keeps one chain.
 
 output.video_enabled:
   type: boolean

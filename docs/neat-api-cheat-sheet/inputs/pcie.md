@@ -73,7 +73,7 @@ Complete flow: [pcie-high-density-multi-stream-object-detector](../../../example
   Fix: use a card with a matching Neat Core installation, as the pcie
   example's README requires. Read in the source, not verified on a device.
 - **Card memory runs out with many streams.** Each stream has its own output
-  pool. The pcie example's README says to lower `app.decoder_buffers` or
+  pool. The pcie example's README says to lower `input.decoder_buffers` or
   `app.pcie_pool_size` if `CmaFree` on the card approaches zero. Measured on a
   Modalix PCIe Card with the example's profiles: 0.6 GB of CMA in use with 20
   streams and 1.6 GB with 60.

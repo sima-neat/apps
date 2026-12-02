@@ -75,11 +75,11 @@ bool test_shipped_profiles_load_with_usable_values() {
         expect_true(config.integer("app.pcie_queue") >= 0 && config.integer("app.pcie_queue") <= 5,
                     filename + " names a PCIe queue from 0 to 5");
     const int pool_size = config.integer("app.pcie_pool_size");
-    const int decoder_buffers = config.integer("app.decoder_buffers");
+    const int decoder_buffers = config.integer("input.decoder_buffers");
     ok &= expect_true(pool_size >= 2 && pool_size <= 120 && decoder_buffers >= 1 &&
                           decoder_buffers <= 64,
                       filename + " sets 2 to 120 PCIe and 1 to 64 decoder buffers per stream");
-    const int internal_queue_depth = config.integer("app.internal_queue_depth");
+    const int internal_queue_depth = config.integer("inference.internal_queue_depth");
     ok &= expect_true(internal_queue_depth >= 0 && internal_queue_depth <= 32,
                       filename + " sets an internal queue depth up to 32");
 
