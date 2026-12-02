@@ -335,7 +335,8 @@ int main(int argc, char** argv) {
       {"h265", rtsp_h265_urls_from_env()},
   };
   const int cases_rc = run_multistream_source_cases(
-      "multi-stream object detector", source_cases, 2, [&](const MultiStreamSourceCase& source_case) {
+      "multi-stream object detector", source_cases, 2,
+      [&](const MultiStreamSourceCase& source_case) {
         int case_rc = 0;
         for (const std::string& model_path : model_paths) {
           const std::string label =

@@ -21,14 +21,15 @@ bool test_shipped_config_names_a_supported_model_input_and_labels() {
   const auto config = sima_examples::Config::load(common_dir / "config.yaml");
   const std::string codec = config.string("input.codec");
   // The packaged path reaches prebuilt-apps/models from the config file.
-  bool ok = expect_true((fs::absolute(common_dir) / config.string("model.path")).lexically_normal() ==
-                            (fs::absolute("models") / "yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz")
-                                .lexically_normal(),
-                        "model.path starts at the config file and reaches the YOLO26m package");
+  bool ok = expect_true(
+      (fs::absolute(common_dir) / config.string("model.path")).lexically_normal() ==
+          (fs::absolute("models") / "yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz").lexically_normal(),
+      "model.path starts at the config file and reaches the YOLO26m package");
   // YOLO26 scores the 80 COCO classes.
   ok &= expect_true(sima_examples::load_labels(config.string("model.labels")).size() == 80,
                     "model.labels lists the 80 COCO classes");
-  ok &= expect_true(config.string_list("input.source").size() == 4, "the config lists four streams");
+  ok &=
+      expect_true(config.string_list("input.source").size() == 4, "the config lists four streams");
   ok &= expect_true(codec == "h264" || codec == "h265", "the shipped codec is supported");
   ok &= expect_true(config.integer("input.width") == 0 && config.integer("input.height") == 0,
                     "RTSP streams report their own frame size");

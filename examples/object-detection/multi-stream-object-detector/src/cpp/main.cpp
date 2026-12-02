@@ -269,9 +269,9 @@ int run_app(const fs::path& config_path) {
   const std::atomic<bool>& stop = sima_examples::stop_on_signals();
   // The Run's destructor closes it when send_detections throws.
   neat::Run run = graph.build(run_options());
-  const std::vector<int> processed = send_detections(
-      run, metadata_senders, streams, labels, max_detections, config.integer("inference.frames"),
-      stop);
+  const std::vector<int> processed =
+      send_detections(run, metadata_senders, streams, labels, max_detections,
+                      config.integer("inference.frames"), stop);
   run.close();
 
   // Core gap: lines printed just before exit can be lost on a pipe. std::endl narrows the race.
