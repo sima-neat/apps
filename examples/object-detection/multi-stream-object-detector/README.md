@@ -50,7 +50,7 @@ Each stream is read once. Its encoded frames go to Insight unchanged, and only t
 
 ## Preview
 
-![Multi-stream object detector preview](../../../portal/assets/examples/object-detection/multi-stream-object-detector/image.png)
+![Four live RTSP streams with detection boxes in Insight](../../../portal/assets/examples/object-detection/multi-stream-object-detector/image.png)
 
 ## Prerequisites
 
