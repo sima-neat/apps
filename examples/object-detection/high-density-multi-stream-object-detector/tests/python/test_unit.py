@@ -54,10 +54,10 @@ def test_shipped_profiles_load(filename, streams, fps):
 @pytest.mark.parametrize(
     ("mem_total", "floors"),
     [
-        (8_388_608, (500.0, 12.5)),
-        (8_388_609, (520.0, 13.0)),
-        (6_839_664, (500.0, 12.5)),
-        (14_042_352, (520.0, 13.0)),
+        (8_388_608, (520.0, 13.0)),
+        (8_388_609, (560.0, 14.0)),
+        (6_839_664, (520.0, 13.0)),
+        (14_042_352, (560.0, 14.0)),
     ],
 )
 def test_floor_follows_the_som_memory(mem_total, floors):
