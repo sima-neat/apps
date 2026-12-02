@@ -470,9 +470,7 @@ void validate_config(const AppConfig& cfg) {
 
 AppConfig load_app_config(const fs::path& config_path) {
   const auto raw = sima_examples::Config::load(config_path);
-  const fs::path default_labels =
-      sima_examples::default_config_path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR).parent_path() /
-      "coco_label.txt";
+  const fs::path default_labels = "support/labels/coco80.txt";
 
   AppConfig cfg;
   cfg.model_family = parse_model_family(raw.string_or("model.family", "yolo26"));

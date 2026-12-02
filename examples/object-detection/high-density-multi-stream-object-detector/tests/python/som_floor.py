@@ -7,8 +7,8 @@ STREAMS = 20
 # A MemTotal above 8 GiB means a 16 GiB SOM, because an 8 GiB SOM cannot report more.
 EIGHT_GIB_KB = 8 * 1024 * 1024
 # Aggregate received-metadata FPS for the STREAMS streams.
-AGGREGATE_FPS_FLOOR_16_GIB = 520.0
-AGGREGATE_FPS_FLOOR_8_GIB = 500.0
+AGGREGATE_FPS_FLOOR_16_GIB = 560.0
+AGGREGATE_FPS_FLOOR_8_GIB = 520.0
 
 
 def mem_total_kb(meminfo: str) -> int:

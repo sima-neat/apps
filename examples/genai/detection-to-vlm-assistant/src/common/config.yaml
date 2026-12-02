@@ -3,7 +3,7 @@ source:                      # RTSP input source.
 
 model:                       # Detector model selection.
   path: <model-path>         # Example: models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz
-  labels: examples/genai/detection-to-vlm-assistant/src/common/coco_label.txt
+  labels: support/labels/coco80.txt
 
 inference:                   # Detection controls.
   frames: 0                  # Frame limit. 0 means run continuously.

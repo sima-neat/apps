@@ -1,29 +1,170 @@
-// E2E test for image-classification-explorer.
-// Runs the binary against a real image with four real models and verifies the
-// report files it produces.
-#include "sima_examples/testing/test_process.h"
+// E2E test for image-classification-explorer. tests/python/test_e2e.py runs the same cases with
+// the Python entrypoint: a folder of test images, where every image gets one stdout line and one
+// CSV row per model with the label file's label, and the goldfish, which every model classifies as
+// class 1.
+#include "sima_examples/image_folder.h"
+#include "sima_examples/labels.h"
 #include "sima_examples/testing/test_config.h"
+#include "sima_examples/testing/test_process.h"
 
-#include <nlohmann/json.hpp>
-
-#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <regex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace fs = std::filesystem;
 using namespace sima_examples::testing;
-using json = nlohmann::json;
 
 namespace {
 
-constexpr std::array<const char*, 4> kModelNames = {"resnet_50", "resnet_18", "densenet_121",
-                                                     "resnext_101_64x4d"};
-// Every model is the w16a16 Model Registry build that test-scope.yaml downloads.
-constexpr const char* kModelVariant = "w16a16";
+constexpr const char* kExampleName = "image-classification-explorer";
+constexpr int kGoldfishClassId = 1;
+// Every shipped model gives the goldfish at least this probability.
+constexpr double kMinGoldfishProbability = 0.2;
+
+struct Row {
+  std::string image;
+  std::string model;
+  int class_id = -1;
+  std::string label;
+  double probability = 0.0;
+};
+
+// The shipped model entries, each with its package under the test's models folder.
+std::vector<ConfigScalars> shipped_models(const std::string& models_dir) {
+  std::vector<ConfigScalars> models;
+  for (const auto& entry : example_common_config(kExampleName).mapping_list("model")) {
+    models.push_back({{"id", entry.string("id")},
+                      {"path", (fs::path(models_dir) / fs::path(entry.string("path")).filename())
+                                   .string()},
+                      {"labels", entry.string("labels")}});
+  }
+  return models;
+}
+
+// The CSV rows; the labels and the test images hold no comma, so no field is quoted.
+std::vector<Row> read_csv(const fs::path& path) {
+  std::ifstream in(path);
+  std::string line;
+  std::getline(in, line); // header
+  std::vector<Row> rows;
+  while (std::getline(in, line)) {
+    std::vector<std::string> fields;
+    std::stringstream stream(line);
+    for (std::string field; std::getline(stream, field, ',');) {
+      fields.push_back(field);
+    }
+    if (fields.size() != 5) {
+      throw std::runtime_error("CSV row without 5 fields: " + line);
+    }
+    rows.push_back({fields[0], fields[1], std::stoi(fields[2]), fields[3], std::stod(fields[4])});
+  }
+  return rows;
+}
+
+// Runs the example and returns the CSV rows after checking its stdout lists every image once.
+// An empty `problem` means the run and its stdout passed.
+std::vector<Row> classify(const std::string& binary, const std::vector<ConfigScalars>& models,
+                          const std::string& input_dir, const std::string& out_dir,
+                          const std::string& label, std::string& problem) {
+  const fs::path config_path = fs::path(out_dir).parent_path() / (label + "_config.yaml");
+  write_e2e_config(kExampleName, config_path,
+                   {{"input.source", input_dir}, {"output.dir", out_dir}}, {}, {{"model", models}});
+  const int timeout = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
+  const auto r = spawn_and_wait(binary, {"--config", config_path.string()}, timeout);
+  if (r.exit_code != 0) {
+    problem = "exit code " + std::to_string(r.exit_code) + "\nstderr:\n" + r.stderr_text;
+    return {};
+  }
+  const std::regex summary_line(R"(\[\d+/\d+\] (\S+): .* -> (agree|disagree))");
+  std::vector<std::string> reported;
+  for (std::sregex_iterator it(r.stdout_text.begin(), r.stdout_text.end(), summary_line), end;
+       it != end; ++it) {
+    reported.push_back((*it)[1].str());
+  }
+  std::vector<std::string> expected;
+  for (const auto& path : sima_examples::image_paths(input_dir)) {
+    expected.push_back(path.filename().string());
+  }
+  if (reported != expected) {
+    problem = "expected one summary line per image\nstdout:\n" + r.stdout_text;
+    return {};
+  }
+  return read_csv(fs::path(out_dir) / "classifications.csv");
+}
+
+int test_full_pipeline(const std::string& binary, const std::vector<ConfigScalars>& models,
+                       const std::string& input_dir) {
+  const std::string label = "test_full_pipeline";
+  const std::string out_dir = create_test_output_dir(kExampleName, label);
+  std::string problem;
+  const auto rows = classify(binary, models, input_dir, out_dir, label, problem);
+  const auto images = sima_examples::image_paths(input_dir);
+  // One row per image and model, models in config order, each label the label file's line for
+  // its class ID.
+  if (problem.empty() && rows.size() != images.size() * models.size()) {
+    problem = "expected " + std::to_string(images.size() * models.size()) + " CSV rows, got " +
+              std::to_string(rows.size());
+  }
+  for (size_t i = 0; problem.empty() && i < rows.size(); ++i) {
+    const Row& row = rows[i];
+    const ConfigScalars& model = models[i % models.size()];
+    const auto labels = sima_examples::load_labels(model.at("labels"));
+    if (row.image != images[i / models.size()].string() || row.model != model.at("id")) {
+      problem = "row " + std::to_string(i) + " is " + row.image + " " + row.model;
+    } else if (row.class_id < 0 || row.class_id >= static_cast<int>(labels.size()) ||
+               row.label != labels[static_cast<size_t>(row.class_id)]) {
+      problem = row.image + " " + row.model + ": label " + row.label + " is not class " +
+                std::to_string(row.class_id) + "'s";
+    } else if (row.probability <= 0.0 || row.probability > 1.0) {
+      problem = row.image + " " + row.model + ": probability " + std::to_string(row.probability);
+    }
+  }
+  remove_dir(out_dir);
+  if (!problem.empty()) {
+    std::cerr << "[FAIL] " << label << ": " << problem << "\n";
+    return 1;
+  }
+  std::cout << "[OK] " << label << ": " << images.size() << " images x " << models.size()
+            << " models\n";
+  return 0;
+}
+
+int test_goldfish_is_class_1_for_every_model(const std::string& binary,
+                                             const std::vector<ConfigScalars>& models,
+                                             const fs::path& goldfish) {
+  const std::string label = "test_goldfish_is_class_1_for_every_model";
+  const std::string out_dir = create_test_output_dir(kExampleName, label);
+  const fs::path input_dir = fs::path(out_dir).parent_path() / "goldfish";
+  fs::create_directories(input_dir);
+  fs::copy_file(goldfish, input_dir / goldfish.filename());
+  std::string problem;
+  const auto rows = classify(binary, models, input_dir.string(), out_dir, label, problem);
+  // A regression in the crop, the normalization, or the label lookup changes the answer.
+  if (problem.empty() && rows.size() != models.size()) {
+    problem = "expected one CSV row per model, got " + std::to_string(rows.size());
+  }
+  for (size_t i = 0; problem.empty() && i < rows.size(); ++i) {
+    const Row& row = rows[i];
+    if (row.model != models[i].at("id") || row.class_id != kGoldfishClassId ||
+        row.label != "goldfish" || row.probability < kMinGoldfishProbability) {
+      problem = row.model + ": class " + std::to_string(row.class_id) + " " + row.label + " (" +
+                std::to_string(row.probability) + "), expected goldfish (class 1) at " +
+                std::to_string(kMinGoldfishProbability) + " or more";
+    }
+  }
+  remove_dir(out_dir);
+  if (!problem.empty()) {
+    std::cerr << "[FAIL] " << label << ": " << problem << "\n";
+    return 1;
+  }
+  std::cout << "[OK] " << label << ": " << models.size() << " models\n";
+  return 0;
+}
 
 } // namespace
 
@@ -35,208 +176,30 @@ int main(int argc, char** argv) {
   const std::string binary = argv[1];
 
   const char* models_dir_raw = env_or_null("SIMANEAT_APPS_TEST_MODELS_DIR");
-  const std::string models_dir = models_dir_raw ? models_dir_raw : "models";
-
-  std::vector<fs::path> model_paths;
-  for (const auto* name : kModelNames) {
-    model_paths.push_back(fs::path(models_dir) / (std::string(name) + "_" + kModelVariant + "_mpk.tar.gz"));
-  }
-  for (const auto& p : model_paths) {
-    if (!fs::exists(p)) {
-      return skip_or_fail(
-          "resnet_50/resnet_18/densenet_121/resnext_101_64x4d w16a16 model packages (.tar.gz) "
-          "not found under SIMANEAT_APPS_TEST_MODELS_DIR");
+  const std::string models_dir = fs::absolute(models_dir_raw ? models_dir_raw : "models").string();
+  const auto models = shipped_models(models_dir);
+  for (const auto& model : models) {
+    if (!fs::is_regular_file(model.at("path"))) {
+      return skip_or_fail("model not found under SIMANEAT_APPS_TEST_MODELS_DIR: " +
+                          model.at("path"));
     }
   }
 
-  std::string image_path;
-  if (const char* image_env = env_or_null("SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE")) {
-    image_path = image_env;
-  } else {
-    image_path = "assets/datasets-test/imagenet/goldfish.jpeg";
+  const char* input_dir_raw = env_or_null("SIMANEAT_APPS_TEST_INPUT_DIR");
+  const std::string input_dir = input_dir_raw ? input_dir_raw : "assets/datasets-test/coco";
+  if (!fs::exists(input_dir) || fs::is_empty(input_dir)) {
+    env_or_skip("SIMANEAT_APPS_TEST_INPUT_DIR",
+                "directory containing test images (defaults to assets/datasets-test/coco)");
+    return kSkipCode;
   }
-  if (!fs::exists(image_path)) {
-    env_or_skip("SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE",
-                "path to goldfish image for classification e2e (e.g. "
-                "assets/datasets-test/imagenet/goldfish.jpeg)");
-  }
-
-  const int timeout = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 30000);
-
-  auto out_dir = create_test_output_dir("image-classification-explorer", "test_full_pipeline");
-  if (out_dir.empty())
-    return 1;
-
-  const fs::path config_path = fs::path(out_dir).parent_path() / "config.yaml";
-  const fs::path report_dir = fs::path(out_dir) / "report";
-  ConfigScalars overrides = {{"io.input", image_path},
-                             {"io.fallback_image_url", "null"},
-                             {"io.output_format", "[html, json, csv]"},
-                             {"io.output_dir", report_dir.string()}};
-  for (size_t i = 0; i < kModelNames.size(); ++i) {
-    overrides[std::string("models.") + kModelNames[i] + ".path"] = model_paths[i].string();
-  }
-  write_e2e_config("image-classification-explorer", config_path, overrides);
-
-  auto r = spawn_and_wait(binary, {"--config", config_path.string()}, timeout);
-
-  if (r.exit_code != 0) {
-    std::cerr << "[FAIL] exit code " << r.exit_code << "\n";
-    std::cerr << "stderr:\n" << r.stderr_text << "\n";
-    remove_dir(out_dir);
-    return 1;
+  const char* goldfish_raw = env_or_null("SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE");
+  const fs::path goldfish =
+      goldfish_raw ? goldfish_raw : "assets/datasets-test/imagenet/goldfish.jpeg";
+  if (!fs::is_regular_file(goldfish)) {
+    return skip_or_fail("goldfish test image not found: " + goldfish.string());
   }
 
-  int failures = 0;
-  for (const auto& name : {"report.json", "report.csv", "report.html"}) {
-    if (!fs::exists(report_dir / name)) {
-      std::cerr << "[FAIL] missing report file: " << (report_dir / name) << "\n";
-      ++failures;
-    }
-  }
-
-  if (failures == 0) {
-    std::ifstream in(report_dir / "report.json");
-    json report;
-    in >> report;
-    const auto& images = report.at("images");
-    if (images.size() != 1) {
-      std::cerr << "[FAIL] expected exactly 1 image in report.json, got " << images.size() << "\n";
-      ++failures;
-    } else {
-      const auto& image = images.front();
-      if (image.contains("errors")) {
-        std::cerr << "[FAIL] report.json image entry has errors: " << image.at("errors") << "\n";
-        ++failures;
-      } else if (!image.contains("predictions")) {
-        std::cerr << "[FAIL] report.json image entry is missing predictions\n";
-        ++failures;
-      } else {
-        // A nonempty top-k is not enough: a regression in normalization, output
-        // interpretation or label mapping would still produce one. Pin the known
-        // class for the known image, using the shipped config's validation block.
-        const bool default_image =
-            env_or_null("SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE") == nullptr;
-        const int expected_id =
-            e2e_int("image-classification-explorer", "validation", "expected_class_id");
-        const double min_probability = example_common_config("image-classification-explorer")
-                                           .double_or("validation.min_probability", 0.0);
-        for (const auto* name : kModelNames) {
-          const auto& predictions = image.at("predictions");
-          if (!predictions.contains(name) || predictions.at(name).at("top_k").empty()) {
-            std::cerr << "[FAIL] report.json has no top_k predictions for " << name << "\n";
-            ++failures;
-            continue;
-          }
-          if (!default_image)
-            continue;
-          const auto& top1 = predictions.at(name).at("top_k").front();
-          const int class_id = top1.at("class_id").get<int>();
-          const double probability = top1.at("probability").get<double>();
-          if (class_id != expected_id) {
-            std::cerr << "[FAIL] " << name << ": expected class " << expected_id << ", got "
-                      << class_id << " (" << top1.at("label").get<std::string>() << ")\n";
-            ++failures;
-          } else if (probability < min_probability) {
-            std::cerr << "[FAIL] " << name << ": goldfish probability " << probability << " below "
-                      << min_probability << "\n";
-            ++failures;
-          }
-        }
-      }
-    }
-  }
-
-  // Scenario 2: directory input. The advertised directory workflow needs its own
-  // C++ coverage - a regression confined to C++ directory enumeration or to
-  // producing one report entry per file would otherwise pass every enabled C++
-  // e2e check, because the single-image case requires exactly one result.
-  if (failures == 0) {
-    std::string images_dir;
-    if (const char* dir_env = env_or_null("SIMANEAT_APPS_TEST_INPUT_DIR")) {
-      images_dir = dir_env;
-    } else {
-      images_dir = "assets/datasets-test/coco";
-    }
-
-    std::vector<fs::path> expected_images;
-    if (fs::is_directory(images_dir)) {
-      for (const auto& entry : fs::directory_iterator(images_dir)) {
-        if (entry.is_regular_file() && entry.path().extension() == ".jpg")
-          expected_images.push_back(entry.path());
-      }
-    }
-
-    if (expected_images.empty()) {
-      std::cerr << "[FAIL] no .jpg images found under " << images_dir
-                << "; set SIMANEAT_APPS_TEST_INPUT_DIR\n";
-      ++failures;
-    } else {
-      auto dir_out = create_test_output_dir("image-classification-explorer", "test_directory");
-      if (dir_out.empty())
-        return 1;
-      const fs::path dir_config = fs::path(dir_out).parent_path() / "config-directory.yaml";
-      const fs::path dir_report = fs::path(dir_out) / "report";
-      ConfigScalars dir_overrides = {{"io.input", images_dir},
-                                     {"io.fallback_image_url", "null"},
-                                     {"io.output_format", "[html, json, csv]"},
-                                     {"io.output_dir", dir_report.string()}};
-      for (size_t i = 0; i < kModelNames.size(); ++i) {
-        dir_overrides[std::string("models.") + kModelNames[i] + ".path"] = model_paths[i].string();
-      }
-      write_e2e_config("image-classification-explorer", dir_config, dir_overrides);
-
-      auto dr = spawn_and_wait(binary, {"--config", dir_config.string()}, timeout);
-      if (dr.exit_code != 0) {
-        std::cerr << "[FAIL] directory run exit code " << dr.exit_code << "\nstderr:\n"
-                  << dr.stderr_text << "\n";
-        ++failures;
-      } else if (!fs::exists(dir_report / "report.json")) {
-        std::cerr << "[FAIL] directory run produced no report.json\n";
-        ++failures;
-      } else {
-        std::ifstream in(dir_report / "report.json");
-        json report;
-        in >> report;
-        const auto& images = report.at("images");
-        if (images.size() != expected_images.size()) {
-          std::cerr << "[FAIL] expected " << expected_images.size() << " image entries, got "
-                    << images.size() << "\n";
-          ++failures;
-        } else {
-          for (const auto& image : images) {
-            const std::string path = image.value("path", "");
-            if (image.contains("errors")) {
-              std::cerr << "[FAIL] " << path << " has errors: " << image.at("errors") << "\n";
-              ++failures;
-              continue;
-            }
-            if (!image.contains("predictions")) {
-              std::cerr << "[FAIL] " << path << " is missing predictions\n";
-              ++failures;
-              continue;
-            }
-            for (const auto* name : kModelNames) {
-              const auto& predictions = image.at("predictions");
-              if (!predictions.contains(name) || predictions.at(name).at("top_k").empty()) {
-                std::cerr << "[FAIL] " << path << ": no top_k predictions for " << name << "\n";
-                ++failures;
-              }
-            }
-          }
-          if (failures == 0) {
-            std::cout << "[OK] directory input produced predictions for " << images.size()
-                      << " images x " << kModelNames.size() << " models\n";
-          }
-        }
-      }
-      remove_dir(dir_out);
-    }
-  }
-
-  if (failures == 0) {
-    std::cout << "[OK] classification explorer pipeline completed successfully\n";
-  }
-  remove_dir(out_dir);
-  return failures > 0 ? 1 : 0;
+  int rc = test_full_pipeline(binary, models, input_dir);
+  rc |= test_goldfish_is_class_1_for_every_model(binary, models, goldfish);
+  return rc;
 }

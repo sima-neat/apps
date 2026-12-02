@@ -96,7 +96,7 @@ The detector is trained on a custom PCB defect dataset rather than published in
 Model Zoo. The pack is a BF16 build with MLA tessellation, compiled from the
 trained YOLO26n ONNX export with the raw detection heads exposed and C2PSA
 attention rewritten to BF16-friendly Einsum nodes. Class order is fixed by the
-checkpoint and must match `src/common/pcb_label.txt`.
+checkpoint and must match `support/labels/pcb6.txt`.
 
 Dataset and source-model reference:
 [PCB defects detection](https://platform.ultralytics.com/muhammadrizwanmunawar/datasets/pcb-defects-detection).
@@ -153,14 +153,14 @@ Per-class totals: {<class>: <n>, ...}
 - `[ERR] no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
 - `[ERR] <output path>: could not be written`: check that `output.dir` is writable. The run continues and exits 1.
 - If no defects are reported, lower `inference.min_score`; if boxes overlap heavily, lower `inference.nms_iou`.
-- Class names in `src/common/pcb_label.txt` follow the model's class order. Loading fails when the file lists a different number of classes than the model.
+- Class names in `support/labels/pcb6.txt` follow the model's class order. Loading fails when the file lists a different number of classes than the model.
 
 ## Source Files
 
 - C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/images.*` and `src/cpp/utils/overlay.*`
 - Python source: `src/python/main.py`, with `src/python/utils/images.py` and `src/python/utils/overlay.py`
 - Shared config: `src/common/config.yaml`
-- Class labels: `src/common/pcb_label.txt`
+- Class labels: `support/labels/pcb6.txt` at the root of the installed bundle
 - Sample images: `assets/datasets/pcb/`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.

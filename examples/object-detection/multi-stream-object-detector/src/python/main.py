@@ -245,7 +245,7 @@ def load_app_config(config_path: Path) -> AppConfig:
     runtime = section(raw, "runtime")
     output = section(raw, "output")
     insight = section(output, "insight")
-    default_labels = Path(__file__).resolve().parents[1] / "common" / "coco_label.txt"
+    default_labels = Path(__file__).resolve().parents[5] / "support" / "labels" / "coco80.txt"
 
     streams = raw.get("streams")
     if not isinstance(streams, list) or not streams:

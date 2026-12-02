@@ -15,8 +15,9 @@ it as [Writing](#writing) says, so the reviewer finds each point without reading
    changed shared file (`support/`, `build.sh`, CI, `skills/`, `agents/`).
 2. Write the sections below in order. Leave a section out only where this skill says so.
 3. For each changed example, draw its graph topology with
-   `agents/references/flowgraph.md`: copy the graph from the example's README `Concept` and
-   mark what changed, or draw it from its `main.py` and `main.cpp` at the
+   `agents/references/flowgraph.md`: copy the graph from the example's README `Concept`, mark
+   what changed, and name the accepted inputs and codecs as that guide says, or draw it from
+   its `main.py` and `main.cpp` at the
    pushed commit. Examples that share the same change form one group, as
    [Rules](#rules) "Flowgraph" says.
 4. For each changed example or group, capture one screenshot of its result: the Insight view

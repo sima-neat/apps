@@ -50,4 +50,4 @@ output:
 app:
   decoder_buffers: 8            # Decoded frames each stream's decoder keeps.
   queue_depth: 16               # Detections waiting to be sent, and the run's queue depth.
-  internal_queue_depth: 1       # Frames queued between the model's stages.
+  internal_queue_depth: 2       # Frames queued between the model's stages.
