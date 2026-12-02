@@ -341,7 +341,7 @@ class TestValidBaseline:
         assert cfg.output.mask_alpha == pytest.approx(main.MASK_ALPHA)
         assert cfg.output.mask_threshold == pytest.approx(main.MASK_THRESHOLD)
         assert cfg.output.draw_boxes is True
-        assert cfg.labels_path.name == "coco_label.txt"
+        assert cfg.labels_path.name == "coco80.txt"
 
 
 REJECTED = [

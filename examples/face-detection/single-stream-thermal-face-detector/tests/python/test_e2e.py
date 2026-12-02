@@ -18,7 +18,7 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-LABELS = (EXAMPLE_DIR / "src" / "common" / "face_label.txt").read_text().splitlines()
+LABELS = (EXAMPLE_DIR.parents[2] / "support" / "labels" / "face.txt").read_text().splitlines()
 LANDMARK_NAMES = ["eye_l", "eye_r", "nose_tip", "mouth_l", "mouth_r"]
 E2E_INSIGHT_HOST = "127.0.0.1"
 # The shipped config's inference values, which every pose must respect.

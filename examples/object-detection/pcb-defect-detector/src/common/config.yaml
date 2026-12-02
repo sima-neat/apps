@@ -4,7 +4,7 @@ model:
   path: ../../../../../models/yolo26n_plc_mpk.tar.gz
   # Defect classes in the model's class order, one per line; a relative path starts at the
   # working directory.
-  labels: examples/object-detection/pcb-defect-detector/src/common/pcb_label.txt
+  labels: support/labels/pcb6.txt
 
 input:
   source: assets/datasets/pcb   # Folder of .jpg, .jpeg, .png, or .bmp images.

@@ -33,7 +33,6 @@ PENDING_EXAMPLES = {
     "depth-estimator",
     "detection-to-vlm-assistant",
     "face-detector",
-    "image-classification-explorer",
     "mipi-multi-model",
     "multi-stream-object-detector",
     "multi-stream-pose-estimator",
