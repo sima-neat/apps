@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,8 @@ COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 main_module = load_example_main(EXAMPLE_DIR, "detection_to_vlm_assistant_main")
 
 pytestmark = pytest.mark.unit
+
+STREAM = main_module.RtspStreamInfo(1920, 1080, 30)
 
 
 def test_shipped_config_names_a_supported_input_model_and_labels():
@@ -64,3 +67,36 @@ def test_strict_zero_copy_is_required_of_the_camera_stage():
     main_module.require_strict_zero_copy("backend: zero_copy=strict")
     with pytest.raises(RuntimeError, match="not forwarding DMA-BUFs"):
         main_module.require_strict_zero_copy("backend: zero_copy=relaxed")
+
+
+class _RunThatTimesOutThenCloses:
+    """A run whose only output times out once, then closes cleanly: pull returns None both
+    times, and only can_pull() tells them apart."""
+
+    def __init__(self):
+        self.pulls = 0
+
+    def pull(self, name, _timeout_ms):
+        assert name == "detections"
+        self.pulls += 1
+        if self.pulls > 2:
+            raise AssertionError("kept polling after the detections output closed")
+        return None
+
+    def last_error(self):
+        return ""
+
+    def running(self):
+        return True
+
+    def can_pull(self):
+        return self.pulls < 2
+
+
+def test_send_detections_waits_on_a_timeout_and_stops_when_the_detections_output_closes():
+    """A clean end of stream leaves running() true and last_error() empty, so can_pull() is
+    what ends the loop."""
+    run = _RunThatTimesOutThenCloses()
+    with pytest.raises(RuntimeError, match="detections output closed unexpectedly$"):
+        main_module.send_detections(run, None, [], STREAM, 50, 0, threading.Event())
+    assert run.pulls == 2
