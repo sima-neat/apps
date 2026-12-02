@@ -75,18 +75,20 @@ The three configs use the same programs and model:
 
 ## Prerequisites
 
-- An x86-64 Ubuntu 22.04 or 24.04 host with a Modalix PCIe Card, the [SiMa.ai PCIe driver](https://developer.sima.ai/hardware/getting-started/pcie-mode/driver-installation), and the Neat PCIe host package from the same Neat release as the card. See [Install PCIe Host](https://developer.sima.ai/software/neat-library/pcie-host/).
+- An x86-64 Ubuntu 22.04 or 24.04 host with a Modalix PCIe Card and the [SiMa.ai PCIe driver](https://developer.sima.ai/hardware/getting-started/pcie-mode/driver-installation).
 - The Neat Library on the card, compatible with the selected Apps release.
-- Passwordless SSH from the host to the card with `~/.ssh/sima_neat_pcie_ed25519`. The PCIe host package installer sets it up.
+- Passwordless SSH from the host to the card with `~/.ssh/sima_neat_pcie_ed25519`. The PCIe host package installer in `Prepare the Host Application` sets it up.
 - `cmake`, a C++20 compiler, and `libyaml-cpp-dev` on the host: `sudo apt install cmake g++ libyaml-cpp-dev`.
 - A source checkout of this Apps repository on the host, at the revision of the card's Apps package. The installed bundle does not include the host program's source.
-- 20, 30, or 60 H.264 RTSP streams at the selected profile's size and rate, reachable from the host, and an [Insight](https://developer.sima.ai/software/tools/insight/) instance reachable from the host.
+- 20, 30, or 60 H.264 RTSP streams reachable from the host, each with exactly the frame size and a whole-number frame rate that the config sets, such as 30, not 29.97. Every profile uses 1280×720.
+- An [Insight](https://developer.sima.ai/software/tools/insight/) instance reachable from the host.
 
 ## Install Apps
 
 Install the precompiled card program on the Modalix PCIe Card:
 
 ```bash
+cd "$HOME"
 sima-cli neat install apps
 cd prebuilt-apps
 APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
@@ -107,7 +109,14 @@ The ZIP file holds the model package and its license. Set `model.path` to the ab
 
 ## Prepare the Host Application
 
-On the host, build the host program from the root of the Apps source checkout:
+On the host, install the Neat PCIe host development package of the card's Neat version, which `dpkg -s sima-neat` prints on the card. Use the line for the host's Ubuntu release:
+
+```bash
+sima-cli neat install core/pciehost/ubuntu22/amd64@v<neat-version>
+sima-cli neat install core/pciehost/ubuntu24/amd64@v<neat-version>
+```
+
+Then build the host program from the root of the Apps source checkout:
 
 ```bash
 APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
@@ -148,7 +157,7 @@ Press `Ctrl-C` once. The launcher stops the host program first and the card prog
 
 - Insight shows each stream's video with its detection boxes, on channel 0 for the first stream, channel 1 for the second, and so on.
 - On a Modalix PCIe Card with the `yolo26n` `w8a8` model, every profile returns about 600 results per second: 30 per stream with 20 streams, 20 with 30, and 10 with 60.
-- When stopped, the host prints a line such as `[host] final frames_received=... frames_skipped_by_card=... results_matched=... metadata_sent=...`. `frames_skipped_by_card` counts frames the card replaced with a newer frame of the same stream before the model reached them.
+- When stopped, the host prints a line such as `[host] final frames_received=... frames_without_result=... results_matched=... metadata_sent=...`. `frames_without_result` counts frames that got no result within 30 s. While the card runs, these are frames it replaced with a newer frame of the same stream before the model reached them.
 
 ## Troubleshooting
 
@@ -160,14 +169,15 @@ ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@<card-address> tail -n 100 tmp/pcie-hi
 
 - `[host] failed: stream N stopped returning results`: the card returned no result for stream `N` for 60 s while it had frames to process. A card in this state does not recover. Stop the launcher and reboot the card before the next session.
 - `[host] teardown did not finish within 10 s`: the host stopped waiting for the card and exited. Reboot the card before the next session.
-- The launcher refuses to start and names `card.dirty`: a previous session had to kill the card program, which can leave the card's PCIe endpoint in a state that makes later sessions stall or crash the card. Reboot the card. `--allow-dirty-card` starts anyway, for debugging.
-- `[host] failed: ... not-negotiated` right after start, with no results, on the 60-stream profile: one stream did not start. Stop the launcher and start it again.
+- `The previous session did not stop cleanly`: a previous session had to kill the card program, which can leave the card's PCIe endpoint in a state that makes later sessions stall or crash the card. Reboot the card. `--allow-dirty-card` starts anyway, for debugging.
+- `[host] failed: ... not-negotiated` on every start: a stream's frame size or frame rate differs from `input.width`, `input.height`, and `input.fps`. Set them to the stream's values.
+- The 60-stream profile can fail right after a start, with `[host] failed: ... not-negotiated` or with `stream N stopped returning results` after 60 s, while the card's kernel log shows `Ran out of output buffers`. Stop the launcher and start it again.
 - `SoC Kernel Crashed` in the host's kernel log and no `veth-simaai` interface: power-cycle the host to recover the card. The card keeps its previous kernel log, which `journalctl -b -1 -k` shows on the card.
 - `CmaFree` near zero in the card's `/proc/meminfo`: lower `app.decoder_buffers` or `app.pcie_pool_size`.
 
 ## Performance
 
-Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card, Platform 3.0.1, one 720p H.264 source repeated across every stream, over 60 s after a 25 s warm-up:
+Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card with the MLA at 1 GHz, Platform 3.0.1, one 720p H.264 source repeated across every stream. Results are the detection messages Insight received per second, counted from its ingest statistics over 60 s after a 25 s warm-up:
 
 | Profile | Results per second | Per stream | Card memory in use (CMA) |
 | --- | ---: | --- | ---: |
@@ -179,7 +189,7 @@ Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card, Platform 3.0.1, one 720
 
 - `run.sh`: the launcher the host runs.
 - `src/common/`: the three configs.
-- `src/cpp/`: the card program, as reference source; `src/cpp/pre-built/` holds its binary.
+- `src/cpp/`: the card program, as reference source. `src/cpp/pre-built/` holds its binary.
 
 ## Development From Source
 

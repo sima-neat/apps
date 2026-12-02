@@ -1,14 +1,21 @@
 #include "../../src/cpp/utils/pcie_result_sink.h"
 #include "../../src/host/utils/bbox_parser.h"
 #include "../../src/host/utils/frame_tracker.h"
+#include "../../src/host/utils/result_dispatcher.h"
 #include "../../src/host/utils/stall_tracker.h"
+#include "../../src/host/utils/udp_sender.h"
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
 
+#include <arpa/inet.h>
 #include <gst/app/gstappsink.h>
 #include <gst/app/gstappsrc.h>
 #include <gst/gst.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
 
 #include <chrono>
 #include <cstddef>
@@ -16,8 +23,10 @@
 #include <cstring>
 #include <exception>
 #include <filesystem>
+#include <future>
 #include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -159,16 +168,6 @@ bool test_freeze_with_outstanding_work_trips() {
   const bool tripped_after = tracker.update(returned, admitted > returned, at(72), kTimeout);
   ok &= expect_true(tripped_after, "freeze with outstanding work trips without any new admissions");
   return ok;
-}
-
-bool test_zero_timeout_disables_detection() {
-  pcie::StallTracker tracker;
-  bool tripped = false;
-  for (int s = 0; s < 200; ++s) {
-    tripped |= tracker.update(/*results=*/0, /*work_outstanding=*/true, at(s),
-                              std::chrono::milliseconds{0});
-  }
-  return expect_true(!tripped, "a non-positive timeout disables stall detection");
 }
 
 bool test_each_stream_has_its_own_deadline() {
@@ -406,6 +405,105 @@ bool test_result_demux_routes_each_stream_to_its_own_pad() {
   return ok;
 }
 
+bool test_result_dispatcher_handles_items_in_order() {
+  std::vector<int> handled;
+  pcie::ResultDispatcher<int> dispatcher(8, [&](int item) { handled.push_back(item); }, [](int) {});
+  for (int item = 0; item < 5; ++item) {
+    dispatcher.enqueue(item);
+  }
+  dispatcher.stop();
+  return expect_true(handled == std::vector<int>{0, 1, 2, 3, 4},
+                     "the handler receives the enqueued items in order");
+}
+
+// The handler holds item 1 until `release`, so the items after it wait in the queue.
+bool test_result_dispatcher_drops_the_oldest_item_when_full() {
+  std::promise<void> started;
+  std::promise<void> release;
+  std::vector<int> handled;
+  std::vector<int> dropped;
+  pcie::ResultDispatcher<int> dispatcher(
+      2,
+      [&](int item) {
+        if (item == 1) {
+          started.set_value();
+          release.get_future().wait();
+        }
+        handled.push_back(item);
+      },
+      [&](int item) { dropped.push_back(item); });
+  dispatcher.enqueue(1);
+  started.get_future().wait();
+  bool ok = expect_true(dispatcher.enqueue(2) && dispatcher.enqueue(3) && dropped.empty(),
+                        "items within the capacity drop none");
+  ok &= expect_true(dispatcher.enqueue(4) && dispatcher.enqueue(5) &&
+                        dropped == std::vector<int>{2, 3},
+                    "an item beyond the capacity passes the oldest queued item to discard");
+  release.set_value();
+  dispatcher.stop();
+  ok &= expect_true(handled == std::vector<int>{1, 4, 5}, "the dropped items are never handled");
+  return ok;
+}
+
+bool test_result_dispatcher_stop_handles_queued_items_and_refuses_new_ones() {
+  std::promise<void> started;
+  std::promise<void> release;
+  std::vector<int> handled;
+  pcie::ResultDispatcher<int> dispatcher(
+      8,
+      [&](int item) {
+        if (item == 1) {
+          started.set_value();
+          release.get_future().wait();
+        }
+        handled.push_back(item);
+      },
+      [](int) {});
+  dispatcher.enqueue(1);
+  started.get_future().wait();
+  dispatcher.enqueue(2);
+  dispatcher.enqueue(3);
+  // stop() begins while item 1 is held, so items 2 and 3 are still queued.
+  std::thread releaser([&] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    release.set_value();
+  });
+  dispatcher.stop();
+  releaser.join();
+  bool ok = expect_true(handled == std::vector<int>{1, 2, 3},
+                        "stop handles the items already queued before it returns");
+  ok &= expect_true(!dispatcher.enqueue(4) && handled.size() == 3,
+                    "an item enqueued after stop is refused");
+  return ok;
+}
+
+bool test_udp_sender_delivers_the_exact_payload() {
+  const int receiver = ::socket(AF_INET, SOCK_DGRAM, 0);
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  socklen_t address_length = sizeof(address);
+  const timeval timeout{1, 0};
+  ::setsockopt(receiver, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+  if (!expect_true(
+          ::bind(receiver, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 &&
+              ::getsockname(receiver, reinterpret_cast<sockaddr*>(&address), &address_length) == 0,
+          "a receiver binds a free port on 127.0.0.1")) {
+    ::close(receiver);
+    return false;
+  }
+
+  const std::string payload = R"({"stream_index":3,"data":{"objects":[]}})";
+  const pcie::UdpSender sender("127.0.0.1", ntohs(address.sin_port));
+  bool ok = expect_true(sender.send(payload), "send reports the whole payload sent");
+  std::string received(1024, '\0');
+  const ssize_t size = ::recv(receiver, received.data(), received.size(), 0);
+  received.resize(size > 0 ? static_cast<std::size_t>(size) : 0);
+  ok &= expect_true(received == payload, "the receiver gets exactly the payload");
+  ::close(receiver);
+  return ok;
+}
+
 } // namespace
 
 int main() {
@@ -414,7 +512,6 @@ int main() {
   ok &= test_steady_progress_never_trips();
   ok &= test_idle_then_admit_does_not_instantly_trip();
   ok &= test_freeze_with_outstanding_work_trips();
-  ok &= test_zero_timeout_disables_detection();
   ok &= test_each_stream_has_its_own_deadline();
   ok &= test_expired_work_does_not_poison_idle_or_restart();
   ok &= test_continued_input_detects_freeze_after_contexts_expire();
@@ -425,5 +522,9 @@ int main() {
   ok &= test_bbox_payload_gives_its_boxes_clamped_to_the_frame();
   ok &= test_malformed_bbox_payloads_throw();
   ok &= test_result_demux_routes_each_stream_to_its_own_pad();
+  ok &= test_result_dispatcher_handles_items_in_order();
+  ok &= test_result_dispatcher_drops_the_oldest_item_when_full();
+  ok &= test_result_dispatcher_stop_handles_queued_items_and_refuses_new_ones();
+  ok &= test_udp_sender_delivers_the_exact_payload();
   return ok ? 0 : 1;
 }

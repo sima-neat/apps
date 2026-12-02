@@ -76,13 +76,15 @@ Complete flow: [pcie-high-density-multi-stream-object-detector](../../../example
   pool. The pcie example's README says to lower `app.decoder_buffers` or
   `app.pcie_pool_size` if `CmaFree` on the card approaches zero. Measured on a
   Modalix PCIe Card with the example's profiles: 0.6 GB of CMA in use with 20
-  streams and 1.6 GB with 60, of 10 GB.
+  streams and 1.6 GB with 60.
 - **Results of several streams cannot go back through `PCIeSink`.**
   `PCIeSink` emits one `neatpciesink` element with no per-stream inputs, and
   that element takes each stream on its own `sink_N` pad, refusing a buffer
   whose `stream-id` differs from the pad's. A graph that returns the results
   of several streams through one shared model needs a node that routes each
-  stream's results to its pad; the pcie example's `PcieResultSink` does this.
+  stream's results to its pad, as the pcie example's `PcieResultSink` does.
+  Read in the Core and Scheduler source, and confirmed by the example's runs
+  on a card.
 
 ## Used in
 

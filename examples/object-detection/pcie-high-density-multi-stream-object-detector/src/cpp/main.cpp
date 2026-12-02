@@ -111,7 +111,7 @@ neat::GraphOptions graph_options(const sima_examples::Config& config) {
   return options;
 }
 
-neat::RunOptions run_options(const sima_examples::Config& config) {
+neat::RunOptions run_options() {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
   options.output_memory = neat::OutputMemory::ZeroCopy;
@@ -139,7 +139,7 @@ int run_app(const fs::path& config_path) {
   std::cout << "streams=" << stream_count << " pcie_queue=" << pcie_queue << std::endl;
 
   const std::atomic<bool>& stop = sima_examples::stop_on_signals();
-  neat::Run run = graph.build(run_options(config));
+  neat::Run run = graph.build(run_options());
   std::cout << "[card] PCIe source, shared detector, and result sink are running" << std::endl;
   while (!stop && run.running()) {
     std::this_thread::sleep_for(std::chrono::milliseconds(250));

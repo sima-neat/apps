@@ -1,6 +1,5 @@
-// End-to-end tests: run.sh starts the card and host programs as the README does, and each stream's
-// boxes, and its video when enabled, reach that stream's Insight channel at the profile's rate.
-// Runs on the PCIe host with the card attached.
+// Runs on the PCIe host with the card attached: run.sh starts both programs as the README does, and
+// each stream's boxes, and its video when enabled, reach its Insight channel at the profile's rate.
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/metadata_json_listener.h"
@@ -47,9 +46,10 @@ using Clock = std::chrono::steady_clock;
 
 constexpr const char* kExample = "pcie-high-density-multi-stream-object-detector";
 constexpr int kSkipCode = 77;
-// run.sh's default card address and SSH key, and its card runtime directory under the card user's
-// home.
-constexpr const char* kCardTarget = "sima@10.0.0.2";
+// run.sh's default card address, user, and SSH key, and its card runtime directory under the card
+// user's home.
+constexpr const char* kDefaultCardHost = "10.0.0.2";
+constexpr const char* kCardUser = "sima";
 constexpr const char* kSshIdentity = ".ssh/sima_neat_pcie_ed25519";
 constexpr const char* kCardDirtyFile = "tmp/pcie-high-density/card.dirty";
 // The window starts once every stream has sent a result and the warm-up has passed.
@@ -85,9 +85,8 @@ int env_int(const char* key, int default_value) {
   return value.empty() ? default_value : std::stoi(value);
 }
 
-// The first URL of SIMANEAT_TEST_RTSP_H264_URLS, else SIMANEAT_TEST_RTSP_H264_URL, as
-// rtsp_h264_urls_from_env() reads them. test_process.cpp, which holds that helper, needs OpenCV,
-// which the host build does not otherwise require.
+// The first URL rtsp_h264_urls_from_env() reads. test_process.cpp, which holds that helper, needs
+// OpenCV, which the host build does not otherwise require.
 std::string first_h264_url() {
   std::istringstream urls(env_text("SIMANEAT_TEST_RTSP_H264_URLS"));
   for (std::string url; std::getline(urls, url, ',');) {
@@ -121,9 +120,8 @@ fs::path case_dir(const std::string& name) {
   return dir;
 }
 
-// Starts `args` in a process group of its own, with stdin from /dev/null and stdout and stderr in
-// `log`. SIGINT and SIGQUIT start at their default action: a test harness may start this test with
-// them ignored, and bash cannot trap a signal that was ignored when it started.
+// SIGINT and SIGQUIT start at their default action: a test harness may start this test with them
+// ignored, and bash cannot trap a signal that was ignored when it started.
 pid_t start_process(const std::vector<std::string>& args, const fs::path& log) {
   std::vector<char*> argv;
   for (const auto& arg : args) {
@@ -282,17 +280,16 @@ std::string message_problem(const json& payload, int index, const std::set<std::
 }
 
 // Why the card is not clean after the launcher stopped, or "": a card program still running, or
-// the card.dirty marker run.sh leaves after it had to kill one. Reads only, with run.sh's SSH
-// options.
-std::string card_problem(const fs::path& dir) {
+// the card.dirty marker run.sh leaves after it had to kill one.
+std::string card_problem(const fs::path& dir, const std::string& card_host) {
   const fs::path log = dir / "card-check.log";
   const std::string remote =
       std::string("pgrep -f '[p]cie-high-density-multi-stream-object-detector' && exit 1; ") +
       "head -n1 " + kCardDirtyFile + " 2>/dev/null && exit 2; exit 0";
-  const pid_t pid =
-      start_process({"ssh", "-i", env_text("HOME") + "/" + kSshIdentity, "-p", "22", "-o",
-                     "BatchMode=yes", "-o", "ConnectTimeout=10", kCardTarget, remote},
-                    log);
+  const pid_t pid = start_process({"ssh", "-i", env_text("HOME") + "/" + kSshIdentity, "-p", "22",
+                                   "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+                                   std::string(kCardUser) + "@" + card_host, remote},
+                                  log);
   const auto code = wait_exit(pid, std::chrono::seconds(30));
   if (!code) {
     ::kill(-pid, SIGKILL);
@@ -312,8 +309,8 @@ std::string card_problem(const fs::path& dir) {
   }
 }
 
-int run_case(const Case& test_case, const std::string& url, const std::string& card_model,
-             const std::string& card_binary) {
+int run_case(const Case& test_case, const std::string& url, const std::string& card_host,
+             const std::string& card_model, const std::string& card_binary) {
   const fs::path dir = case_dir(test_case.name);
   const fs::path config_path = dir / "config.yaml";
   const fs::path launcher_log = dir / "launcher.log";
@@ -359,8 +356,12 @@ int run_case(const Case& test_case, const std::string& url, const std::string& c
     }
   }
 
-  std::vector<std::string> launcher = {(app_root / "run.sh").string(), "--config",
-                                       config_path.string(), "--host-binary",
+  std::vector<std::string> launcher = {(app_root / "run.sh").string(),
+                                       "--config",
+                                       config_path.string(),
+                                       "--card-host",
+                                       card_host,
+                                       "--host-binary",
                                        PCIE_HIGH_DENSITY_HOST_BINARY};
   if (!card_binary.empty()) {
     launcher.insert(launcher.end(), {"--card-binary", card_binary});
@@ -471,7 +472,7 @@ int run_case(const Case& test_case, const std::string& url, const std::string& c
   } else if (std::stoull(final_line[1].str()) == 0) {
     problems.push_back("the host's final line reports results_matched=0");
   }
-  if (const std::string problem = card_problem(dir); !problem.empty()) {
+  if (const std::string problem = card_problem(dir, card_host); !problem.empty()) {
     problems.push_back(problem);
   }
   if (!listener_error.empty()) {
@@ -563,10 +564,12 @@ int main() {
         "set SIMANEAT_APPS_PCIE_CARD_MODEL to the model package's path on the card");
   }
   const std::string card_binary = env_text("SIMANEAT_APPS_PCIE_CARD_BINARY");
+  const std::string card_host_env = env_text("SIMANEAT_APPS_PCIE_CARD_HOST");
+  const std::string card_host = card_host_env.empty() ? kDefaultCardHost : card_host_env;
   int rc = 0;
   for (const Case& test_case : kCases) {
     try {
-      if (run_case(test_case, url, card_model, card_binary) != 0) {
+      if (run_case(test_case, url, card_host, card_model, card_binary) != 0) {
         rc = 1;
       }
     } catch (const std::exception& error) {

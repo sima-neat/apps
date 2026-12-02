@@ -184,7 +184,7 @@ struct StreamState {
   std::atomic<std::uint64_t> frames_received{0};
   std::atomic<std::uint64_t> frames_admitted{0};
   std::atomic<std::uint64_t> frames_dropped_before_admission{0};
-  std::atomic<std::uint64_t> frames_skipped_by_card{0};
+  std::atomic<std::uint64_t> frames_without_result{0};
   std::atomic<std::uint64_t> results_received{0};
   std::atomic<std::uint64_t> results_matched{0};
   std::atomic<std::uint64_t> results_unmatched{0};
@@ -262,8 +262,8 @@ GstPadProbeReturn stamp_input(GstPad*, GstPadProbeInfo* info, gpointer user_data
                                          " generated a duplicate frame identifier");
     return GST_PAD_PROBE_DROP;
   }
-  // A frame still waiting behind this many newer ones is one the card skipped.
-  stream->frames_skipped_by_card += *dropped;
+  // A frame still waiting behind this many newer ones gets no result.
+  stream->frames_without_result += *dropped;
   stream->waiting_for_random_access = false;
   ++stream->frames_admitted;
   return GST_PAD_PROBE_OK;
@@ -466,8 +466,8 @@ void check_for_stall(const Streams& streams, Failure& failure, Clock::time_point
       record_failure(failure, "stream " + std::to_string(stream->index) +
                                   " stopped returning results: no result for " +
                                   std::to_string(seconds) + " s, frames_awaiting_result=" +
-                                  std::to_string(awaiting_result) + ", frames_skipped_by_card=" +
-                                  std::to_string(stream->frames_skipped_by_card.load()) +
+                                  std::to_string(awaiting_result) + ", frames_without_result=" +
+                                  std::to_string(stream->frames_without_result.load()) +
                                   ". Stop this session and inspect the card application and "
                                   "PCIe endpoint.");
     }
@@ -478,7 +478,7 @@ void print_final_stats(const Streams& streams, const Dispatcher& results) {
   std::uint64_t frames_received = 0;
   std::uint64_t frames_admitted = 0;
   std::uint64_t frames_dropped_before_admission = 0;
-  std::uint64_t frames_skipped_by_card = 0;
+  std::uint64_t frames_without_result = 0;
   std::size_t frames_awaiting_result = 0;
   std::uint64_t results_matched = 0;
   std::uint64_t results_unmatched = 0;
@@ -489,7 +489,7 @@ void print_final_stats(const Streams& streams, const Dispatcher& results) {
     frames_received += stream->frames_received;
     frames_admitted += stream->frames_admitted;
     frames_dropped_before_admission += stream->frames_dropped_before_admission;
-    frames_skipped_by_card += stream->frames_skipped_by_card;
+    frames_without_result += stream->frames_without_result;
     frames_awaiting_result += stream->frames.outstanding();
     results_matched += stream->results_matched;
     results_unmatched += stream->results_unmatched;
@@ -500,7 +500,7 @@ void print_final_stats(const Streams& streams, const Dispatcher& results) {
   std::cout << "[host] final frames_received=" << frames_received
             << " frames_admitted=" << frames_admitted
             << " frames_dropped_before_admission=" << frames_dropped_before_admission
-            << " frames_skipped_by_card=" << frames_skipped_by_card
+            << " frames_without_result=" << frames_without_result
             << " frames_awaiting_result=" << frames_awaiting_result
             << " results_matched=" << results_matched << " results_unmatched=" << results_unmatched
             << " results_dropped=" << results_dropped << " results_pending=" << results.pending()
@@ -580,8 +580,8 @@ int run_app(const fs::path& config_path) {
 
     const auto now = Clock::now();
     for (const auto& stream : streams) {
-      // A frame without a result by now is one the card skipped for a newer frame of its stream.
-      stream->frames_skipped_by_card += stream->frames.expire(now, kResultTimeout);
+      // While the card runs, these are frames it replaced with a newer frame of the same stream.
+      stream->frames_without_result += stream->frames.expire(now, kResultTimeout);
     }
     check_for_stall(streams, failure, now);
   }

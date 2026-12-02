@@ -117,7 +117,7 @@ Change these only after a measurement points at them, one at a time:
 | Option | What it controls |
 |---|---|
 | `OutputOptions::EveryFrame(n)`, `max_buffers` | Results waiting on a named `Output` for the application to pull |
-| `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. The high-density example keeps it equal to its `EveryFrame(n)` |
+| `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. The high-density example keeps it equal to its `EveryFrame(n)`. A graph with no named `Input` or `Output` can leave it unset: on a Modalix PCIe Card, a graph from `PCIeSrc` back to the PCIe host ran 20 and 60 streams at the same rate with 4 and 16 |
 | `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the CVU, MLA, and decode stages, so model stages overlap. Unset keeps one chain |
 | `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |

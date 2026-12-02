@@ -15,6 +15,7 @@ Required:
 - `src/common/` when C++ and Python share configuration or runtime data
 - `src/cpp/` for C++ implementations
 - `src/python/` for Python implementations
+- `src/host/` for a second program that runs on the PC a PCIe card is plugged into
 - matching files under `tests/cpp/` or `tests/python/` for enabled coverage
 
 Do not add legacy root-level paths such as `main.py`, `main.cpp`, `common/`,

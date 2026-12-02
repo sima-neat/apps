@@ -78,8 +78,8 @@ inference:
   min_score: 0.30               # Lowest score a detection needs.
   nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
   max_detections: 50            # Boxes kept per frame.
-  max_inflight_per_stream: 1    # Frames of one stream the model holds at once.
-  max_inflight_total: 8         # Frames of all streams the model holds at once.
+  max_inflight_per_stream: 1    # Frames of one stream in flight to the card and the model.
+  max_inflight_total: 8         # Frames of all streams in flight to the card and the model.
 
 output:
   video_enabled: true           # Send each stream's video to Insight; false sends only boxes.
