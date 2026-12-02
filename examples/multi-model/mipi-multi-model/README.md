@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Category | benchmarking |
+| Category | multi-model |
 | Difficulty | Intermediate |
 | Tags | camera, mipi, zero-copy, insight, yolo26, ssd, pose, segmentation |
 | Languages | C++, Python |
@@ -49,7 +49,7 @@ How does a frame move through mipi-multi-model?
 
 ## Preview
 
-![MIPI multi-model preview](../../../portal/assets/examples/benchmarking/mipi-multi-model/image.png)
+![MIPI multi-model preview](../../../portal/assets/examples/multi-model/mipi-multi-model/image.png)
 
 ## Prerequisites
 
@@ -72,7 +72,7 @@ Install the latest Neat Apps runtime and enter the installed bundle:
 ```bash
 sima-cli neat install apps
 cd prebuilt-apps
-APP_DIR=examples/benchmarking/mipi-multi-model
+APP_DIR=examples/multi-model/mipi-multi-model
 ```
 
 Run the remaining commands from `prebuilt-apps/`.

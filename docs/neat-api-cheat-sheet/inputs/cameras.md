@@ -76,7 +76,7 @@ source = pyneat.Graph("camera")
 source.add(pyneat.nodes.camera_input(camera))
 ```
 
-Complete flow: [mipi-multi-model](../../../examples/benchmarking/mipi-multi-model/)
+Complete flow: [mipi-multi-model](../../../examples/multi-model/mipi-multi-model/)
 
 ## Options
 
@@ -254,7 +254,7 @@ elements run in sync mode, but Core only removes the queues that
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`UsbCameraInput` with `usb_camera_info()`, `HttpMjpegDecodedInput` with `output_caps`)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`UsbCameraInput`, `HttpMjpegDecodedInput`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`UsbCameraInput`)
-- [mipi-multi-model](../../../examples/benchmarking/mipi-multi-model/) (`CameraInput` whose `buffer_name` the model route reads)
+- [mipi-multi-model](../../../examples/multi-model/mipi-multi-model/) (`CameraInput` whose `buffer_name` the model route reads)
 
 ## Source
 

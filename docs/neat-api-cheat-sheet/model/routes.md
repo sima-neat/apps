@@ -53,7 +53,7 @@ graph.add(neat::nodes::Output("features", neat::OutputOptions::Latest()));
 ```
 
 Python, from
-[`mipi-multi-model/src/python/main.py`](../../../examples/benchmarking/mipi-multi-model/src/python/main.py)
+[`mipi-multi-model/src/python/main.py`](../../../examples/multi-model/mipi-multi-model/src/python/main.py)
 (`model_graph`, de-indented). `camera_buffer` is the `buffer_name` of the
 MIPI camera's `CameraInputOptions`, Core's default `"camera"`. The route's
 first stage reads the camera's frames by that name, and a named output after
@@ -66,7 +66,7 @@ graph = model.graph(route)
 graph.add(pyneat.nodes.output("results"))
 ```
 
-Complete flow: [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/),
+Complete flow: [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/),
 [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/)
 
 ## Options
@@ -267,7 +267,7 @@ change them.
 
 - `model.graph()` inside a `Graph`:
   [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/),
-  [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (with
+  [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/) (with
   `upstream_name` set to the camera's buffer name),
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
   (Python),
