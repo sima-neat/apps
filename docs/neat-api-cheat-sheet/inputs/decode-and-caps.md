@@ -99,9 +99,9 @@ processor, the board's general-purpose CPU.
 | Parameter | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Format | `format` | `format` | Required | Pixel format, for example `"NV12"` or `"RGB"`. Empty leaves the format open | Set the format the next node needs |
-| Width | `width` | `width` | `-1` | Width in pixels. `-1` leaves it open | The next node needs a fixed size, for example a model input |
-| Height | `height` | `height` | `-1` | Height in pixels. `-1` leaves it open | Same as width |
-| FPS | `fps` | `fps` | `-1` | Whole frames per second, written as `fps/1`. `-1` leaves it open | A later node needs a frame rate, or `VideoRate` needs a target |
+| Width | `width` | `width` | `-1` | Width in pixels. `0` or `-1` leaves it open: Core writes only a value above 0 | The next node needs a fixed size, for example a model input |
+| Height | `height` | `height` | `-1` | Height in pixels. `0` or `-1` leaves it open | Same as width |
+| FPS | `fps` | `fps` | `-1` | Whole frames per second, written as `fps/1`. `0` or `-1` leaves it open, so a config's `0` for "the stream's rate" can be passed as is | A later node needs a frame rate, or `VideoRate` needs a target |
 | Memory | `memory` | `memory` | `CapsMemory::Any` | Memory the caps announce. See the `CapsMemory` table | Not changed in any shipped example; keep the default |
 
 `CapsRaw` has two shortcuts: `CapsNV12SysMem(w, h, fps)` is `CapsRaw("NV12", w, h, fps, CapsMemory::SystemMemory)`, and `CapsI420(w, h, fps, memory)` is `CapsRaw("I420", ...)`.

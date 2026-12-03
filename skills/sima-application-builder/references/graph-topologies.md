@@ -44,7 +44,7 @@ option and show each default. Set only the options whose default does not fit. C
     auto caps off when its configuration gives the rate, and leaves them on when it does not.
 - `source_fps` declares the rate for H.265 and MJPEG too. Set it when the stream does not
   announce one, as some MJPEG cameras do not. Leave it, `SimaDecodeOptions::dec_fps`, and the
-  `CapsRaw` rate unset otherwise. They are whole numbers, and on Neat Core 0.6.2 a probed 30 for
+  `CapsRaw` rate unset otherwise. `CapsRaw` leaves the rate open for `0` as for `-1`. They are whole numbers, and on Neat Core 0.6.2 a probed 30 for
   a 30000/1001 stream failed caps negotiation: always with `source_fps` on H.265, and in some
   runs with `dec_fps` on H.264.
 
