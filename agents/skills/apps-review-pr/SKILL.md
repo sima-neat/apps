@@ -53,8 +53,9 @@ finding against the current diff.
   real-time visualization, and measured performance changes.
 - **Config:** keys follow `agents/rules.md` "Config keys". Compare each key the change adds
   with every `meaning` in `examples/config-keys.yaml`, and report a key that renames or
-  restates in another unit a setting a listed key covers, naming the key to use. A key that
-  another example already has under `app.` moves to `examples/config-keys.yaml`.
+  restates in another unit a setting a listed key covers, naming the key to use. Report an
+  `app.` key that sets a Core option or a setting any example of its kind would have, naming
+  the shared key to register instead.
 - **Demonstration:** every prerequisite meets `agents/rules.md` "Documentation and
   publication". A fixture a test creates does not count.
 - **Outputs:** what the customer sees is true. Inspect printed results, saved files, overlays,
