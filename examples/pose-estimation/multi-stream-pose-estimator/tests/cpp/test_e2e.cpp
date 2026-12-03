@@ -145,7 +145,6 @@ std::optional<std::map<int, int>> sent_poses(const std::vector<MetadataJsonMessa
   for (const auto& message : messages) {
     const auto payload = nlohmann::json::parse(message.payload);
     const int index = message.port - metadata_port;
-    int number = 0;
     for (const auto& pose : payload.at("data").at("poses")) {
       const double confidence = pose.at("confidence").get<double>();
       const bool box =
@@ -157,8 +156,7 @@ std::optional<std::map<int, int>> sent_poses(const std::vector<MetadataJsonMessa
         keypoints = point.at("name") == kKeypointNames[k] && point_confidence >= 0.0 &&
                     point_confidence <= 1.0;
       }
-      const std::string id = "pose_" + std::to_string(++number);
-      if (pose.value("id", "") != id || pose.at("label") != "person" || confidence < 0.0 ||
+      if (pose.at("label") != "person" || pose.contains("id") || confidence < 0.0 ||
           confidence > 1.0 || !box || !keypoints) {
         std::cerr << "[FAIL] " << label << ": unexpected pose " << pose.dump() << "\n";
         return std::nullopt;

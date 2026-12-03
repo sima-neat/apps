@@ -94,9 +94,9 @@ def _sent_poses(messages, metadata_port: int) -> dict[int, int]:
     poses: dict[int, int] = {}
     for message in messages:
         index = message.port - metadata_port
-        for number, pose in enumerate(json.loads(message.payload)["data"]["poses"], start=1):
-            assert pose["id"] == f"pose_{number}", pose
+        for pose in json.loads(message.payload)["data"]["poses"]:
             assert pose["label"] == "person", pose
+            assert "id" not in pose, pose
             assert 0 <= pose["confidence"] <= 1, pose
             assert pose["bbox"][2] > 0 and pose["bbox"][3] > 0, pose
             assert [point["name"] for point in pose["keypoints"]] == KEYPOINT_NAMES, pose
