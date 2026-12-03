@@ -78,6 +78,7 @@ function(_sima_neat_apps_ensure_support_runtime apps_root)
     "${apps_root}/support/cpp/sima_examples/example_utils.cpp"
     "${apps_root}/support/cpp/sima_examples/obj_detection_utils.cpp"
     "${apps_root}/support/cpp/sima_examples/rtsp_probe.cpp"
+    "${apps_root}/support/cpp/sima_examples/segmentation_egress.cpp"
   )
   add_library(SimaNeatApps::support_runtime ALIAS sima_neat_apps_support_runtime)
 
