@@ -34,6 +34,9 @@ input:
   rtsp:
     tcp: true                   # Receive RTSP over TCP.
     latency_ms: 100             # RTSP jitter buffer.
+  pcie:
+    queue: 0                    # PCIe data queue both programs use.
+    pool_size: 2                # Receive buffers per stream on the card.
 
 inference:
   min_score: 0.30               # Lowest score a detection needs.
@@ -52,5 +55,3 @@ output:
 
 app:
   card_id: 0                    # PCIe card the host sends to.
-  pcie_queue: 0                 # PCIe data queue both programs use.
-  pcie_pool_size: 2             # Receive buffers per stream on the card.

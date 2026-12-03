@@ -20,7 +20,7 @@ APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 DETECTOR = "yolo26m_w8a8_mpk.tar.gz"
 FRAMES = 60
-CLASSES = {"person", "car"}  # The shipped app.tracking.classes.
+CLASSES = {"person", "car"}  # The shipped tracking.
 
 
 def _env_int(name: str, default: int) -> int:

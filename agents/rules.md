@@ -74,11 +74,16 @@ Place each piece of code by the first question it answers yes to:
 ## Config keys
 
 - `examples/config-keys.yaml` lists the key names examples share, each with a type and a
-  meaning. An example uses those names for the settings listed there and puts every setting
-  only it has under `app.`.
-- A converted example that needs an unlisted shared setting adds the key to the file in the
-  same pull request. A new key, shared or under `app.`, names a setting no listed key covers,
-  even under another name or unit.
+  meaning. An example uses those names for every setting they cover. A new key names a setting
+  no listed key covers, even under another name or unit.
+- Name a new setting for its category, such as `input.`, `inference.`, `tracking.`, or
+  `output.`, not for the example, so any example of that kind can use it. Add it to
+  `examples/config-keys.yaml` in the same pull request, with a meaning that holds for any
+  example, even while only one example uses it. A Core option, such as
+  `RunOptions::queue_depth`, and a setting every example of its kind has, such as a tracker's
+  thresholds, always get a shared name, because renaming a key later breaks every customer
+  config that uses it.
+- Only the example's own logic, such as BlazePose's crop scale, goes under `app.`.
 - `tests/scripts/test_config_keys.py` checks every converted example's config files. The pull
   request that converts an example removes it from `PENDING_EXAMPLES`.
 - Each shipped config holds only keys the example reads. Tests write their own values with

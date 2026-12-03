@@ -40,5 +40,4 @@ def detections_record(
 
 
 def write_report(path: Path, records: list[dict[str, Any]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"images": records}, indent=2) + "\n", encoding="utf-8")

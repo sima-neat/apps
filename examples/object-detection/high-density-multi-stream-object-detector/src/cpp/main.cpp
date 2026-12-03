@@ -88,7 +88,7 @@ neat::Graph detector_graph(neat::Model& model, const sima_examples::Config& conf
 
   neat::Graph detections;
   detections.add(neat::nodes::Output(
-      "detections", neat::OutputOptions::EveryFrame(config.integer("app.queue_depth"))));
+      "detections", neat::OutputOptions::EveryFrame(config.integer("inference.queue_depth"))));
 
   neat::Graph model_graph = model.graph();
   neat::Graph graph;
@@ -177,7 +177,7 @@ neat::GraphOptions graph_options(const sima_examples::Config& config) {
 neat::RunOptions run_options(const sima_examples::Config& config) {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  options.queue_depth = config.integer("app.queue_depth");
+  options.queue_depth = config.integer("inference.queue_depth");
   options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }

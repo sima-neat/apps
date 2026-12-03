@@ -111,7 +111,7 @@ std::string host_pipeline(const sima_examples::Config& config,
   const int video_port_base = config.integer("output.insight.video_port_base");
 
   std::ostringstream pipeline;
-  pipeline << "neatpciehost name=pcie queue=" << config.integer("app.pcie_queue")
+  pipeline << "neatpciehost name=pcie queue=" << config.integer("input.pcie.queue")
            << " queuedepth=" << config.integer("inference.max_inflight_total")
            << " request-timeout=" << kResultTimeout.count()
            << " card-number=" << config.integer("app.card_id");
@@ -597,7 +597,7 @@ int run_app(const fs::path& config_path) {
   start_streams(pipeline.get(), static_cast<int>(streams.size()), stop);
   std::cout << "[host] running streams=" << streams.size()
             << " card_id=" << config.integer("app.card_id")
-            << " pcie_queue=" << config.integer("app.pcie_queue")
+            << " pcie_queue=" << config.integer("input.pcie.queue")
             << " insight=" << config.string("output.insight.host") << std::endl;
 
   wait_for_stop(pipeline.get(), streams, failure, stop);

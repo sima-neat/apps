@@ -88,8 +88,8 @@ Run the remaining commands from `prebuilt-apps/`.
 
 | Model | Source | Role |
 | --- | --- | --- |
-| `yolo26m`, variant `w8a8` | [Model browser](https://developer.sima.ai/models/) | Person detector (`model.path`) |
-| `blazepose_ghum_heavy_w16a16_mpk.tar.gz` | Model Zoo | 2D and 3D landmarks (`app.pose_model_path`) |
+| `yolo26m`, variant `w8a8` | [Model browser](https://developer.sima.ai/models/) | Person detector (`model` entry `detector`) |
+| `blazepose_ghum_heavy_w16a16_mpk.tar.gz` | Model Zoo | 2D and 3D landmarks (`model` entry `pose`) |
 
 Download the person detector with `sima-cli` 2.1.20 or newer and unpack it. The download is a ZIP file with the model package and its license:
 
@@ -116,14 +116,13 @@ In the Insight Web UI, install videos from the Insight catalog or through its Yo
 
 Open `$APP_DIR/src/common/config.yaml` and set:
 
-- `model.path`: the person detector, shipped as `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, which is `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz` under `prebuilt-apps/`.
-- `app.pose_model_path`: BlazePose, shipped as `models/blazepose_ghum_heavy_w16a16_mpk.tar.gz` under `prebuilt-apps/` in the same way.
+- `model`: one entry per stage. The `detector` entry's `path` is the person detector, shipped as `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, which is `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz` under `prebuilt-apps/`. The `pose` entry's `path` is BlazePose, shipped as `models/blazepose_ghum_heavy_w16a16_mpk.tar.gz` under `prebuilt-apps/` in the same way.
 - `input.source`: one RTSP URL per stream, one to four streams, from Insight or your cameras. `input.codec` is `h264` or `h265` for every stream.
 - `output.insight.host`: the machine running Insight.
 
 Leave `input.width`, `input.height`, and `input.fps` at 0 to read each stream's frame size and rate from the stream. Keep `inference.frames: 0` to run until Ctrl-C, or set a frame count per stream. Two settings you may want to change:
 
-- `app.max_people` (default 1, at most 10): the people tracked per stream. Each costs one BlazePose run a frame.
+- `inference.max_detections` (default 1, at most 10): the people tracked per stream. Each costs one BlazePose run a frame.
 - `app.presence_threshold` (default 0.5): the lowest BlazePose presence a pose needs to be sent.
 
 Stream `i` sends video to `output.insight.video_port_base + i` and metadata to `output.insight.metadata_port_base + i`.
@@ -214,7 +213,7 @@ For every frame, each stream sends two metadata messages with the same timestamp
 - Replace all placeholders in the config and check both model paths.
 - `failed to probe RTSP frame size: <url>` appears when a source is unreachable from the board or does not report its size. Verify the URL from the board itself, or set `input.width`, `input.height`, and `input.fps`.
 - `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
-- Throughput drops as `app.max_people` rises, because every person adds a BlazePose run a frame.
+- Throughput drops as `inference.max_detections` rises, because every person adds a BlazePose run a frame.
 - Insight shows `Metadata late` and no skeleton: the landmarks arrive after their video frame was shown. Open the badge and raise the channel's video sync buffer to the value it suggests.
 - H.265 streams need an Insight viewer that can decode HEVC.
 

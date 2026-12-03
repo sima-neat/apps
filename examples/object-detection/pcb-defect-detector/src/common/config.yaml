@@ -13,10 +13,8 @@ inference:
   min_score: 0.25               # Lowest score a defect needs.
   nms_iou: 0.45                 # Overlap at which NMS drops the weaker box.
   max_detections: 300           # Defects kept per image.
+  input_max_width: 3840         # Largest image the model accepts; a larger image fails.
+  input_max_height: 2160        # Raise both for larger scans.
 
 output:
   dir: sandbox/pcb-defect-detector  # Folder for the annotated images; not input.source.
-
-app:
-  input_max_width: 3840         # Largest image the model accepts; a larger image fails.
-  input_max_height: 2160        # Raise both for larger scans.

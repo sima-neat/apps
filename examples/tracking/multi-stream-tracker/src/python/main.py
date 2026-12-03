@@ -152,7 +152,7 @@ def run_options() -> pyneat.RunOptions:
 
 
 def class_settings(config: Config, labels: list[str]) -> list[tracker.ClassSettings]:
-    """The tracker settings of each class under app.tracking.classes."""
+    """The tracker settings of each class under tracking."""
     class_ids = {label: class_id for class_id, label in enumerate(labels)}
     return [
         tracker.ClassSettings(
@@ -167,7 +167,7 @@ def class_settings(config: Config, labels: list[str]) -> list[tracker.ClassSetti
             position_noise=entry.number("position_noise"),
             velocity_noise=entry.number("velocity_noise"),
         )
-        for entry in config.mapping_list("app.tracking.classes")
+        for entry in config.mapping_list("tracking")
     ]
 
 

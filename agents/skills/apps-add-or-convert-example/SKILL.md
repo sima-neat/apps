@@ -20,7 +20,8 @@ then `agents/coding-style.md` and `agents/rules.md`.
    different model per stream lists them as `model` entries, a `mapping_list` in
    `examples/config-keys.yaml`, instead of `model.path`, `model.id`, and `model.labels`. An
    example that compares several models on the same input lists them the same way, one entry
-   per model, run in list order. The step is done when
+   per model, run in list order, and an example that chains models lists one entry per stage,
+   named by its `id`. The step is done when
    that test passes and every key left in `config.yaml` names a setting the README or the
    code needs.
 3. Read the config as `agents/coding-style.md` "Configuration" describes, and move the

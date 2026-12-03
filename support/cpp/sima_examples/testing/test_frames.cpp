@@ -34,7 +34,7 @@ std::vector<fs::path> saved_image_files(const std::string& dir) {
   std::error_code ec;
   for (fs::recursive_directory_iterator entry(dir, ec), end; entry != end && !ec;
        entry.increment(ec)) {
-    if (detail::is_output_file(*entry))
+    if (entry->is_regular_file() && is_image_suffix(entry->path()))
       paths.push_back(entry->path());
   }
   std::sort(paths.begin(), paths.end());

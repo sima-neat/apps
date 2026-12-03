@@ -41,7 +41,7 @@ How does an image move through pcb-defect-detector?
  └────────────────────────────────────┘
 ```
 
-- `model.build` makes one `Model::Runner` (Python `pyneat.ModelRunner`) for the whole folder, seeded with an image of the largest accepted size, `app.input_max_width` x `app.input_max_height`. Images of any size up to that, mixed in one folder, go through it: Core letterboxes each one to the model input on the device and returns the boxes in the image's own pixels, so the application does no geometry.
+- `model.build` makes one `Model::Runner` (Python `pyneat.ModelRunner`) for the whole folder, seeded with an image of the largest accepted size, `inference.input_max_width` x `inference.input_max_height`. Images of any size up to that, mixed in one folder, go through it: Core letterboxes each one to the model input on the device and returns the boxes in the image's own pixels, so the application does no geometry.
 - `runner.run` sends one image and waits for its result. The run uses the `Realtime` preset, the only one that applies a new input size on the first frame.
 - `draw_boxes` (in `src/*/utils/overlay.*`) draws each defect in its class's color on the source image.
 
@@ -107,7 +107,7 @@ Five sample boards ship under `assets/datasets/pcb/`, so the example runs with t
 
 - `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, or `.bmp` images. The application reads the images directly in it, in file-name order, and not those in subfolders.
 - `output.dir`: the folder for the annotated images, not `input.source`.
-- `app.input_max_width` and `app.input_max_height`: the largest image size, 3840 x 2160 as shipped. A larger image is reported as failed; raise both for larger scans.
+- `inference.input_max_width` and `inference.input_max_height`: the largest image size, 3840 x 2160 as shipped. A larger image is reported as failed; raise both for larger scans.
 - `inference.min_score`: lower it to show more defects, raise it to show fewer.
 
 ## Run
@@ -148,7 +148,7 @@ Per-class totals: {<class>: <n>, ...}
 ## Troubleshooting
 
 - `[ERR] <image>: not a readable image`: the file has an image extension but does not decode. The run continues and exits 1.
-- `[ERR] <image>: <width>x<height> is larger than app.input_max_width x app.input_max_height`: raise both keys to at least the image's size.
+- `[ERR] <image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height`: raise both keys to at least the image's size.
 - `[ERR] image folder does not exist: <folder>`: set `input.source` to an existing folder; a relative path starts at the working directory.
 - `[ERR] no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
 - `[ERR] <output path>: could not be written`: check that `output.dir` is writable. The run continues and exits 1.

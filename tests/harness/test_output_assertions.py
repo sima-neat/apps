@@ -84,9 +84,10 @@ def _write_frame(path, *, shade=0, size=(64, 48)):
 
 
 class TestSavedImageFiles:
-    def test_config_artifacts_are_not_counted_as_output(self, tmp_path):
+    def test_files_that_are_not_images_are_not_counted_as_output(self, tmp_path):
         _write_frame(tmp_path / "frame_1.jpg")
         (tmp_path / "config.yaml").write_text("source: {}\n")
+        (tmp_path / "detections.json").write_text('{"images": []}\n')
 
         files = saved_image_files(tmp_path)
 
