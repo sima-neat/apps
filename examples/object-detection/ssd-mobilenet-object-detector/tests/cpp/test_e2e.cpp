@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
   }
 
   // Every packaged COCO test image shows at least one object above the threshold.
-  const std::regex detection_line(R"(\[\d+/\d+\] (\S+) -> \S+ \((\d+) detections\))");
+  const std::regex detection_line(R"(\[\d+/\d+\] (.+?) -> .+? \((\d+) detections\))");
   int reported_images = 0;
   for (std::sregex_iterator it(r.stdout_text.begin(), r.stdout_text.end(), detection_line), end;
        it != end; ++it) {

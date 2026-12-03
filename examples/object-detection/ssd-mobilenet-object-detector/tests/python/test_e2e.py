@@ -14,7 +14,7 @@ from tests.utils.output_assertions import (
 
 EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-DETECTION_LINE = re.compile(r"^\[\d+/\d+\] (\S+) -> \S+ \((\d+) detections\)$", re.MULTILINE)
+DETECTION_LINE = re.compile(r"^\[\d+/\d+\] (.+?) -> .+? \((\d+) detections\)$", re.MULTILINE)
 
 
 @pytest.mark.e2e
