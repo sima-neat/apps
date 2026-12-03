@@ -12,265 +12,156 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "../common/app_config.h"
-#include "stream_demux.h"
+// Detects objects on the H.264 streams a PCIe host sends to the card, with one shared YOLO26
+// model. Each stream's detection boxes go back to the host on that stream's PCIe channel.
 
 #include "neat.h"
-#include "neat/models.h"
-#include "neat/nodes.h"
+#include "sima_examples/config.h"
+#include "sima_examples/stop_signals.h"
+#include "utils/pcie_result_sink.h"
 
-#include <builder/OutputSpec.h>
-#include <gst/GstInit.h>
-#include <nodes/sima/SimaDecode.h>
-
-#include <gst/gst.h>
-
-#include <algorithm>
+#include <atomic>
 #include <chrono>
-#include <csignal>
-#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <memory>
-#include <sstream>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <thread>
 #include <utility>
-#include <vector>
 
 namespace fs = std::filesystem;
+namespace neat = simaai::neat;
 
 namespace {
 
-volatile std::sig_atomic_t g_stop_requested = 0;
+constexpr std::chrono::milliseconds kRunPollInterval{250};
 
-void request_stop(int) {
-  g_stop_requested = 1;
-}
-
-struct CliOptions {
-  fs::path config_path;
-  bool validate_config_only = false;
-  bool dump_backend = false;
-};
-
-CliOptions parse_args(int argc, char** argv) {
-  CliOptions options;
-  const fs::path adjacent = fs::path(argv[0]).parent_path() / "config.yaml";
-  options.config_path = fs::exists(adjacent)
-                            ? adjacent
-                            : fs::path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR) / "../common/config.yaml";
-  for (int index = 1; index < argc; ++index) {
-    const std::string_view arg(argv[index]);
-    if (arg == "--config") {
-      if (++index >= argc) {
-        throw std::runtime_error("--config requires a path");
-      }
-      options.config_path = argv[index];
-    } else if (arg == "--validate-config-only") {
-      options.validate_config_only = true;
-    } else if (arg == "--dump-backend") {
-      options.dump_backend = true;
-    } else if (arg == "--help" || arg == "-h") {
-      std::cout << "Usage: " << argv[0]
-                << " [--config <path>] [--validate-config-only] [--dump-backend]\n";
-      std::exit(0);
+fs::path parse_args(int argc, char** argv) {
+  const fs::path adjacent_config = fs::path(argv[0]).parent_path() / "config.yaml";
+  fs::path config_path = fs::exists(adjacent_config)
+                             ? adjacent_config
+                             : sima_examples::default_config_path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR);
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--config" && i + 1 < argc) {
+      config_path = argv[++i];
     } else {
-      throw std::runtime_error("unknown argument: " + std::string(arg));
+      throw std::runtime_error("usage: " + std::string(argv[0]) + " [--config <path>]");
     }
   }
+  return config_path;
+}
+
+neat::Model::Options model_options(const sima_examples::Config& config) {
+  neat::Model::Options options;
+  options.verbose = neat::VerboseOptions::quiet();
+  options.preprocess.kind = neat::InputKind::Image;
+  options.preprocess.enable = neat::AutoFlag::On;
+  options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
+  options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
+  options.decode_type = neat::BoxDecodeType::YoloV26;
+  options.score_threshold = config.number("inference.min_score");
+  options.nms_iou_threshold = config.number("inference.nms_iou");
+  options.top_k = config.integer("inference.max_detections");
   return options;
 }
 
-std::shared_ptr<simaai::neat::PCIeSrc>
-make_pcie_source(const pcie_high_density::AppConfig& config) {
-  simaai::neat::PCIeSrcOptions options;
-  options.queue = config.queue;
-  options.buffer_size = config.pcie_buffer_size;
-  options.pool_size = config.pcie_pool_size;
-  return std::make_shared<simaai::neat::PCIeSrc>(std::move(options));
+neat::PCIeSrcOptions pcie_options(const sima_examples::Config& config, int pcie_queue) {
+  neat::PCIeSrcOptions options;
+  options.queue = pcie_queue;
+  options.pool_size = config.integer("app.pcie_pool_size");
+  return options;
 }
 
-simaai::neat::Graph make_decoder(const pcie_high_density::AppConfig& config, int stream) {
-  simaai::neat::SimaDecodeOptions decode;
-  decode.type = simaai::neat::SimaDecodeType::H264;
-  decode.out_format = simaai::neat::FormatTag::NV12;
-  decode.decoder_name = "pcie_decoder_" + std::to_string(stream);
-  decode.raw_output = true;
+// Hardware decode of one stream to NV12 frames at the configured size, ending at "detector_frame".
+neat::Graph decoder_graph(const sima_examples::Config& config, int index) {
+  const int width = config.integer("input.width");
+  const int height = config.integer("input.height");
+  const int fps = config.integer("input.fps");
+  neat::SimaDecodeOptions decode;
+  decode.decoder_name = "pcie_decoder_" + std::to_string(index);
   decode.next_element = "CVU";
-  decode.dec_width = config.input_width;
-  decode.dec_height = config.input_height;
-  decode.dec_fps = config.input_fps;
-  decode.num_buffers = config.decoder_buffers;
-  decode.input_buffers = config.decoder_input_buffers;
-  decode.decoder_tuning = config.decoder_tuning;
-  decode.memory_opt =
-      config.decoder_tuning == "low-memory" || config.decoder_tuning == "throughput-low-latency";
-
-  simaai::neat::Graph graph("pcie-decoder-" + std::to_string(stream));
-  graph.add(simaai::neat::nodes::SimaDecode(std::move(decode)));
-  graph.add(simaai::neat::nodes::CapsRaw("NV12", config.input_width, config.input_height,
-                                         config.input_fps));
-  graph.add(simaai::neat::nodes::Output("detector_frame"));
+  decode.dec_width = width;
+  decode.dec_height = height;
+  decode.dec_fps = fps;
+  decode.num_buffers = config.integer("input.decoder_buffers");
+  // Never fewer than the PCIe source's receive buffers per stream.
+  decode.input_buffers = config.integer("app.pcie_pool_size");
+  decode.decoder_tuning = "throughput-low-latency";
+  decode.memory_opt = true;
+  neat::Graph graph("pcie-decoder-" + std::to_string(index));
+  graph.add(neat::nodes::SimaDecode(std::move(decode)));
+  graph.add(neat::nodes::CapsRaw("NV12", width, height, fps));
+  graph.add(neat::nodes::Output("detector_frame"));
   return graph;
 }
 
-class PcieMultiStreamResultSink final : public simaai::neat::Node {
-public:
-  PcieMultiStreamResultSink(const int stream_count, const int queue)
-      : stream_count_(stream_count), queue_(queue) {}
-
-  std::string kind() const override {
-    return "PcieMultiStreamResultSink";
-  }
-
-  std::string user_label() const override {
-    return "pcie-multi-stream-result-sink";
-  }
-
-  simaai::neat::NodeCapsBehavior caps_behavior() const override {
-    return simaai::neat::NodeCapsBehavior::Dynamic;
-  }
-
-  simaai::neat::MemoryContract memory_contract() const override {
-    return simaai::neat::MemoryContract::AllowEitherButReport;
-  }
-
-  std::string backend_fragment(int node_index) const override {
-    const std::string prefix = "n" + std::to_string(node_index) + "_pcie_result";
-    const std::string demux_name = prefix + "_demux";
-    const std::string sink_name = prefix + "_sink";
-
-    std::ostringstream fragment;
-    fragment << "neatappstreamdemux name=" << demux_name;
-    for (int stream = 0; stream < stream_count_; ++stream) {
-      fragment << ' ' << demux_name << ".src_" << stream << " ! queue name=" << prefix << "_queue_"
-               << stream << " max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! ";
-      if (stream == 0) {
-        fragment << "neatpciesink name=" << sink_name << " queue=" << queue_;
-      } else {
-        fragment << sink_name << ".sink_" << stream;
-      }
-    }
-    return fragment.str();
-  }
-
-  std::vector<std::string> element_names(int node_index) const override {
-    const std::string prefix = "n" + std::to_string(node_index) + "_pcie_result";
-    std::vector<std::string> names{prefix + "_demux", prefix + "_sink"};
-    names.reserve(static_cast<std::size_t>(2 + stream_count_));
-    for (int stream = 0; stream < stream_count_; ++stream) {
-      names.push_back(prefix + "_queue_" + std::to_string(stream));
-    }
-    return names;
-  }
-
-private:
-  int stream_count_ = 0;
-  int queue_ = 0;
-};
-
-simaai::neat::BoxDecodeType decode_type(const std::string& value) {
-  if (value == "yolo26") {
-    return simaai::neat::BoxDecodeType::YoloV26;
-  }
-  if (value == "yolov8") {
-    return simaai::neat::BoxDecodeType::YoloV8;
-  }
-  throw std::runtime_error("unsupported model.decode_type: " + value);
+// Feed the shared model the latest frame of each stream, with bounded frames in flight.
+neat::GraphLinkOptions detector_link(const sima_examples::Config& config, int index) {
+  neat::GraphLinkOptions link;
+  link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
+  link.stream_id = std::to_string(index);
+  link.max_inflight_per_stream = config.integer("inference.max_inflight_per_stream");
+  link.max_inflight_total = config.integer("inference.max_inflight_total");
+  return link;
 }
 
-std::unique_ptr<simaai::neat::Model> make_model(const pcie_high_density::AppConfig& config) {
-  simaai::neat::Model::Options options;
-  options.verbose = simaai::neat::VerboseOptions::quiet();
-  options.preprocess.kind = simaai::neat::InputKind::Image;
-  options.preprocess.enable = simaai::neat::AutoFlag::On;
-  options.preprocess.color_convert.input_format = simaai::neat::PreprocessColorFormat::NV12;
-  options.preprocess.preset = simaai::neat::NormalizePreset::COCO_YOLO;
-  options.decode_type = decode_type(config.decode_type);
-  options.score_threshold = config.min_score;
-  options.nms_iou_threshold = config.nms_iou;
-  options.top_k = config.max_detections;
-  return std::make_unique<simaai::neat::Model>(config.model_path.string(), options);
+neat::GraphOptions graph_options(const sima_examples::Config& config) {
+  neat::GraphOptions options;
+  options.advanced_execution.internal_queue_depth =
+      config.integer("inference.internal_queue_depth");
+  return options;
 }
 
-simaai::neat::Graph make_graph(const pcie_high_density::AppConfig& config,
-                               std::unique_ptr<simaai::neat::Model>& model) {
-  model = make_model(config);
+neat::RunOptions run_options() {
+  neat::RunOptions options;
+  options.preset = neat::RunPreset::Realtime;
+  options.output_memory = neat::OutputMemory::ZeroCopy;
+  return options;
+}
 
-  const auto source = make_pcie_source(config);
-  simaai::neat::Graph detector = model->graph();
-  simaai::neat::Graph results;
-  results.add(std::make_shared<PcieMultiStreamResultSink>(config.stream_count, config.queue));
+int run_app(const fs::path& config_path) {
+  const auto config = sima_examples::Config::load(config_path);
+  const int stream_count = static_cast<int>(config.string_list("input.source").size());
+  const int pcie_queue = config.integer("app.pcie_queue");
+  const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
+  neat::Model model(model_path.string(), model_options(config));
+  const neat::Graph detector = model.graph();
+  neat::Graph results;
+  results.add(std::make_shared<pcie_high_density::PcieResultSink>(stream_count, pcie_queue));
 
-  simaai::neat::GraphOptions graph_options;
-  graph_options.advanced_execution.internal_queue_depth = config.inference_internal_queue_depth;
-  graph_options.advanced_execution.inference_async = true;
-  simaai::neat::Graph graph(graph_options);
-  for (int stream = 0; stream < config.stream_count; ++stream) {
-    simaai::neat::Graph decoder = make_decoder(config, stream);
-    graph.connect(source, "src_" + std::to_string(stream), decoder);
-
-    simaai::neat::GraphLinkOptions detector_link;
-    detector_link.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
-    detector_link.queue_depth = config.inference_queue_depth;
-    detector_link.stream_id = std::to_string(stream);
-    detector_link.max_inflight_per_stream = config.inference_max_inflight_per_stream;
-    detector_link.max_inflight_total = config.inference_max_inflight_total;
-    graph.connect(decoder, detector, detector_link);
+  neat::Graph graph(graph_options(config));
+  const auto source = neat::nodes::PCIeSrc(pcie_options(config, pcie_queue));
+  for (int index = 0; index < stream_count; ++index) {
+    const neat::Graph decoder = decoder_graph(config, index);
+    graph.connect(source, "src_" + std::to_string(index), decoder);
+    graph.connect(decoder, detector, detector_link(config, index));
   }
   graph.connect(detector, results);
-  return graph;
+  std::cout << "streams=" << stream_count << " pcie_queue=" << pcie_queue << std::endl;
+
+  const std::atomic<bool>& stop = sima_examples::stop_on_signals();
+  neat::Run run = graph.build(run_options());
+  std::cout << "[card] PCIe source, shared detector, and result sink are running" << std::endl;
+  while (!stop && run.running()) {
+    std::this_thread::sleep_for(kRunPollInterval);
+  }
+  // The Run's destructor closes it when this throws.
+  if (!stop) {
+    throw std::runtime_error("card pipeline stopped unexpectedly");
+  }
+  run.close();
+  return 0;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
   try {
-    const CliOptions cli = parse_args(argc, argv);
-    const auto config = pcie_high_density::load_config(cli.config_path);
-    std::cout << "[card] " << pcie_high_density::config_summary(config) << "\n";
-    if (cli.validate_config_only) {
-      return 0;
-    }
-
-    simaai::neat::gst_init_once();
-    if (!pcie_high_density::register_stream_demux()) {
-      throw std::runtime_error("failed to register the stream-aware BBOX demultiplexer");
-    }
-
-    std::unique_ptr<simaai::neat::Model> model;
-    simaai::neat::Graph graph = make_graph(config, model);
-    if (cli.dump_backend) {
-      std::cout << graph.describe_backend() << "\n";
-      return 0;
-    }
-
-    simaai::neat::RunOptions run_options;
-    run_options.preset = simaai::neat::RunPreset::Realtime;
-    run_options.queue_depth = config.inference_queue_depth;
-    run_options.overflow_policy = simaai::neat::OverflowPolicy::KeepLatest;
-    run_options.output_memory = simaai::neat::OutputMemory::ZeroCopy;
-
-    const auto previous_sigint = std::signal(SIGINT, request_stop);
-    const auto previous_sigterm = std::signal(SIGTERM, request_stop);
-    simaai::neat::Run run = graph.build(run_options);
-    std::cout << "[card] PCIe source, shared detector, and result sink are running\n";
-    while (!g_stop_requested && run.running()) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(250));
-    }
-    const bool stopped_unexpectedly = !g_stop_requested && !run.running();
-    run.close();
-    std::signal(SIGINT, previous_sigint);
-    std::signal(SIGTERM, previous_sigterm);
-    if (stopped_unexpectedly) {
-      throw std::runtime_error("card pipeline stopped unexpectedly");
-    }
-    return 0;
+    return run_app(parse_args(argc, argv));
   } catch (const std::exception& error) {
-    std::cerr << "pcie-high-density card: " << error.what() << "\n";
-    return 2;
+    std::cerr << "[ERR] " << error.what() << "\n";
+    return 1;
   }
 }

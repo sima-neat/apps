@@ -37,7 +37,6 @@ PENDING_EXAMPLES = {
     "mipi-multi-model",
     "multi-stream-pose-estimator",
     "neat-genai-studio",
-    "pcie-high-density-multi-stream-object-detector",
 }
 
 

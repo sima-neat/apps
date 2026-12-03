@@ -43,9 +43,6 @@ class FrameMetadata:
     duration_ns: int = -1
     input_seq: int = -1
     orig_input_seq: int = -1
-    # The RTP timestamp an application read from the source packets, sent when set. Insight
-    # pairs metadata with video by `timestamp`, the frame's presentation time in milliseconds.
-    rtp_timestamp: int | None = None
 
 
 def frame_metadata(sample, stream_index: int) -> FrameMetadata:
@@ -132,6 +129,4 @@ def _message(metadata_type: str, data: dict, frame: FrameMetadata) -> str:
         "orig_input_seq": frame.orig_input_seq,
         "data": data,
     }
-    if frame.rtp_timestamp is not None:
-        payload["rtp_timestamp"] = frame.rtp_timestamp
     return json.dumps(payload, separators=(",", ":"))
