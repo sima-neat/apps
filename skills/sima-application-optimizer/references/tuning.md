@@ -91,11 +91,13 @@ share one model:
   when it pulled the frame. Bound those frames with `SimaDecodeOptions::num_buffers`. A model
   that several streams share was not measured this way, so the caps here still apply to it.
 - `max_inflight_total`: frames of all streams the model holds at once. `-1` uses
-  `min(max_inflight_per_stream * stream_count, 8)`. Set it explicitly, as the example does, so
-  the cap does not depend on the default. Raise it above 8 when `max_inflight_per_stream *
-  stream_count` exceeds 8 and the per-stream rate stays below target while the model has spare
-  throughput. The example's 30-stream profile uses `30` with `max_inflight_per_stream = 4`, so
-  one frame interval of all 30 streams can be admitted at once.
+  `min(max_inflight_per_stream * stream_count, 8)`. Raise it above 8 when
+  `max_inflight_per_stream * stream_count` exceeds 8 and the per-stream rate stays below target
+  while the model has spare throughput. A measurement decides: on Neat Core 0.6.2, four and eight
+  streams of one 720p H.264 URL at 30000/1001 sharing `yolo26m` w8a8 kept the source rate with
+  the total unset, and `4 × streams` changed nothing. The high-density example sets it for its
+  30-stream profile, `30` with `max_inflight_per_stream = 4`, so one frame interval of all 30
+  streams can be admitted at once.
 - `queue_depth` on the link is reserved. A latest-by-stream link always keeps one pending frame
   per stream.
 
