@@ -63,7 +63,7 @@ No vision-language model runs in this application. It detects and sends video an
 
 ![Detection-to-VLM assistant preview](../../../portal/assets/examples/genai/detection-to-vlm-assistant/image.png)
 
-The preview shows that later behavior. This version draws boxes and labels in Insight, with no VLM text.
+The preview is this version on a Modalix DevKit with a USB camera: Insight drawing a box and a label on each detected object, and no VLM text.
 
 ## Prerequisites
 
