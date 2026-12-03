@@ -47,16 +47,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def tensor_input_options(size: int) -> pyneat.ModelOptions:
-    """A model fed `size` x `size` x 3 float32 tensors the host prepared."""
-    options = pyneat.ModelOptions()
-    options.preprocess.kind = pyneat.InputKind.Tensor
-    options.preprocess.input_max_width = size
-    options.preprocess.input_max_height = size
-    options.preprocess.input_max_depth = 3
-    return options
-
-
 def detector_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     """SCRFD on the decoded frames: the EV74 letterboxes each NV12 frame to RGB in [0, 1]."""
     options = pyneat.ModelOptions()
@@ -111,76 +101,12 @@ def detector_graph(detector: pyneat.Model) -> pyneat.Graph:
     return graph
 
 
-def frame_graph() -> pyneat.Graph:
-    """The "frame" branch -> "frame" output: the decoded frame the faces are cropped from."""
-    graph = pyneat.Graph("frame")
-    graph.add(pyneat.nodes.output("frame"))
-    return graph
-
-
-def video_options(config: Config) -> pyneat.VideoSenderOptions:
-    """Send the stream to Insight as received."""
-    options = pyneat.VideoSenderOptions.passthrough(config.choice("input.codec", RTSP_CODECS))
-    options.host = config.string("output.insight.host")
-    options.video_port_base = config.integer("output.insight.video_port_base")
-    return options
-
-
-def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
-    options = pyneat.MetadataSenderOptions()
-    options.host = config.string("output.insight.host")
-    options.metadata_port_base = config.integer("output.insight.metadata_port_base")
-    return options
-
-
-def run_options() -> pyneat.RunOptions:
-    options = pyneat.RunOptions()
-    options.preset = pyneat.RunPreset.Realtime
-    options.output_memory = pyneat.OutputMemory.ZeroCopy
-    return options
-
-
-def arrays(tensors) -> list[np.ndarray]:
-    for tensor in tensors:
-        if tensor.dtype != pyneat.TensorDType.Float32:
-            raise RuntimeError("Expected Float32 tensor output")
-    return [np.asarray(tensor.to_numpy(copy=False)) for tensor in tensors]
-
-
-def run_model(model: pyneat.Model, name: str, image: np.ndarray) -> list[np.ndarray]:
-    """The outputs of one Model.run call of `model` on `image`."""
-    try:
-        return arrays(model.run([image], timeout_ms=MODEL_TIMEOUT_MS))
-    except Exception as error:  # noqa: BLE001 - name the model that failed or timed out
-        raise RuntimeError(f"{name}: {error}") from error
-
-
-def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
-    """The tensors of the field `label` of a joined sample."""
-    # Core candidate: pyneat has no tensors_from_sample, so a field's tensors are read by hand.
-    field = next((field for field in sample.fields if field.stream_label == label), None)
-    if field is None:
-        raise RuntimeError(f"the joined sample has no {label} field")
-    return [field.tensor] if field.kind == pyneat.SampleKind.Tensor else list(field.tensors)
-
-
-def frame_rgb(frame: pyneat.Tensor) -> np.ndarray:
-    """A decoded NV12 frame as an RGB image."""
-    return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2RGB_NV12)
-
-
-def embed_face(arcface: pyneat.Model, rgb: np.ndarray, face: scrfd.Face) -> np.ndarray:
-    """The unit-length ArcFace embedding of one face of `rgb`."""
-    output = run_model(arcface, "ArcFace", recognition.aligned_face(rgb, face.landmarks))
-    return recognition.unit(output[0].reshape(-1))
-
-
 def build_gallery(
     config: Config, detector_path: Path, arcface: pyneat.Model
 ) -> recognition.Gallery:
     """Embed the best face of each photo in app.gallery_dir."""
-    # The photos have many sizes, so the host letterboxes them, and this SCRFD takes tensors.
-    detector = pyneat.Model(str(detector_path), tensor_input_options(scrfd.INPUT_SIZE))
+    # The photos have many sizes, so the host letterboxes them, and this SCRFD takes the result.
+    detector = pyneat.Model(str(detector_path))
     min_score = config.number("inference.min_score")
 
     def embed_photo(rgb: np.ndarray) -> np.ndarray | None:
@@ -254,10 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     config_dir = args.config.absolute().parent
     detector_path = config_dir / config.string("model.path")
-    arcface = pyneat.Model(
-        str(config_dir / config.string("app.embedding_model_path")),
-        tensor_input_options(recognition.ARCFACE_SIZE),
-    )
+    arcface = pyneat.Model(str(config_dir / config.string("app.embedding_model_path")))
     started = time.monotonic()
     gallery = build_gallery(config, detector_path, arcface)
     print(
@@ -270,8 +193,8 @@ def main(argv: list[str] | None = None) -> int:
     decoder = decoder_graph(config, stream)
     decoded = pyneat.graphs.branch("decoded", ["detector", "frame"])
     detections = detector_graph(detector)
-    frames = frame_graph()
-    # Combine pairs each frame with its detections by frame ID, so a face is cropped from its frame.
+    # Combine pairs the Branch's "frame" output with the "detections" output by frame ID, so a face
+    # is cropped from the frame it was found in.
     faces = pyneat.graphs.combine(["frame", "detections"], "faces")
     graph = pyneat.Graph()
     graph.connect(rtsp, decoder)
@@ -279,9 +202,8 @@ def main(argv: list[str] | None = None) -> int:
     graph.connect(rtsp, pyneat.groups.video_sender(video_options(config)))
     graph.connect(decoder, decoded)
     graph.connect(decoded, detections)
-    graph.connect(decoded, frames)
+    graph.connect(decoded, faces)
     graph.connect(detections, faces)
-    graph.connect(frames, faces)
 
     metadata_sender = pyneat.MetadataSender(metadata_options(config))
     stop = stop_on_signals()

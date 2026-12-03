@@ -75,16 +75,6 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// A model fed `size` x `size` x 3 float32 tensors the host prepared.
-neat::Model::Options tensor_input_options(int size) {
-  neat::Model::Options options;
-  options.preprocess.kind = neat::InputKind::Tensor;
-  options.preprocess.input_max_width = size;
-  options.preprocess.input_max_height = size;
-  options.preprocess.input_max_depth = 3;
-  return options;
-}
-
 // SCRFD on the decoded frames: the EV74 letterboxes each NV12 frame to RGB in [0, 1].
 neat::Model::Options detector_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
@@ -143,89 +133,11 @@ neat::Graph detector_graph(neat::Model& detector) {
   return graph;
 }
 
-// The "frame" branch -> "frame" output: the decoded frame the faces are cropped from.
-neat::Graph frame_graph() {
-  neat::Graph graph("frame");
-  graph.add(neat::nodes::Output("frame"));
-  return graph;
-}
-
-// Send the stream to Insight as received.
-groups::VideoSenderOptions video_options(const sima_examples::Config& config) {
-  auto options = groups::VideoSenderOptions::Passthrough(config.choice("input.codec", kRtspCodecs));
-  options.host = config.string("output.insight.host");
-  options.video_port_base = config.integer("output.insight.video_port_base");
-  return options;
-}
-
-neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config) {
-  neat::MetadataSenderOptions options;
-  options.host = config.string("output.insight.host");
-  options.metadata_port_base = config.integer("output.insight.metadata_port_base");
-  return options;
-}
-
-neat::RunOptions run_options() {
-  neat::RunOptions options;
-  options.preset = neat::RunPreset::Realtime;
-  options.output_memory = neat::OutputMemory::ZeroCopy;
-  return options;
-}
-
-double seconds_since(std::chrono::steady_clock::time_point start) {
-  return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-}
-
-// Each model output as float32 values.
-std::vector<std::vector<float>> arrays(const neat::TensorList& tensors) {
-  std::vector<std::vector<float>> values;
-  for (const auto& tensor : tensors) {
-    values.push_back(sima_examples::tensor_to_floats(tensor));
-  }
-  return values;
-}
-
-// The outputs of one Model::run call of `model` on `image`.
-std::vector<std::vector<float>> run_model(neat::Model& model, const std::string& name,
-                                          const cv::Mat& image) {
-  try {
-    return arrays(model.run(std::vector<cv::Mat>{image}, kModelTimeoutMs));
-  } catch (const std::exception& error) {
-    throw std::runtime_error(name + ": " + error.what());
-  }
-}
-
-// The tensors of the field `label` of a joined sample.
-neat::TensorList field_tensors(const neat::Sample& sample, const std::string& label) {
-  for (const auto& field : sample.fields) {
-    if (field.stream_label == label) {
-      return neat::tensors_from_sample(field);
-    }
-  }
-  throw std::runtime_error("the joined sample has no " + label + " field");
-}
-
-// A decoded NV12 frame as an RGB image.
-cv::Mat frame_rgb(const neat::Tensor& frame) {
-  cv::Mat rgb;
-  std::string error;
-  sima_examples::require(sima_examples::nv12_to_rgb(frame, rgb, error),
-                         "the decoded frame is not NV12");
-  return rgb;
-}
-
-// The unit-length ArcFace embedding of one face of `rgb`.
-recognition::Embedding embed_face(neat::Model& arcface, const cv::Mat& rgb,
-                                  const scrfd::Face& face) {
-  const auto output = run_model(arcface, "ArcFace", recognition::aligned_face(rgb, face.landmarks));
-  return recognition::unit(output.at(0));
-}
-
 // Embed the best face of each photo in app.gallery_dir.
 recognition::Gallery build_gallery(const sima_examples::Config& config,
                                    const fs::path& detector_path, neat::Model& arcface) {
-  // The photos have many sizes, so the host letterboxes them, and this SCRFD takes tensors.
-  neat::Model detector(detector_path.string(), tensor_input_options(scrfd::kInputSize));
+  // The photos have many sizes, so the host letterboxes them, and this SCRFD takes the result.
+  neat::Model detector(detector_path.string());
   const auto min_score = static_cast<float>(config.number("inference.min_score"));
   const auto embed_photo = [&](const cv::Mat& rgb) -> std::optional<recognition::Embedding> {
     const auto [pixels, fit] = scrfd::photo_input(rgb);
@@ -286,8 +198,7 @@ int run_app(const fs::path& config_path) {
       {config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")});
   const fs::path config_dir = fs::absolute(config_path).parent_path();
   const fs::path detector_path = config_dir / config.string("model.path");
-  neat::Model arcface((config_dir / config.string("app.embedding_model_path")).string(),
-                      tensor_input_options(recognition::kArcFaceSize));
+  neat::Model arcface((config_dir / config.string("app.embedding_model_path")).string());
   auto started = std::chrono::steady_clock::now();
   const recognition::Gallery gallery = build_gallery(config, detector_path, arcface);
   const double gallery_seconds = seconds_since(started);
@@ -302,8 +213,8 @@ int run_app(const fs::path& config_path) {
   const neat::Graph decoder = decoder_graph(config, stream);
   auto decoded = neat::graphs::Branch("decoded", {"detector", "frame"});
   const neat::Graph detections = detector_graph(detector);
-  const neat::Graph frames = frame_graph();
-  // Combine pairs each frame with its detections by frame ID, so a face is cropped from its frame.
+  // Combine pairs the Branch's "frame" output with the "detections" output by frame ID, so a face
+  // is cropped from the frame it was found in.
   auto faces = neat::graphs::Combine({"frame", "detections"}, "faces");
   neat::Graph graph;
   graph.connect(rtsp, decoder);
@@ -311,9 +222,8 @@ int run_app(const fs::path& config_path) {
   graph.connect(rtsp, groups::VideoSender(video_options(config)));
   graph.connect(decoder, decoded);
   graph.connect(decoded, detections);
-  graph.connect(decoded, frames);
+  graph.connect(decoded, faces);
   graph.connect(detections, faces);
-  graph.connect(frames, faces);
 
   std::string error;
   neat::MetadataSender metadata_sender(metadata_options(config), &error);
