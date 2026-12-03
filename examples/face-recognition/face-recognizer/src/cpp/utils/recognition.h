@@ -81,20 +81,19 @@ inline cv::Mat similarity_transform(const std::array<cv::Point2f, 5>& landmarks)
   return (cv::Mat_<double>(2, 3) << a, -b, c, b, a, d);
 }
 
-// ArcFace's input for one face: the 112x112 crop with its landmarks where ArcFace expects them,
-// RGB, float32 in [-1, 1], black outside the image as InsightFace pads it.
-inline cv::Mat aligned_face(const cv::Mat& bgr, const std::array<cv::Point2f, 5>& landmarks) {
+// ArcFace's input for one face of an RGB image: the 112x112 crop with its landmarks where ArcFace
+// expects them, float32 in [-1, 1], black outside the image as InsightFace pads it.
+inline cv::Mat aligned_face(const cv::Mat& rgb, const std::array<cv::Point2f, 5>& landmarks) {
   cv::Mat crop;
-  cv::warpAffine(bgr, crop, similarity_transform(landmarks), cv::Size(kArcFaceSize, kArcFaceSize),
+  cv::warpAffine(rgb, crop, similarity_transform(landmarks), cv::Size(kArcFaceSize, kArcFaceSize),
                  cv::INTER_LINEAR);
-  cv::cvtColor(crop, crop, cv::COLOR_BGR2RGB);
   cv::Mat input;
   crop.convertTo(input, CV_32FC3, 1.0 / 127.5, -1.0);
   return input;
 }
 
-// One person per subfolder of `folder`, named after it, as the mean embedding of their photos.
-// A photo `embed_photo` finds no face in is skipped with a warning.
+// One person per subfolder of `folder`, named after it, as the mean embedding of their photos,
+// each passed to `embed_photo` as RGB. A photo with no face is skipped with a warning.
 inline Gallery
 load_gallery(const std::filesystem::path& folder,
              const std::function<std::optional<Embedding>(const cv::Mat&)>& embed_photo) {
@@ -112,7 +111,9 @@ load_gallery(const std::filesystem::path& folder,
   for (const auto& person : people) {
     std::vector<Embedding> found;
     for (const auto& photo : sima_examples::image_paths(person)) {
-      auto embedding = embed_photo(sima_examples::read_image(photo));
+      cv::Mat rgb;
+      cv::cvtColor(sima_examples::read_image(photo), rgb, cv::COLOR_BGR2RGB);
+      auto embedding = embed_photo(rgb);
       if (!embedding.has_value()) {
         std::cerr << "[warn] no face in " << photo.string() << "; skipped\n";
         continue;

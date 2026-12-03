@@ -57,11 +57,11 @@ def similarity_transform(landmarks: np.ndarray) -> np.ndarray:
     return np.array([[a, -b, c], [b, a, d]])
 
 
-def aligned_face(bgr: np.ndarray, landmarks: np.ndarray) -> np.ndarray:
-    """ArcFace's input for one face: the 112x112 crop with its landmarks where ArcFace expects
-    them, RGB, float32 in [-1, 1], black outside the image as InsightFace pads it."""
-    crop = cv2.warpAffine(bgr, similarity_transform(landmarks), (ARCFACE_SIZE, ARCFACE_SIZE))
-    pixels = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB).astype(np.float32)
+def aligned_face(rgb: np.ndarray, landmarks: np.ndarray) -> np.ndarray:
+    """ArcFace's input for one face of an RGB image: the 112x112 crop with its landmarks where
+    ArcFace expects them, float32 in [-1, 1], black outside the image as InsightFace pads it."""
+    crop = cv2.warpAffine(rgb, similarity_transform(landmarks), (ARCFACE_SIZE, ARCFACE_SIZE))
+    pixels = crop.astype(np.float32)
     pixels *= 1 / 127.5
     pixels -= 1.0
     return pixels
@@ -69,14 +69,14 @@ def aligned_face(bgr: np.ndarray, landmarks: np.ndarray) -> np.ndarray:
 
 def load_gallery(folder: Path, embed_photo: Callable[[np.ndarray], np.ndarray | None]) -> Gallery:
     """One person per subfolder of `folder`, named after it, as the mean embedding of their
-    photos. A photo `embed_photo` finds no face in is skipped with a warning."""
+    photos, each passed to `embed_photo` as RGB. A photo with no face is skipped with a warning."""
     if not folder.is_dir():
         raise RuntimeError(f"app.gallery_dir is not a folder: {folder}")
     names, embeddings = [], []
     for person in sorted(path for path in folder.iterdir() if path.is_dir()):
         found = []
         for photo in image_paths(person):
-            embedding = embed_photo(read_image(photo))
+            embedding = embed_photo(cv2.cvtColor(read_image(photo), cv2.COLOR_BGR2RGB))
             if embedding is None:
                 print(f"[warn] no face in {photo}; skipped", file=sys.stderr)
             else:

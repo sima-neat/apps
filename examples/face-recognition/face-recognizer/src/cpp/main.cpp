@@ -176,17 +176,11 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
-// Each model output as float32 values, copied once into its own buffer.
+// Each model output as float32 values.
 std::vector<std::vector<float>> arrays(const neat::TensorList& tensors) {
   std::vector<std::vector<float>> values;
   for (const auto& tensor : tensors) {
-    sima_examples::require(tensor.dtype == neat::TensorDType::Float32,
-                           "model output is not float32");
-    auto& out = values.emplace_back(tensor.dense_bytes_tight() / sizeof(float));
-    sima_examples::require(
-        tensor.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(out.data()),
-                                         out.size() * sizeof(float)),
-        "cannot read a model output");
+    values.push_back(sima_examples::tensor_to_floats(tensor));
   }
   return values;
 }
@@ -211,25 +205,19 @@ neat::TensorList field_tensors(const neat::Sample& sample, const std::string& la
   throw std::runtime_error("the joined sample has no " + label + " field");
 }
 
-// A decoded NV12 frame as a BGR image, converted from a view of the mapped planes.
-cv::Mat frame_bgr(const neat::Tensor& frame) {
-  const auto nv12 = frame.map_nv12_read();
-  sima_examples::require(nv12.has_value(), "the decoded frame is not NV12");
-  const auto& view = nv12->view;
-  // cvtColorTwoPlane only reads the views, so dropping const here writes nothing.
-  const cv::Mat y(view.height, view.width, CV_8UC1, const_cast<std::uint8_t*>(view.y),
-                  static_cast<std::size_t>(view.y_stride));
-  const cv::Mat uv(view.height / 2, view.width / 2, CV_8UC2, const_cast<std::uint8_t*>(view.uv),
-                   static_cast<std::size_t>(view.uv_stride));
-  cv::Mat bgr;
-  cv::cvtColorTwoPlane(y, uv, bgr, cv::COLOR_YUV2BGR_NV12);
-  return bgr;
+// A decoded NV12 frame as an RGB image.
+cv::Mat frame_rgb(const neat::Tensor& frame) {
+  cv::Mat rgb;
+  std::string error;
+  sima_examples::require(sima_examples::nv12_to_rgb(frame, rgb, error),
+                         "the decoded frame is not NV12");
+  return rgb;
 }
 
-// The unit-length ArcFace embedding of one face of `bgr`.
-recognition::Embedding embed_face(neat::Model& arcface, const cv::Mat& bgr,
+// The unit-length ArcFace embedding of one face of `rgb`.
+recognition::Embedding embed_face(neat::Model& arcface, const cv::Mat& rgb,
                                   const scrfd::Face& face) {
-  const auto output = run_model(arcface, "ArcFace", recognition::aligned_face(bgr, face.landmarks));
+  const auto output = run_model(arcface, "ArcFace", recognition::aligned_face(rgb, face.landmarks));
   return recognition::unit(output.at(0));
 }
 
@@ -239,13 +227,13 @@ recognition::Gallery build_gallery(const sima_examples::Config& config,
   // The photos have many sizes, so the host letterboxes them, and this SCRFD takes tensors.
   neat::Model detector(detector_path.string(), tensor_input_options(scrfd::kInputSize));
   const auto min_score = static_cast<float>(config.number("inference.min_score"));
-  const auto embed_photo = [&](const cv::Mat& bgr) -> std::optional<recognition::Embedding> {
-    const auto [pixels, fit] = scrfd::photo_input(bgr);
+  const auto embed_photo = [&](const cv::Mat& rgb) -> std::optional<recognition::Embedding> {
+    const auto [pixels, fit] = scrfd::photo_input(rgb);
     const auto faces = scrfd::decode(run_model(detector, "SCRFD", pixels), fit, min_score, 1);
     if (faces.empty()) {
       return std::nullopt;
     }
-    return embed_face(arcface, bgr, faces.front());
+    return embed_face(arcface, rgb, faces.front());
   };
   return recognition::load_gallery(config.string("app.gallery_dir"), embed_photo);
 }
@@ -271,10 +259,10 @@ int send_faces(neat::Run& run, neat::Model& arcface, const recognition::Gallery&
     auto faces =
         scrfd::decode(arrays(field_tensors(sample, "detections")), fit, min_score, kMaxFaces);
     if (!faces.empty()) {
-      const cv::Mat bgr = frame_bgr(field_tensors(sample, "frame").at(0));
+      const cv::Mat rgb = frame_rgb(field_tensors(sample, "frame").at(0));
       for (auto& face : faces) {
         face.class_id =
-            recognition::match(embed_face(arcface, bgr, face), gallery, threshold, margin);
+            recognition::match(embed_face(arcface, rgb, face), gallery, threshold, margin);
       }
     }
     const std::string payload = sima_examples::detection_egress::serialize(

@@ -69,13 +69,12 @@ inline Letterbox letterbox(int width, int height) {
   return fit;
 }
 
-// A BGR photo as the model input, preprocessed as the graph's frames are: letterboxed with black
-// bars, RGB, float32 in [0, 1].
-inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& bgr) {
-  const Letterbox fit = letterbox(bgr.cols, bgr.rows);
+// An RGB photo as the model input, preprocessed as the graph's frames are: letterboxed with black
+// bars, float32 in [0, 1].
+inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& rgb) {
+  const Letterbox fit = letterbox(rgb.cols, rgb.rows);
   cv::Mat scaled;
-  cv::resize(bgr, scaled, cv::Size(fit.width, fit.height), 0, 0, cv::INTER_LINEAR);
-  cv::cvtColor(scaled, scaled, cv::COLOR_BGR2RGB);
+  cv::resize(rgb, scaled, cv::Size(fit.width, fit.height), 0, 0, cv::INTER_LINEAR);
   cv::Mat canvas(kInputSize, kInputSize, CV_32FC3, cv::Scalar::all(0));
   scaled.convertTo(canvas(cv::Rect(fit.pad_left, fit.pad_top, fit.width, fit.height)), CV_32FC3,
                    1.0 / 255.0);

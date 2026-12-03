@@ -27,6 +27,7 @@ else:
 
 from sima_examples import detection_egress
 from sima_examples.config import Config
+from sima_examples.nv12 import nv12_planes
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
 from sima_examples.stop_signals import stop_on_signals
 from utils import recognition, scrfd
@@ -142,7 +143,7 @@ def run_options() -> pyneat.RunOptions:
 def arrays(tensors) -> list[np.ndarray]:
     for tensor in tensors:
         if tensor.dtype != pyneat.TensorDType.Float32:
-            raise RuntimeError("model output is not float32")
+            raise RuntimeError("Expected Float32 tensor output")
     return [np.asarray(tensor.to_numpy(copy=False)) for tensor in tensors]
 
 
@@ -163,35 +164,14 @@ def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
     return [field.tensor] if field.kind == pyneat.SampleKind.Tensor else list(field.tensors)
 
 
-def frame_bgr(frame: pyneat.Tensor) -> np.ndarray:
-    """A decoded NV12 frame as a BGR image, read plane by plane past the decoder's row padding."""
-    # Core candidate: pyneat has no NV12 plane view, and copy_payload_bytes copies the frame twice.
-    if not frame.is_nv12():
-        raise RuntimeError("the decoded frame is not NV12")
-    payload = np.frombuffer(frame.copy_payload_bytes(), dtype=np.uint8)
-    planes = {plane.role: plane for plane in frame.planes}
-    width, height = frame.width(), frame.height()
-    luma, chroma = planes[pyneat.PlaneRole.Y], planes[pyneat.PlaneRole.UV]
-    y = np.ndarray(
-        (height, width),
-        np.uint8,
-        payload,
-        luma.byte_offset,
-        (luma.strides_bytes[0], 1),
-    )
-    uv = np.ndarray(
-        (height // 2, width // 2, 2),
-        np.uint8,
-        payload,
-        chroma.byte_offset,
-        (chroma.strides_bytes[0], 2, 1),
-    )
-    return cv2.cvtColorTwoPlane(y, uv, cv2.COLOR_YUV2BGR_NV12)
+def frame_rgb(frame: pyneat.Tensor) -> np.ndarray:
+    """A decoded NV12 frame as an RGB image."""
+    return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2RGB_NV12)
 
 
-def embed_face(arcface: pyneat.Model, bgr: np.ndarray, face: scrfd.Face) -> np.ndarray:
-    """The unit-length ArcFace embedding of one face of `bgr`."""
-    output = run_model(arcface, "ArcFace", recognition.aligned_face(bgr, face.landmarks))
+def embed_face(arcface: pyneat.Model, rgb: np.ndarray, face: scrfd.Face) -> np.ndarray:
+    """The unit-length ArcFace embedding of one face of `rgb`."""
+    output = run_model(arcface, "ArcFace", recognition.aligned_face(rgb, face.landmarks))
     return recognition.unit(output[0].reshape(-1))
 
 
@@ -203,10 +183,10 @@ def build_gallery(
     detector = pyneat.Model(str(detector_path), tensor_input_options(scrfd.INPUT_SIZE))
     min_score = config.number("inference.min_score")
 
-    def embed_photo(bgr: np.ndarray) -> np.ndarray | None:
-        pixels, fit = scrfd.photo_input(bgr)
+    def embed_photo(rgb: np.ndarray) -> np.ndarray | None:
+        pixels, fit = scrfd.photo_input(rgb)
         faces = scrfd.decode(run_model(detector, "SCRFD", pixels), fit, min_score, 1)
-        return embed_face(arcface, bgr, faces[0]) if faces else None
+        return embed_face(arcface, rgb, faces[0]) if faces else None
 
     return recognition.load_gallery(Path(config.string("app.gallery_dir")), embed_photo)
 
@@ -241,10 +221,10 @@ def send_faces(
             continue
         faces = scrfd.decode(arrays(field_tensors(sample, "detections")), fit, min_score, MAX_FACES)
         if faces:
-            bgr = frame_bgr(field_tensors(sample, "frame")[0])
+            rgb = frame_rgb(field_tensors(sample, "frame")[0])
             for face in faces:
                 face.class_id = recognition.match(
-                    embed_face(arcface, bgr, face), gallery, threshold, margin
+                    embed_face(arcface, rgb, face), gallery, threshold, margin
                 )
         payload = detection_egress.serialize(
             faces,

@@ -58,14 +58,14 @@ def letterbox(width: int, height: int) -> Letterbox:
     return Letterbox(*fit, *pads, fit[0] / width, fit[1] / height)
 
 
-def photo_input(bgr: np.ndarray) -> tuple[np.ndarray, Letterbox]:
-    """A BGR photo as the model input, preprocessed as the graph's frames are: letterboxed with
-    black bars, RGB, float32 in [0, 1]."""
-    fit = letterbox(bgr.shape[1], bgr.shape[0])
+def photo_input(rgb: np.ndarray) -> tuple[np.ndarray, Letterbox]:
+    """An RGB photo as the model input, preprocessed as the graph's frames are: letterboxed with
+    black bars, float32 in [0, 1]."""
+    fit = letterbox(rgb.shape[1], rgb.shape[0])
     canvas = np.zeros((INPUT_SIZE, INPUT_SIZE, 3), dtype=np.float32)
-    scaled = cv2.resize(bgr, (fit.width, fit.height), interpolation=cv2.INTER_LINEAR)
+    scaled = cv2.resize(rgb, (fit.width, fit.height), interpolation=cv2.INTER_LINEAR)
     canvas[fit.pad_top : fit.pad_top + fit.height, fit.pad_left : fit.pad_left + fit.width] = (
-        cv2.cvtColor(scaled, cv2.COLOR_BGR2RGB) / np.float32(255.0)
+        scaled / np.float32(255.0)
     )
     return canvas, fit
 
