@@ -98,7 +98,7 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.dec_width = stream.width
     decode.dec_height = stream.height
     decode.dec_fps = stream.fps
-    decode.num_buffers = config.integer("app.decoder_buffers")
+    decode.num_buffers = config.integer("input.decoder_buffers")
     decode.input_buffers = 2
     decode.decoder_tuning = "throughput-low-latency"
     decode.memory_opt = True
@@ -149,7 +149,7 @@ def metadata_options(config: Config, index: int) -> pyneat.MetadataSenderOptions
 
 def graph_options(config: Config) -> pyneat.GraphOptions:
     options = pyneat.GraphOptions()
-    options.advanced_execution.internal_queue_depth = config.integer("app.internal_queue_depth")
+    options.advanced_execution.internal_queue_depth = config.integer("inference.internal_queue_depth")
     return options
 
 

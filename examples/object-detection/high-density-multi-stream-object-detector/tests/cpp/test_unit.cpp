@@ -49,7 +49,6 @@ bool test_serialize_builds_insight_payload() {
   frame.duration_ns = 50'000'000;
   frame.input_seq = 88;
   frame.orig_input_seq = 77;
-  frame.rtp_timestamp = 111'111;
 
   const auto parsed = nlohmann::json::parse(
       sima_examples::detection_egress::serialize(boxes, labels, 100, 100, frame));
@@ -68,19 +67,14 @@ bool test_serialize_builds_insight_payload() {
                     "metadata clamps boxes to the frame edge");
   ok &= expect_true(parsed.at("data").at("objects").at(2).at("label") == "unknown",
                     "metadata preserves unknown-class labels");
-  ok &= expect_true(parsed.at("rtp_timestamp") == *frame.rtp_timestamp,
-                    "metadata preserves the source-aligned RTP timestamp");
 
   frame.frame_id = -1;
   frame.pts_ns = -1;
-  frame.rtp_timestamp.reset();
   const std::string no_pts =
       sima_examples::detection_egress::serialize(boxes, labels, 100, 100, frame);
   const auto parsed_no_pts = nlohmann::json::parse(no_pts);
   ok &= expect_true(parsed_no_pts.at("timestamp") == -1 && parsed_no_pts.at("frame_id") == "",
                     "metadata marks a frame without PTS");
-  ok &= expect_true(!parsed_no_pts.contains("rtp_timestamp"),
-                    "metadata omits RTP timestamp when source PTS is absent");
   return ok;
 }
 
@@ -141,8 +135,8 @@ bool test_frame_metadata_copies_the_sample_identity() {
   return expect_true(frame.stream_index == 3 && frame.stream_id == "decoder" &&
                          frame.frame_id == 42 && frame.pts_ns == 1'000'000'000 &&
                          frame.dts_ns == 900'000'000 && frame.duration_ns == 33'333'333 &&
-                         frame.input_seq == 7 && frame.orig_input_seq == 6 && !frame.rtp_timestamp,
-                     "frame_metadata copies the sample identity and sets no RTP timestamp");
+                         frame.input_seq == 7 && frame.orig_input_seq == 6,
+                     "frame_metadata copies the sample identity");
 }
 
 // tests/scripts/test_rtsp_probe.py covers the Python probe. The C++ probe reads a real stream, so

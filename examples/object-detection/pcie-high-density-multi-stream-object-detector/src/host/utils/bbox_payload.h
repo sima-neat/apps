@@ -1,3 +1,9 @@
+// Copyright 2026 SiMa Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
+
+// The BBOX bytes of a PCIe result sample, copied from where the return layout in its caps puts
+// them.
+
 #pragma once
 
 #include <gst/gst.h>
