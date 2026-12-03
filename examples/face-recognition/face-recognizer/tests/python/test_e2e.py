@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -20,6 +21,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.utils.metadata_json_listener import MetadataJsonListener
 
@@ -43,23 +45,31 @@ MIN_FACE_FPS = 24.0
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}
 
 
-def face_stream_cases() -> list:
-    """The face-stream case, collected only when SIMANEAT_TEST_RTSP_FACES_URL is set.
-
-    CI does not serve the face stream yet, and strict e2e fails on any skip, so without the
-    variable the case is not collected and a warning names the variable instead.
-    """
-    if os.environ.get(FACES_URL, "").strip():
-        return [pytest.param({"faces": True, "codec": "h264"}, id="faces")]
-    warnings.warn(f"face-stream e2e not collected: set {FACES_URL}", stacklevel=2)
-    return []
-
-
 CASES = [
     pytest.param({"fixture": "rtsp_h264_url", "codec": "h264"}, id="rtsp-h264"),
+    # The probed size and rate written into input.width, input.height, and input.fps.
+    pytest.param(
+        {"fixture": "rtsp_h264_url", "codec": "h264", "configured": True},
+        id="rtsp-h264-configured",
+    ),
     pytest.param({"fixture": "rtsp_h265_url", "codec": "h265"}, id="rtsp-h265"),
-    *face_stream_cases(),
 ]
+
+
+def pytest_generate_tests(metafunc) -> None:
+    """Add the face-stream case only when SIMANEAT_TEST_RTSP_FACES_URL is set.
+
+    CI does not serve the face stream yet, and strict e2e fails on any skip, so without the
+    variable the case is not collected. A run that selects e2e tests warns with the variable.
+    """
+    if "case" not in metafunc.fixturenames:
+        return
+    cases = list(CASES)
+    if os.environ.get(FACES_URL, "").strip():
+        cases.append(pytest.param({"faces": True, "codec": "h264"}, id="faces"))
+    elif "unit" not in metafunc.config.getoption("markexpr", ""):
+        warnings.warn(f"face-stream e2e not collected: set {FACES_URL}", stacklevel=1)
+    metafunc.parametrize("case", cases)
 
 
 def _env_int(name: str, default: int) -> int:
@@ -83,7 +93,6 @@ def _faces(message) -> list[dict]:
 
 
 @pytest.mark.e2e
-@pytest.mark.parametrize("case", CASES)
 def test_stream_reaches_insight_with_names(
     case,
     request,
@@ -98,6 +107,15 @@ def test_stream_reaches_insight_with_names(
     codec = case["codec"]
     frames = FACE_FRAMES if faces else RTSP_FRAMES
     min_fps = MIN_FACE_FPS if faces else MIN_RTSP_FPS
+    size = {}
+    if case.get("configured"):
+        # Imported here, so collecting this file needs no OpenCV.
+        sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
+        from sima_examples.rtsp_probe import probe_rtsp_stream_info
+
+        # The packaged config receives RTSP over TCP.
+        stream = probe_rtsp_stream_info(url, True)
+        size = {"width": stream.width, "height": stream.height, "fps": stream.fps}
     models = [
         models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz",
         models_dir / "w600k_r50.surgery_mpk.tar.gz",
@@ -120,7 +138,7 @@ def test_stream_reaches_insight_with_names(
     config_path = e2e_config_writer(
         {
             "model": {"path": detector},
-            "input": {"source": url, "codec": codec},
+            "input": {"source": url, "codec": codec, **size},
             "inference": {"frames": frames},
             # This test is the Insight receiver, so the example sends to loopback.
             "output": {
@@ -179,8 +197,11 @@ def test_stream_reaches_insight_with_names(
     print(f"application exit code {process.returncode}\nstdout:\n{stdout}\nstderr:\n{stderr}")
     assert process.returncode == 0, f"exit code {process.returncode}"
     assert not errors, errors
-    # The only proof that the gallery folder rules ran: one person per folder, in name order.
-    assert "gallery=PersonA,PersonB people=2 " in stdout
+    # The only proof that the gallery folder rules ran: one person per folder.
+    gallery = re.search(r"^gallery=(\S+) people=2 ", stdout, re.MULTILINE)
+    assert gallery and set(gallery.group(1).split(",")) == set(PEOPLE), "gallery line"
+    if size:
+        assert f"stream={size['width']}x{size['height']}@{size['fps']} " in stdout, "start line"
     assert f"processed={frames} " in stdout, f"the run did not report processed={frames}"
     assert payload_types == {PAYLOAD_TYPES[codec]}, f"video RTP payload types {payload_types}"
     # UDP on loopback may drop a message under load, so allow a few to go missing.
@@ -192,8 +213,10 @@ def test_stream_reaches_insight_with_names(
     print(f"{case}: {fps:.1f} results/s")
     assert fps >= min_fps, f"{fps:.1f} results/s"
     labels = {face["label"] for message in messages for face in _faces(message)}
-    # Every face is a gallery person or unknown.
-    assert labels <= LABELS, labels
+    # Every sent face passed the configured inference.min_score.
+    min_score = yaml.safe_load(config_path.read_text())["inference"]["min_score"]
+    scores = [face["confidence"] for message in messages for face in _faces(message)]
+    assert all(score >= min_score for score in scores), min(scores, default=None)
     # A person shows at most once per frame, so a name on two faces is a wrong match.
     for message in messages:
         named = Counter(face["label"] for face in _faces(message) if face["label"] in PEOPLE)

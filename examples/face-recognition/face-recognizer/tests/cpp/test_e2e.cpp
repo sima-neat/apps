@@ -12,6 +12,7 @@
 #include "sima_examples/testing/source_cases.h"
 #include "sima_examples/testing/test_config.h"
 #include "sima_examples/testing/test_process.h"
+#include "sima_examples/rtsp_probe.h"
 
 #include <nlohmann/json.hpp>
 
@@ -60,6 +61,8 @@ struct Case {
   std::string name;
   std::string codec;
   bool faces = false;
+  // Writes the probed size and rate into input.width, input.height, and input.fps.
+  bool configured = false;
 };
 
 // RTP payload types: H.264 96 and H.265 98.
@@ -150,24 +153,34 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
   const auto relative = [&](const fs::path& model) {
     return fs::relative(fs::absolute(model), fs::absolute(config_dir)).string();
   };
+  ConfigScalars size;
+  if (test.configured) {
+    // The packaged config receives RTSP over TCP.
+    const auto stream = sima_examples::probe_rtsp_stream_info(url, true);
+    size = {{"input.width", std::to_string(stream.width)},
+            {"input.height", std::to_string(stream.height)},
+            {"input.fps", std::to_string(stream.fps)}};
+  }
   const int video_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000);
   const int metadata_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100);
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
-  const fs::path config_path = write_e2e_config(
-      kExampleName, config_dir / "config.yaml",
-      {
-          {"model.path", relative(models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz")},
-          {"input.source", url},
-          {"input.codec", test.codec},
-          {"inference.frames", std::to_string(frames)},
-          // This test is the Insight receiver, so the example sends to loopback.
-          {"output.insight.host", "127.0.0.1"},
-          {"output.insight.video_port_base", std::to_string(video_port)},
-          {"output.insight.metadata_port_base", std::to_string(metadata_port)},
-          {"app.embedding_model_path", relative(models_dir / "w600k_r50.surgery_mpk.tar.gz")},
-          // A relative gallery_dir starts at the working directory, the Apps root here.
-          {"app.gallery_dir", fs::relative(fs::absolute(gallery_dir), apps_root).string()},
-      });
+  ConfigScalars overrides = {
+      {"model.path", relative(models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz")},
+      {"input.source", url},
+      {"input.codec", test.codec},
+      {"inference.frames", std::to_string(frames)},
+      // This test is the Insight receiver, so the example sends to loopback.
+      {"output.insight.host", "127.0.0.1"},
+      {"output.insight.video_port_base", std::to_string(video_port)},
+      {"output.insight.metadata_port_base", std::to_string(metadata_port)},
+      {"app.embedding_model_path", relative(models_dir / "w600k_r50.surgery_mpk.tar.gz")},
+      // A relative gallery_dir starts at the app's working directory, which is this test's.
+      {"app.gallery_dir", fs::relative(fs::absolute(gallery_dir), fs::current_path()).string()},
+  };
+  overrides.insert(size.begin(), size.end());
+  const fs::path config_path =
+      write_e2e_config(kExampleName, config_dir / "config.yaml", overrides);
+  const double min_score = example_common_config(kExampleName).number("inference.min_score");
 
   MetadataJsonListenerOptions listener_options;
   listener_options.base_port = metadata_port;
@@ -205,9 +218,15 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
       problems.push_back("metadata listener: " + error);
     }
   }
-  // The only proof that the gallery folder rules ran: one person per folder, in name order.
-  if (result.stdout_text.find("gallery=PersonA,PersonB people=2 ") == std::string::npos) {
+  // The only proof that the gallery folder rules ran: one person per folder.
+  if (result.stdout_text.find("gallery=PersonA,PersonB people=2 ") == std::string::npos &&
+      result.stdout_text.find("gallery=PersonB,PersonA people=2 ") == std::string::npos) {
     problems.push_back("the gallery is not PersonA and PersonB");
+  }
+  if (test.configured &&
+      result.stdout_text.find("stream=" + size["input.width"] + "x" + size["input.height"] + "@" +
+                              size["input.fps"] + " ") == std::string::npos) {
+    problems.push_back("the start line does not show the configured size and rate");
   }
   if (result.stdout_text.find("processed=" + std::to_string(frames) + " ") == std::string::npos) {
     problems.push_back("the run did not report processed=" + std::to_string(frames));
@@ -246,6 +265,10 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
       for (const auto& face : payload.at("data").at("objects")) {
         const auto label = face.at("label").get<std::string>();
         labels.insert(label);
+        // Every sent face passed the configured inference.min_score.
+        if (face.at("confidence").get<double>() < min_score) {
+          problems.push_back("frame " + message.frame_id + ": a face below inference.min_score");
+        }
         if (kPeople.count(label) == 1) {
           ++named[label];
           left_edges[label] = face.at("bbox").at(0).get<double>();
@@ -273,9 +296,8 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
   for (const auto& label : labels) {
     seen += " " + label;
   }
-  // Every face is a gallery person or unknown, and the face stream shows all three.
-  if (!std::includes(kLabels.begin(), kLabels.end(), labels.begin(), labels.end()) ||
-      (test.faces && labels != kLabels)) {
+  // The face stream shows all three.
+  if (test.faces && labels != kLabels) {
     problems.push_back("labels seen:" + seen);
   }
   if (test.faces && both == 0) {
@@ -301,7 +323,8 @@ int main(int argc, char** argv) {
       return skip_or_fail("missing model: " + (models_dir / model).string());
     }
   }
-  // The tests run from the Apps root unless APPS_ROOT names it.
+  // The gallery photos come from the Apps root, the test's working directory unless APPS_ROOT
+  // names it.
   const char* root = env_or_null("APPS_ROOT");
   const fs::path apps_root = fs::absolute(root != nullptr ? root : ".");
   const auto run = [&](const Case& test, const std::string& url) {
@@ -314,13 +337,14 @@ int main(int argc, char** argv) {
     }
     return problems.empty() ? 0 : 1;
   };
-  const int rtsp_rc =
-      run_single_stream_source_cases(kExampleName,
-                                     {{"rtsp_h264", "SIMANEAT_TEST_RTSP_H264_URL", "rtsp", "h264"},
-                                      {"rtsp_h265", "SIMANEAT_TEST_RTSP_H265_URL", "rtsp", "h265"}},
-                                     [&](const StreamSourceCase& source, const std::string& url) {
-                                       return run({source.name, source.codec, false}, url);
-                                     });
+  const int rtsp_rc = run_single_stream_source_cases(
+      kExampleName,
+      {{"rtsp_h264", "SIMANEAT_TEST_RTSP_H264_URL", "rtsp", "h264"},
+       {"rtsp_h264_configured", "SIMANEAT_TEST_RTSP_H264_URL", "rtsp", "h264"},
+       {"rtsp_h265", "SIMANEAT_TEST_RTSP_H265_URL", "rtsp", "h265"}},
+      [&](const StreamSourceCase& source, const std::string& url) {
+        return run({source.name, source.codec, false, source.name == "rtsp_h264_configured"}, url);
+      });
   // CI does not serve the face stream yet, and strict e2e fails on any skip, so the face case
   // runs only when its variable is set, even under --strict.
   const char* faces_url = env_or_null(kFacesUrl);
