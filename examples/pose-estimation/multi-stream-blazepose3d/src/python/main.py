@@ -28,6 +28,7 @@ else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
 from sima_examples.config import Config
+from sima_examples.nv12 import nv12_planes
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
 from sima_examples.stop_signals import stop_on_signals
 from utils import pose
@@ -189,7 +190,7 @@ def estimate_poses(
     if not tracker.people:
         return []
 
-    y, uv = pose.nv12_planes(frame)
+    y, uv = nv12_planes(frame)
     poses = []
     for index, person in enumerate(tracker.people):
         roi = pose.square_roi(person, config.number("app.roi_scale"))
