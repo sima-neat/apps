@@ -43,10 +43,11 @@ option and show each default. Set only the options whose default does not fit. C
   - The high-density example sets the fallback fields to the stream's size and rate, turns
     auto caps off when its configuration gives the rate, and leaves them on when it does not.
 - `source_fps` declares the rate for H.265 and MJPEG too. Set it when the stream does not
-  announce one, as some MJPEG cameras do not. Leave it, `SimaDecodeOptions::dec_fps`, and the
-  `CapsRaw` rate unset otherwise. `CapsRaw` leaves the rate open for `0` as for `-1`. They are whole numbers, and on Neat Core 0.6.2 a probed 30 for
-  a 30000/1001 stream failed caps negotiation: always with `source_fps` on H.265, and in some
-  runs with `dec_fps` on H.264.
+  announce one, as some MJPEG cameras do not.
+- `source_fps`, `SimaDecodeOptions::dec_fps`, and the `CapsRaw` rate are whole numbers. Leave
+  them unset for a stream that announces its rate. On Neat Core 0.6.2, a probed 30 for a
+  30000/1001 stream failed caps negotiation: always with `source_fps` on H.265, and in some runs
+  with `dec_fps` on H.264. `CapsRaw` leaves the rate open for `0` as for `-1`.
 
 `SimaDecodeOptions` (Python `pyneat.SimaDecodeOptions`) for `nodes::SimaDecode`:
 
@@ -54,8 +55,8 @@ option and show each default. Set only the options whose default does not fit. C
   default is `H264`, so set it for every other codec.
 - `dec_width`, `dec_height`, and `dec_fps` default to the upstream values. Set `dec_width` and
   `dec_height` to the stream's own size. The model's preprocessing resizes later. Leave `dec_fps`
-  at its default for a stream that announces its rate, as the `source_fps` item above says. Some
-  examples still set it from the probed rate.
+  at its default for a stream that announces its rate, as the item on whole-number rates above
+  says. Some examples still set it from the probed rate.
 - `next_element` selects the decoder's downstream consumer, `"CVU"` or `"APU"`. The
   high-density example sets `"CVU"`, where its frames go to the model's EV74 preprocessing.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
@@ -183,12 +184,11 @@ run = graph.build(run_options)
 ```
 
 - Each decoder subgraph ends at `Output("detector_frame")`, the name of the detector's `Input`.
-- Every stream sharing the model needs the same frame size, and the same frame rate when its
-  decoder subgraph's `CapsRaw` names one. A stream of another size fails `build()` with
-  `input spec mismatch for port 'in' (width)`. On Neat Core 0.6.2, another rate fails it with
-  `branch output caps differ for framerate`. Read each stream's size and rate before building,
-  as the example does with its RTSP probe, and stop with an error that names the streams whose
-  sizes differ.
+- Every stream sharing the model needs the same frame size, and the same frame rate when a
+  branch declares a rate: `source_fps` (H.265), `dec_fps`, or the `CapsRaw` rate. A stream of
+  another size fails `build()` with `input spec mismatch for port 'in' (width)`. On Neat Core
+  0.6.2, another declared rate fails it with `branch output caps differ for framerate`. Read each
+  stream's size before building, as the example does with its RTSP probe.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
 - `detector_link(index)` is a `GraphLinkOptions` with
