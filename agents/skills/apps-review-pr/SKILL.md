@@ -54,7 +54,16 @@ finding against the current diff.
 - **Config:** keys follow `agents/rules.md` "Config keys". Compare each key the change adds
   with every `meaning` in `examples/config-keys.yaml`, and report a key that renames or
   restates in another unit a setting a listed key covers, naming the key to use. A key that
-  another example already has under `app.` moves to `examples/config-keys.yaml`.
+  another example already has under `app.` is a candidate for `examples/config-keys.yaml`:
+  report it, and the maintainer decides.
+- **Shared keys:** report each change to `examples/config-keys.yaml` as its own finding for
+  the maintainer, because every example and customer config that uses the key changes with it:
+  an added key, a changed `meaning`, and a key renamed in an example the pull request does not
+  convert. For each, check that the key's group names what it configures, such as `input.`
+  for the source and its decoding, and that its `meaning` names one setting that works the
+  same in every example that reads it. Report a meaning widened to cover another mechanism,
+  such as a link limit that now also sizes a host queue, and name the `app.` key to use
+  instead.
 - **Demonstration:** every prerequisite meets `agents/rules.md` "Documentation and
   publication". A fixture a test creates does not count.
 - **Outputs:** what the customer sees is true. Inspect printed results, saved files, overlays,
@@ -77,7 +86,11 @@ finding against the current diff.
   publication" says.
 - **Code owners:** flag changes to dependency pins, `build.sh`, `scripts/install-neat-core.sh`,
   `scripts/artifact-refs.sh`, `cmake/Packaging.cmake`, `scripts/ci/package-apps.sh`,
-  `scripts/ci/sync-sdk-sysroot.sh`, or `.github/workflows/vulcan-ci.yml` for code owner review.
+  `scripts/ci/sync-sdk-sysroot.sh`, or any file under `.github/workflows/` for code owner
+  review. Report a workflow change that the pull request's purpose does not need, and a
+  workflow that names a feature branch, as a `Fix:` that reverts it. A long-lived branch
+  merges into `develop` and `main`, so a workflow change made for that branch reaches every
+  pull request after it.
   When `deps/manifest.json` changes, name each changed entry with its value before and after,
   and state that the pull request needs code owner approval before it merges. Report a
   description whose Risk section does not open with that change.
