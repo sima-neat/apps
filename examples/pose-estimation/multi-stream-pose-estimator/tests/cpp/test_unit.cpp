@@ -48,9 +48,6 @@ bool test_shipped_config_is_usable() {
     ok &= expect_true(config.number(key) >= 0.0 && config.number(key) <= 1.0,
                       key + " is from 0 to 1");
   }
-  ok &= expect_true(config.integer("inference.max_inflight_per_stream") > 0 &&
-                        config.integer("inference.max_inflight_total") > 0,
-                    "the shipped inflight limits are positive");
   for (const std::string key :
        {"output.insight.video_port_base", "output.insight.metadata_port_base"}) {
     ok &= expect_true(config.integer(key) >= 1 && config.integer(key) <= 65535, key + " is a port");

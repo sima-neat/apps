@@ -52,7 +52,6 @@ Each stream's encoded video goes to Insight as received, on its own channel, whi
 The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.
 The link to the video sender sends every encoded frame, so each pose message has its frame in Insight.
 A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
-`inference.max_inflight_per_stream` and `inference.max_inflight_total` bound the frames the model holds at once.
 The application pulls each frame's poses, and each pose message carries the frame's timestamp, so Insight draws the skeletons on the frame they came from.
 
 ## Preview

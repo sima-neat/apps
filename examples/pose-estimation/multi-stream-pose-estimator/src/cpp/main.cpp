@@ -142,13 +142,11 @@ std::string stream_id(int index) {
   return "stream" + std::to_string(index);
 }
 
-// Feed the shared model the latest frame of each stream, with bounded frames in flight.
-neat::GraphLinkOptions estimator_link(const sima_examples::Config& config, int index) {
+// Feed the shared model the latest frames of each stream, tagged with the stream's ID.
+neat::GraphLinkOptions estimator_link(int index) {
   neat::GraphLinkOptions link;
   link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
   link.stream_id = stream_id(index);
-  link.max_inflight_per_stream = config.integer("inference.max_inflight_per_stream");
-  link.max_inflight_total = config.integer("inference.max_inflight_total");
   return link;
 }
 
@@ -258,7 +256,7 @@ int run_app(const fs::path& config_path) {
         rtsp_options(config, sources[static_cast<std::size_t>(index)], stream));
     const neat::Graph decoder = decoder_graph(config, stream);
     graph.connect(rtsp, decoder);
-    graph.connect(decoder, estimator, estimator_link(config, index));
+    graph.connect(decoder, estimator, estimator_link(index));
     if (config.boolean("output.video_enabled")) {
       // A plain link sends every encoded frame, so each pose message has its frame in Insight; a
       // realtime link would drop frames in a burst and leave their poses unshown.

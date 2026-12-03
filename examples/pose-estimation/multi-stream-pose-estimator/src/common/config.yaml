@@ -24,8 +24,6 @@ inference:
   min_score: 0.30               # Lowest score a person needs.
   nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
   max_detections: 50            # Poses kept per frame; 50 poses fit one metadata message.
-  max_inflight_per_stream: 4    # Frames of one stream the model holds at once.
-  max_inflight_total: 16        # Frames of all streams the model holds at once.
 
 output:
   video_enabled: true           # Send each stream's video to Insight; false sends only poses.

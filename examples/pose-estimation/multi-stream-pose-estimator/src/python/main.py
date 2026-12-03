@@ -115,13 +115,11 @@ def stream_id(index: int) -> str:
     return f"stream{index}"
 
 
-def estimator_link(config: Config, index: int) -> pyneat.GraphLinkOptions:
-    """Feed the shared model the latest frame of each stream, with bounded frames in flight."""
+def estimator_link(index: int) -> pyneat.GraphLinkOptions:
+    """Feed the shared model the latest frames of each stream, tagged with the stream's ID."""
     link = pyneat.GraphLinkOptions()
     link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     link.stream_id = stream_id(index)
-    link.max_inflight_per_stream = config.integer("inference.max_inflight_per_stream")
-    link.max_inflight_total = config.integer("inference.max_inflight_total")
     return link
 
 
@@ -242,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         rtsp = pyneat.groups.rtsp_encoded_input(rtsp_options(config, url, streams[index]))
         decoder = decoder_graph(config, streams[index])
         graph.connect(rtsp, decoder)
-        graph.connect(decoder, estimator, estimator_link(config, index))
+        graph.connect(decoder, estimator, estimator_link(index))
         if config.boolean("output.video_enabled"):
             # A plain link sends every encoded frame, so each pose message has its frame in
             # Insight; a realtime link would drop frames in a burst and leave their poses unshown.

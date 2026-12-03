@@ -42,8 +42,6 @@ def test_shipped_config_is_usable():
     assert 0 < config.integer("inference.max_detections") <= 50
     for key in ("inference.min_score", "inference.nms_iou"):
         assert 0 <= config.number(key) <= 1, key
-    for key in ("inference.max_inflight_per_stream", "inference.max_inflight_total"):
-        assert config.integer(key) > 0, key
     for key in ("output.insight.video_port_base", "output.insight.metadata_port_base"):
         assert 1 <= config.integer(key) <= 65535, key
     # Core sends to 127.0.0.1 when the host is empty.
