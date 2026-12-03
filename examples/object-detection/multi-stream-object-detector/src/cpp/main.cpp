@@ -128,8 +128,8 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.dec_height = stream.height;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
-  // Core takes the rate from the stream unless input.fps sets one. A whole-number rate, such as a
-  // probed 30 for 30000/1001, can fail caps negotiation.
+  // Core takes the rate from the stream unless input.fps sets one. A probed rate is whole: a probed
+  // 30 for 30000/1001 failed the build as dec_fps on H.264 and as source_fps on H.265.
   graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps")));
   graph.add(neat::nodes::Output("detector_frame"));
   return graph;

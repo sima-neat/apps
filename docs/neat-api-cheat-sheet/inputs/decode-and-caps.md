@@ -161,7 +161,9 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   `30000/1001` and no `source_fps`: `dec_fps = 30` failed `build()` at the
   decoder with `[misconfig.media_caps] ... incompatible media caps` in 2 of 16
   runs. With no rate in `dec_fps`, `CapsRaw`, and `source_fps`, 11 runs passed.
-  Fix: leave the rates unset for a stream that announces its rate.
+  A `CapsRaw` rate without `dec_fps` was not measured. On H.265, the failing
+  option was `source_fps`, see the [RTSP pitfalls](rtsp.md#pitfalls). Fix: leave
+  the rates unset for a stream that announces its rate.
 - **The decoded format does not match the model.** A model's preprocessing is
   prepared for one input format. When frames arrive in another format, or larger than the prepared size, the
   preprocessing rejects them at run time with
