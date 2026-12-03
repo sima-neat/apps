@@ -41,7 +41,7 @@ input.height:
   meaning: Frame height, in pixels, read and set like input.width.
 input.fps:
   type: integer
-  meaning: Frame rate. For RTSP, 0 reads each stream's rate with a probe, and a value fixes the rate of every stream. Over PCIe, a value is required, as for input.width. For a USB or MIPI camera, the rate of one of the camera's modes.
+  meaning: Frame rate. For RTSP, 0 takes each stream's rate from the stream, and a value declares the rate of every stream. Over PCIe, a value is required, as for input.width. For a USB or MIPI camera, the rate of one of the camera's modes.
 input.rtsp.tcp:
   type: boolean
   meaning: Receive RTSP over TCP instead of UDP.
