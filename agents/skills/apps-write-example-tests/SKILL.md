@@ -55,6 +55,13 @@ the example's own logic maps to a unit test, and every test was seen failing.
 3. Fix the example, rerun the same test, and confirm it passes. The pull request records both
    results in `Validation`.
 
+## When the example reads a camera
+
+A camera example's end-to-end test needs a known scene to check result entries, such as a
+person in view, whom every COCO model labels `person`. CI has no camera, so the example's
+`tests/test-scope.yaml` sets `enabled: false` with that reason for both languages, and the pull
+request records an end-to-end run by hand on a DevKit with the scene in view.
+
 ## Where other checks live
 
 - The shared config reader's missing and mistyped keys and unknown table values are tested
