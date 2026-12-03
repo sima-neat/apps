@@ -74,14 +74,23 @@ def config_of(name: str) -> dict[str, Any]:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def path_settings(mapping: dict[str, Any], prefix: str = "") -> Iterator[tuple[str, str]]:
-    """Every string setting whose dotted key ends in `path`, such as app.pose_model_path."""
-    for key, value in mapping.items():
-        dotted = f"{prefix}{key}"
-        if isinstance(value, dict):
-            yield from path_settings(value, f"{dotted}.")
-        elif isinstance(value, str) and dotted.split(".")[-1].endswith("path"):
-            yield dotted, value
+def path_settings(node: Any, dotted: str = "") -> Iterator[tuple[str, str]]:
+    """Every string setting whose dotted key ends in `path`, in mappings and in lists of them."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield from path_settings(value, f"{dotted}.{key}" if dotted else key)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from path_settings(value, f"{dotted}[{index}]")
+    elif isinstance(node, str) and dotted.split(".")[-1].endswith("path"):
+        yield dotted, node
+
+
+def label_settings(config: dict[str, Any]) -> list[str]:
+    """Every label file a config names. `model` is one stage's mapping or a list of stages."""
+    model = config.get("model")
+    stages = model if isinstance(model, list) else [model]
+    return [s["labels"] for s in stages if isinstance(s, dict) and s.get("labels")]
 
 
 def entrypoint_config() -> str:
@@ -125,13 +134,13 @@ def test_dockerfile_copies_the_shared_label_files() -> None:
 
 @pytest.mark.parametrize("name", sorted(APPS))
 def test_label_file_is_in_the_image(name: str) -> None:
-    labels = config_of(name).get("model", {}).get("labels")
-    if labels is None:
-        return
-    assert (APPS_ROOT / labels).is_file(), f"{APPS[name]} model.labels is {labels}, which is missing"
-    # The Dockerfile copies support/labels/ and the example's own src/common/. A label file
-    # anywhere else is not in the image.
-    shipped = ("support/labels/", f"examples/{APPS[name]}/src/common/")
-    assert labels.startswith(shipped), (
-        f"{APPS[name]} model.labels is {labels}; the image holds only {' and '.join(shipped)}"
-    )
+    for labels in label_settings(config_of(name)):
+        assert (APPS_ROOT / labels).is_file(), \
+            f"{APPS[name]} names the label file {labels}, which is missing"
+        # The Dockerfile copies support/labels/ and the example's own src/common/. A label file
+        # anywhere else is not in the image.
+        shipped = ("support/labels/", f"examples/{APPS[name]}/src/common/")
+        assert labels.startswith(shipped), (
+            f"{APPS[name]} names the label file {labels}; the image holds only "
+            f"{' and '.join(shipped)}"
+        )
