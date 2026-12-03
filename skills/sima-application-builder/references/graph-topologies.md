@@ -45,13 +45,19 @@ option and show each default. Set only the options whose default does not fit. C
     auto caps off when its configuration gives the rate, and leaves them on when it does not.
 - `source_fps` declares the rate for H.265 and MJPEG too. Set it when the stream does not
   announce one, as some MJPEG cameras do not.
+- `source_fps`, `SimaDecodeOptions::dec_fps`, and the `CapsRaw` rate are whole numbers. Leave
+  them unset for a stream that announces its rate. On Neat Core 0.6.2, a probed 30 for a
+  30000/1001 stream failed caps negotiation: always with `source_fps` on H.265, and in some runs
+  with `dec_fps` on H.264. `CapsRaw` leaves the rate open for `0` as for `-1`.
 
 `SimaDecodeOptions` (Python `pyneat.SimaDecodeOptions`) for `nodes::SimaDecode`:
 
 - `type` is a `SimaDecodeType` (`H264`, `H265`, `MJPEG`, `JPEG`), not an `RtspCodec`. The
   default is `H264`, so set it for every other codec.
-- `dec_width`, `dec_height`, and `dec_fps` default to the upstream values. Both examples set
-  them to the stream's own size and rate. The model's preprocessing resizes later.
+- `dec_width`, `dec_height`, and `dec_fps` default to the upstream values. Set `dec_width` and
+  `dec_height` to the stream's own size. The model's preprocessing resizes later. Leave `dec_fps`
+  at its default for a stream that announces its rate, as the item on whole-number rates above
+  says. Some examples still set it from the probed rate.
 - `next_element` selects the decoder's downstream consumer, `"CVU"` or `"APU"`. The
   high-density example sets `"CVU"`, where its frames go to the model's EV74 preprocessing.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
@@ -61,9 +67,9 @@ option and show each default. Set only the options whose default does not fit. C
   raises only `num_buffers` (to 32) for MJPEG. The `sima-application-optimizer` skill's tuning
   reference covers them.
 
-The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps,
-CapsMemory::Any)` before its `Output`, which fixes the format handed to the model. Each stream
-must match those caps exactly: a stream of another size or rate, such as 29.97 FPS against 30,
+The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
+its `Output`, which fixes the format handed to the model. When the caps name a size or rate, each
+stream must match them exactly: a stream of another size or rate, such as 29.97 FPS against 30,
 stops the graph with `not-negotiated`. `fps` is a whole number, so a fractional rate cannot be
 set. Take the caps from the stream, or require streams at exactly the configured size and
 whole-number rate.
@@ -159,10 +165,8 @@ All streams share one model inside one parent graph with one `Run`. Graphs built
 
 ```python
 # The shared detector: three graphs, joined with connect.
-input_options = model.input_appsrc_options(False)
-input_options.max_bytes = width * height * 3 // 2 * input_options.pool_max_buffers
 frames = pyneat.Graph()
-frames.add(pyneat.nodes.input("detector_frame", input_options))
+frames.add(pyneat.nodes.input("detector_frame", model.input_appsrc_options(False)))
 results = pyneat.Graph()
 results.add(pyneat.nodes.output("detections", pyneat.OutputOptions.every_frame(queue_depth)))
 model_graph = model.graph()
@@ -175,7 +179,7 @@ for index, url in enumerate(urls):
     rtsp = pyneat.groups.rtsp_encoded_input(rtsp_options(url))
     decoder = pyneat.Graph("decoder")  # built with add
     decoder.add(pyneat.nodes.sima_decode(decode_options))
-    decoder.add(pyneat.nodes.caps_raw("NV12", width, height, fps, pyneat.CapsMemory.Any))
+    decoder.add(pyneat.nodes.caps_raw("NV12", width, height, fps))
     decoder.add(pyneat.nodes.output("detector_frame"))
     graph.connect(rtsp, decoder)
     graph.connect(decoder, detector, detector_link(index))  # the same detector every time
@@ -185,10 +189,11 @@ run = graph.build(run_options)
 ```
 
 - Each decoder subgraph ends at `Output("detector_frame")`, the name of the detector's `Input`.
-- Every stream sharing the model needs the same frame size. A stream of another size fails
-  `build()` with `input spec mismatch for port 'in' (width)`. Read each stream's size before
-  building, as the example does with its RTSP probe, and stop with an error that names the
-  streams whose sizes differ.
+- Every stream sharing the model needs the same frame size, and the same frame rate when a
+  branch declares a rate: `source_fps` (H.265), `dec_fps`, or the `CapsRaw` rate. A stream of
+  another size fails `build()` with `input spec mismatch for port 'in' (width)`. On Neat Core
+  0.6.2, another declared rate fails it with `branch output caps differ for framerate`. Read each
+  stream's size before building, as the example does with its RTSP probe.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
 - `detector_link(index)` is a `GraphLinkOptions` with

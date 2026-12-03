@@ -33,7 +33,6 @@ PENDING_EXAMPLES = {
     "depth-estimator",
     "face-detector",
     "face-recognizer",
-    "multi-stream-object-detector",
     "multi-stream-pose-estimator",
     "neat-genai-studio",
 }

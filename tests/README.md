@@ -314,7 +314,7 @@ export APPS_ROOT=/path/to/sima-neat/apps
 cd "${APPS_ROOT}"
 
 python3 -m pytest \
-  examples/object-detection/multi-stream-object-detector/tests/python/test_unit.py::TestMainEntrypoint::test_missing_config_file_fails_cleanly \
+  examples/object-detection/multi-stream-object-detector/tests/python/test_unit.py::test_shipped_config_names_a_supported_model_input_and_labels \
   -v
 ```
 
