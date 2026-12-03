@@ -45,9 +45,6 @@ nlohmann::json detections_record(const std::filesystem::path& image_path, const 
 }
 
 inline void write_report(const std::filesystem::path& path, const nlohmann::json& records) {
-  if (path.has_parent_path()) {
-    std::filesystem::create_directories(path.parent_path());
-  }
   std::ofstream out(path);
   out << nlohmann::json{{"images", records}}.dump(2) << "\n";
   out.flush();
