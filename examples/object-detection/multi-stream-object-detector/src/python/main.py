@@ -149,7 +149,7 @@ def decode_boxes(sample: pyneat.Sample, stream: RtspStreamInfo, max_detections: 
     # out of the Sample itself.
     if sample.kind == pyneat.SampleKind.TensorSet and sample.tensors:
         bbox = sample.tensors[0]
-    elif sample.kind == pyneat.SampleKind.Tensor:
+    elif sample.kind == pyneat.SampleKind.Tensor and sample.tensor is not None:
         bbox = sample.tensor
     else:
         raise RuntimeError("expected a BBOX tensor in the detections sample")
