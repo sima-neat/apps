@@ -132,8 +132,9 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
 - **Two models in sequence:** connect the first model's graph to the second model's graph.
   Check each model's `input_specs()` so the formats match.
 - **A second model on crops of the detected objects:** the face recognizer shows the pattern.
-  - Branch the decoded frames to the detector and to a plain `Output("frame")`, and join the
-    detector's `Output` and the frame with `graphs::Combine`, which pairs them by frame ID.
+  - Branch the decoded frames to the detector and to `graphs::Combine`, which pairs each frame
+    with the detector's `Output` by frame ID. In Neat Core 0.6.2, a `Branch` output connects
+    straight to the `Combine` input of the same name, with no `Output` between them.
   - Pull the pair, crop each object from that frame on the host, and call `Model::run` once per
     crop. Pass a timeout, because the default waits forever.
 - **Two models with host work between them:** the RF-DETR example shows the pattern.

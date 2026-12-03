@@ -32,11 +32,11 @@ How does a frame move through face-recognizer?
 ┆  └────────────────────────────┘                                      ┆       │
 ┆                 │ NV12 frames                                        ┆       │
 ┆                 ▼                                                    ┆       │
-┆  ┌────────────────────────────┐  NV12 frames    ┌──────────────────┐ ┆       │
-┆  │ Branch "decoded"           │────────────────►│ Output "frame"   │ ┆       │
-┆  └────────────────────────────┘                 └──────────────────┘ ┆       │ video
+┆  ┌────────────────────────────┐  NV12 frames, "frame"                ┆       │
+┆  │ Branch "decoded"           │───────────────────────────┐          ┆       │
+┆  └────────────────────────────┘                           │          ┆       │ video
 ┆                 │ NV12 frames                             │          ┆       │
-┆                 ▼                                         │ frame    ┆       │
+┆                 ▼                                         │          ┆       │
 ┆  ┌────────────────────────────┐                           │          ┆       │
 ┆  │ SCRFD Model                │                           │          ┆       │
 ┆  └────────────────────────────┘                           │          ┆       │
@@ -66,7 +66,7 @@ How does a frame move through face-recognizer?
 
 - At start, `build_gallery` reads one folder of photos per person. For each photo, SCRFD finds the best face and its five landmarks. ArcFace turns the aligned face into a 512-value embedding. The application averages each person's embeddings.
 - `RtspEncodedInput` feeds both `VideoSender`, which passes the encoded video to Insight unchanged, and `SimaDecode`.
-- `Branch "decoded"` sends each NV12 frame to SCRFD and to `Output "frame"`. `Combine "faces"` pairs each frame with its detections. Every face is then cropped from the frame it was found in.
+- `Branch "decoded"` sends each NV12 frame to SCRFD, and its `frame` output straight to `Combine "faces"`. The Combine pairs each frame with its detections, so every face is cropped from the frame it was found in.
 - `send_faces` decodes the SCRFD outputs, aligns each face, and runs ArcFace once per face. A face gets a person's name when its cosine similarity reaches `app.match_threshold`. It must also lead the second-best person by `app.match_margin`. Every other face is `unknown`.
 - Each face costs one ArcFace run, so many faces in view can lower the rate. On a Modalix DevKit with Neat Core 0.6.2, C++ kept up with a 30 fps 1280x720 stream at 3.7 detected faces per frame on average. Python gave 28.5 results per second there. The application handles at most 20 faces per frame.
 - A frame with faces is converted to BGR once, and all its faces are cropped from that copy. The C++ application reads the frame through a view of its planes. Python copies it twice first, because pyneat has no plane view.
