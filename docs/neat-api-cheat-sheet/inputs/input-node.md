@@ -175,15 +175,15 @@ does.
   not wait when the input already holds `max_bytes`, so a producer faster than
   the graph keeps adding frames, and memory use and latency grow. Core also
   copies the payload of a non-blocking encoded input instead of passing it
-  without a copy. The multi-stream examples set `block = true` explicitly.
-  Not verified on a device.
+  without a copy. Leave the default `true`, which keeps every frame. Not
+  verified on a device.
 
 ## Used in
 
 - [face-detector](../../../examples/face-detection/face-detector/) (`model.input_appsrc_options(true)`)
-- [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`model.input_appsrc_options(true)`)
+- [face-recognizer](../../../examples/face-recognition/face-recognizer/) (default options, named after the `Branch` output that feeds the model)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`model.input_appsrc_options(false)`, one input per model)
-- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`max_bytes`, `pool_max_buffers`, `block`)
+- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`model.input_appsrc_options(false)` as the shared model's input)
 
 ## Source
 

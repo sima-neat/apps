@@ -87,6 +87,11 @@ A hand-built fan-in on a plain `nodes::Output` takes the same values through
 | By PTS | `CombinePolicy::ByPts` | `pyneat.CombinePolicy.ByPts` | Same, matched on `Sample::pts_ns`, the presentation timestamp | Producers that keep media timestamps but do not carry frame IDs |
 | Round robin | `CombinePolicy::RoundRobin` | `pyneat.CombinePolicy.RoundRobin` | Forwards samples from all inputs fairly, one at a time, without bundling | Several independent live streams that share one model path |
 
+A `Branch` output connects straight to the `Combine` input of the same name. On a
+DevKit with Neat Core 0.6.2, the face recognizer joined its Branch's `frame`
+output to the Combine with no `Output` between them, at the same rate and with
+the same results.
+
 ## Language differences
 
 - The no-combine value is `CombinePolicy.None_` in Python, because `None` is a
@@ -124,7 +129,7 @@ A hand-built fan-in on a plain `nodes::Output` takes the same values through
 
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`Branch`, `Combine` with `ByFrame`)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`Branch`, `Combine` with `ByFrame`)
-- [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`Branch`, `Combine` with `ByFrame`)
+- [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`Branch` output straight into `Combine`, by frame)
 
 `RoundRobin` and `ByPts` are not used in Apps.
 
