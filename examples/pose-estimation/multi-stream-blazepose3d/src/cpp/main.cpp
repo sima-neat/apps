@@ -210,7 +210,7 @@ std::vector<pose::Pose> estimate_poses(const neat::Tensor& frame, pose::RoiTrack
                                        neat::Model::Runner& detector,
                                        neat::Model::Runner& blazepose,
                                        const sima_examples::Config& config) {
-  const int max_people = config.integer("app.max_people");
+  const int max_people = config.integer("inference.max_detections");
   const auto nv12 = frame.map_nv12_read();
   const auto now = pose::RoiTracker::Clock::now();
   if (tracker.needs_detection(now)) {
@@ -369,7 +369,11 @@ int run_app(const fs::path& config_path) {
   const sima_examples::RtspStreamInfo configured{
       config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")};
   const fs::path config_dir = fs::absolute(config_path).parent_path();
-  neat::Model pose_model((config_dir / config.string("app.pose_model_path")).string(),
+  std::map<std::string, fs::path> model_paths;
+  for (const auto& entry : config.mapping_list("model")) {
+    model_paths[entry.string("id")] = config_dir / entry.string("path");
+  }
+  neat::Model pose_model(sima_examples::lookup("model.id", "pose", model_paths).string(),
                          pose_options());
 
   std::vector<neat::MetadataSender> metadata_senders;
@@ -404,7 +408,7 @@ int run_app(const fs::path& config_path) {
     streams.push_back(cameras[index].stream);
   }
   sima_examples::require(!streams.empty(), "no stream could be read");
-  neat::Model detector_model((config_dir / config.string("model.path")).string(),
+  neat::Model detector_model(sima_examples::lookup("model.id", "detector", model_paths).string(),
                              detector_options(config, streams));
   std::cout << "streams=" << sources.size() << " insight=" << config.string("output.insight.host")
             << " video_ports=" << config.integer("output.insight.video_port_base")

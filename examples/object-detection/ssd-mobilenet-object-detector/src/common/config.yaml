@@ -16,8 +16,4 @@ inference:
   max_detections: 100           # Boxes kept per image.
 
 output:
-  dir: sandbox/ssd-mobilenet-object-detector  # Folder for the annotated PNGs.
-
-app:
-  # Path of a JSON report of every image's boxes; "" writes no report.
-  detections_json: ""
+  dir: sandbox/ssd-mobilenet-object-detector  # Folder for the annotated PNGs and detections.json.
