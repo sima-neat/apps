@@ -73,8 +73,7 @@ How does a frame move through face-recognizer?
 
 ## Preview
 
-<!-- preview: replace with the Insight screenshot of the DevKit run -->
-![Face recognizer preview](../../../portal/assets/examples/face-recognition/face-recognizer/image.png)
+![Insight showing PersonA, PersonB, and two unknown people with their face boxes](../../../portal/assets/examples/face-recognition/face-recognizer/image.png)
 
 ## Prerequisites
 
