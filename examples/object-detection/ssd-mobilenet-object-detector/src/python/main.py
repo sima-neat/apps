@@ -1,7 +1,6 @@
-"""Detect objects in a folder of images with SSD-MobileNet, saved as annotated PNGs and JSON.
+"""Detect objects in a folder of images with SSD-MobileNet, saved as annotated PNGs.
 
-The model runs on one image at a time. Each image is saved with its boxes drawn, and every box
-goes into detections.json in the same folder.
+The model runs on one image at a time. Each image is saved with its boxes drawn.
 """
 
 from __future__ import annotations
@@ -79,18 +78,15 @@ def annotate_images(
     labels: list[str],
     max_detections: int,
     output_dir: Path,
-) -> list[dict]:
-    """Save each image with its boxes drawn to `output_dir`; return each image's record."""
-    records = []
+) -> None:
+    """Save each image with its boxes drawn to `output_dir`."""
     for index, path in enumerate(paths, start=1):
         image = read_image(path)
         boxes = detect(runner, image, max_detections)
         output_path = output_dir / annotate.output_name(path)
         if not cv2.imwrite(str(output_path), draw_detections(image, boxes, labels)):
             raise OSError(f"cannot write {output_path}")
-        records.append(annotate.detections_record(path, image, boxes, labels))
         print(f"[{index}/{len(paths)}] {path.name} -> {output_path.name} ({len(boxes)} detections)")
-    return records
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -108,13 +104,11 @@ def main(argv: list[str] | None = None) -> int:
     output_dir = Path(config.string("output.dir"))
     output_dir.mkdir(parents=True, exist_ok=True)
     try:
-        records = annotate_images(runner, paths, labels, max_detections, output_dir)
+        annotate_images(runner, paths, labels, max_detections, output_dir)
     finally:
         runner.close()
 
-    report_path = output_dir / "detections.json"
-    annotate.write_report(report_path, records)
-    print(f"Done: {len(records)} images processed, detections in {report_path}")
+    print(f"Done: {len(paths)} images processed")
     return 0
 
 

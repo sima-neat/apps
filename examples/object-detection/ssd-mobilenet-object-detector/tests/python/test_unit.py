@@ -1,14 +1,12 @@
 """Unit tests for the SSD-MobileNet object detector: the checks the application leaves to its
-config, and the annotated images and report it writes. tests/cpp/test_unit.cpp runs the same
+config, and the names of the annotated images it writes. tests/cpp/test_unit.cpp runs the same
 checks in C++.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from tests.utils.config_cases import load_example_main
@@ -21,10 +19,6 @@ main_module = load_example_main(EXAMPLE_DIR, "ssd_mobilenet_object_detector_main
 annotate = main_module.annotate
 
 pytestmark = pytest.mark.unit
-
-
-def box(x1, y1, x2, y2, score, class_id):
-    return SimpleNamespace(x1=x1, y1=y1, x2=x2, y2=y2, score=score, class_id=class_id)
 
 
 def test_shipped_config_names_a_supported_model_labels_and_folders():
@@ -52,19 +46,3 @@ def test_shipped_config_names_a_supported_model_labels_and_folders():
 def test_output_name_keeps_the_source_extension():
     assert annotate.output_name(Path("in/frame.jpg")) == "frame_jpg.png"
     assert annotate.output_name(Path("in/frame.PNG")) == "frame_PNG.png"
-
-
-def test_detections_record_lists_each_box_with_its_label():
-    image = np.zeros((48, 64, 3), np.uint8)
-    record = annotate.detections_record(
-        Path("in/street.jpg"), image, [box(1.0, 2.0, 30.0, 40.0, 0.75, 3)], ["bg", "a", "b", "car"]
-    )
-    assert record == {
-        "image": "street.jpg",
-        "width": 64,
-        "height": 48,
-        "detections": [
-            {"class_id": 3, "label": "car", "score": 0.75, "box": [1.0, 2.0, 30.0, 40.0]}
-        ],
-    }
-

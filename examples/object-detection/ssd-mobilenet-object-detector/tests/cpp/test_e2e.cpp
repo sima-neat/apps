@@ -1,38 +1,15 @@
-// E2E test: run the binary and validate annotated images plus decoded detections.
-#include "sima_examples/config.h"
-#include "sima_examples/image_folder.h"
-#include "sima_examples/labels.h"
+// E2E test: run the binary and check that it saves a usable annotated PNG for every image and
+// finds at least one object in each.
 #include "sima_examples/testing/test_config.h"
 #include "sima_examples/testing/test_process.h"
 
-#include <nlohmann/json.hpp>
-
 #include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <set>
+#include <regex>
 #include <string>
 
 namespace fs = std::filesystem;
 using namespace sima_examples::testing;
-
-namespace {
-
-nlohmann::json load_json(const fs::path& path, std::string& err) {
-  std::ifstream in(path);
-  if (!in) {
-    err = "failed to open " + path.string();
-    return {};
-  }
-  try {
-    return nlohmann::json::parse(in);
-  } catch (const std::exception& e) {
-    err = "failed to parse " + path.string() + ": " + e.what();
-    return {};
-  }
-}
-
-} // namespace
 
 int main(int argc, char** argv) {
   if (argc < 2) {
@@ -69,7 +46,6 @@ int main(int argc, char** argv) {
 
   const fs::path run_dir = fs::path(out_dir).parent_path();
   const fs::path config_path = run_dir / "config.yaml";
-  const fs::path detections_path = fs::path(out_dir) / "detections.json";
   write_e2e_config(
       "ssd-mobilenet-object-detector", config_path,
       {{"model.path", model_path}, {"input.source", input_dir}, {"output.dir", out_dir}});
@@ -93,68 +69,29 @@ int main(int argc, char** argv) {
     return 1;
   }
 
-  std::string err;
-  const nlohmann::json reported = load_json(detections_path, err);
-  if (!err.empty()) {
-    std::cerr << "[FAIL] reported detections: " << err << "\n";
-    remove_dir(out_dir);
-    return 1;
+  // Every packaged COCO test image shows at least one object above the threshold.
+  const std::regex detection_line(R"(\[\d+/\d+\] (\S+) -> \S+ \((\d+) detections\))");
+  int reported_images = 0;
+  for (std::sregex_iterator it(r.stdout_text.begin(), r.stdout_text.end(), detection_line), end;
+       it != end; ++it) {
+    ++reported_images;
+    if (std::stoi((*it)[2].str()) == 0) {
+      std::cerr << "[FAIL] no detections for " << (*it)[1].str() << "\nstdout:\n"
+                << r.stdout_text << "\n";
+      remove_dir(out_dir);
+      return 1;
+    }
   }
-
-  const auto config = sima_examples::Config::load(config_path);
-  const auto labels = sima_examples::load_labels(config.string("model.labels"));
-  const double min_score = config.number("inference.min_score");
-  int detection_count = 0;
-  try {
-    std::set<std::string> expected_images;
-    for (const auto& path : sima_examples::image_paths(input_dir)) {
-      expected_images.insert(path.filename().string());
-    }
-    std::set<std::string> reported_images;
-    for (const auto& image : reported.at("images")) {
-      reported_images.insert(image.at("image").get<std::string>());
-    }
-    if (reported_images != expected_images) {
-      throw std::runtime_error("the report does not name exactly the input images");
-    }
-    for (const auto& image : reported.at("images")) {
-      const int width = image.at("width").get<int>();
-      const int height = image.at("height").get<int>();
-      if (width <= 0 || height <= 0) {
-        throw std::runtime_error("invalid image record");
-      }
-      for (const auto& detection : image.at("detections")) {
-        const auto& box = detection.at("box");
-        const double x1 = box.at(0).get<double>();
-        const double y1 = box.at(1).get<double>();
-        const double x2 = box.at(2).get<double>();
-        const double y2 = box.at(3).get<double>();
-        const double score = detection.at("score").get<double>();
-        const int class_id = detection.at("class_id").get<int>();
-        // Class 0 is the background, which the SSD decoder never reports (labelled N/A).
-        if (!(0.0 <= x1 && x1 < x2 && x2 <= width && 0.0 <= y1 && y1 < y2 && y2 <= height &&
-              min_score <= score && score <= 1.0 && class_id > 0 &&
-              class_id < static_cast<int>(labels.size()) &&
-              detection.at("label").get<std::string>() == labels[static_cast<size_t>(class_id)])) {
-          throw std::runtime_error("invalid detection record");
-        }
-        ++detection_count;
-      }
-    }
-  } catch (const std::exception& e) {
-    std::cerr << "[FAIL] detections report: " << e.what() << "\n";
-    remove_dir(out_dir);
-    return 1;
-  }
-
-  if (detection_count == 0) {
-    std::cerr << "[FAIL] expected at least one decoded detection\n";
+  if (reported_images != supported_image_count(input_dir)) {
+    std::cerr << "[FAIL] expected a detection line per image, got " << reported_images
+              << "\nstdout:\n"
+              << r.stdout_text << "\n";
     remove_dir(out_dir);
     return 1;
   }
 
   remove_dir(out_dir);
   std::cout << "[OK] ssd-mobilenet-object-detector produced " << output_files
-            << " output files and " << detection_count << " valid detections\n";
+            << " output files with detections in every image\n";
   return 0;
 }

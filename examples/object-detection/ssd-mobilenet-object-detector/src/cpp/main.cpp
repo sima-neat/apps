@@ -12,9 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Detects objects in a folder of images with SSD-MobileNet, saved as annotated PNGs and JSON.
-// The model runs on one image at a time. Each image is saved with its boxes drawn, and every box
-// goes into detections.json in the same folder.
+// Detects objects in a folder of images with SSD-MobileNet, saved as annotated PNGs.
+// The model runs on one image at a time. Each image is saved with its boxes drawn.
 
 #include "neat.h"
 #include "sima_examples/config.h"
@@ -22,7 +21,6 @@
 #include "sima_examples/labels.h"
 #include "utils/annotate.h"
 
-#include <nlohmann/json.hpp>
 #include <opencv2/imgcodecs.hpp>
 
 #include <filesystem>
@@ -85,11 +83,10 @@ std::vector<neat::Box> detect(neat::Model::Runner& runner, const cv::Mat& image,
       .boxes;
 }
 
-// Save each image with its boxes drawn to output_dir; return each image's record.
-nlohmann::json annotate_images(neat::Model::Runner& runner, const std::vector<fs::path>& paths,
-                               const std::vector<std::string>& labels, int max_detections,
-                               const fs::path& output_dir) {
-  nlohmann::json records = nlohmann::json::array();
+// Save each image with its boxes drawn to output_dir.
+void annotate_images(neat::Model::Runner& runner, const std::vector<fs::path>& paths,
+                     const std::vector<std::string>& labels, int max_detections,
+                     const fs::path& output_dir) {
   for (size_t index = 0; index < paths.size(); ++index) {
     const fs::path& path = paths[index];
     const cv::Mat image = sima_examples::read_image(path);
@@ -98,12 +95,10 @@ nlohmann::json annotate_images(neat::Model::Runner& runner, const std::vector<fs
     if (!cv::imwrite(output_path.string(), sima_examples::draw_detections(image, boxes, labels))) {
       throw std::runtime_error("cannot write " + output_path.string());
     }
-    records.push_back(annotate::detections_record(path, image, boxes, labels));
     std::cout << "[" << index + 1 << "/" << paths.size() << "] " << path.filename().string()
               << " -> " << output_path.filename().string() << " (" << boxes.size()
               << " detections)\n";
   }
-  return records;
 }
 
 int run_app(const fs::path& config_path) {
@@ -122,13 +117,10 @@ int run_app(const fs::path& config_path) {
   const fs::path output_dir = config.string("output.dir");
   fs::create_directories(output_dir);
   // When annotate_images throws, the Run the Runner holds closes as it is destroyed.
-  const nlohmann::json records = annotate_images(runner, paths, labels, max_detections, output_dir);
+  annotate_images(runner, paths, labels, max_detections, output_dir);
   runner.close();
 
-  const fs::path report_path = output_dir / "detections.json";
-  annotate::write_report(report_path, records);
-  std::cout << "Done: " << records.size() << " images processed, detections in "
-            << report_path.string() << std::endl;
+  std::cout << "Done: " << paths.size() << " images processed" << std::endl;
   return 0;
 }
 
