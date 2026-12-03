@@ -29,7 +29,6 @@ using namespace sima_examples::testing;
 namespace {
 
 constexpr const char* kExampleName = "multi-stream-pose-estimator";
-constexpr const char* kEstimator = "yolo26m_pose_w8a8_mpk.tar.gz";
 constexpr int kFrames = 60;
 const std::vector<std::string> kKeypointNames = {
     "nose",           "left_eye",   "right_eye",   "left_ear",   "right_ear",   "left_shoulder",
@@ -69,11 +68,11 @@ struct Received {
   std::set<int> video_streams;
 };
 
-fs::path write_config(const std::string& output_dir, const std::string& models_dir,
+fs::path write_config(const std::string& output_dir, const std::string& model_path,
                       const std::vector<std::string>& urls, const std::string& codec,
                       int video_port, int metadata_port) {
   return write_e2e_config(kExampleName, fs::path(output_dir).parent_path() / "config.yaml",
-                          {{"model.path", models_dir + "/" + kEstimator},
+                          {{"model.path", model_path},
                            {"input.codec", codec},
                            {"inference.frames", std::to_string(kFrames)},
                            {"output.insight.host", "127.0.0.1"},
@@ -175,11 +174,12 @@ bool has(const std::string& text, const std::string& part, const std::string& la
   return true;
 }
 
-int run_case(const std::string& binary, const std::string& models_dir,
+int run_case(const std::string& binary, const std::string& model_path, std::size_t model_count,
              const MultiStreamSourceCase& source_case) {
-  const std::string label = "rtsp_" + source_case.codec + "_" +
-                            std::to_string(std::min<std::size_t>(source_case.urls.size(), 4)) +
-                            "_streams";
+  const std::string label = model_case_label(
+      "rtsp_" + source_case.codec + "_" +
+          std::to_string(std::min<std::size_t>(source_case.urls.size(), 4)) + "_streams",
+      model_path, model_count);
   const std::vector<std::string> urls(source_case.urls.begin(),
                                       source_case.urls.begin() +
                                           std::min<std::size_t>(source_case.urls.size(), 4));
@@ -194,7 +194,7 @@ int run_case(const std::string& binary, const std::string& models_dir,
   Received received;
   const bool ran = run_example(
       binary,
-      write_config(output_dir, models_dir, urls, source_case.codec, video_port, metadata_port),
+      write_config(output_dir, model_path, urls, source_case.codec, video_port, metadata_port),
       count, video_port, metadata_port, received);
   remove_dir(output_dir);
   if (!ran) {
@@ -259,20 +259,27 @@ int main(int argc, char** argv) {
   // Absolute, because the example resolves a relative model path from its config's folder.
   const std::string models_dir =
       fs::absolute(models_dir_raw != nullptr ? models_dir_raw : "models").string();
-  if (!fs::is_regular_file(fs::path(models_dir) / kEstimator)) {
-    return skip_or_fail(std::string(kEstimator) + " not found under SIMANEAT_APPS_TEST_MODELS_DIR");
+  int rc = 0;
+  // The scope's model, then its variants when the run asks for them.
+  const std::vector<std::string> model_paths =
+      available_model_paths(configured_model_paths(kExampleName, models_dir), rc);
+  if (model_paths.empty()) {
+    return skip_or_fail(
+        "YOLO26 Pose model (.tar.gz) not found under SIMANEAT_APPS_TEST_MODELS_DIR");
   }
-  const auto run = [&](const MultiStreamSourceCase& source_case) {
-    return run_case(binary, models_dir, source_case);
-  };
   const std::vector<std::string> h264_urls = rtsp_h264_urls_from_env();
-  int rc = run_multistream_source_cases("Multi-stream pose estimator",
-                                        {{"h264", h264_urls}, {"h265", rtsp_h265_urls_from_env()}},
-                                        2, run);
-  // One stream takes its own path: Core names its samples after the decoder, not the stream.
-  if (!h264_urls.empty()) {
-    rc |= run_multistream_source_cases("One-stream pose estimator", {{"h264", {h264_urls.front()}}},
-                                       1, run);
+  for (const std::string& model_path : model_paths) {
+    const auto run = [&](const MultiStreamSourceCase& source_case) {
+      return run_case(binary, model_path, model_paths.size(), source_case);
+    };
+    rc |= run_multistream_source_cases("Multi-stream pose estimator",
+                                       {{"h264", h264_urls}, {"h265", rtsp_h265_urls_from_env()}},
+                                       2, run);
+    // One stream takes its own path: Core names its samples after the decoder, not the stream.
+    if (!h264_urls.empty()) {
+      rc |= run_multistream_source_cases("One-stream pose estimator",
+                                         {{"h264", {h264_urls.front()}}}, 1, run);
+    }
   }
   return rc;
 }

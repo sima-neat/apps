@@ -18,7 +18,6 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-ESTIMATOR = "yolo26m_pose_w8a8_mpk.tar.gz"
 FRAMES = 60
 KEYPOINT_NAMES = [
     "nose", "left_eye", "right_eye", "left_ear", "right_ear",
@@ -105,10 +104,10 @@ def _sent_poses(messages, metadata_port: int) -> dict[int, int]:
     return poses
 
 
-def _config(e2e_config_writer, models_dir, urls, codec, video_port, metadata_port) -> Path:
+def _config(e2e_config_writer, model_path, urls, codec, video_port, metadata_port) -> Path:
     return e2e_config_writer(
         {
-            "model": {"path": str(models_dir / ESTIMATOR)},
+            "model": {"path": str(model_path)},
             "input": {"source": urls, "codec": codec},
             "inference": {"frames": FRAMES},
             # This test is the Insight receiver, so the example publishes to loopback.
@@ -127,17 +126,20 @@ def _config(e2e_config_writer, models_dir, urls, codec, video_port, metadata_por
 # One stream takes its own path: Core names its samples after the decoder, not the stream.
 @pytest.mark.parametrize(("codec", "streams"), [("h264", 4), ("h265", 4), ("h264", 1)])
 def test_sends_video_and_poses_for_every_stream(
-    codec, streams, request, models_dir, skip_unless_e2e_ready, e2e_config_writer, test_timeout_ms
+    codec,
+    streams,
+    request,
+    e2e_model_path,
+    skip_unless_e2e_ready,
+    e2e_config_writer,
+    test_timeout_ms,
 ):
-    skip_unless_e2e_ready(
-        (models_dir / ESTIMATOR).is_file(), f"{ESTIMATOR} not found under {models_dir}"
-    )
     urls = request.getfixturevalue(f"rtsp_{codec}_urls")[:streams]
     needed = min(streams, 2)
     skip_unless_e2e_ready(len(urls) >= needed, f"need {needed} {codec} RTSP URLs for this run")
     video_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000)
     metadata_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100)
-    config = _config(e2e_config_writer, models_dir, urls, codec, video_port, metadata_port)
+    config = _config(e2e_config_writer, e2e_model_path, urls, codec, video_port, metadata_port)
     returncode, stdout, stderr, messages, video_streams = _run_example(
         config, len(urls), video_port, metadata_port, test_timeout_ms / 1000
     )
