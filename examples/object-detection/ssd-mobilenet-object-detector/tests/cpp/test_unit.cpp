@@ -1,8 +1,6 @@
 // Unit tests for the SSD-MobileNet object detector: the checks the application leaves to its
-// config, and the names of the annotated images it writes. tests/python/test_unit.py runs the
-// same checks in Python.
+// config. tests/python/test_unit.py runs the same checks in Python.
 
-#include "../../src/cpp/utils/annotate.h"
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
@@ -54,18 +52,8 @@ bool test_shipped_config_names_a_supported_model_labels_and_folders() {
   return ok;
 }
 
-bool test_output_name_keeps_the_source_extension() {
-  bool ok = expect_true(annotate::output_name("in/frame.jpg") == "frame_jpg.png",
-                        "frame.jpg -> frame_jpg.png");
-  ok &= expect_true(annotate::output_name("in/frame.PNG") == "frame_PNG.png",
-                    "frame.PNG -> frame_PNG.png");
-  return ok;
-}
-
 } // namespace
 
 int main() {
-  bool ok = test_shipped_config_names_a_supported_model_labels_and_folders();
-  ok &= test_output_name_keeps_the_source_extension();
-  return ok ? 0 : 1;
+  return test_shipped_config_names_a_supported_model_labels_and_folders() ? 0 : 1;
 }

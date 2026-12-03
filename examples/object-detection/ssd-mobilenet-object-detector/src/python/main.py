@@ -22,9 +22,13 @@ else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
 from sima_examples.config import Config
-from sima_examples.image_folder import draw_detections, image_paths, read_image
+from sima_examples.image_folder import (
+    draw_detections,
+    image_paths,
+    output_name,
+    read_image,
+)
 from sima_examples.labels import load_labels
-from utils import annotate
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
@@ -83,7 +87,8 @@ def annotate_images(
     for index, path in enumerate(paths, start=1):
         image = read_image(path)
         boxes = detect(runner, image, max_detections)
-        output_path = output_dir / annotate.output_name(path)
+        # The name keeps the source extension, so frame.jpg and frame.png do not write one file.
+        output_path = output_dir / output_name(path, f"_{path.suffix[1:]}")
         if not cv2.imwrite(str(output_path), draw_detections(image, boxes, labels)):
             raise OSError(f"cannot write {output_path}")
         print(f"[{index}/{len(paths)}] {path.name} -> {output_path.name} ({len(boxes)} detections)")

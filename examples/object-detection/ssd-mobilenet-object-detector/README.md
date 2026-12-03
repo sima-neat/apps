@@ -134,8 +134,8 @@ Done: 21 images processed
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`, and `src/cpp/utils/annotate.h` for the annotated images' file names
-- Python source: `src/python/main.py`, and `src/python/utils/annotate.py`
+- C++ reference source: `src/cpp/main.cpp`
+- Python source: `src/python/main.py`
 - Shared config: `src/common/config.yaml`
 - Class labels: `support/labels/coco91.txt`, shared with the DETR examples
 - Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`

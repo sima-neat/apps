@@ -1,6 +1,5 @@
 """Unit tests for the SSD-MobileNet object detector: the checks the application leaves to its
-config, and the names of the annotated images it writes. tests/cpp/test_unit.cpp runs the same
-checks in C++.
+config. tests/cpp/test_unit.cpp runs the same checks in C++.
 """
 
 from __future__ import annotations
@@ -16,7 +15,6 @@ COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 
 main_module = load_example_main(EXAMPLE_DIR, "ssd_mobilenet_object_detector_main")
-annotate = main_module.annotate
 
 pytestmark = pytest.mark.unit
 
@@ -41,8 +39,3 @@ def test_shipped_config_names_a_supported_model_labels_and_folders():
     output_dir = (APPS_ROOT / config.string("output.dir")).resolve()
     assert input_dir != output_dir
     assert output_dir.is_relative_to(APPS_ROOT / "sandbox")
-
-
-def test_output_name_keeps_the_source_extension():
-    assert annotate.output_name(Path("in/frame.jpg")) == "frame_jpg.png"
-    assert annotate.output_name(Path("in/frame.PNG")) == "frame_PNG.png"
