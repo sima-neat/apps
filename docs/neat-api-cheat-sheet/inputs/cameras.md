@@ -241,12 +241,13 @@ elements run in sync mode, but Core only removes the queues that
   `output_caps.fps conflicts with source_fps; use video_rate_fps for rate conversion`
   or `output_caps.fps conflicts with video_rate_fps`. Fix: set only
   `source_fps`, and use videorate to change the rate.
-- **HTTP frames without a timestamp.** Some `HttpMjpegDecodedInput` frames have
-  `pts_ns = -1`. GStreamer's `multipartdemux` stamps a JPEG part only when it
-  ends in a different HTTP chunk from the part before it. Metadata built from
-  such a frame has no timestamp, so Insight draws its boxes without pairing
-  them to a video frame. Do not assert that every message pairs with a frame
-  for an HTTP source.
+- **HTTP frame timestamps.** Core develop gives every `HttpMjpegDecodedInput`
+  frame a timestamp since sima-neat/core#1590, so a test may assert that every
+  message from an HTTP source pairs with a video frame. A Core release without
+  that change leaves some frames with `pts_ns = -1`, because GStreamer's
+  `multipartdemux` stamps a JPEG part only when it ends in a different HTTP
+  chunk from the part before it, and Insight draws boxes from such a frame
+  without pairing them to a video frame.
 - **An output format the decoder cannot produce, or frames that do not match
   the model.** See the pitfalls in [decode-and-caps](decode-and-caps.md).
 
