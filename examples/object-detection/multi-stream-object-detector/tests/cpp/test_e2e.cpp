@@ -1,5 +1,6 @@
 // End-to-end tests: RTSP streams reach Insight as video and detection metadata, each on its own
 // channel. tests/python/test_e2e.py runs the same checks in Python.
+#include "sima_examples/rtsp_probe.h"
 #include "sima_examples/testing/metadata_json_listener.h"
 #include "sima_examples/testing/source_cases.h"
 #include "sima_examples/testing/test_config.h"
@@ -13,6 +14,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -41,6 +43,8 @@ constexpr double kMinScore = 0.4;
 constexpr const char* kDefaultModel = "yolo26m_w8a8_mpk.tar.gz";
 // Each stream's results per second with the suite's model: 80% of a 25 fps source.
 constexpr double kMinStreamFps = 20.0;
+// inference.max_detections in the configured case.
+constexpr int kMaxDetections = 3;
 
 using Clock = std::chrono::steady_clock;
 
@@ -133,9 +137,11 @@ std::string object_problem(const nlohmann::json& obj, const std::set<std::string
   return "";
 }
 
+// `configured`: the config sets input.width, input.height, input.fps, and
+// inference.max_detections.
 int run_case(const std::string& binary, const std::string& model_path,
              const MultiStreamSourceCase& source_case, int streams, bool video_enabled,
-             const std::string& label) {
+             bool configured, const std::string& label) {
   const std::string output_dir =
       create_test_output_dir(kExampleName, "test_streams_reach_their_insight_channels_" + label);
   if (output_dir.empty()) {
@@ -146,10 +152,10 @@ int run_case(const std::string& binary, const std::string& model_path,
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
   const fs::path config_dir = fs::path(output_dir).parent_path();
   const fs::path config_path = config_dir / "config.yaml";
-  // Four streams open the two URLs twice each.
+  // Four streams open the two URLs twice each. The configured case opens the first URL only.
   std::vector<std::string> sources;
   for (int index = 0; index < streams; ++index) {
-    sources.push_back(source_case.urls[static_cast<std::size_t>(index % 2)]);
+    sources.push_back(source_case.urls[configured ? 0 : static_cast<std::size_t>(index % 2)]);
   }
   const fs::path relative_model = fs::relative(fs::absolute(model_path), fs::absolute(config_dir));
   // The app runs from the Apps root, so only a path joined to the config file finds the model.
@@ -158,17 +164,33 @@ int run_case(const std::string& binary, const std::string& model_path,
               << " also resolves from the cwd\n";
     return 1;
   }
-  write_e2e_config(kExampleName, config_path,
-                   {{"model.path", relative_model.string()},
-                    {"input.codec", source_case.codec},
-                    {"inference.frames", std::to_string(kFrames)},
-                    {"inference.min_score", std::to_string(kMinScore)},
-                    // This test is the Insight receiver, so the example sends to loopback.
-                    {"output.insight.host", "127.0.0.1"},
-                    {"output.video_enabled", video_enabled ? "true" : "false"},
-                    {"output.insight.video_port_base", std::to_string(video_port)},
-                    {"output.insight.metadata_port_base", std::to_string(metadata_port)}},
-                   {{"input.source", sources}});
+  ConfigScalars overrides = {{"model.path", relative_model.string()},
+                             {"input.codec", source_case.codec},
+                             {"inference.frames", std::to_string(kFrames)},
+                             {"inference.min_score", std::to_string(kMinScore)},
+                             // This test is the Insight receiver, so the example sends to loopback.
+                             {"output.insight.host", "127.0.0.1"},
+                             {"output.video_enabled", video_enabled ? "true" : "false"},
+                             {"output.insight.video_port_base", std::to_string(video_port)},
+                             {"output.insight.metadata_port_base", std::to_string(metadata_port)}};
+  std::string stream_size = "\\d+x\\d+@\\d+";
+  if (configured) {
+    sima_examples::RtspStreamInfo probed;
+    try {
+      // The packaged config receives RTSP over TCP.
+      probed = sima_examples::probe_rtsp_stream_info(sources.front(), true);
+    } catch (const std::exception& error) {
+      std::cerr << "[FAIL] " << label << " " << error.what() << "\n";
+      return 1;
+    }
+    overrides["input.width"] = std::to_string(probed.width);
+    overrides["input.height"] = std::to_string(probed.height);
+    overrides["input.fps"] = std::to_string(probed.fps);
+    overrides["inference.max_detections"] = std::to_string(kMaxDetections);
+    stream_size = std::to_string(probed.width) + "x" + std::to_string(probed.height) + "@" +
+                  std::to_string(probed.fps);
+  }
+  write_e2e_config(kExampleName, config_path, overrides, {{"input.source", sources}});
 
   MetadataJsonListenerOptions metadata_options;
   metadata_options.host = "127.0.0.1";
@@ -223,11 +245,12 @@ int run_case(const std::string& binary, const std::string& model_path,
   const auto labels = read_labels();
   const bool default_model = fs::path(model_path).filename() == kDefaultModel;
   int boxes = 0;
+  std::size_t most_boxes = 0;
   for (int index = 0; index < streams; ++index) {
     const std::string stream = "stream " + std::to_string(index);
     const std::regex start_line(
         "\\[" + stream + "\\] rtsp=" + regex_escape(sources[static_cast<std::size_t>(index)]) +
-        " stream=\\d+x\\d+@\\d+ insight=127\\.0\\.0\\.1 video=" +
+        " stream=" + stream_size + " insight=127\\.0\\.0\\.1 video=" +
         (video_enabled ? std::to_string(video_port + index) : "disabled") +
         " metadata=" + std::to_string(metadata_port + index) + "\n");
     if (!std::regex_search(result.stdout_text, start_line)) {
@@ -275,7 +298,13 @@ int run_case(const std::string& binary, const std::string& model_path,
         problems.push_back(stream + " frame " + message.frame_id + ": stream_id " +
                            payload.at("stream_id").dump());
       }
-      for (const auto& obj : payload.at("data").at("objects")) {
+      const auto& objects = payload.at("data").at("objects");
+      most_boxes = std::max(most_boxes, objects.size());
+      if (configured && objects.size() > static_cast<std::size_t>(kMaxDetections)) {
+        problems.push_back(stream + " frame " + message.frame_id + ": " +
+                           std::to_string(objects.size()) + " boxes");
+      }
+      for (const auto& obj : objects) {
         if (const std::string problem = object_problem(obj, labels); !problem.empty()) {
           problems.push_back(stream + " frame " + message.frame_id + ": " + problem + " " +
                              obj.dump());
@@ -306,7 +335,8 @@ int run_case(const std::string& binary, const std::string& model_path,
       problems.push_back(stream + ": " + std::to_string(fps) + " results/s");
     }
   }
-  std::cout << label << ": " << boxes << " boxes checked\n";
+  std::cout << label << ": " << boxes << " boxes checked, at most " << most_boxes
+            << " in one frame\n";
   if (default_model && boxes == 0) {
     problems.push_back("no boxes arrived");
   }
@@ -353,22 +383,32 @@ int main(int argc, char** argv) {
         for (const std::string& model_path : model_paths) {
           const std::string label =
               model_case_label(source_case.codec, model_path, model_paths.size());
-          if (run_case(binary, model_path, source_case, 2, true, label) != 0) {
+          if (run_case(binary, model_path, source_case, 2, true, false, label) != 0) {
             case_rc = 1;
           }
           if (source_case.codec != "h264") {
             continue;
           }
           // Four streams, as the shipped config has.
-          if (run_case(binary, model_path, source_case, 4, true, label + "-four-streams") != 0) {
+          if (run_case(binary, model_path, source_case, 4, true, false, label + "-four-streams") !=
+              0) {
             case_rc = 1;
           }
-          if (run_case(binary, model_path, source_case, 2, false, label + "-metadata-only") != 0) {
+          if (run_case(binary, model_path, source_case, 2, false, false,
+                       label + "-metadata-only") != 0) {
             case_rc = 1;
           }
           // Core candidate: with one source, Core names the sample after the decoder instead
           // of the link's stream_id, so the index is 0 here.
-          if (run_case(binary, model_path, source_case, 1, true, label + "-one-stream") != 0) {
+          if (run_case(binary, model_path, source_case, 1, true, false, label + "-one-stream") !=
+              0) {
+            case_rc = 1;
+          }
+          // Nonzero input.width, input.height, and input.fps skip the app's probe and set
+          // source_fps and the CapsRaw rate. CI's H.264 source runs at 25 fps, a whole number,
+          // so the declared rate is the stream's own.
+          if (run_case(binary, model_path, source_case, 2, true, true, label + "-configured") !=
+              0) {
             case_rc = 1;
           }
         }

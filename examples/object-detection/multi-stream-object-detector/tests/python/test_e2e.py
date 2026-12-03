@@ -28,20 +28,26 @@ MIN_SCORE = 0.4
 DEFAULT_MODEL = "yolo26m_w8a8_mpk.tar.gz"
 # Each stream's results per second with the suite's model: 80% of a 25 fps source.
 MIN_STREAM_FPS = 20.0
+# inference.max_detections in the configured case.
+MAX_DETECTIONS = 3
 # RTP payload types: H.264 96 and H.265 98.
 PAYLOAD_TYPES = {"h264": 96, "h265": 98}
 
-# Each case: codec, streams, and whether video goes to Insight. Every case needs two URLs, as the
-# C++ test does.
+# Each case: codec, streams, whether video goes to Insight, and whether the config sets the input
+# values and inference.max_detections. Every case needs two URLs, as the C++ test does.
 CASES = [
-    pytest.param("h264", 2, True, id="h264"),
-    pytest.param("h265", 2, True, id="h265"),
+    pytest.param("h264", 2, True, False, id="h264"),
+    pytest.param("h265", 2, True, False, id="h265"),
     # Four streams, as the shipped config has, open the two URLs twice each.
-    pytest.param("h264", 4, True, id="h264-four-streams"),
-    pytest.param("h264", 2, False, id="h264-metadata-only"),
+    pytest.param("h264", 4, True, False, id="h264-four-streams"),
+    pytest.param("h264", 2, False, False, id="h264-metadata-only"),
     # Core candidate: with one source, Core names the sample after the decoder instead
     # of the link's stream_id, so the index is 0 here.
-    pytest.param("h264", 1, True, id="h264-one-stream"),
+    pytest.param("h264", 1, True, False, id="h264-one-stream"),
+    # Nonzero input.width, input.height, and input.fps skip the app's probe and set source_fps
+    # and the CapsRaw rate. Both streams open the first URL, so one probe gives their values. CI's
+    # H.264 source runs at 25 fps, a whole number, so the declared rate is the stream's own.
+    pytest.param("h264", 2, True, True, id="h264-configured"),
 ]
 
 
@@ -72,12 +78,13 @@ def _object_problem(obj: dict) -> str:
 
 
 @pytest.mark.e2e
-@pytest.mark.parametrize(("codec", "streams", "video_enabled"), CASES)
+@pytest.mark.parametrize(("codec", "streams", "video_enabled", "configured"), CASES)
 def test_streams_reach_their_insight_channels(
     request,
     codec,
     streams,
     video_enabled,
+    configured,
     e2e_model_path,
     tmp_output_dir,
     test_timeout_ms,
@@ -86,7 +93,7 @@ def test_streams_reach_their_insight_channels(
 ):
     urls = request.getfixturevalue(f"rtsp_{codec}_urls")
     skip_unless_e2e_ready(len(urls) >= 2, f"SIMANEAT_TEST_RTSP_{codec.upper()}_URLS needs 2 URLs")
-    sources = [urls[index % 2] for index in range(streams)]
+    sources = [urls[0 if configured else index % 2] for index in range(streams)]
     metadata_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100)
     video_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000)
     model_path = Path(e2e_model_path)
@@ -94,11 +101,24 @@ def test_streams_reach_their_insight_channels(
     relative_model = os.path.relpath(model_path.resolve(), config_dir.resolve())
     # The app runs from the Apps root, so only a path joined to the config file finds the model.
     assert not (APPS_ROOT / relative_model).exists(), relative_model
+    configured_input = {}
+    configured_inference = {}
+    stream_size = r"\d+x\d+@\d+"
+    if configured:
+        # Imported here, so collecting this file needs no OpenCV.
+        sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
+        from sima_examples.rtsp_probe import probe_rtsp_stream_info
+
+        # The packaged config receives RTSP over TCP.
+        probed = probe_rtsp_stream_info(sources[0], True)
+        configured_input = {"width": probed.width, "height": probed.height, "fps": probed.fps}
+        configured_inference = {"max_detections": MAX_DETECTIONS}
+        stream_size = f"{probed.width}x{probed.height}@{probed.fps}"
     config_path = e2e_config_writer(
         {
             "model": {"path": relative_model},
-            "input": {"source": sources, "codec": codec},
-            "inference": {"frames": FRAMES, "min_score": MIN_SCORE},
+            "input": {"source": sources, "codec": codec, **configured_input},
+            "inference": {"frames": FRAMES, "min_score": MIN_SCORE, **configured_inference},
             # This test is the Insight receiver, so the example sends to loopback.
             "output": {
                 "video_enabled": video_enabled,
@@ -173,9 +193,10 @@ def test_streams_reach_their_insight_channels(
     assert not errors, errors
     default_model = model_path.name == DEFAULT_MODEL
     boxes = 0
+    most_boxes = 0
     for index in range(streams):
         assert re.search(
-            rf"^\[stream {index}\] rtsp={re.escape(sources[index])} stream=\d+x\d+@\d+ "
+            rf"^\[stream {index}\] rtsp={re.escape(sources[index])} stream={stream_size} "
             rf"insight=127\.0\.0\.1 video={video_port + index if video_enabled else 'disabled'} "
             rf"metadata={metadata_port + index}$",
             stdout,
@@ -207,7 +228,13 @@ def test_streams_reach_their_insight_channels(
                 assert payload["stream_id"] == f"stream{index}", (
                     f"stream {index} channel got stream_id {payload['stream_id']}"
                 )
-            for obj in payload["data"]["objects"]:
+            objects = payload["data"]["objects"]
+            most_boxes = max(most_boxes, len(objects))
+            if configured:
+                assert len(objects) <= MAX_DETECTIONS, (
+                    f"stream {index} frame {message.frame_id}: {len(objects)} boxes"
+                )
+            for obj in objects:
                 problem = _object_problem(obj)
                 assert not problem, f"stream {index} frame {message.frame_id}: {problem} {obj}"
                 boxes += 1
@@ -217,6 +244,6 @@ def test_streams_reach_their_insight_channels(
         print(f"{codec} stream {index}: {len(stream_messages)} messages, {fps:.1f} results/s")
         if default_model:
             assert fps >= MIN_STREAM_FPS, f"stream {index}: {fps:.1f} results/s"
-    print(f"{codec}: {boxes} boxes checked")
+    print(f"{codec}: {boxes} boxes checked, at most {most_boxes} in one frame")
     if default_model:
         assert boxes > 0, "no boxes arrived"
