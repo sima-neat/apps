@@ -53,24 +53,20 @@ graph.add(neat::nodes::Output("features", neat::OutputOptions::Latest()));
 ```
 
 Python, from
-[`mipi-multi-model/src/python/main.py`](../../../examples/benchmarking/mipi-multi-model/src/python/main.py)
-(lines 172–178 and 188–189, de-indented). `CAMERA_BUFFER` is `"camera0"`,
-the `buffer_name` of the MIPI camera node. With Insight on, the frames reach
-the model through a branch output named `"images"` instead:
+[`mipi-multi-model/src/python/main.py`](../../../examples/multi-model/mipi-multi-model/src/python/main.py)
+(`model_graph`, de-indented). `camera_buffer` is the `buffer_name` of the
+MIPI camera's `CameraInputOptions`, Core's default `"camera"`. The route's
+first stage reads the camera's frames by that name, and a named output after
+the route is where the application pulls the results:
 
 ```python
 route = pyneat.ModelRouteOptions()
-route.include_input = False
-route.include_output = False
-route.upstream_name = "images" if connected_insight else CAMERA_BUFFER
-route.buffer_name = CAMERA_BUFFER
-route.name_suffix = "_camera0"
-route.advanced_execution.preprocess_target = "EV74"
-model_graph = model.graph(route)
-model_graph.add(pyneat.nodes.output(OUTPUT_NAME))
+route.upstream_name = camera_buffer
+graph = model.graph(route)
+graph.add(pyneat.nodes.output("results"))
 ```
 
-Complete flow: [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/),
+Complete flow: [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/),
 [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/)
 
 ## Options
@@ -98,8 +94,7 @@ field set in `advanced_execution` wins over the model's value, a non-`AUTO`
 `processcvu` target and a positive `processmla.output_pool_buffers` override
 the model's, and `async_queue_depth = 0` keeps the model's. On a DevKit,
 `preprocess_async = False` on the model and `True` on the route gave an
-asynchronous route. The MIPI Multi-Model example sets
-`advanced_execution.preprocess_target = "EV74"` on its camera route.
+asynchronous route.
 
 ### How an app gets a route
 
@@ -272,8 +267,8 @@ change them.
 
 - `model.graph()` inside a `Graph`:
   [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/),
-  [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python,
-  with route names and placement),
+  [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/) (with
+  `upstream_name` set to the camera's buffer name),
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
   (Python),
   [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/),
