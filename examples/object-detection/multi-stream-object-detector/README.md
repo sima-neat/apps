@@ -145,6 +145,8 @@ The application prints one line per stream with its source, frame size, and Insi
 [stream 3] rtsp=rtsp://<insight-host>:8554/src18 stream=1280x720@30 insight=<insight-host> video=9003 metadata=9103
 ```
 
+The probe rounds the frame rate to a whole number, so a stream at 30000/1001 shows `@30` when `input.fps` is 0.
+
 Insight shows each stream on its own channel, with a box, a label, and a score around each detected object.
 
 When it stops, the application prints how many frames each stream processed. A positive `inference.frames` stops it after that many frames per stream. With `inference.frames: 300`, for example:
