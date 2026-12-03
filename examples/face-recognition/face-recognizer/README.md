@@ -100,8 +100,8 @@ Run the remaining commands from `prebuilt-apps/`.
 
 | Model file | Role |
 | --- | --- |
-| `scrfd_2.5g_bnkps.mla_mpk.tar.gz` | Face detector (`model.path`) |
-| `w600k_r50.surgery_mpk.tar.gz` | Face embedding, ArcFace (`app.embedding_model_path`) |
+| `scrfd_2.5g_bnkps.mla_mpk.tar.gz` | Face detector (`model` entry `detector`) |
+| `w600k_r50.surgery_mpk.tar.gz` | Face embedding, ArcFace (`model` entry `embedding`) |
 
 Neither model is in the [model browser](https://developer.sima.ai/models/) yet. Download both from the Model Zoo release below, which can differ from the installed platform version:
 
@@ -114,7 +114,7 @@ sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/mod
 cd ..
 ```
 
-`model.path` and `app.embedding_model_path` already point at these files. A relative model path starts at the config file, and `../../../../../models/` from `${APP_DIR}/src/common/` is `prebuilt-apps/models/`.
+The `model` entries already point at these files. A relative model path starts at the config file, and `../../../../../models/` from `${APP_DIR}/src/common/` is `prebuilt-apps/models/`.
 
 ## Prepare the Gallery
 

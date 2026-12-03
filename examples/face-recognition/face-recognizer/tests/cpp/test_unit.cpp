@@ -46,12 +46,15 @@ bool test_shipped_config_is_usable() {
   const auto config = sima_examples::Config::load(common_dir / "config.yaml");
   // The packaged paths reach prebuilt-apps/models from the config file.
   bool ok = true;
-  for (const char* key : {"model.path", "app.embedding_model_path"}) {
-    ok &= expect_true(
-        fs::weakly_canonical(fs::absolute(common_dir / config.string(key))).parent_path() ==
-            fs::weakly_canonical(fs::absolute("models")),
-        std::string(key) + " is in prebuilt-apps/models");
+  std::map<std::string, fs::path> paths;
+  for (const auto& entry : config.mapping_list("model")) {
+    paths[entry.string("id")] = fs::absolute(common_dir / entry.string("path")).lexically_normal();
   }
+  const std::map<std::string, fs::path> expected = {
+      {"detector", fs::absolute("models/scrfd_2.5g_bnkps.mla_mpk.tar.gz")},
+      {"embedding", fs::absolute("models/w600k_r50.surgery_mpk.tar.gz")}};
+  ok &= expect_true(paths == expected,
+                    "the detector and embedding models reach models/ from the config file");
   const std::string codec = config.string("input.codec");
   ok &= expect_true(codec == "h264" || codec == "h265", "input.codec is h264 or h265");
   for (const char* key :

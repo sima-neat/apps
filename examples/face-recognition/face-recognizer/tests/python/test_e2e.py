@@ -137,7 +137,10 @@ def test_stream_reaches_insight_with_names(
     video_port = _env_int("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000)
     config_path = e2e_config_writer(
         {
-            "model": {"path": detector},
+            "model": [
+                {"id": "detector", "path": detector},
+                {"id": "embedding", "path": embedding},
+            ],
             "input": {"source": url, "codec": codec, **size},
             "inference": {"frames": frames},
             # This test is the Insight receiver, so the example sends to loopback.
@@ -148,7 +151,7 @@ def test_stream_reaches_insight_with_names(
                     "metadata_port_base": metadata_port,
                 }
             },
-            "app": {"embedding_model_path": embedding, "gallery_dir": gallery},
+            "app": {"gallery_dir": gallery},
         }
     )
 

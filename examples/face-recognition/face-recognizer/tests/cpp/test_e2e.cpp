@@ -165,7 +165,6 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
   const int metadata_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100);
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
   ConfigScalars overrides = {
-      {"model.path", relative(models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz")},
       {"input.source", url},
       {"input.codec", test.codec},
       {"inference.frames", std::to_string(frames)},
@@ -173,13 +172,15 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
       {"output.insight.host", "127.0.0.1"},
       {"output.insight.video_port_base", std::to_string(video_port)},
       {"output.insight.metadata_port_base", std::to_string(metadata_port)},
-      {"app.embedding_model_path", relative(models_dir / "w600k_r50.surgery_mpk.tar.gz")},
       // A relative gallery_dir starts at the app's working directory, which is this test's.
       {"app.gallery_dir", fs::relative(fs::absolute(gallery_dir), fs::current_path()).string()},
   };
   overrides.insert(size.begin(), size.end());
-  const fs::path config_path =
-      write_e2e_config(kExampleName, config_dir / "config.yaml", overrides);
+  const fs::path config_path = write_e2e_config(
+      kExampleName, config_dir / "config.yaml", overrides, {},
+      {{"model",
+        {{{"id", "detector"}, {"path", relative(models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz")}},
+         {{"id", "embedding"}, {"path", relative(models_dir / "w600k_r50.surgery_mpk.tar.gz")}}}}});
   const double min_score = example_common_config(kExampleName).number("inference.min_score");
 
   MetadataJsonListenerOptions listener_options;

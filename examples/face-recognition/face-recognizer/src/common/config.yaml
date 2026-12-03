@@ -1,7 +1,9 @@
 # SCRFD face detection and ArcFace recognition of one RTSP stream, shown in Insight.
-model:
-  # SCRFD face detector; a relative path starts at this file.
-  path: ../../../../../models/scrfd_2.5g_bnkps.mla_mpk.tar.gz
+model:                          # One entry per stage; a relative path starts at this file.
+  - id: detector                # SCRFD face detector.
+    path: ../../../../../models/scrfd_2.5g_bnkps.mla_mpk.tar.gz
+  - id: embedding               # ArcFace face embedding, run on each face crop.
+    path: ../../../../../models/w600k_r50.surgery_mpk.tar.gz
 
 input:
   source: rtsp://<rtsp-source-ip>:<port>/<stream-name>  # The RTSP URL.
@@ -24,8 +26,6 @@ output:
     metadata_port_base: 9100    # Insight metadata port.
 
 app:
-  # ArcFace embedding model; a relative path starts at this file.
-  embedding_model_path: ../../../../../models/w600k_r50.surgery_mpk.tar.gz
   # Known people: one subfolder per person, named after them, with photos of that person.
   # A relative path starts at the working directory.
   gallery_dir: people

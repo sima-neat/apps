@@ -268,8 +268,12 @@ int run_app(const fs::path& config_path) {
       config.string("input.source"), config.boolean("input.rtsp.tcp"),
       {config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")});
   const fs::path config_dir = fs::absolute(config_path).parent_path();
-  const fs::path detector_path = config_dir / config.string("model.path");
-  neat::Model arcface((config_dir / config.string("app.embedding_model_path")).string());
+  std::map<std::string, fs::path> model_paths;
+  for (const auto& entry : config.mapping_list("model")) {
+    model_paths[entry.string("id")] = config_dir / entry.string("path");
+  }
+  const fs::path detector_path = sima_examples::lookup("model.id", "detector", model_paths);
+  neat::Model arcface(sima_examples::lookup("model.id", "embedding", model_paths).string());
   auto started = std::chrono::steady_clock::now();
   const recognition::Gallery gallery = build_gallery(config, detector_path, arcface);
   const double gallery_seconds = seconds_since(started);

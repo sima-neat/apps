@@ -25,9 +25,15 @@ def test_shipped_config_is_usable():
     """The checks the application leaves to its config: the values it reads are usable."""
     config = main_module.Config.load(COMMON_DIR / "config.yaml")
     # The packaged paths reach prebuilt-apps/models from the config file.
-    models = (EXAMPLE_DIR.parents[2] / "models").resolve()
-    for key in ("model.path", "app.embedding_model_path"):
-        assert (COMMON_DIR / config.string(key)).resolve().parent == models, key
+    models = EXAMPLE_DIR.parents[2] / "models"
+    paths = {
+        entry.string("id"): (COMMON_DIR / entry.string("path")).resolve()
+        for entry in config.mapping_list("model")
+    }
+    assert paths == {
+        "detector": (models / "scrfd_2.5g_bnkps.mla_mpk.tar.gz").resolve(),
+        "embedding": (models / "w600k_r50.surgery_mpk.tar.gz").resolve(),
+    }
     assert config.string("input.codec") in main_module.RTSP_CODECS
     assert config.string("input.codec") in main_module.DECODE_TYPES
     for key in ("input.width", "input.height", "input.fps", "input.rtsp.latency_ms",

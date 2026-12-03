@@ -26,7 +26,7 @@ else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
 from sima_examples import detection_egress
-from sima_examples.config import Config
+from sima_examples.config import Config, lookup
 from sima_examples.nv12 import nv12_planes
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
 from sima_examples.stop_signals import stop_on_signals
@@ -236,8 +236,12 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     config_dir = args.config.absolute().parent
-    detector_path = config_dir / config.string("model.path")
-    arcface = pyneat.Model(str(config_dir / config.string("app.embedding_model_path")))
+    model_paths = {
+        entry.string("id"): config_dir / entry.string("path")
+        for entry in config.mapping_list("model")
+    }
+    detector_path = lookup("model.id", "detector", model_paths)
+    arcface = pyneat.Model(str(lookup("model.id", "embedding", model_paths)))
     started = time.monotonic()
     gallery = build_gallery(config, detector_path, arcface)
     print(
