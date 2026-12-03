@@ -339,6 +339,14 @@ use `input_specs()` to know what to send.
   scale, zero point and tile shape overwrite them on load. Setting their
   `enable` selects a tensor route, and fixed image options then throw
   `fixed image preprocessing requires the Preproc image route`.
+- **A centered letterbox rounds the other axis up.** When the host maps boxes
+  back to the frame, or letterboxes images itself for the same model, it must
+  place the image as Neat does. In Neat Core 0.6.2, the axis with the smaller
+  scale fills the input, which is the long side for a square input. The other
+  axis rounds up, computed in float32. The left or top padding is half the free
+  space, rounded down, and the right or bottom padding takes the rest. A
+  1000x563 frame in a 640x640 input fills 361 rows, with 139 rows above and 140
+  below.
 
 ## Used in
 
@@ -350,6 +358,7 @@ use `input_specs()` to know what to send.
 - [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` resize
 - [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
 - [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD
+- [Face Recognizer](../../../examples/face-recognition/face-recognizer/): NV12 video frames, `Letterbox` with `pad_value = 0` and normalization on for SCRFD
 - [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch`, and the default statistics marked explicit
 - Other detection, pose, segmentation and tracking examples set `preprocess` too; list them with `git grep -n "preprocess\." -- examples`.
 
