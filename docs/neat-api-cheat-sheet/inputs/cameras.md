@@ -62,22 +62,21 @@ camera.add(pyneat.nodes.usb_camera_input(opt, usb_camera))
 Complete flow, including `HttpMjpegDecodedInput`:
 [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/)
 
-`CameraInput` is used only in Python examples. A MIPI camera that feeds a
-model:
+A MIPI camera that feeds a model, from `camera_options` and `main` in
+`mipi-multi-model`'s `main.py`, joined and de-indented. The example sets only
+the camera mode and keeps Core's defaults for the rest: NV12, the buffer name
+`"camera"` and strict zero-copy. Its C++ `main.cpp` does the same.
 
 ```python
 camera = pyneat.CameraInputOptions()
-camera.width = CAMERA_WIDTH
-camera.height = CAMERA_HEIGHT
-camera.framerate_num = CAMERA_FPS
-camera.format = "NV12"
-camera.buffer_name = CAMERA_BUFFER
-camera.allow_cpu_fallback = False
-camera_graph = pyneat.Graph(f"mipi_{profile.name}_camera")
-camera_graph.add(pyneat.nodes.camera_input(camera))
+camera.width = config.integer("input.width")
+camera.height = config.integer("input.height")
+camera.framerate_num = config.integer("input.fps")
+source = pyneat.Graph("camera")
+source.add(pyneat.nodes.camera_input(camera))
 ```
 
-Complete flow: [mipi-multi-model](../../../examples/benchmarking/mipi-multi-model/)
+Complete flow: [mipi-multi-model](../../../examples/multi-model/mipi-multi-model/)
 
 ## Options
 
@@ -102,8 +101,8 @@ also called EV74, is the board's vision processor that runs preprocessing.
 | Height | `height` | `height` | `1080` | Frame height in pixels | Same as width |
 | Frame rate numerator | `framerate_num` | `framerate_num` | `30` | Frame rate is `framerate_num / framerate_den` | The camera mode you need. `mipi-multi-model` sets it |
 | Frame rate denominator | `framerate_den` | `framerate_den` | `1` | Denominator of the frame rate. `0` becomes `1` | A fractional frame rate |
-| Format | `format` | `format` | `"NV12"` | Pixel format the node announces. Empty becomes `NV12`. The output description covers `RGB`, `BGR`, `GRAY8`, `NV12`, `NV16` and `I420` | The next node needs another format. `mipi-multi-model` sets `NV12` |
-| Buffer name | `buffer_name` | `buffer_name` | `"camera"` | Name that the CVU and MLA stages use to find this camera's frames. Empty becomes `"camera"` | A model route reads the camera by name: `mipi-multi-model` sets the same name in `ModelRouteOptions.buffer_name` |
+| Format | `format` | `format` | `"NV12"` | Pixel format the node announces. Empty becomes `NV12`. The output description covers `RGB`, `BGR`, `GRAY8`, `NV12`, `NV16` and `I420` | The next node needs another format. Not changed in any shipped example; keep the default |
+| Buffer name | `buffer_name` | `buffer_name` | `"camera"` | Name that the CVU and MLA stages use to find this camera's frames. Empty becomes `"camera"` | A model route reads the camera by this name: `mipi-multi-model` keeps the default and sets `ModelRouteOptions.upstream_name` to it |
 | Insert queue | `insert_queue` | `insert_queue` | `true` | Adds a small queue after the camera so the camera is not held back without limit | Not changed in any shipped example; keep the default |
 | Leaky queue | `leaky_queue` | `leaky_queue` | `true` | The queue drops frames when it is full instead of holding the camera back | Not changed in any shipped example; keep the default |
 | Queue depth | `queue_depth` | `queue_depth` | `2` | Buffer limit of the queue. `0` drops Neat's limit, so the queue keeps its GStreamer default | Not changed in any shipped example; keep the default |
@@ -255,7 +254,7 @@ elements run in sync mode, but Core only removes the queues that
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`UsbCameraInput` with `usb_camera_info()`, `HttpMjpegDecodedInput` with `output_caps`)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`UsbCameraInput`, `HttpMjpegDecodedInput`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`UsbCameraInput`)
-- [mipi-multi-model](../../../examples/benchmarking/mipi-multi-model/) (`CameraInput` with `buffer_name` shared with the model route, Python only)
+- [mipi-multi-model](../../../examples/multi-model/mipi-multi-model/) (`CameraInput` whose `buffer_name` the model route reads)
 - [detection-to-vlm-assistant](../../../examples/genai/detection-to-vlm-assistant/) (`CameraInput` and `UsbCameraInput` in one example, chosen by `input.type`)
 
 ## Source

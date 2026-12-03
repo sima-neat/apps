@@ -77,7 +77,9 @@ function(_sima_neat_apps_ensure_support_runtime apps_root)
     "${apps_root}/support/cpp/sima_examples/config.cpp"
     "${apps_root}/support/cpp/sima_examples/example_utils.cpp"
     "${apps_root}/support/cpp/sima_examples/obj_detection_utils.cpp"
+    "${apps_root}/support/cpp/sima_examples/pose_egress.cpp"
     "${apps_root}/support/cpp/sima_examples/rtsp_probe.cpp"
+    "${apps_root}/support/cpp/sima_examples/segmentation_egress.cpp"
   )
   add_library(SimaNeatApps::support_runtime ALIAS sima_neat_apps_support_runtime)
 
@@ -117,6 +119,7 @@ function(_sima_neat_apps_ensure_support_testing apps_root)
     "${apps_root}/support/cpp/sima_examples/testing/source_cases.cpp"
     "${apps_root}/support/cpp/sima_examples/testing/test_checks.cpp"
     "${apps_root}/support/cpp/sima_examples/testing/test_config.cpp"
+    "${apps_root}/support/cpp/sima_examples/testing/test_frames.cpp"
     "${apps_root}/support/cpp/sima_examples/testing/test_process.cpp"
   )
   add_library(SimaNeatApps::support_testing ALIAS sima_neat_apps_support_testing)

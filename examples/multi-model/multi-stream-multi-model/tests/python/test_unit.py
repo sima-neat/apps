@@ -1,4 +1,4 @@
-"""Unit tests: the config checks, the Insight metadata of each task, and the pending-result
+"""Unit tests: the config checks, the Insight object metadata, and the pending-result
 deadline. tests/cpp/test_unit.cpp runs those that need no Run or main.py's tables."""
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 import yaml
 
@@ -78,81 +77,6 @@ def test_objects_clamp_boxes_to_the_frame():
         {"id": "obj_1", "label": "car", "confidence": 0.912, "bbox": [10.0, 20.0, 100.0, 200.0]},
         {"id": "obj_2", "label": "unknown", "confidence": 0.5, "bbox": [1200.0, 700.0, 80.0, 20.0]},
     ]
-
-
-def test_mask_rect_maps_the_frame_through_the_letterbox():
-    # A 1920x1080 frame fills the 640x640 input at 1/3 scale, with 140 rows of padding above.
-    assert insight_metadata.mask_rect((0, 0, 1920, 1080), 1920, 1080, 160, 160) == (0, 35, 160, 125)
-    assert insight_metadata.mask_rect((960, 540, 1920, 1080), 1920, 1080, 160, 160) == (
-        80, 80, 160, 125
-    )
-
-
-def test_segment_outline_follows_the_mask():
-    # In a 640x640 frame one mask cell is 4x4 pixels. The object covers cells 20-59 by 40-79,
-    # pixels 80-239 by 160-319.
-    masks = np.zeros((2, 160, 160), dtype=np.uint8)
-    masks[0, 40:80, 20:60] = 255
-    boxes = np.array(
-        [[64.0, 144.0, 256.0, 336.0, 0.80004, 1.0], [0.0, 0.0, 100.0, 100.0, 0.9, 0.0]],
-        dtype=np.float32,
-    )
-    # The second detection's mask is empty, so it has no outline and is left out.
-    [segment] = insight_metadata.segments(boxes, masks, LABELS, 640, 640)
-    outline = segment.pop("mask")
-    assert segment == {
-        "id": "seg_1",
-        "label": "bicycle",
-        "confidence": 0.8,
-        "bbox": [64, 144, 192, 192],
-        "mask_format": "polygon",
-    }
-    # The resize rounds the square's corners, so the outline has four corners, each within a
-    # pixel of the square's, and spans the square exactly.
-    assert len(outline) == 4
-    xs = [x for x, _ in outline]
-    ys = [y for _, y in outline]
-    assert (min(xs), max(xs), min(ys), max(ys)) == (80, 239, 160, 319)
-
-
-def test_poses_round_to_whole_pixels_and_name_the_keypoints():
-    boxes = np.array([[10.5, 20.4, 110.5, 220.6, 0.87654, 0.0]], dtype=np.float32)
-    keypoints = np.array(
-        [[[k * 10 + 0.5, k * 5 + 0.4, 0.5] for k in range(17)]], dtype=np.float32
-    )
-    [pose] = insight_metadata.poses(boxes, keypoints)
-    assert pose["id"] == "pose_1"
-    assert pose["label"] == "person"
-    assert pose["confidence"] == 0.877
-    assert pose["bbox"] == [11, 20, 100, 200]
-    assert pose["keypoints"][0] == {"name": "nose", "x": 1, "y": 0, "confidence": 0.5}
-    assert pose["keypoints"][16] == {"name": "right_ankle", "x": 161, "y": 80, "confidence": 0.5}
-    assert [point["name"] for point in pose["keypoints"]] == list(
-        insight_metadata.COCO_KEYPOINT_NAMES
-    )
-
-
-def test_decodes_with_fewer_rows_than_boxes_fail():
-    boxes = np.zeros((2, 6), dtype=np.float32)
-    with pytest.raises(RuntimeError) as error:
-        insight_metadata.segments(boxes, np.zeros((1, 160, 160), np.uint8), LABELS, 640, 640)
-    assert str(error.value) == "segmentation decode returned 2 boxes but 1 masks"
-    with pytest.raises(RuntimeError) as error:
-        insight_metadata.poses(boxes, np.zeros((1, 17, 3), np.float32))
-    assert str(error.value) == "pose decode returned 2 boxes but 1 keypoint sets"
-
-
-def test_data_json_leaves_out_the_lowest_confidence_entries():
-    # Two entries fit the 32768-byte budget, three do not.
-    entries = [
-        {"id": "a", "confidence": 0.5, "pad": "x" * 15000},
-        {"id": "b", "confidence": 0.9, "pad": "x" * 15000},
-        {"id": "c", "confidence": 0.7, "pad": "x" * 15000},
-    ]
-    data, left_out = insight_metadata.data_json("objects", entries)
-    assert left_out == 1
-    assert [entry["id"] for entry in json.loads(data)["objects"]] == ["b", "c"]
-    assert insight_metadata.data_json("poses", []) == ('{"poses":[]}', 0)
 
 
 def error_of(

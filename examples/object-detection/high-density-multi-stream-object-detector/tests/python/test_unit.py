@@ -43,7 +43,7 @@ def test_shipped_profiles_load(filename, streams, fps):
     assert (EXAMPLE_DIR.parents[2] / config.string("model.labels")).is_file()
     for key in ("input.rtsp.latency_ms", "inference.max_detections",
                 "inference.max_inflight_per_stream", "inference.max_inflight_total",
-                "app.decoder_buffers", "app.queue_depth", "app.internal_queue_depth"):
+                "input.decoder_buffers", "app.queue_depth", "inference.internal_queue_depth"):
         assert config.integer(key) > 0, key
     assert 0 <= config.number("inference.min_score") <= 1
     assert 0 <= config.number("inference.nms_iou") <= 1
