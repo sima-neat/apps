@@ -47,15 +47,18 @@ Place each piece of code by the first question it answers yes to:
 - The C++ `utils/` files join the example's target through `target_sources`. A Python
   entrypoint imports them with `from utils import <module>`.
 - A Python entrypoint finds `support/python` in a folder above itself, as the high-density
-  example does. `scripts/ci/package-apps.sh` ships that folder, `support/README.md`,
-  `support/labels/`, and `support/cpp/sima_examples/` without `testing/` as reference source.
-- When a pull request adds a `support/` folder that configs or code read, it adds that folder
-  to `scripts/ci/package-apps.sh`. The installed bundle and a fetched example hold only the
-  folders that script ships.
+  example does. The bundle ships that folder, `support/README.md`, `support/labels/`, and
+  `support/cpp/sima_examples/` without `testing/` as reference source.
+- `cmake/Packaging.cmake` declares every file the bundle and the test bundle ship. The
+  exceptions are the binaries and the two `deps/*.json` files `scripts/ci/package-apps.sh`
+  writes. When a pull request adds a `support/` folder that configs or code read, it adds an
+  install rule for that folder there. The installed bundle and a fetched example hold only the
+  folders those rules ship.
 - `scripts/get-example.sh` fetches one example with the bundle's whole `support/` and `deps/`.
   It also copies each `assets/datasets/<folder>` that the example's files name. A dataset path
   built in code is missing from a fetched example. A new top-level folder that
-  `scripts/ci/package-apps.sh` ships is missing too, until the script's folder list names it.
+  `cmake/Packaging.cmake` ships is missing too, until `scripts/get-example.sh` names it in its
+  folder list.
   The script refuses an example whose files other than `README.md` name another example as
   `<category>/<name>`, because that example needs the whole bundle.
 - Every label file lives in `support/labels/`, named for its class set, even when only one
@@ -98,10 +101,23 @@ Place each piece of code by the first question it answers yes to:
 
 ## Tests
 
+- CI tests the installed bundle, not the source tree. The build job builds every example and
+  packages the runtime bundle and the test bundle. A DevKit job installs the runtime bundle
+  with the customer's installer, unpacks the test bundle over it, and runs
+  `tests/test.sh --all --strict`. CI publishes the runtime bundle only after those tests pass.
+  An example therefore runs with only the files the runtime bundle ships, and a test reads
+  only files the two bundles ship. Contract tests that read `build.sh`, workflows, or portal
+  sources live in `tests/scripts/` and run on the source checkout.
+  `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
   name no individual test, so one registration serves local runs and CI.
+- `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
+  test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,
+  because `tests/test.sh` runs only those. It needs an install rule written as
+  `cmake/ExampleModule.cmake` writes one for its test binaries. Without the name or the rule,
+  `scripts/ci/package-apps.sh` fails.
 - Unit tests check what the application leaves to its config: every shipped config loads
   with the shared `Config`, its codec, model, and label file are ones the application
   supports, and its numbers are in range. `tests/scripts/test_config_keys.py` checks that

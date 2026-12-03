@@ -22,6 +22,7 @@
 #include "sima_examples/pose_egress.h"
 #include "sima_examples/pull_status.h"
 #include "sima_examples/rtsp_probe.h"
+#include "sima_examples/segmentation_egress.h"
 #include "sima_examples/stop_signals.h"
 #include "utils/insight_metadata.h"
 #include "utils/pending_results.h"
@@ -44,6 +45,7 @@
 namespace fs = std::filesystem;
 namespace neat = simaai::neat;
 namespace groups = simaai::neat::nodes::groups;
+namespace segmentation_egress = sima_examples::segmentation_egress;
 
 namespace {
 
@@ -315,10 +317,8 @@ std::vector<insight_metadata::Entry> metadata_entries(const neat::Sample& sample
   if (stream.metadata_type == kSegmentation) {
     for (const auto& item : neat::decode_segmentation(tensors, width, height, max_detections,
                                                       /*strict=*/true)) {
-      const auto segments = insight_metadata::segments(
-          tensor_values<float>(item.boxes), tensor_values<std::uint8_t>(item.masks),
-          static_cast<int>(item.masks.shape.at(2)), static_cast<int>(item.masks.shape.at(1)),
-          stream.labels, width, height);
+      const auto segments =
+          segmentation_egress::decoded_segments(item, stream.labels, width, height);
       entries.insert(entries.end(), segments.begin(), segments.end());
     }
     return entries;
@@ -364,7 +364,7 @@ void send_results(neat::Run& run, std::vector<Stream>& streams, int max_detectio
         continue;
       }
       pulled = true;
-      const auto [data, left_out] = insight_metadata::data_json(
+      const auto [data, left_out] = segmentation_egress::data_json(
           kDataKeys.at(stream.metadata_type), metadata_entries(sample, stream, max_detections));
       // A nonblocking send drops the message while the socket buffer is full, and the run's end
       // reports the drops. Any other failure throws.
