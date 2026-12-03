@@ -31,7 +31,7 @@ from sima_examples.stop_signals import stop_on_signals
 RTSP_CODECS = {"h264": pyneat.RtspCodec.H264, "h265": pyneat.RtspCodec.H265}
 DECODE_TYPES = {"h264": pyneat.SimaDecodeType.H264, "h265": pyneat.SimaDecodeType.H265}
 PULL_TIMEOUT_MS = 100
-QUEUE_DEPTH = 4  # Poses waiting to be sent, and the run's queue depth.
+QUEUE_DEPTH = 4  # Poses waiting in the output queue to be sent.
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -83,12 +83,13 @@ def rtsp_options(
     options.codec = config.choice("input.codec", RTSP_CODECS)
     options.tcp = config.boolean("input.rtsp.tcp")
     options.latency_ms = config.integer("input.rtsp.latency_ms")
-    options.source_fps = config.integer("input.fps")
-    options.auto_caps_from_stream = options.source_fps == 0
+    # input.fps declares the rate of a stream that does not announce one. A probed rate stays out:
+    # it is whole, and 30 for a stream at 30000/1001 fails the build.
+    if config.integer("input.fps") > 0:
+        options.source_fps = config.integer("input.fps")
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height
-        options.fallback_h264_fps = stream.fps
     return options
 
 
@@ -99,9 +100,10 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.decoder_name = "decoder"
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
+    # Core takes the rate from the stream unless input.fps sets one. A probed rate is whole: a
+    # probed 30 for 30000/1001 failed the build as dec_fps on H.264 and as source_fps on H.265.
     graph.add(
         pyneat.nodes.caps_raw("NV12", stream.width, stream.height, config.integer("input.fps"))
     )
@@ -143,7 +145,6 @@ def metadata_options(config: Config, index: int) -> pyneat.MetadataSenderOptions
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    options.queue_depth = QUEUE_DEPTH
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 

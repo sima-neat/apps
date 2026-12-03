@@ -40,7 +40,7 @@ namespace groups = simaai::neat::nodes::groups;
 namespace {
 
 constexpr int kPullTimeoutMs = 100;
-constexpr int kQueueDepth = 4; // Poses waiting to be sent, and the run's queue depth.
+constexpr int kQueueDepth = 4; // Poses waiting in the output queue to be sent.
 const std::map<std::string, groups::RtspCodec> kRtspCodecs = {
     {"h264", groups::RtspCodec::H264},
     {"h265", groups::RtspCodec::H265},
@@ -108,12 +108,14 @@ groups::RtspEncodedInputOptions rtsp_options(const sima_examples::Config& config
   options.codec = config.choice("input.codec", kRtspCodecs);
   options.tcp = config.boolean("input.rtsp.tcp");
   options.latency_ms = config.integer("input.rtsp.latency_ms");
-  options.source_fps = config.integer("input.fps");
-  options.auto_caps_from_stream = options.source_fps == 0;
+  // input.fps declares the rate of a stream that does not announce one. A probed rate stays out:
+  // it is whole, and 30 for a stream at 30000/1001 fails the build.
+  if (config.integer("input.fps") > 0) {
+    options.source_fps = config.integer("input.fps");
+  }
   if (options.codec == groups::RtspCodec::H264) {
     options.fallback_h264_width = stream.width;
     options.fallback_h264_height = stream.height;
-    options.fallback_h264_fps = stream.fps;
   }
   return options;
 }
@@ -127,9 +129,10 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.decoder_name = "decoder";
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
+  // Core takes the rate from the stream unless input.fps sets one. A probed rate is whole: a probed
+  // 30 for 30000/1001 failed the build as dec_fps on H.264 and as source_fps on H.265.
   graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps")));
   graph.add(neat::nodes::Output("estimator_frame"));
   return graph;
@@ -169,7 +172,6 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 neat::RunOptions run_options() {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  options.queue_depth = kQueueDepth;
   options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }
