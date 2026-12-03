@@ -147,6 +147,7 @@ Each stream publishes `pose-estimation` metadata. Every pose carries the person 
 {
   "poses": [
     {
+      "id": "pose_1",
       "label": "person",
       "confidence": 0.77,
       "bbox": [163, 403, 130, 315],
@@ -163,7 +164,7 @@ Each stream publishes `pose-estimation` metadata. Every pose carries the person 
 }
 ```
 
-Keypoint coordinates are in source-frame pixels, like the box. A pose has no `id`, because the application does not follow a person across frames.
+Keypoint coordinates are in source-frame pixels, like the box. The `id` numbers the poses within one frame, `pose_1` first; the application does not follow a person across frames, so the same person can get another `id` in the next frame.
 
 ## Expected Result
 
