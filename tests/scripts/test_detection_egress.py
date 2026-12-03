@@ -43,7 +43,6 @@ FRAME = detection_egress.FrameMetadata(
     duration_ns=50_000_000,
     input_seq=88,
     orig_input_seq=77,
-    rtp_timestamp=111_111,
 )
 
 
@@ -61,7 +60,6 @@ def test_message_matches_the_cpp_envelope():
         "duration_ns": 50_000_000,
         "input_seq": 88,
         "orig_input_seq": 77,
-        "rtp_timestamp": 111_111,
         "data": {
             "objects": [
                 {
@@ -87,13 +85,12 @@ def test_message_matches_the_cpp_envelope():
     }
 
 
-def test_message_without_pts_has_no_rtp_timestamp():
+def test_message_without_pts_marks_the_frame():
     frame = detection_egress.FrameMetadata(stream_index=0, stream_id="stream0")
     message = json.loads(detection_egress.serialize([], LABELS, 100, 100, frame))
 
     assert message["timestamp"] == -1
     assert message["frame_id"] == ""
-    assert "rtp_timestamp" not in message
 
 
 @dataclass

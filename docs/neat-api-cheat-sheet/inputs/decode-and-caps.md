@@ -162,7 +162,12 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   timestamp`. Fix: convert on the host and push the image to a
   `Model::Runner`.
 - **A fractional frame rate in `CapsRaw`.** `fps` is a whole number written
-  as `fps/1`, so a rate such as `30000/1001` cannot be set.
+  as `fps/1`, so a rate such as `30000/1001` cannot be set. A stream at
+  29.97 FPS behind `CapsRaw` at 30 stops the graph with `not-negotiated`, and
+  so does any stream whose size or rate differs from the caps. Fix: set the
+  caps from the stream, or require streams at exactly the configured size and
+  whole-number rate, as the pcie example's README does. Seen on a Modalix PCIe
+  Card.
 - **The decoded format does not match the model.** A model's preprocessing is
   prepared for one input format. When frames arrive in another format, or larger than the prepared size, the
   preprocessing rejects them at run time with

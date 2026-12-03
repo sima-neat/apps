@@ -21,7 +21,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -38,9 +37,6 @@ struct FrameMetadata {
   std::int64_t duration_ns = -1;
   std::int64_t input_seq = -1;
   std::int64_t orig_input_seq = -1;
-  // The RTP timestamp an application read from the source packets, sent when set. Insight
-  // pairs metadata with video by `timestamp`, the frame's presentation time in milliseconds.
-  std::optional<std::uint32_t> rtp_timestamp;
 };
 
 inline const std::string kUnknownLabel = "unknown";
@@ -103,9 +99,6 @@ inline std::string message(const char* metadata_type, nlohmann::json data,
   payload["duration_ns"] = frame.duration_ns;
   payload["input_seq"] = frame.input_seq;
   payload["orig_input_seq"] = frame.orig_input_seq;
-  if (frame.rtp_timestamp.has_value()) {
-    payload["rtp_timestamp"] = *frame.rtp_timestamp;
-  }
   payload["data"] = std::move(data);
   return payload.dump();
 }

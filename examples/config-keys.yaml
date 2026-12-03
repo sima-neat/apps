@@ -1,7 +1,7 @@
 # The config.yaml keys that examples share, one entry per dotted key path.
 #
 # An example uses these names for the settings listed here, and puts every setting that only
-# it has under `app.`, such as `app.decoder_buffers`. When a converted example needs a shared
+# it has under `app.`, such as `app.queue_depth`. When a converted example needs a shared
 # setting that is not listed, add it here in the same pull request.
 # tests/scripts/test_config_keys.py checks the config files of every converted example.
 #
@@ -33,19 +33,22 @@ input.codec:
   meaning: Encoded video format of every input stream, such as h264, h265, or mjpeg. The example's config lists the formats it decodes.
 input.width:
   type: integer
-  meaning: Frame width, in pixels. For RTSP, 0 reads each stream's width with a probe, the recommended setting, and a value is set only for a stream that does not report it. For a USB or MIPI camera, the width of one of the camera's modes.
+  meaning: Frame width, in pixels. For RTSP, 0 reads each stream's width with a probe, the recommended setting, and a value is set only for a stream that does not report it. Over PCIe, the card cannot probe the streams, so a value is required. For a USB or MIPI camera, the width of one of the camera's modes.
 input.height:
   type: integer
   meaning: Frame height, in pixels, read and set like input.width.
 input.fps:
   type: integer
-  meaning: Frame rate. For RTSP, 0 reads each stream's rate with a probe, and a value fixes the rate of every stream. For a USB or MIPI camera, the rate of one of the camera's modes.
+  meaning: Frame rate. For RTSP, 0 reads each stream's rate with a probe, and a value fixes the rate of every stream. Over PCIe, a value is required, as for input.width. For a USB or MIPI camera, the rate of one of the camera's modes.
 input.rtsp.tcp:
   type: boolean
   meaning: Receive RTSP over TCP instead of UDP.
 input.rtsp.latency_ms:
   type: integer
   meaning: RTSP jitter buffer, in milliseconds.
+input.decoder_buffers:
+  type: integer
+  meaning: Decoded frames each stream's hardware decoder keeps in its output pool.
 
 inference.frames:
   type: integer
@@ -64,10 +67,13 @@ inference.mask_threshold:
   meaning: Mask probability at which a pixel belongs to its instance, from 0 to 1.
 inference.max_inflight_per_stream:
   type: integer
-  meaning: Frames of one stream the shared model holds at once.
+  meaning: Frames of one stream the shared model holds at once, counting frames on their way to it, such as over PCIe.
 inference.max_inflight_total:
   type: integer
-  meaning: Frames of all streams the shared model holds at once.
+  meaning: Frames of all streams the shared model holds at once, counting frames on their way to it, such as over PCIe.
+inference.internal_queue_depth:
+  type: integer
+  meaning: Frames queued between the model's stages, so its stages overlap. 0 keeps one chain.
 
 output.video_enabled:
   type: boolean
