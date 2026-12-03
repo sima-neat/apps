@@ -208,9 +208,8 @@ or `DropIncoming`, and the frame was not accepted.
 ## Used in
 
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — the four-way `PullStatus` loop over many named outputs
-- [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/) — Python `pull(name, 0)` drain loop plus `pull(name, 50)`
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/) — pulls NV12 frames from a named `Output` and runs each one through a `Model::Runner`
-- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/), [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/), [multi-stream-obb-detector](../../../examples/object-detection/multi-stream-obb-detector/), and superpoint-feature-extractor — the Python one-output end-of-stream check with `can_pull()`
+- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/), [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/), [multi-stream-obb-detector](../../../examples/object-detection/multi-stream-obb-detector/), [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/), and superpoint-feature-extractor — the Python one-output end-of-stream check with `can_pull()`
 - [fastflow-anomaly-detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/) — the Python `pull_result_has_sample` workaround
 - [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) — `close_input()` at shutdown, both languages
 

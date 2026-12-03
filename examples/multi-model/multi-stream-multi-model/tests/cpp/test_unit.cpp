@@ -270,7 +270,7 @@ bool test_poses_round_to_whole_pixels_and_name_the_keypoints() {
     return false;
   }
   const Entry& pose = poses[0];
-  bool ok = expect_true(pose["id"] == "pose_1" && pose["label"] == "person" &&
+  bool ok = expect_true(!pose.contains("id") && pose["label"] == "person" &&
                             pose["confidence"] == 0.877,
                         "the pose is a person with a three-decimal score: " + pose.dump());
   ok &= expect_true(pose["bbox"].dump() == "[11,20,100,200]",

@@ -1,4 +1,4 @@
-"""The Python poses match the C++ ones in support/cpp/sima_examples/pose_egress.h.
+"""The Python `poses` entries match the C++ ones in support/cpp/sima_examples/pose_egress.h.
 
 The inputs and expected values are the ones the multi-stream multi-model example's C++ unit test
 uses.
@@ -19,13 +19,17 @@ sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
 from sima_examples import pose_egress
 
 
-def test_poses_round_to_whole_pixels_and_name_the_keypoints():
-    boxes = np.array([[10.5, 20.4, 110.5, 220.6, 0.87654, 0.0]], dtype=np.float32)
+def pose_input(rows: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    boxes = np.array([[10.5, 20.4, 110.5, 220.6, 0.87654, 0.0]] * rows, dtype=np.float32)
     keypoints = np.array(
-        [[[k * 10 + 0.5, k * 5 + 0.4, 0.5] for k in range(17)]], dtype=np.float32
+        [[[k * 10 + 0.5, k * 5 + 0.4, 0.5] for k in range(17)]] * rows, dtype=np.float32
     )
-    [pose] = pose_egress.poses(boxes, keypoints)
-    assert pose["id"] == "pose_1"
+    return boxes, keypoints
+
+
+def test_poses_round_to_whole_pixels_and_name_the_keypoints():
+    [pose] = pose_egress.poses(*pose_input())
+    assert "id" not in pose
     assert pose["label"] == "person"
     assert pose["confidence"] == 0.877
     assert pose["bbox"] == [11, 20, 100, 200]
@@ -34,22 +38,40 @@ def test_poses_round_to_whole_pixels_and_name_the_keypoints():
     assert [point["name"] for point in pose["keypoints"]] == list(pose_egress.COCO_KEYPOINT_NAMES)
 
 
-def test_a_pose_decode_with_fewer_rows_than_boxes_fails():
-    boxes = np.zeros((2, 6), dtype=np.float32)
+def test_pixels_round_half_away_from_zero_as_cpp_lround():
+    assert [pose_egress.round_pixel(v) for v in (2.5, -2.5, 2.4, -2.4)] == [3, -3, 2, -2]
+
+
+def test_a_box_with_negative_size_has_zero_width_and_height():
+    boxes, keypoints = pose_input()
+    boxes[0, 2], boxes[0, 3] = 5.0, 10.0
+    [pose] = pose_egress.poses(boxes, keypoints)
+    assert pose["bbox"][2:] == [0, 0]
+
+
+def test_a_decode_with_fewer_keypoint_sets_than_boxes_fails():
+    boxes, keypoints = pose_input(rows=2)
     with pytest.raises(RuntimeError) as error:
-        pose_egress.poses(boxes, np.zeros((1, 17, 3), np.float32))
+        pose_egress.poses(boxes, keypoints[:1])
     assert str(error.value) == "pose decode returned 2 boxes but 1 keypoint sets"
 
 
-def test_decoded_poses_read_the_decode_result():
-    keypoints = np.zeros((1, 17, 3), dtype=np.float32)
-    keypoints[0, 0] = (200.0, 80.0, 0.75)
-    boxes = np.array([[100.4, 50.6, 300.4, 450.6, 0.9, 0.0]], dtype=np.float32)
+class FakeTensor:
+    def __init__(self, values: np.ndarray) -> None:
+        self.values = values
 
-    def tensor(values):
-        return SimpleNamespace(to_numpy=lambda: values)
+    def to_numpy(self) -> np.ndarray:
+        return self.values
 
-    decoded = SimpleNamespace(boxes=tensor(boxes), keypoints=tensor(keypoints))
-    [pose] = pose_egress.decoded_poses(decoded)
-    assert pose["bbox"] == [100, 51, 200, 400]
-    assert pose["keypoints"][0] == {"name": "nose", "x": 200, "y": 80, "confidence": 0.75}
+
+def test_decoded_poses_read_flat_tensors_and_an_empty_frame():
+    boxes, keypoints = pose_input(rows=2)
+    decoded = SimpleNamespace(
+        boxes=FakeTensor(boxes.reshape(-1)), keypoints=FakeTensor(keypoints.reshape(-1))
+    )
+    assert pose_egress.decoded_poses(decoded) == pose_egress.poses(boxes, keypoints)
+    empty = SimpleNamespace(
+        boxes=FakeTensor(np.zeros((0, 6), np.float32)),
+        keypoints=FakeTensor(np.zeros((0, 17, 3), np.float32)),
+    )
+    assert pose_egress.decoded_poses(empty) == []
