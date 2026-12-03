@@ -270,8 +270,10 @@ def main(argv: list[str] | None = None) -> int:
     stop = stop_on_signals()
     run = graph.build(run_options())
     host = config.string("output.insight.host")
+    # A MIPI camera reads no source, so the banner names one only where the config sets it.
+    source = f"source={config.string('input.source')} " if input_type == "usb" else ""
     print(
-        f"source={config.string('input.source')} type={input_type} "
+        f"{source}type={input_type} "
         f"stream={stream.width}x{stream.height}@{stream.fps} insight={host} "
         f"video={config.integer('output.insight.video_port_base')} "
         f"metadata={config.integer('output.insight.metadata_port_base')}"
@@ -289,9 +291,9 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         run.close()
 
-    print(f"frames={processed}")
+    print(f"frames={processed}", flush=True)
     if metadata_sender.stats().send_failures:
-        print(f"{metadata_sender.stats().send_failures} metadata messages dropped")
+        print(f"{metadata_sender.stats().send_failures} metadata messages dropped", flush=True)
     return 0
 
 
