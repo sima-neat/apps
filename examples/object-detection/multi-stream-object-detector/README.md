@@ -55,7 +55,7 @@ Each stream is read once. Its encoded frames go to Insight unchanged, and only t
 ## Prerequisites
 
 - `sima-cli` 2.1.20 or newer ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- H.264 or H.265 RTSP streams, all with the same frame size and frame rate.
+- H.264 or H.265 RTSP streams, all with the same frame size.
 - An [Insight](https://developer.sima.ai/software/tools/insight/) instance reachable from the DevKit.
 - For H.265, the computer running the Insight viewer must support hardware HEVC decoding. Chromium has no software decoder for WebRTC H.265.
 
@@ -108,7 +108,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 
 - `input.source`: one RTSP URL per stream. Stream i goes to Insight channel i.
 - `input.codec`: `h264` or `h265`, the same for every stream.
-- `input.width`, `input.height`, and `input.fps`: leave each at 0 to read it from the stream. Set a value only for a stream that does not report it. Every stream needs the same frame size and frame rate, because the streams share one model.
+- `input.width`, `input.height`, and `input.fps`: leave each at 0 to read it from the stream. Set a value only for a stream that does not report it. Every stream needs the same frame size, because the streams share one model.
 - `output.insight.host`. Stream i sends video to `video_port_base` + i and boxes to `metadata_port_base` + i.
 - `output.video_enabled`: `true` sends each stream's video to Insight. `false` sends only the boxes, and the start line shows `video=disabled`.
 
@@ -166,7 +166,6 @@ The metadata sender does not wait for a full network buffer. It drops the messag
 - `input.codec: unknown value '<codec>'` lists the codecs the example reads. Use `h264` or `h265`.
 - `failed to probe RTSP frame size: <url>` or `failed to probe RTSP frame rate: <url>`: a value left at 0 could not be read. Check that the URL is reachable from the DevKit itself. For a reachable stream, set the value the message names.
 - `every input.source stream needs the same frame size` names two streams whose sizes differ. Use streams of one size, because they share one model.
-- `branch output caps differ for framerate` (Neat Core 0.6.2) means two streams have different frame rates. Use streams of one frame rate, because they share one model.
 - Few or no boxes: lower `inference.min_score` if objects are missed, and raise it if boxes appear on background.
 - One object gets two boxes: lower `inference.nms_iou`. Raise it when boxes of objects that overlap, such as people in a crowd, disappear.
 - No video or boxes in Insight: check the Insight host and the UDP ports.
