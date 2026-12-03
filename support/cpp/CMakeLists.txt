@@ -3,11 +3,11 @@ sima_neat_apps_ensure_yaml_cpp()
 
 add_library(sima_neat_apps_support_runtime STATIC
   sima_examples/anomaly_regions.cpp
-  sima_examples/asset_utils.cpp
   sima_examples/config.cpp
   sima_examples/example_utils.cpp
   sima_examples/obj_detection_utils.cpp
   sima_examples/rtsp_probe.cpp
+  sima_examples/segmentation_egress.cpp
 )
 add_library(SimaNeatApps::support_runtime ALIAS sima_neat_apps_support_runtime)
 

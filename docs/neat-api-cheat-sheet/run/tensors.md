@@ -226,7 +226,7 @@ not. Cast before pushing.
 - [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/) — `to_numpy(copy=True)` on `Model::run` outputs it keeps, C++ `copy_dense_bytes_tight_to`
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — `map_read()` with a copy fallback, `ZeroCopy` output
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/) — the Y plane of a pulled NV12 frame (C++ a `cv::Mat` view over `map_nv12_read()`, Python `planes` and `copy_payload_bytes`) as a `GRAY8` tensor in the default `TensorMemory::EV74`
-- [image-classification-explorer](../../../examples/classification/image-classification-explorer/) — Python `copy_dense_bytes_tight()` with an explicit dtype
+- [image-classification-explorer](../../../examples/classification/image-classification-explorer/) — Python `to_numpy(copy=True)` and C++ `copy_dense_bytes_tight()` (through `sima_examples::tensor_to_floats`) on the class scores `Model::run` returns
 
 ## Source
 

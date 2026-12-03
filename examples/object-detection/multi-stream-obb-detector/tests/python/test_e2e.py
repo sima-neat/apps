@@ -20,7 +20,7 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-LABELS = set((EXAMPLE_DIR / "src" / "common" / "dota_label.txt").read_text().splitlines())
+LABELS = set((EXAMPLE_DIR.parents[2] / "support" / "labels" / "dota15.txt").read_text().splitlines())
 FRAMES = 150
 # Above the shipped 0.30, so the boxes show that the example applies inference.min_score.
 MIN_SCORE = 0.4
