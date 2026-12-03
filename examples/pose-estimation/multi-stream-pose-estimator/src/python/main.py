@@ -246,9 +246,12 @@ def main(argv: list[str] | None = None) -> int:
             # Insight; a realtime link would drop frames in a burst and leave their poses unshown.
             graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
         metadata_senders.append(pyneat.MetadataSender(metadata_options(config, index)))
+    video_ports = "disabled"
+    if config.boolean("output.video_enabled"):
+        video_ports = f"{config.integer('output.insight.video_port_base')}+"
     print(
         f"streams={len(sources)} insight={config.string('output.insight.host')} "
-        f"video_ports={config.integer('output.insight.video_port_base')}+ "
+        f"video_ports={video_ports} "
         f"metadata_ports={config.integer('output.insight.metadata_port_base')}+",
         flush=True,
     )

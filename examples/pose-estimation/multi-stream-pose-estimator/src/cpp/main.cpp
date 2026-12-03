@@ -266,9 +266,13 @@ int run_app(const fs::path& config_path) {
     metadata_senders.emplace_back(metadata_options(config, index), &error);
     sima_examples::require(metadata_senders.back().ok(), error);
   }
+  const std::string video_ports =
+      config.boolean("output.video_enabled")
+          ? std::to_string(config.integer("output.insight.video_port_base")) + "+"
+          : "disabled";
   std::cout << "streams=" << sources.size() << " insight=" << config.string("output.insight.host")
-            << " video_ports=" << config.integer("output.insight.video_port_base")
-            << "+ metadata_ports=" << config.integer("output.insight.metadata_port_base") << "+"
+            << " video_ports=" << video_ports
+            << " metadata_ports=" << config.integer("output.insight.metadata_port_base") << "+"
             << std::endl;
 
   const std::atomic<bool>& stop = sima_examples::stop_on_signals();
