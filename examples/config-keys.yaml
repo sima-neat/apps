@@ -1,8 +1,10 @@
 # The config.yaml keys that examples share, one entry per dotted key path.
 #
-# An example uses these names for the settings listed here, and puts every setting that only
-# it has under `app.`, such as `app.decoder_buffers`. When a converted example needs a shared
-# setting that is not listed, add it here in the same pull request.
+# An example uses these names for every setting they cover. A new setting is named for its
+# category, such as `inference.` or `tracking.`, not for the example, and is added here in the
+# same pull request with a meaning that holds for any example, even while one example uses it.
+# Only the example's own logic, such as BlazePose's crop scale `app.roi_scale`, goes under
+# `app.`.
 # tests/scripts/test_config_keys.py checks the config files of every converted example.
 #
 # Types: string, integer, number, boolean, string_list (a list of strings, or one string), and
@@ -13,14 +15,14 @@ model.path:
   meaning: Compiled model package (.tar.gz). A relative path starts at the config file.
 model.id:
   type: string
-  meaning: Which model variant model.path holds, when an example supports several, such as det-small. The example's config lists its IDs.
+  meaning: Which model variant model.path holds, when an example supports several, such as det-small, or which stage a model entry runs, when an example chains models, such as detector or pose. The example's config lists its IDs.
 model.labels:
   type: string
   meaning: Class-label file with one label per line. A relative path starts at the working directory.
 model:
   type: mapping_list
   fields: [model.id, model.path, model.labels]
-  meaning: One model per stream, for an example that runs a different model on each stream. Entry i is the model of stream i of input.source. For an example that compares several models on the same input, one entry per model, run in list order. Each field means the same as the registered model.<field>. An example with one model sets model.path, model.id, and model.labels instead.
+  meaning: One model per stream, for an example that runs a different model on each stream. Entry i is the model of stream i of input.source. For an example that compares several models on the same input, one entry per model, run in list order. For an example that chains models, one entry per stage, named by its model.id. Each field means the same as the registered model.<field>. An example with one model sets model.path, model.id, and model.labels instead.
 
 input.type:
   type: string
@@ -33,19 +35,28 @@ input.codec:
   meaning: Encoded video format of every input stream, such as h264, h265, or mjpeg. The example's config lists the formats it decodes.
 input.width:
   type: integer
-  meaning: Frame width, in pixels. For RTSP, 0 reads each stream's width with a probe, the recommended setting, and a value is set only for a stream that does not report it. For USB, the width of one of the camera's modes.
+  meaning: Frame width, in pixels. For RTSP, 0 reads each stream's width with a probe, the recommended setting, and a value is set only for a stream that does not report it. Over PCIe, the card cannot probe the streams, so a value is required. For a USB or MIPI camera, the width of one of the camera's modes.
 input.height:
   type: integer
   meaning: Frame height, in pixels, read and set like input.width.
 input.fps:
   type: integer
-  meaning: Frame rate. For RTSP, 0 reads each stream's rate with a probe, and a value fixes the rate of every stream. For USB, the rate of one of the camera's modes.
+  meaning: Frame rate. For RTSP, 0 reads each stream's rate with a probe, and a value fixes the rate of every stream. Over PCIe, a value is required, as for input.width. For a USB or MIPI camera, the rate of one of the camera's modes.
 input.rtsp.tcp:
   type: boolean
   meaning: Receive RTSP over TCP instead of UDP.
 input.rtsp.latency_ms:
   type: integer
   meaning: RTSP jitter buffer, in milliseconds.
+input.decoder_buffers:
+  type: integer
+  meaning: Decoded frames each stream's hardware decoder keeps in its output pool.
+input.pcie.queue:
+  type: integer
+  meaning: PCIe data queue the streams arrive on, from the host to a Modalix PCIe Card. The card and the host use the same queue.
+input.pcie.pool_size:
+  type: integer
+  meaning: Receive buffers each stream keeps on a Modalix PCIe Card. 0 keeps the PCIe element's default.
 
 inference.frames:
   type: integer
@@ -64,10 +75,57 @@ inference.mask_threshold:
   meaning: Mask probability at which a pixel belongs to its instance, from 0 to 1.
 inference.max_inflight_per_stream:
   type: integer
-  meaning: Frames of one stream the shared model holds at once.
+  meaning: Frames of one stream the shared model holds at once, counting frames on their way to it, such as over PCIe.
 inference.max_inflight_total:
   type: integer
-  meaning: Frames of all streams the shared model holds at once.
+  meaning: Frames of all streams the shared model holds at once, counting frames on their way to it, such as over PCIe.
+inference.internal_queue_depth:
+  type: integer
+  meaning: Frames queued between the model's stages, so its stages overlap. 0 keeps one chain.
+inference.queue_depth:
+  type: integer
+  meaning: Frames the run queues at its input and between its stages. An example that pulls results from a named Output also keeps this many results there.
+inference.input_max_width:
+  type: integer
+  meaning: Width of the largest image the model's preprocessing accepts, in pixels. A larger image fails.
+inference.input_max_height:
+  type: integer
+  meaning: Height of the largest image the model's preprocessing accepts, in pixels, set like inference.input_max_width.
+
+tracking.class:
+  type: string
+  meaning: A label from model.labels whose detections a tracking entry tracks.
+tracking.high_score_threshold:
+  type: number
+  meaning: Score with which a detection can match any track, from 0 to 1. A lower score can only continue a track that already exists.
+tracking.low_score_threshold:
+  type: number
+  meaning: Lowest score with which a detection can still continue an existing track, from 0 to 1.
+tracking.new_track_threshold:
+  type: number
+  meaning: Score an unmatched detection needs to start a track, from 0 to 1.
+tracking.match_iou_threshold:
+  type: number
+  meaning: Overlap a detection at tracking.high_score_threshold or above needs with a track to match it, from 0 to 1.
+tracking.low_match_iou_threshold:
+  type: number
+  meaning: Overlap a detection below tracking.high_score_threshold needs with a track to match it, from 0 to 1.
+tracking.max_missing_frames:
+  type: integer
+  meaning: Frames a track survives without a match.
+tracking.min_confirmed_hits:
+  type: integer
+  meaning: Detections matched to a track, counting the one that started it, before the track is reported.
+tracking.position_noise:
+  type: number
+  meaning: Kalman filter position noise, relative to the box height.
+tracking.velocity_noise:
+  type: number
+  meaning: Kalman filter velocity noise, relative to the box height.
+tracking:
+  type: mapping_list
+  fields: [tracking.class, tracking.high_score_threshold, tracking.low_score_threshold, tracking.new_track_threshold, tracking.match_iou_threshold, tracking.low_match_iou_threshold, tracking.max_missing_frames, tracking.min_confirmed_hits, tracking.position_noise, tracking.velocity_noise]
+  meaning: One entry per tracked class, for an example that tracks each class with its own settings. Each field means the same as the registered tracking.<field>. An example with one set of settings for every detection sets tracking.<field> instead.
 
 output.video_enabled:
   type: boolean

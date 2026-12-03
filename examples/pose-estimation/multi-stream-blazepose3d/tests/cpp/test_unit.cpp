@@ -9,6 +9,7 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -60,15 +61,18 @@ bool test_shipped_config_loads() {
       expect_true(config.string("input.codec") == "h264" || config.string("input.codec") == "h265",
                   "input.codec is h264 or h265");
   // The packaged paths reach prebuilt-apps/models/ from the config file.
-  ok &= expect_true(fs::absolute(kCommonDir / config.string("model.path")).lexically_normal() ==
-                        fs::absolute("models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz"),
-                    "model.path reaches models/yolo26m/w8a8/ from the config file");
-  ok &= expect_true(
-      fs::absolute(kCommonDir / config.string("app.pose_model_path")).lexically_normal() ==
-          fs::absolute("models/blazepose_ghum_heavy_w16a16_mpk.tar.gz"),
-      "app.pose_model_path reaches models/ from the config file");
-  ok &= expect_true(config.integer("app.max_people") >= 1 && config.integer("app.max_people") <= 10,
-                    "app.max_people is 1 to 10");
+  std::map<std::string, fs::path> paths;
+  for (const auto& entry : config.mapping_list("model")) {
+    paths[entry.string("id")] = fs::absolute(kCommonDir / entry.string("path")).lexically_normal();
+  }
+  const std::map<std::string, fs::path> expected = {
+      {"detector", fs::absolute("models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz")},
+      {"pose", fs::absolute("models/blazepose_ghum_heavy_w16a16_mpk.tar.gz")}};
+  ok &= expect_true(paths == expected,
+                    "the detector and pose models reach models/ from the config file");
+  const int max_detections = config.integer("inference.max_detections");
+  ok &= expect_true(max_detections >= 1 && max_detections <= 10,
+                    "inference.max_detections is 1 to 10");
   ok &= expect_true(config.number("app.roi_scale") >= 1.0, "app.roi_scale is at least 1");
   for (const std::string key :
        {"inference.min_score", "inference.nms_iou", "app.presence_threshold"}) {

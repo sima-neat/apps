@@ -138,7 +138,10 @@ def _sent_poses(messages, metadata_port: int) -> dict[int, int]:
 def _config(e2e_config_writer, models_dir, urls, codec, video_port, metadata_port) -> Path:
     return e2e_config_writer(
         {
-            "model": {"path": str(models_dir / DETECTOR)},
+            "model": [
+                {"id": "detector", "path": str(models_dir / DETECTOR)},
+                {"id": "pose", "path": str(models_dir / BLAZEPOSE)},
+            ],
             "input": {"source": urls, "codec": codec},
             "inference": {"frames": FRAMES},
             # This test is the Insight receiver, so the example publishes to loopback.
@@ -149,7 +152,6 @@ def _config(e2e_config_writer, models_dir, urls, codec, video_port, metadata_por
                     "metadata_port_base": metadata_port,
                 }
             },
-            "app": {"pose_model_path": str(models_dir / BLAZEPOSE)},
         }
     )
 

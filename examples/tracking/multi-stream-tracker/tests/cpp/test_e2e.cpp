@@ -31,7 +31,7 @@ namespace {
 constexpr const char* kExampleName = "multi-stream-tracker";
 constexpr const char* kDetector = "yolo26m_w8a8_mpk.tar.gz";
 constexpr int kFrames = 60;
-const std::set<std::string> kClasses = {"person", "car"}; // The shipped app.tracking.classes.
+const std::set<std::string> kClasses = {"person", "car"}; // The shipped tracking.
 
 // Binds the Insight video ports; each socket reports whether an RTP packet arrived.
 std::vector<int> bind_video_ports(int base_port, int count) {
@@ -66,12 +66,11 @@ struct Received {
   std::set<int> video_streams;
 };
 
-// The shipped app.tracking.classes, which the config writer copies only when given: C++
+// The shipped tracking, which the config writer copies only when given: C++
 // string() reads each value as written.
 ConfigEntries shipped_classes() {
   std::vector<ConfigScalars> entries;
-  for (const auto& entry :
-       example_common_config(kExampleName).mapping_list("app.tracking.classes")) {
+  for (const auto& entry : example_common_config(kExampleName).mapping_list("tracking")) {
     ConfigScalars values;
     for (const std::string key :
          {"class", "high_score_threshold", "low_score_threshold", "new_track_threshold",
@@ -81,7 +80,7 @@ ConfigEntries shipped_classes() {
     }
     entries.push_back(values);
   }
-  return {{"app.tracking.classes", entries}};
+  return {{"tracking", entries}};
 }
 
 fs::path write_config(const std::string& output_dir, const std::string& models_dir,

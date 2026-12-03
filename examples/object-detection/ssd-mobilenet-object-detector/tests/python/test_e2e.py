@@ -67,12 +67,10 @@ class TestE2E:
             f"test_images_dir has no images to process: {test_images_dir}",
         )
 
-        detections_path = tmp_output_dir.parent / "detections.json"
         config_path = e2e_config_writer(
             {
                 "input": {"source": str(test_images_dir)},
                 "output": {"dir": str(tmp_output_dir)},
-                "app": {"detections_json": str(detections_path)},
             }
         )
         result = run_example(config_path, test_timeout_ms)
@@ -83,6 +81,7 @@ class TestE2E:
         )
         assert_saved_frames_are_usable(tmp_output_dir, len(supported_image_files(test_images_dir)))
 
+        detections_path = tmp_output_dir / "detections.json"
         assert detections_path.is_file(), f"Expected a detections report at {detections_path}"
         reported = json.loads(detections_path.read_text(encoding="utf-8"))
         expected_images = {path.name for path in supported_image_files(test_images_dir)}
@@ -91,35 +90,3 @@ class TestE2E:
         _assert_valid_detections(
             reported, expected_images, labels, config["inference"]["min_score"]
         )
-
-    def test_shipped_config_writes_no_report(
-        self,
-        e2e_model_path,
-        test_images_dir,
-        tmp_output_dir,
-        test_timeout_ms,
-        skip_unless_e2e_ready,
-        e2e_config_writer,
-    ):
-        """The shipped app.detections_json is empty, so no report is written; the PNGs are saved."""
-        skip_unless_e2e_ready(
-            test_images_dir.exists() and bool(supported_image_files(test_images_dir)),
-            f"test_images_dir has no images to process: {test_images_dir}",
-        )
-
-        config_path = e2e_config_writer(
-            {
-                "input": {"source": str(test_images_dir)},
-                "output": {"dir": str(tmp_output_dir)},
-            }
-        )
-        result = run_example(config_path, test_timeout_ms)
-
-        assert result.returncode == 0, (
-            f"main.py exited with code {result.returncode}\n"
-            f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
-        )
-        assert_saved_frames_are_usable(tmp_output_dir, len(supported_image_files(test_images_dir)))
-        written = sorted(tmp_output_dir.parent.rglob("*.json"))
-        assert not written, f"the shipped config wrote {written}"
-        assert "detections in" not in result.stdout, result.stdout

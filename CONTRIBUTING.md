@@ -15,6 +15,7 @@ Required:
 - `src/common/` when C++ and Python share configuration or runtime data
 - `src/cpp/` for C++ implementations
 - `src/python/` for Python implementations
+- `src/host/` for a second program that runs on the PC a PCIe card is plugged into
 - matching files under `tests/cpp/` or `tests/python/` for enabled coverage
 
 Do not add legacy root-level paths such as `main.py`, `main.cpp`, `common/`,
@@ -144,9 +145,10 @@ to it and name only the settings they must change. Do not copy the full file
 into the README. A focused snippet is appropriate only for an override or
 generated configuration that the package does not provide.
 
-Config files use the key names in `examples/config-keys.yaml` and put settings
-only one example has under `app.`. Every key the application reads is required,
-and it ignores keys it does not read.
+Config files use the key names in `examples/config-keys.yaml`. A new setting is
+named for its category and added there, and only the example's own logic goes
+under `app.`, as `agents/rules.md` "Config keys" says. Every key the
+application reads is required, and it ignores keys it does not read.
 
 Bundle instructions run from `prebuilt-apps/`. Define
 `APP_DIR=examples/<category>/<example>` once and reuse it so commands remain

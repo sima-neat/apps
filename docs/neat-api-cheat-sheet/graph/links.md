@@ -162,7 +162,11 @@ None. Python has every field and both policy values.
     `camera_input(..., capture_buffer_count=...)`. Platform 3.0's
     `libcamerasrc` has no such property, so there is no capture-buffer lever
     (see [cameras](../inputs/cameras.md)). There, set a small
-    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. This case was
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. At the
+    `Realtime` default, a 1920 × 1080 camera-fed sender kept 30 fps beside a
+    model that kept up with the camera. Beside a route whose preprocessing took
+    about 0.6 s per frame, behind a `RealtimeLatestByStream` link, the sender's
+    video fell to 1.9 fps; the cause was not established. A lagging network was
     not measured.
 
   Symptom: the model's rate drops when Insight or the network lags. Fix: check

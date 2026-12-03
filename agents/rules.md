@@ -24,6 +24,7 @@ Place each piece of code by the first question it answers yes to:
 |---|---|---|
 | Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
 | `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the trackers' `tracker.*` |
+| `src/host/`, `src/host/utils/` | A second program that runs on the PC a PCIe card is plugged into, built there from source and not packaged, and its own logic | PCIe high-density `main.cpp`, `frame_tracker.h` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
 | `support/labels/` | Every class-label file, one label per line in the model's class-ID order, named for its class set | `coco80.txt`, `pcb6.txt` |
 | `src/common/` | Files one example's C++ and Python share, other than label files | `config.yaml` |
@@ -73,11 +74,16 @@ Place each piece of code by the first question it answers yes to:
 ## Config keys
 
 - `examples/config-keys.yaml` lists the key names examples share, each with a type and a
-  meaning. An example uses those names for the settings listed there and puts every setting
-  only it has under `app.`.
-- A converted example that needs an unlisted shared setting adds the key to the file in the
-  same pull request. A new key, shared or under `app.`, names a setting no listed key covers,
-  even under another name or unit.
+  meaning. An example uses those names for every setting they cover. A new key names a setting
+  no listed key covers, even under another name or unit.
+- Name a new setting for its category, such as `input.`, `inference.`, `tracking.`, or
+  `output.`, not for the example, so any example of that kind can use it. Add it to
+  `examples/config-keys.yaml` in the same pull request, with a meaning that holds for any
+  example, even while only one example uses it. A Core option, such as
+  `RunOptions::queue_depth`, and a setting every example of its kind has, such as a tracker's
+  thresholds, always get a shared name, because renaming a key later breaks every customer
+  config that uses it.
+- Only the example's own logic, such as BlazePose's crop scale, goes under `app.`.
 - `tests/scripts/test_config_keys.py` checks every converted example's config files. The pull
   request that converts an example removes it from `PENDING_EXAMPLES`.
 - Each shipped config holds only keys the example reads. Tests write their own values with
@@ -111,7 +117,9 @@ Place each piece of code by the first question it answers yes to:
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
-  Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
+  An end-to-end test that needs hardware Apps CI lacks, such as a PCIe card, is registered in the
+  build that runs it, is disabled in `test-scope.yaml` with that reason, and its manual run is
+  recorded in the pull request. Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
   name no individual test, so one registration serves local runs and CI.
 - `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
   test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,

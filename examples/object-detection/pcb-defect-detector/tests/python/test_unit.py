@@ -45,8 +45,8 @@ def test_shipped_config_names_the_model_labels_and_folders():
     assert 0 <= config.number("inference.min_score") < 1
     assert 0 <= config.number("inference.nms_iou") <= 1
     assert config.integer("inference.max_detections") > 0
-    assert config.integer("app.input_max_width") > 0
-    assert config.integer("app.input_max_height") > 0
+    assert config.integer("inference.input_max_width") > 0
+    assert config.integer("inference.input_max_height") > 0
 
 
 def test_test_scope_downloads_the_configured_model():
@@ -60,7 +60,7 @@ def test_image_problem_names_what_the_model_cannot_take():
     assert images.image_problem(None, (640, 480)) == "not a readable image"
     assert images.image_problem(np.zeros((480, 640, 3), np.uint8), (640, 480)) == ""
     assert images.image_problem(np.zeros((480, 641, 3), np.uint8), (640, 480)) == (
-        "641x480 is larger than app.input_max_width x app.input_max_height (640x480)")
+        "641x480 is larger than inference.input_max_width x inference.input_max_height (640x480)")
     assert images.image_problem(np.zeros((481, 640, 3), np.uint8), (640, 480)) != ""
 
 
