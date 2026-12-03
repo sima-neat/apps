@@ -103,9 +103,8 @@ fixed source arithmetic, normalization also needs `rescale_factor` (`1` for
 unscaled pixels), and an INT8 model also needs `quantization_step`; the
 constructor throws when either is missing.
 
-Core still declares two more fields, which it is deprecating for 0.7
-([sima-neat/core#1283](https://github.com/sima-neat/core/issues/1283)). Do not
-use them in new code:
+Core still declares two more fields, which are legacy options. Do not use them
+in new code:
 
 - `layout_convert` (`LayoutConvertSpec`) records an axis order as plan
   metadata; it does not transpose the tensor. Send a tensor in the layout
