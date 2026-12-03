@@ -131,6 +131,11 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   frames that never arrive.
 - **Two models in sequence:** connect the first model's graph to the second model's graph.
   Check each model's `input_specs()` so the formats match.
+- **A second model on crops of the detected objects:** the face recognizer shows the pattern.
+  - Branch the decoded frames to the detector and to a plain `Output("frame")`, and join the
+    detector's `Output` and the frame with `graphs::Combine`, which pairs them by frame ID.
+  - Pull the pair, crop each object from that frame on the host, and call `Model::run` once per
+    crop. Pass a timeout, because the default waits forever.
 - **Two models with host work between them:** the RF-DETR example shows the pattern.
   - The first model runs in the `Graph` and ends at `Output("backbone")`. The second runs as a
     `Model::Runner`, built with a seed of zero tensors shaped by `input_specs()` in
@@ -243,3 +248,8 @@ starts after 1088 rows. Pack it with `tensor.contiguous().copy_payload_bytes()`,
 plane at its `byte_offset` and `strides_bytes`. A slice of `copy_payload_bytes()` to
 `width * height * 3 / 2` bytes corrupts the image. Test host-side frames at 1080p, because
 720p rows are unpadded and only the colors shift there.
+
+In C++, `map_nv12_read()` gives views of the Y and UV planes with no copy, and
+`cv::cvtColorTwoPlane` converts from them. Python has no plane view: in Neat Core 0.6.2,
+`copy_payload_bytes()` copies the frame twice, and the planes are strided views of those bytes.
+The Apps examples read them with `nv12_planes` from their shared library.
