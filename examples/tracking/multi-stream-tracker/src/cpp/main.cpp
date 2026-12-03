@@ -180,7 +180,7 @@ neat::RunOptions run_options() {
   return options;
 }
 
-// The tracker settings of each class under app.tracking.classes.
+// The tracker settings of each class under tracking.
 std::vector<multi_stream_tracker::ClassSettings>
 class_settings(const sima_examples::Config& config, const std::vector<std::string>& labels) {
   std::map<std::string, int> class_ids;
@@ -188,7 +188,7 @@ class_settings(const sima_examples::Config& config, const std::vector<std::strin
     class_ids.emplace(labels[static_cast<std::size_t>(class_id)], class_id);
   }
   std::vector<multi_stream_tracker::ClassSettings> settings;
-  for (const auto& entry : config.mapping_list("app.tracking.classes")) {
+  for (const auto& entry : config.mapping_list("tracking")) {
     multi_stream_tracker::ClassSettings class_settings;
     class_settings.class_id = entry.choice("class", class_ids);
     class_settings.high_score_threshold = entry.number("high_score_threshold");

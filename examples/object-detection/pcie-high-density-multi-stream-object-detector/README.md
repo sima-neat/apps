@@ -189,7 +189,7 @@ ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@<card-address> tail -n 100 tmp/pcie-hi
 - `[host] failed: ... not-negotiated` on every start: a stream's frame size or frame rate differs from `input.width`, `input.height`, and `input.fps`. Set them to the stream's values.
 - The 60-stream profile can fail right after a start, with `[host] failed: ... not-negotiated` or with `stream N stopped returning results` after 60 s, while the card's kernel log shows `Ran out of output buffers`. Stop the launcher and start it again.
 - `SoC Kernel Crashed` in the host's kernel log and no `veth-simaai` interface: power-cycle the host to recover the card. The card keeps its previous kernel log, which `journalctl -b -1 -k` shows on the card.
-- `CmaFree` near zero in the card's `/proc/meminfo`: lower `input.decoder_buffers` or `app.pcie_pool_size`.
+- `CmaFree` near zero in the card's `/proc/meminfo`: lower `input.decoder_buffers` or `input.pcie.pool_size`.
 
 ## Performance
 

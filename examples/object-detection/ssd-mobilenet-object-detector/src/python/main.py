@@ -1,7 +1,7 @@
 """Detect objects in a folder of images with SSD-MobileNet, saved as annotated PNGs and JSON.
 
 The model runs on one image at a time. Each image is saved with its boxes drawn, and every box
-goes into one JSON report, unless app.detections_json is empty.
+goes into detections.json in the same folder.
 """
 
 from __future__ import annotations
@@ -112,13 +112,9 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         runner.close()
 
-    # An empty app.detections_json turns the report off.
-    report_path = config.string("app.detections_json")
-    if report_path:
-        annotate.write_report(Path(report_path), records)
-        print(f"Done: {len(records)} images processed, detections in {report_path}")
-    else:
-        print(f"Done: {len(records)} images processed")
+    report_path = output_dir / "detections.json"
+    annotate.write_report(report_path, records)
+    print(f"Done: {len(records)} images processed, detections in {report_path}")
     return 0
 
 

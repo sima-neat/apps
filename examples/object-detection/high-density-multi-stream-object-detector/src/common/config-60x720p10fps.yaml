@@ -81,6 +81,7 @@ inference:
   max_inflight_per_stream: 1    # Frames of one stream the model holds at once.
   max_inflight_total: 8         # Frames of all streams the model holds at once.
   internal_queue_depth: 2       # Frames queued between the model's stages.
+  queue_depth: 1                # Detections waiting to be sent, and the run's queue depth.
 
 output:
   video_enabled: true           # Send each stream's video to Insight; false sends only boxes.
@@ -88,6 +89,3 @@ output:
     host: <insight-host-ip>     # Machine running Insight.
     video_port_base: 9000       # Stream i sends video to this port + i.
     metadata_port_base: 9100    # Stream i sends boxes to this port + i.
-
-app:
-  queue_depth: 1                # Detections waiting to be sent, and the run's queue depth.

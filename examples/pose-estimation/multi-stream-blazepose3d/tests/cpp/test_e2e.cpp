@@ -116,14 +116,15 @@ fs::path write_config(const std::string& output_dir, const std::string& models_d
                       const std::vector<std::string>& urls, const std::string& codec,
                       int video_port, int metadata_port) {
   return write_e2e_config(kExampleName, fs::path(output_dir).parent_path() / "config.yaml",
-                          {{"model.path", models_dir + "/" + kDetector},
-                           {"input.codec", codec},
+                          {{"input.codec", codec},
                            {"inference.frames", std::to_string(kFrames)},
                            {"output.insight.host", "127.0.0.1"},
                            {"output.insight.video_port_base", std::to_string(video_port)},
-                           {"output.insight.metadata_port_base", std::to_string(metadata_port)},
-                           {"app.pose_model_path", models_dir + "/" + kBlazePose}},
-                          {{"input.source", urls}});
+                           {"output.insight.metadata_port_base", std::to_string(metadata_port)}},
+                          {{"input.source", urls}},
+                          {{"model",
+                            {{{"id", "detector"}, {"path", models_dir + "/" + kDetector}},
+                             {{"id", "pose"}, {"path", models_dir + "/" + kBlazePose}}}}});
 }
 
 // Runs the example with Insight's ports bound; false with a [FAIL] line when the ports could not
