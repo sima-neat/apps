@@ -15,7 +15,7 @@ input:
 
 inference:
   frames: 0                     # Frames to process before stopping; 0 runs until stopped.
-  min_score: 0.65               # Lowest score a face needs, in the stream and in the photos.
+  min_score: 0.50               # Lowest score a face needs, in the stream and in the photos.
 
 output:
   insight:

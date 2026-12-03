@@ -172,7 +172,7 @@ Leave `input.width`, `input.height`, and `input.fps` at 0 to read the frame size
 | --- | --- | --- |
 | `app.match_threshold` | `0.55` | Lowest similarity that names a person. Raise it for fewer wrong names. |
 | `app.match_margin` | `0.12` | Lead the best person needs over the second best. Raise it when people in the gallery look alike. |
-| `inference.min_score` | `0.65` | Face detection score threshold, in the stream and in the photos. Lower it for small or partly hidden faces. |
+| `inference.min_score` | `0.50` | Face detection score threshold, in the stream and in the photos. Lower it for small or partly hidden faces. Raise it if boxes appear where there is no face. |
 
 ## Run
 
