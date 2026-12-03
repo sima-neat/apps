@@ -1,4 +1,4 @@
-"""Unit tests: the config checks, the Insight metadata of each task, and the pending-result
+"""Unit tests: the config checks, the Insight object metadata, and the pending-result
 deadline. tests/cpp/test_unit.cpp runs those that need no Run or main.py's tables."""
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 import yaml
 
@@ -78,30 +77,6 @@ def test_objects_clamp_boxes_to_the_frame():
         {"id": "obj_1", "label": "car", "confidence": 0.912, "bbox": [10.0, 20.0, 100.0, 200.0]},
         {"id": "obj_2", "label": "unknown", "confidence": 0.5, "bbox": [1200.0, 700.0, 80.0, 20.0]},
     ]
-
-
-def test_poses_round_to_whole_pixels_and_name_the_keypoints():
-    boxes = np.array([[10.5, 20.4, 110.5, 220.6, 0.87654, 0.0]], dtype=np.float32)
-    keypoints = np.array(
-        [[[k * 10 + 0.5, k * 5 + 0.4, 0.5] for k in range(17)]], dtype=np.float32
-    )
-    [pose] = insight_metadata.poses(boxes, keypoints)
-    assert pose["id"] == "pose_1"
-    assert pose["label"] == "person"
-    assert pose["confidence"] == 0.877
-    assert pose["bbox"] == [11, 20, 100, 200]
-    assert pose["keypoints"][0] == {"name": "nose", "x": 1, "y": 0, "confidence": 0.5}
-    assert pose["keypoints"][16] == {"name": "right_ankle", "x": 161, "y": 80, "confidence": 0.5}
-    assert [point["name"] for point in pose["keypoints"]] == list(
-        insight_metadata.COCO_KEYPOINT_NAMES
-    )
-
-
-def test_a_pose_decode_with_fewer_rows_than_boxes_fails():
-    boxes = np.zeros((2, 6), dtype=np.float32)
-    with pytest.raises(RuntimeError) as error:
-        insight_metadata.poses(boxes, np.zeros((1, 17, 3), np.float32))
-    assert str(error.value) == "pose decode returned 2 boxes but 1 keypoint sets"
 
 
 def error_of(

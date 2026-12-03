@@ -34,7 +34,6 @@ PENDING_EXAMPLES = {
     "detection-to-vlm-assistant",
     "face-detector",
     "face-recognizer",
-    "mipi-multi-model",
     "multi-stream-pose-estimator",
     "neat-genai-studio",
 }

@@ -1,10 +1,11 @@
 // tests/python/test_unit.py's tests, less those that need a Run or main.cpp's private tables: the
 // deadline is tested on PendingResults.observe(). It also tests the shared C++
-// segmentation_egress, since support/ has no C++ test program.
+// segmentation_egress and pose_egress, since support/ has no C++ test program.
 
 #include "examples/multi-model/multi-stream-multi-model/src/cpp/utils/insight_metadata.h"
 #include "examples/multi-model/multi-stream-multi-model/src/cpp/utils/pending_results.h"
 #include "sima_examples/config.h"
+#include "sima_examples/pose_egress.h"
 #include "sima_examples/segmentation_egress.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_config.h"
@@ -24,6 +25,7 @@
 
 namespace fs = std::filesystem;
 
+namespace pose_egress = sima_examples::pose_egress;
 namespace segmentation_egress = sima_examples::segmentation_egress;
 using insight_metadata::Entry;
 using pending_results::PendingResults;
@@ -263,7 +265,7 @@ bool test_poses_round_to_whole_pixels_and_name_the_keypoints() {
   for (int k = 0; k < 17; ++k) {
     keypoints.insert(keypoints.end(), {k * 10 + 0.5f, k * 5 + 0.4f, 0.5f});
   }
-  const auto poses = insight_metadata::poses(boxes, keypoints);
+  const auto poses = pose_egress::poses(boxes, keypoints);
   if (!expect_true(poses.size() == 1U, "one pose")) {
     return false;
   }
@@ -279,11 +281,34 @@ bool test_poses_round_to_whole_pixels_and_name_the_keypoints() {
   ok &= expect_true(pose["keypoints"][16].dump() ==
                         R"({"name":"right_ankle","x":161,"y":80,"confidence":0.5})",
                     "the last keypoint is the right ankle: " + pose["keypoints"][16].dump());
-  bool names = pose["keypoints"].size() == insight_metadata::kCocoKeypointNames.size();
-  for (std::size_t k = 0; names && k < insight_metadata::kCocoKeypointNames.size(); ++k) {
-    names = pose["keypoints"][k]["name"] == insight_metadata::kCocoKeypointNames[k];
+  bool names = pose["keypoints"].size() == pose_egress::kCocoKeypointNames.size();
+  for (std::size_t k = 0; names && k < pose_egress::kCocoKeypointNames.size(); ++k) {
+    names = pose["keypoints"][k]["name"] == pose_egress::kCocoKeypointNames[k];
   }
   ok &= expect_true(names, "the keypoints carry the 17 COCO names in order");
+  return ok;
+}
+
+bool test_decoded_poses_read_the_decode_result() {
+  std::vector<float> keypoints(17 * 3, 0.0f);
+  keypoints[0] = 200.0f;
+  keypoints[1] = 80.0f;
+  keypoints[2] = 0.75f;
+  simaai::neat::PoseDecodeTensors decoded;
+  decoded.boxes = simaai::neat::Tensor::from_vector(
+      std::vector<float>{100.4f, 50.6f, 300.4f, 450.6f, 0.9f, 0.0f}, {1, 6},
+      simaai::neat::TensorMemory::CPU);
+  decoded.keypoints =
+      simaai::neat::Tensor::from_vector(keypoints, {1, 17, 3}, simaai::neat::TensorMemory::CPU);
+  const auto poses = pose_egress::decoded_poses(decoded);
+  if (!expect_true(poses.size() == 1U, "one pose")) {
+    return false;
+  }
+  bool ok = expect_true(poses[0]["bbox"].dump() == "[100,51,200,400]",
+                        "the pose reads its box: " + poses[0]["bbox"].dump());
+  ok &= expect_true(poses[0]["keypoints"][0].dump() ==
+                        R"({"name":"nose","x":200,"y":80,"confidence":0.75})",
+                    "the pose reads its keypoints: " + poses[0]["keypoints"][0].dump());
   return ok;
 }
 
@@ -291,7 +316,7 @@ std::string decode_error(bool pose) {
   const std::vector<float> boxes(12, 0.0f);
   try {
     if (pose) {
-      insight_metadata::poses(boxes, std::vector<float>(17 * 3, 0.0f));
+      pose_egress::poses(boxes, std::vector<float>(17 * 3, 0.0f));
     } else {
       segmentation_egress::segments(boxes, std::vector<std::uint8_t>(160 * 160, 0), 160, 160,
                                     kLabels, 640, 640);
@@ -597,6 +622,7 @@ int main(int argc, char** argv) {
   ok &= test_segment_outline_follows_the_mask();
   ok &= test_decoded_segments_read_the_decode_result();
   ok &= test_poses_round_to_whole_pixels_and_name_the_keypoints();
+  ok &= test_decoded_poses_read_the_decode_result();
   ok &= test_decodes_with_fewer_rows_than_boxes_fail();
   ok &= test_data_json_leaves_out_the_lowest_confidence_entries();
   ok &= test_late_result_names_the_stream_and_model();
