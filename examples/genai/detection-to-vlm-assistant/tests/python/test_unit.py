@@ -80,8 +80,6 @@ def test_the_mipi_path_feeds_the_model_and_the_sender_from_the_camera():
     # The camera's own buffer name, not one the config invents.
     assert camera.buffer_name
 
-    # The model's first stage reads that buffer, which is how a MIPI frame reaches it with
-    # no copy and no branch; #881 measured this wiring at 30 results/s.
     route = main_module.mipi_model_route(camera.buffer_name)
     assert route.upstream_name == camera.buffer_name
 

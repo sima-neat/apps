@@ -55,7 +55,7 @@ decoded frame:
             │ NV12, or NV16 from a 4:2:2 camera, to the YOLO26 Model
 ```
 
-A MIPI camera delivers raw NV12 to the model and to the sender directly: the model's first stage reads the camera's buffer by name, and the sender encodes the same frames for Insight. #881 measured this wiring at 30 results/s and 30 fps video on a DevKit, the same as a branched one. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the model. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
+A MIPI camera delivers raw NV12 to the model and to the sender directly: the model's first stage reads the camera's buffer by name, and the sender encodes the same frames for Insight. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the model. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
 
 No vision-language model runs in this application. It detects and sends video and boxes to Insight, and nothing else: the name, the `genai` category and the preview image describe the object tracking and the per-track VLM description that a later change adds.
 

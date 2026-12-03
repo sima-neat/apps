@@ -248,8 +248,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         camera = mipi_camera_options(stream)
         source = mipi_camera_graph(camera)
-        # The camera feeds the model and the sender directly: #881 measured 30 results/s and
-        # 30 fps video from this wiring on a DevKit, the same as a branched one.
         graph.connect(source, detector_graph(model, mipi_model_route(camera.buffer_name)), model_link())
         graph.connect(source, video)
     else:
