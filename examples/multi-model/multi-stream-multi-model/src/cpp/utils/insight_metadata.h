@@ -1,8 +1,8 @@
 // Copyright 2026 SiMa Technologies, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-// The Insight metadata entries of one frame: objects in frame pixels. The segments come from the
-// shared sima_examples/segmentation_egress.h, and the poses from sima_examples/pose_egress.h.
+// The `objects` entries of one frame in frame pixels. The segments and poses come from the shared
+// sima_examples/segmentation_egress.h and sima_examples/pose_egress.h.
 // Mirrors utils/insight_metadata.py in the Python implementation, so both send the same JSON.
 
 #pragma once

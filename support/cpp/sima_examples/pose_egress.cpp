@@ -24,6 +24,8 @@
 namespace sima_examples::pose_egress {
 namespace {
 
+using segmentation_egress::round_confidence;
+
 std::vector<float> float_values(const simaai::neat::Tensor& tensor) {
   const std::vector<std::uint8_t> bytes = tensor.copy_dense_bytes_tight();
   std::vector<float> values(bytes.size() / sizeof(float));
@@ -32,10 +34,6 @@ std::vector<float> float_values(const simaai::neat::Tensor& tensor) {
 }
 
 } // namespace
-
-double round_confidence(double value) {
-  return std::floor(value * 1000.0 + 0.5) / 1000.0;
-}
 
 std::vector<Entry> poses(const std::vector<float>& boxes, const std::vector<float>& keypoints) {
   const std::size_t keypoint_set = kCocoKeypointNames.size() * 3;
@@ -56,7 +54,8 @@ std::vector<Entry> poses(const std::vector<float>& boxes, const std::vector<floa
                         {"confidence", round_confidence(points[k * 3 + 2])}});
     }
     entries.push_back(
-        {{"label", "person"},
+        {{"id", "pose_" + std::to_string(i + 1)},
+         {"label", "person"},
          {"confidence", round_confidence(box[4])},
          {"bbox",
           {std::lround(box[0]), std::lround(box[1]), std::lround(std::max(0.0f, box[2] - box[0])),

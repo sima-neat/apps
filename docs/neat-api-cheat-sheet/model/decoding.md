@@ -357,9 +357,9 @@ payload stores whole pixels, so the floats have no fractional part.
   [Detection to VLM Assistant](../../../examples/genai/detection-to-vlm-assistant/),
   [Multi-Stream BlazePose 3D](../../../examples/pose-estimation/multi-stream-blazepose3d/)
   (person detector)
-- `YoloV26`, `YoloV26Pose`, `YoloV26Seg` and `Ssd`, read with `decode_bbox`,
-  `decode_pose` and `decode_segmentation`:
-  [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python)
+- `YoloV26`, `YoloV26Pose`, `YoloV26Seg` and `Ssd`, read with
+  `decode_bbox_tensor`, `decode_pose` and `decode_segmentation`:
+  [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/)
 - `YoloV26Pose` and `YoloV8Pose` with `decode_pose`:
   [Multi-Stream Pose Estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/),
   [Multi-Stream Multi-Model](../../../examples/multi-model/multi-stream-multi-model/)

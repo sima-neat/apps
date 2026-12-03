@@ -45,6 +45,7 @@
 namespace fs = std::filesystem;
 namespace neat = simaai::neat;
 namespace groups = simaai::neat::nodes::groups;
+namespace pose_egress = sima_examples::pose_egress;
 namespace segmentation_egress = sima_examples::segmentation_egress;
 
 namespace {
@@ -291,17 +292,6 @@ std::vector<StreamModel> stream_models(const sima_examples::Config& config, std:
   return models;
 }
 
-// A frame with nothing found has zero rows.
-template <typename T> std::vector<T> tensor_values(const neat::Tensor& tensor) {
-  std::vector<T> values(tensor.dense_bytes_tight() / sizeof(T));
-  if (!values.empty() &&
-      !tensor.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(values.data()),
-                                        values.size() * sizeof(T))) {
-    throw std::runtime_error("cannot read a result tensor");
-  }
-  return values;
-}
-
 // The objects, segments, or poses of one results sample, in the stream's frame pixels.
 std::vector<insight_metadata::Entry> metadata_entries(const neat::Sample& sample,
                                                       const Stream& stream, int max_detections) {
@@ -325,7 +315,7 @@ std::vector<insight_metadata::Entry> metadata_entries(const neat::Sample& sample
   }
   for (const auto& item :
        neat::decode_pose(tensors, width, height, max_detections, /*strict=*/true)) {
-    const auto poses = sima_examples::pose_egress::decoded_poses(item);
+    const auto poses = pose_egress::decoded_poses(item);
     entries.insert(entries.end(), poses.begin(), poses.end());
   }
   return entries;

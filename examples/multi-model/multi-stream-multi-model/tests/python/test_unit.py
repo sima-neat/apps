@@ -1,4 +1,4 @@
-"""Unit tests: the config checks, the Insight metadata of each task, and the pending-result
+"""Unit tests: the config checks, the Insight object metadata, and the pending-result
 deadline. tests/cpp/test_unit.cpp runs those that need no Run or main.py's tables."""
 
 from __future__ import annotations

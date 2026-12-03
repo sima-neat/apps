@@ -34,10 +34,8 @@ PENDING_EXAMPLES = {
     "detection-to-vlm-assistant",
     "face-detector",
     "face-recognizer",
-    "mipi-multi-model",
     "multi-stream-object-detector",
     "neat-genai-studio",
-    "pcie-high-density-multi-stream-object-detector",
 }
 
 

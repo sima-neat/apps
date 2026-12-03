@@ -45,6 +45,7 @@ if (BUILD_TESTING)
     sima_examples/testing/source_cases.cpp
     sima_examples/testing/test_checks.cpp
     sima_examples/testing/test_config.cpp
+    sima_examples/testing/test_frames.cpp
     sima_examples/testing/test_process.cpp
   )
   add_library(SimaNeatApps::support_testing ALIAS sima_neat_apps_support_testing)

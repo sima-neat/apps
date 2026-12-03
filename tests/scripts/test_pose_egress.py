@@ -29,7 +29,7 @@ def pose_input(rows: int = 1) -> tuple[np.ndarray, np.ndarray]:
 
 def test_poses_round_to_whole_pixels_and_name_the_keypoints():
     [pose] = pose_egress.poses(*pose_input())
-    assert "id" not in pose
+    assert pose["id"] == "pose_1"
     assert pose["label"] == "person"
     assert pose["confidence"] == 0.877
     assert pose["bbox"] == [11, 20, 100, 200]
@@ -69,7 +69,9 @@ def test_decoded_poses_read_flat_tensors_and_an_empty_frame():
     decoded = SimpleNamespace(
         boxes=FakeTensor(boxes.reshape(-1)), keypoints=FakeTensor(keypoints.reshape(-1))
     )
-    assert pose_egress.decoded_poses(decoded) == pose_egress.poses(boxes, keypoints)
+    decoded_poses = pose_egress.decoded_poses(decoded)
+    assert decoded_poses == pose_egress.poses(boxes, keypoints)
+    assert [pose["id"] for pose in decoded_poses] == ["pose_1", "pose_2"]
     empty = SimpleNamespace(
         boxes=FakeTensor(np.zeros((0, 6), np.float32)),
         keypoints=FakeTensor(np.zeros((0, 17, 3), np.float32)),

@@ -1,5 +1,5 @@
-"""The Insight metadata entries of one frame: objects in frame pixels. The segments come from
-the shared `sima_examples.segmentation_egress`, and the poses from `sima_examples.pose_egress`.
+"""The `objects` entries of one frame in frame pixels. The segments and poses come from the
+shared `sima_examples.segmentation_egress` and `sima_examples.pose_egress`.
 
 Mirrors src/cpp/utils/insight_metadata.h, so both implementations send the same JSON.
 """
