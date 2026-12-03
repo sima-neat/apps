@@ -31,11 +31,10 @@ output:
     video_port_base: 9000       # Stream i sends video to this port + i.
     metadata_port_base: 9100    # Stream i sends tracks to this port + i.
 
-app:
-  tracking:
-    high_score_threshold: 0.20  # Score that lets a detection continue any track. A lower score
-                                # only continues a confirmed track.
-    new_track_threshold: 0.30   # Score an unmatched detection needs to start a track.
-    max_missing_frames: 30      # Frames a track survives without a match, counted at input.fps,
-                                # or at the probed rate when input.fps is 0.
-    min_confirmed_hits: 2       # Detections, counting the first, before a track goes to Insight.
+tracking:
+  high_score_threshold: 0.20  # Score that lets a detection continue any track. A lower score
+                              # only continues a confirmed track.
+  new_track_threshold: 0.30   # Score an unmatched detection needs to start a track.
+  max_missing_frames: 30      # Frames a track survives without a match, counted at input.fps,
+                              # or at the probed rate when input.fps is 0.
+  min_confirmed_hits: 2       # Detections, counting the first, before a track goes to Insight.

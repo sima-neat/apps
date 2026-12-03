@@ -61,7 +61,7 @@ def detector_graph(model: pyneat.Model, config: Config) -> pyneat.Graph:
     detections = pyneat.Graph()
     detections.add(
         pyneat.nodes.output(
-            "detections", pyneat.OutputOptions.every_frame(config.integer("app.queue_depth"))
+            "detections", pyneat.OutputOptions.every_frame(config.integer("inference.queue_depth"))
         )
     )
 
@@ -156,7 +156,7 @@ def graph_options(config: Config) -> pyneat.GraphOptions:
 def run_options(config: Config) -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    options.queue_depth = config.integer("app.queue_depth")
+    options.queue_depth = config.integer("inference.queue_depth")
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 

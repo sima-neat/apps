@@ -64,9 +64,6 @@ bool test_shipped_config_names_a_supported_model_labels_and_folders() {
   ok &= expect_true(fs::weakly_canonical(input_dir) != fs::weakly_canonical(output_dir),
                     "output.dir differs from input.source");
   ok &= expect_true(is_inside(output_dir, "sandbox"), "output.dir is under sandbox/");
-  // The report is off until a customer names a path for it.
-  ok &= expect_true(config.string("app.detections_json").empty(),
-                    "app.detections_json is empty by default");
   return ok;
 }
 

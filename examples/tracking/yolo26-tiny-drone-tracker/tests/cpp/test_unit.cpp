@@ -87,12 +87,12 @@ bool test_shipped_config_is_usable() {
   // Detections below inference.min_score never reach the tracker, so a lower
   // high_score_threshold would make every detection a high-score one.
   const double min_score = config.number("inference.min_score");
-  const double high = config.number("app.tracking.high_score_threshold");
-  const double start = config.number("app.tracking.new_track_threshold");
+  const double high = config.number("tracking.high_score_threshold");
+  const double start = config.number("tracking.new_track_threshold");
   ok &= expect_true(0.0 <= min_score && min_score <= high && high <= start && start <= 1.0,
                     "0 <= min_score <= high_score_threshold <= new_track_threshold <= 1");
-  ok &= expect_true(config.integer("app.tracking.max_missing_frames") >= 0 &&
-                        config.integer("app.tracking.min_confirmed_hits") >= 1,
+  ok &= expect_true(config.integer("tracking.max_missing_frames") >= 0 &&
+                        config.integer("tracking.min_confirmed_hits") >= 1,
                     "the shipped track lifetime and confirmation count are in range");
   return ok;
 }

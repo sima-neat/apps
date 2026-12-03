@@ -33,8 +33,8 @@ C++
 
 ```cpp
 simaai::neat::PCIeSrcOptions options;
-options.queue = config.integer("app.pcie_queue");
-options.pool_size = config.integer("app.pcie_pool_size");
+options.queue = config.integer("input.pcie.queue");
+options.pool_size = config.integer("input.pcie.pool_size");
 const auto source = simaai::neat::nodes::PCIeSrc(options);
 graph.connect(source, "src_" + std::to_string(index), decoder);
 ```
@@ -54,9 +54,9 @@ Complete flow: [pcie-high-density-multi-stream-object-detector](../../../example
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
-| Queue | `queue` | `queue` | `0` | The PCIe data queue that the node listens on | The PC sends on another queue. The pcie example reads it from `app.pcie_queue` in its config, and its tests accept `0` to `5` |
+| Queue | `queue` | `queue` | `0` | The PCIe data queue that the node listens on | The PC sends on another queue. The pcie example reads it from `input.pcie.queue` in its config, and its tests accept `0` to `5` |
 | Buffer size | `buffer_size` | `buffer_size` | `4194304` | Output buffer size in bytes when no size comes with the stream. Also the largest encoded sample | Keep the default. The pcie example leaves it at the default |
-| Pool size | `pool_size` | `pool_size` | `0` | Output buffers per stream. `0` keeps the default of the PCIe element | The card runs out of memory: the pcie example's README says to lower `app.pcie_pool_size` if `CmaFree` on the card approaches zero. The example's configs set `2` or `4`, and it sets its decoder `input_buffers` to the same value |
+| Pool size | `pool_size` | `pool_size` | `0` | Output buffers per stream. `0` keeps the default of the PCIe element | The card runs out of memory: the pcie example's README says to lower `input.pcie.pool_size` if `CmaFree` on the card approaches zero. The example's configs set `2` or `4`, and it sets its decoder `input_buffers` to the same value |
 
 ## Language differences
 
@@ -74,7 +74,7 @@ Complete flow: [pcie-high-density-multi-stream-object-detector](../../../example
   example's README requires. Read in the source, not verified on a device.
 - **Card memory runs out with many streams.** Each stream has its own output
   pool. The pcie example's README says to lower `input.decoder_buffers` or
-  `app.pcie_pool_size` if `CmaFree` on the card approaches zero. Measured on a
+  `input.pcie.pool_size` if `CmaFree` on the card approaches zero. Measured on a
   Modalix PCIe Card with the example's profiles: 0.6 GB of CMA in use with 20
   streams and 1.6 GB with 60.
 - **Results of several streams cannot go back through `PCIeSink`.**

@@ -194,7 +194,7 @@ bool test_shipped_profiles_load() {
     ok &= expect_true(config.integer("input.width") == 0 && config.integer("input.height") == 0,
                       filename + " reads each stream's frame size");
     ok &= expect_true(config.integer("inference.max_detections") > 0 &&
-                          config.integer("app.queue_depth") > 0 &&
+                          config.integer("inference.queue_depth") > 0 &&
                           !config.string("output.insight.host").empty(),
                       filename + " sets usable inference and output values");
   }

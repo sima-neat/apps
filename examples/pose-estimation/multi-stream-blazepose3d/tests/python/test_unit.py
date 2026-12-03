@@ -44,13 +44,15 @@ def test_shipped_config_loads():
     assert config.string("input.codec") in main_module.DECODE_TYPES
     # The packaged paths reach prebuilt-apps/models/ from the config file.
     models = EXAMPLE_DIR.parents[2] / "models"
-    assert (COMMON_DIR / config.string("model.path")).resolve() == (
-        models / "yolo26m" / "w8a8" / "yolo26m_w8a8_mpk.tar.gz"
-    ).resolve()
-    assert (COMMON_DIR / config.string("app.pose_model_path")).resolve() == (
-        models / "blazepose_ghum_heavy_w16a16_mpk.tar.gz"
-    ).resolve()
-    assert 1 <= config.integer("app.max_people") <= 10
+    paths = {
+        entry.string("id"): (COMMON_DIR / entry.string("path")).resolve()
+        for entry in config.mapping_list("model")
+    }
+    assert paths == {
+        "detector": (models / "yolo26m" / "w8a8" / "yolo26m_w8a8_mpk.tar.gz").resolve(),
+        "pose": (models / "blazepose_ghum_heavy_w16a16_mpk.tar.gz").resolve(),
+    }
+    assert 1 <= config.integer("inference.max_detections") <= 10
     assert config.number("app.roi_scale") >= 1
     for key in ("inference.min_score", "inference.nms_iou", "app.presence_threshold"):
         assert 0 <= config.number(key) <= 1, key

@@ -31,7 +31,6 @@ TYPE_CHECKS = {
 # request that converts it (#770).
 PENDING_EXAMPLES = {
     "depth-estimator",
-    "detection-to-vlm-assistant",
     "face-detector",
     "face-recognizer",
     "multi-stream-object-detector",

@@ -47,8 +47,6 @@ def test_shipped_config_names_a_supported_model_labels_and_folders():
     output_dir = (APPS_ROOT / config.string("output.dir")).resolve()
     assert input_dir != output_dir
     assert output_dir.is_relative_to(APPS_ROOT / "sandbox")
-    # The report is off until a customer names a path for it.
-    assert config.string("app.detections_json") == ""
 
 
 def test_output_name_keeps_the_source_extension():

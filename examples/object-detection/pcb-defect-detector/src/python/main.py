@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     # Used by both the model and the box decode.
     max_detections = config.integer("inference.max_detections")
     # Used by the model, the build seed, and the size check of each image.
-    max_size = (config.integer("app.input_max_width"), config.integer("app.input_max_height"))
+    max_size = (config.integer("inference.input_max_width"), config.integer("inference.input_max_height"))
     model_path = args.config.absolute().parent / config.string("model.path")
     model = pyneat.Model(str(model_path), model_options(config, labels, max_size, max_detections))
     # The seed fixes the route's input caps, so it is an image of the largest accepted size.
