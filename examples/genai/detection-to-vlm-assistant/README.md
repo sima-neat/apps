@@ -6,7 +6,7 @@
 | --- | --- |
 | Category | genai |
 | Difficulty | Advanced |
-| Tags | object-detection, yolo26, mipi, usb, insight |
+| Tags | object-detection, yolo26, mipi, usb, insight, multi-object-tracking, bytetrack |
 | Languages | Python |
 | Status | stable |
 | Binary Name | detection-to-vlm-assistant |
@@ -14,7 +14,7 @@
 
 ## Concept
 
-Detects objects in one MIPI or USB camera stream with YOLO26 and sends synchronized video and detection metadata to Insight.
+Detects and tracks objects in one MIPI or USB camera stream with YOLO26 and ByteTrack, and sends the video and each frame's tracks to Insight.
 
 ```text
 How does a frame move through detection-to-vlm-assistant?
@@ -36,10 +36,16 @@ How does a frame move through detection-to-vlm-assistant?
 ┆  │ Output "detections"            │                                               ┆     │
 ┆  └────────────────────────────────┘                                               ┆     │
 ╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
-              ▼ pull, decode_bbox_tensor                                                  ▼
+              ▼ pull, decode_bbox_tensor                                                  │
+   ┌────────────────────────────────┐                                                     │
+   │ MultiClassTracker              │                                                     │
+   │ (ByteTracker per class)        │                                                     │
+   └────────────────────────────────┘                                                     │
+              │ boxes with track IDs                                                      │
+              ▼                                                                           ▼
    ┌────────────────────────────────┐                                                ┌─────────┐
    │ MetadataSender                 │───────────────────────────────────────────────►│ Insight │
-   └────────────────────────────────┘   boxes as JSON                                └─────────┘
+   └────────────────────────────────┘   tracks as JSON                               └─────────┘
 
 With input.type usb, the camera's own JPEG goes to Insight and only the model reads a
 decoded frame:
@@ -55,15 +61,29 @@ decoded frame:
             │ NV12, or NV16 from a 4:2:2 camera, to the YOLO26 Model
 ```
 
-A MIPI camera delivers raw NV12 to the model and to the sender directly: the model's first stage reads the camera's buffer by name, and the sender encodes the same frames for Insight. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the model. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
+A MIPI camera delivers raw NV12 to the model and to the sender directly: the model's first stage reads the camera's buffer by name, and the sender encodes the same frames for Insight. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the model. The application pulls each frame's boxes, and one ByteTrack tracker per configured class gives every object of that class an ID that lasts across frames. Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 
-No vision-language model runs in this application. It detects and sends video and boxes to Insight, and nothing else: the name, the `genai` category and the preview image describe the object tracking and the per-track VLM description that a later change adds.
+One ByteTrack tracker runs per class under `tracking`, so a detection matches only a track of
+its own class, and a track never changes class. Track IDs count from 1 across the classes. For
+each frame, a class's tracker:
+
+1. Predicts each track's box with a constant-velocity Kalman filter, using the class's `position_noise` and `velocity_noise`.
+2. Matches detections at or above `high_score_threshold` to tracks by optimal (Hungarian) assignment on the overlap with the predicted box, at least `match_iou_threshold`. Lost tracks take part, so a track survives a short occlusion.
+3. Lets detections between `low_score_threshold` and `high_score_threshold` continue only tracks that are still active, at an overlap of at least `low_match_iou_threshold`.
+4. Starts a track from an unmatched detection at or above `new_track_threshold`, and publishes it once `min_confirmed_hits` detections matched it.
+5. Ends a track that missed more than `max_missing_frames` frames.
+
+The tracker counts the frames it receives, so a lost track ages by the frames it misses. There
+is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses
+another object of its class while both are hidden, or a scene cut gets a new ID.
+
+No vision-language model runs in this application. It detects, tracks and sends video and tracks to Insight, and nothing else: the name, the `genai` category and the preview image describe the per-track VLM description that a later change adds.
 
 ## Preview
 
 ![Detection-to-VLM assistant preview](../../../portal/assets/examples/genai/detection-to-vlm-assistant/image.png)
 
-The preview is this version on a Modalix DevKit with a USB camera: Insight drawing a box and a label on each detected object, and no VLM text.
+The preview is an earlier version of this example on a Modalix DevKit with a USB camera: Insight drawing a box and a label on each detected object, without the track IDs this version adds and with no VLM text.
 
 ## Prerequisites
 
@@ -113,7 +133,7 @@ Set `model.path` to the unpacked `.tar.gz` package, not to the ZIP file.
 
 ## Prepare Insight
 
-[Insight](https://developer.sima.ai/software/tools/insight/) renders the video and the detection metadata. Use the host and UDP port ranges reported by `neat` for the output settings, and a host the target can reach, not `localhost`. The application prints the resolved source and its mode on startup.
+[Insight](https://developer.sima.ai/software/tools/insight/) renders the video and the tracking metadata. Use the host and UDP port ranges reported by `neat` for the output settings, and a host the target can reach, not `localhost`. The application prints the resolved source and its mode on startup.
 
 ## Configure
 
@@ -124,6 +144,9 @@ Open `examples/genai/detection-to-vlm-assistant/src/common/config.yaml`.
 - `input.width`, `input.height`, `input.fps`: one of the camera's modes. A camera is opened in the mode the config names, so all three are set. With `usb`, Insight receives the camera's own JPEG over RTP/JPEG, which carries 8 to 2040 pixels per side in steps of 8, so a mode outside that is rejected at startup.
 - `model.path`: the unpacked detector package.
 - `output.insight.host`, `output.insight.video_port_base`, `output.insight.metadata_port_base`: from `neat`.
+- `tracking`: one entry per tracked class, each a label from `model.labels` with its own tracker settings. The shipped config tracks `person` and `car`, and only the classes listed here reach Insight.
+
+Keep `inference.min_score` at or below every class's `low_score_threshold`, or the model drops the weak detections that keep tracks alive.
 
 ## Run
 
@@ -138,14 +161,16 @@ Stop it with Ctrl-C, or with `SIGTERM`; it closes the run and reports any droppe
 
 ## Expected Result
 
-The startup banner names the camera and the Insight destination, and the run reports the frames it processed:
+The startup banner names the camera, the tracked classes and the Insight destination, and the run reports the frames it processed. With `input.type` `usb` the banner also prints `source=` with the camera ID:
 
 ```text
-source=camera0 type=mipi stream=1920x1080@30 insight=<insight-host-ip> video=9000 metadata=9100
+type=mipi stream=1920x1080@30 classes=person,car insight=<insight-host-ip> video=9000 metadata=9100
 frames=<frames>
 ```
 
-Insight shows the camera's video with a box and a label on each detected object, drawn on the frame the detection came from.
+The shipped config runs until Ctrl-C, and the `frames=` line prints when you stop it. For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
+
+Insight shows the camera's video with a box, a label and an ID on every confirmed track, drawn on the frame it came from, and colors each track by its ID.
 
 ## Troubleshooting
 
@@ -153,11 +178,14 @@ Insight shows the camera's video with a box and a label on each detected object,
 - `input.type must be one of mipi, usb`: the config names another input kind.
 - No cameras listed by `cam -l`, or an empty `pyneat.usb_camera_ids()`: no camera is attached, or its driver did not bind.
 - Video but no boxes in Insight: check `output.insight.metadata_port_base` against the ports `neat` reports.
+- A detected object Insight never draws: only the classes under `tracking` are sent, and a track appears once its class's `min_confirmed_hits` detections matched it.
+- An object that changes ID: it was hidden for more than its class's `max_missing_frames`, or it crossed another object of its class while both were hidden. There is no appearance model.
 - Verify `model.path` points to the detector package, not the ZIP file.
 
 ## Source Files
 
 - Application: `src/python/main.py`
+- Tracker: `src/python/utils/tracker.py`
 - Shared runtime files: `src/common/`
 
 ## Development From Source
