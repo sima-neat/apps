@@ -11,7 +11,7 @@
 
 namespace multi_stream_tracker {
 
-// Tracker settings for one detection class, as app.tracking.classes sets them. Doubles, as
+// Tracker settings for one detection class, as tracking sets them. Doubles, as
 // Python reads them, so a score at a threshold falls on the same side in both.
 struct ClassSettings {
   int class_id = -1;

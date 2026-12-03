@@ -107,7 +107,7 @@ bool test_shipped_config_is_usable() {
 
   const auto labels = sima_examples::load_labels(config.string("model.labels"));
   ok &= expect_true(labels.size() == 80U, "model.labels holds the 80 COCO classes");
-  const auto classes = config.mapping_list("app.tracking.classes");
+  const auto classes = config.mapping_list("tracking");
   ok &= expect_true(!classes.empty() && classes.size() <= 5U, "one to five classes are tracked");
   std::set<std::string> names;
   const double min_score = config.number("inference.min_score");

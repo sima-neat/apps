@@ -71,10 +71,10 @@ bool test_shipped_profiles_load_with_usable_values() {
 
     ok &= expect_true(config.integer("app.card_id") >= 0 && config.integer("app.card_id") <= 7,
                       filename + " names a card from 0 to 7");
-    ok &=
-        expect_true(config.integer("app.pcie_queue") >= 0 && config.integer("app.pcie_queue") <= 5,
-                    filename + " names a PCIe queue from 0 to 5");
-    const int pool_size = config.integer("app.pcie_pool_size");
+    ok &= expect_true(config.integer("input.pcie.queue") >= 0 &&
+                          config.integer("input.pcie.queue") <= 5,
+                      filename + " names a PCIe queue from 0 to 5");
+    const int pool_size = config.integer("input.pcie.pool_size");
     const int decoder_buffers = config.integer("input.decoder_buffers");
     ok &= expect_true(pool_size >= 2 && pool_size <= 120 && decoder_buffers >= 1 &&
                           decoder_buffers <= 64,

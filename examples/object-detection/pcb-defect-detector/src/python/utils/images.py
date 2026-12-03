@@ -16,7 +16,7 @@ def image_problem(image: np.ndarray | None, max_size: tuple[int, int]) -> str:
     height, width = image.shape[:2]
     if width > max_size[0] or height > max_size[1]:
         return (
-            f"{width}x{height} is larger than app.input_max_width x app.input_max_height "
+            f"{width}x{height} is larger than inference.input_max_width x inference.input_max_height "
             f"({max_size[0]}x{max_size[1]})"
         )
     return ""

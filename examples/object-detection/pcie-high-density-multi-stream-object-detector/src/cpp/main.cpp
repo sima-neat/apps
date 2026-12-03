@@ -70,7 +70,7 @@ neat::Model::Options model_options(const sima_examples::Config& config) {
 neat::PCIeSrcOptions pcie_options(const sima_examples::Config& config, int pcie_queue) {
   neat::PCIeSrcOptions options;
   options.queue = pcie_queue;
-  options.pool_size = config.integer("app.pcie_pool_size");
+  options.pool_size = config.integer("input.pcie.pool_size");
   return options;
 }
 
@@ -87,7 +87,7 @@ neat::Graph decoder_graph(const sima_examples::Config& config, int index) {
   decode.dec_fps = fps;
   decode.num_buffers = config.integer("input.decoder_buffers");
   // Never fewer than the PCIe source's receive buffers per stream.
-  decode.input_buffers = config.integer("app.pcie_pool_size");
+  decode.input_buffers = config.integer("input.pcie.pool_size");
   decode.decoder_tuning = "throughput-low-latency";
   decode.memory_opt = true;
   neat::Graph graph("pcie-decoder-" + std::to_string(index));
@@ -124,7 +124,7 @@ neat::RunOptions run_options() {
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
   const int stream_count = static_cast<int>(config.string_list("input.source").size());
-  const int pcie_queue = config.integer("app.pcie_queue");
+  const int pcie_queue = config.integer("input.pcie.queue");
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
   neat::Model model(model_path.string(), model_options(config));
   const neat::Graph detector = model.graph();
