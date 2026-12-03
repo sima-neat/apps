@@ -101,6 +101,63 @@ def detector_graph(detector: pyneat.Model) -> pyneat.Graph:
     return graph
 
 
+def video_options(config: Config) -> pyneat.VideoSenderOptions:
+    """Send the stream to Insight as received."""
+    options = pyneat.VideoSenderOptions.passthrough(config.choice("input.codec", RTSP_CODECS))
+    options.host = config.string("output.insight.host")
+    options.video_port_base = config.integer("output.insight.video_port_base")
+    return options
+
+
+def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
+    options = pyneat.MetadataSenderOptions()
+    options.host = config.string("output.insight.host")
+    options.metadata_port_base = config.integer("output.insight.metadata_port_base")
+    return options
+
+
+def run_options() -> pyneat.RunOptions:
+    options = pyneat.RunOptions()
+    options.preset = pyneat.RunPreset.Realtime
+    options.output_memory = pyneat.OutputMemory.ZeroCopy
+    return options
+
+
+def arrays(tensors) -> list[np.ndarray]:
+    for tensor in tensors:
+        if tensor.dtype != pyneat.TensorDType.Float32:
+            raise RuntimeError("Expected Float32 tensor output")
+    return [np.asarray(tensor.to_numpy(copy=False)) for tensor in tensors]
+
+
+def run_model(model: pyneat.Model, name: str, image: np.ndarray) -> list[np.ndarray]:
+    """The outputs of one Model.run call of `model` on `image`."""
+    try:
+        return arrays(model.run([image], timeout_ms=MODEL_TIMEOUT_MS))
+    except Exception as error:  # noqa: BLE001 - name the model that failed or timed out
+        raise RuntimeError(f"{name}: {error}") from error
+
+
+def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
+    """The tensors of the field `label` of a joined sample."""
+    # Core candidate: pyneat has no tensors_from_sample, so a field's tensors are read by hand.
+    field = next((field for field in sample.fields if field.stream_label == label), None)
+    if field is None:
+        raise RuntimeError(f"the joined sample has no {label} field")
+    return [field.tensor] if field.kind == pyneat.SampleKind.Tensor else list(field.tensors)
+
+
+def frame_rgb(frame: pyneat.Tensor) -> np.ndarray:
+    """A decoded NV12 frame as an RGB image."""
+    return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2RGB_NV12)
+
+
+def embed_face(arcface: pyneat.Model, rgb: np.ndarray, face: scrfd.Face) -> np.ndarray:
+    """The unit-length ArcFace embedding of one face of `rgb`."""
+    output = run_model(arcface, "ArcFace", recognition.aligned_face(rgb, face.landmarks))
+    return recognition.unit(output[0].reshape(-1))
+
+
 def build_gallery(
     config: Config, detector_path: Path, arcface: pyneat.Model
 ) -> recognition.Gallery:

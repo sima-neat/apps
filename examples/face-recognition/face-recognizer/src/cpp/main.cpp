@@ -133,6 +133,77 @@ neat::Graph detector_graph(neat::Model& detector) {
   return graph;
 }
 
+// Send the stream to Insight as received.
+groups::VideoSenderOptions video_options(const sima_examples::Config& config) {
+  auto options = groups::VideoSenderOptions::Passthrough(config.choice("input.codec", kRtspCodecs));
+  options.host = config.string("output.insight.host");
+  options.video_port_base = config.integer("output.insight.video_port_base");
+  return options;
+}
+
+neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config) {
+  neat::MetadataSenderOptions options;
+  options.host = config.string("output.insight.host");
+  options.metadata_port_base = config.integer("output.insight.metadata_port_base");
+  return options;
+}
+
+neat::RunOptions run_options() {
+  neat::RunOptions options;
+  options.preset = neat::RunPreset::Realtime;
+  options.output_memory = neat::OutputMemory::ZeroCopy;
+  return options;
+}
+
+double seconds_since(std::chrono::steady_clock::time_point start) {
+  return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
+
+// Each model output as float32 values.
+std::vector<std::vector<float>> arrays(const neat::TensorList& tensors) {
+  std::vector<std::vector<float>> values;
+  for (const auto& tensor : tensors) {
+    values.push_back(sima_examples::tensor_to_floats(tensor));
+  }
+  return values;
+}
+
+// The outputs of one Model::run call of `model` on `image`.
+std::vector<std::vector<float>> run_model(neat::Model& model, const std::string& name,
+                                          const cv::Mat& image) {
+  try {
+    return arrays(model.run(std::vector<cv::Mat>{image}, kModelTimeoutMs));
+  } catch (const std::exception& error) {
+    throw std::runtime_error(name + ": " + error.what());
+  }
+}
+
+// The tensors of the field `label` of a joined sample.
+neat::TensorList field_tensors(const neat::Sample& sample, const std::string& label) {
+  for (const auto& field : sample.fields) {
+    if (field.stream_label == label) {
+      return neat::tensors_from_sample(field);
+    }
+  }
+  throw std::runtime_error("the joined sample has no " + label + " field");
+}
+
+// A decoded NV12 frame as an RGB image.
+cv::Mat frame_rgb(const neat::Tensor& frame) {
+  cv::Mat rgb;
+  std::string error;
+  sima_examples::require(sima_examples::nv12_to_rgb(frame, rgb, error),
+                         "the decoded frame is not NV12");
+  return rgb;
+}
+
+// The unit-length ArcFace embedding of one face of `rgb`.
+recognition::Embedding embed_face(neat::Model& arcface, const cv::Mat& rgb,
+                                  const scrfd::Face& face) {
+  const auto output = run_model(arcface, "ArcFace", recognition::aligned_face(rgb, face.landmarks));
+  return recognition::unit(output.at(0));
+}
+
 // Embed the best face of each photo in app.gallery_dir.
 recognition::Gallery build_gallery(const sima_examples::Config& config,
                                    const fs::path& detector_path, neat::Model& arcface) {
