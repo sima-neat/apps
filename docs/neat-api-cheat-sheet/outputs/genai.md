@@ -75,7 +75,7 @@ print(f"serving GenAI API on http://{host}:{port}", flush=True)
 genai_server.start()
 ```
 
-Complete flow: [detection-to-vlm-assistant](../../../examples/genai/detection-to-vlm-assistant/)
+Complete flow: [neat-genai-studio](../../../examples/genai/neat-genai-studio/)
 
 ## Options
 
@@ -342,7 +342,6 @@ running.
 
 ## Used in
 
-- [detection-to-vlm-assistant](../../../examples/genai/detection-to-vlm-assistant/) (`GenAIServerOptions`, `GenAIServer`, `add_model`, `start`, `stop`; Python)
 - [neat-genai-studio](../../../examples/genai/neat-genai-studio/) (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
 
 No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`,
