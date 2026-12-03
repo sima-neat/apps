@@ -272,8 +272,7 @@ change them.
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
   (Python),
   [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/),
-  [Single-Stream Thermal Face Detector](../../../examples/face-detection/single-stream-thermal-face-detector/)
-- A `Model` passed to `Graph::add` or `connect`:
+  [Single-Stream Thermal Face Detector](../../../examples/face-detection/single-stream-thermal-face-detector/),
   [Face Recognizer](../../../examples/face-recognition/face-recognizer/)
 - `RouteOptions` passed to `build`:
   [Depth Estimator](../../../examples/depth-estimation/depth-estimator/),
