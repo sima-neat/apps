@@ -43,7 +43,7 @@ def test_shipped_profiles_load(filename, streams, fps):
     assert (EXAMPLE_DIR.parents[2] / config.string("model.labels")).is_file()
     for key in ("input.rtsp.latency_ms", "inference.max_detections",
                 "inference.max_inflight_per_stream", "inference.max_inflight_total",
-                "app.decoder_buffers", "app.queue_depth", "app.internal_queue_depth"):
+                "input.decoder_buffers", "inference.queue_depth", "inference.internal_queue_depth"):
         assert config.integer(key) > 0, key
     assert 0 <= config.number("inference.min_score") <= 1
     assert 0 <= config.number("inference.nms_iou") <= 1
@@ -54,10 +54,10 @@ def test_shipped_profiles_load(filename, streams, fps):
 @pytest.mark.parametrize(
     ("mem_total", "floors"),
     [
-        (8_388_608, (500.0, 12.5)),
-        (8_388_609, (520.0, 13.0)),
-        (6_839_664, (500.0, 12.5)),
-        (14_042_352, (520.0, 13.0)),
+        (8_388_608, (520.0, 13.0)),
+        (8_388_609, (560.0, 14.0)),
+        (6_839_664, (520.0, 13.0)),
+        (14_042_352, (560.0, 14.0)),
     ],
 )
 def test_floor_follows_the_som_memory(mem_total, floors):

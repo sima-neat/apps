@@ -15,6 +15,7 @@ Required:
 - `src/common/` when C++ and Python share configuration or runtime data
 - `src/cpp/` for C++ implementations
 - `src/python/` for Python implementations
+- `src/host/` for a second program that runs on the PC a PCIe card is plugged into
 - matching files under `tests/cpp/` or `tests/python/` for enabled coverage
 
 Do not add legacy root-level paths such as `main.py`, `main.cpp`, `common/`,
@@ -144,9 +145,10 @@ to it and name only the settings they must change. Do not copy the full file
 into the README. A focused snippet is appropriate only for an override or
 generated configuration that the package does not provide.
 
-Config files use the key names in `examples/config-keys.yaml` and put settings
-only one example has under `app.`. Every key the application reads is required,
-and it ignores keys it does not read.
+Config files use the key names in `examples/config-keys.yaml`. A new setting is
+named for its category and added there, and only the example's own logic goes
+under `app.`, as `agents/rules.md` "Config keys" says. Every key the
+application reads is required, and it ignores keys it does not read.
 
 Bundle instructions run from `prebuilt-apps/`. Define
 `APP_DIR=examples/<category>/<example>` once and reuse it so commands remain
@@ -237,11 +239,13 @@ When adding C++:
 - add `src/cpp/CMakeLists.txt`
 - register the example through its category `CMakeLists.txt`
 - keep C++ test filenames aligned with `cmake/ExampleModule.cmake`
+- give a test binary that `sima_neat_apps_module` does not create a `tests/test.sh` name
+  and an install rule, as `agents/rules.md` "Tests" says
 
 When changing layout, commands, models, or tests, inspect `build.sh`,
-`scripts/ci/package-apps.sh`, `scripts/get-example.sh`, `tests/test.sh`,
-`tests/utils/test_scope.py`,
-README validation, catalog generation, and affected CI workflows.
+`cmake/Packaging.cmake`, `scripts/ci/package-apps.sh`, `scripts/get-example.sh`,
+`tests/test.sh`, `tests/utils/test_scope.py`, README validation, catalog
+generation, and affected CI workflows.
 
 ### Run one example's tests
 
@@ -266,7 +270,7 @@ Add `-L unit` and `-m unit` to run only the unit tests.
 | `examples/<category>/<example>/src/python/` | Python implementation and dependencies |
 | `examples/<category>/<example>/src/common/` | Shared runtime configuration and data |
 | `support/README.md` | What each shared helper does |
-| `support/labels/` | Class-label files two or more examples' configs name |
+| `support/labels/` | Every class-label file an example's config names |
 | `support/python/` | Helpers the Python examples share |
 | `support/cpp/` | Source of the helpers the C++ executables are built with, as reference |
 | `assets/datasets/` | Shipped runtime sample data |
@@ -284,7 +288,7 @@ to compile source or run the Apps test suite.
 | --- | --- |
 | `examples/` | Application examples organized by category |
 | `examples/config-keys.yaml` | Config keys the examples share, checked by `tests/scripts/test_config_keys.py` |
-| `support/` | The shared library: code two or more examples need, under the same file and function names in each language, and in `support/labels/` the label files they share. `support/README.md` lists the modules and label files, and `agents/rules.md` says what goes there instead of an example's `utils/` or `src/common/` |
+| `support/` | The shared library: code two or more examples need, under the same file and function names in each language, and in `support/labels/` every label file. `support/README.md` lists the modules and label files, and `agents/rules.md` says what goes there instead of an example's `utils/` or `src/common/` |
 | `skills/` | Customer skills that sima-cli installs |
 | `agents/` | Rules and skills for contributors' agents and the automatic review |
 | `assets/datasets/` | Runtime datasets shipped with Apps |

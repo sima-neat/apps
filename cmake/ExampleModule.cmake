@@ -74,11 +74,12 @@ function(_sima_neat_apps_ensure_support_runtime apps_root)
 
   add_library(sima_neat_apps_support_runtime STATIC
     "${apps_root}/support/cpp/sima_examples/anomaly_regions.cpp"
-    "${apps_root}/support/cpp/sima_examples/asset_utils.cpp"
     "${apps_root}/support/cpp/sima_examples/config.cpp"
     "${apps_root}/support/cpp/sima_examples/example_utils.cpp"
     "${apps_root}/support/cpp/sima_examples/obj_detection_utils.cpp"
+    "${apps_root}/support/cpp/sima_examples/pose_egress.cpp"
     "${apps_root}/support/cpp/sima_examples/rtsp_probe.cpp"
+    "${apps_root}/support/cpp/sima_examples/segmentation_egress.cpp"
   )
   add_library(SimaNeatApps::support_runtime ALIAS sima_neat_apps_support_runtime)
 
@@ -118,6 +119,7 @@ function(_sima_neat_apps_ensure_support_testing apps_root)
     "${apps_root}/support/cpp/sima_examples/testing/source_cases.cpp"
     "${apps_root}/support/cpp/sima_examples/testing/test_checks.cpp"
     "${apps_root}/support/cpp/sima_examples/testing/test_config.cpp"
+    "${apps_root}/support/cpp/sima_examples/testing/test_frames.cpp"
     "${apps_root}/support/cpp/sima_examples/testing/test_process.cpp"
   )
   add_library(SimaNeatApps::support_testing ALIAS sima_neat_apps_support_testing)
@@ -146,6 +148,10 @@ function(_sima_neat_apps_add_metadata_e2e_test example_name module_dir example_t
 
   set(_e2e_target "${example_name}_e2e_test")
   add_executable("${_e2e_target}" "${_e2e_source}")
+  # A test binary ships under its example's build folder, such as face-detector_cpp, which
+  # tests/test.sh accepts.
+  file(RELATIVE_PATH _tests_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/tests/cpp")
+  install(TARGETS "${_e2e_target}" DESTINATION "${_tests_dir}" COMPONENT tests)
   target_link_libraries("${_e2e_target}"
     PRIVATE
       SimaNeatApps::support_testing
@@ -179,6 +185,8 @@ function(_sima_neat_apps_add_unit_test example_name module_dir example_target)
 
   set(_unit_target "${example_name}_unit_test")
   add_executable("${_unit_target}" "${_unit_source}")
+  file(RELATIVE_PATH _tests_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/tests/cpp")
+  install(TARGETS "${_unit_target}" DESTINATION "${_tests_dir}" COMPONENT tests)
   target_link_libraries("${_unit_target}"
     PRIVATE
       SimaNeatApps::support_testing
@@ -212,6 +220,8 @@ function(_sima_neat_apps_add_generic_e2e_test example_name module_dir example_ta
 
   set(_e2e_target "${example_name}_e2e_test")
   add_executable("${_e2e_target}" "${_e2e_source}")
+  file(RELATIVE_PATH _tests_dir "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/tests/cpp")
+  install(TARGETS "${_e2e_target}" DESTINATION "${_tests_dir}" COMPONENT tests)
   target_link_libraries("${_e2e_target}"
     PRIVATE
       SimaNeatApps::support_testing

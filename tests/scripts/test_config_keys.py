@@ -31,17 +31,8 @@ TYPE_CHECKS = {
 # request that converts it (#770).
 PENDING_EXAMPLES = {
     "depth-estimator",
-    "detection-to-vlm-assistant",
     "face-detector",
-    "face-recognizer",
-    "image-classification-explorer",
-    "mipi-multi-model",
-    "multi-stream-object-detector",
-    "multi-stream-pose-estimator",
-    "multi-stream-tracker",
     "neat-genai-studio",
-    "pcie-high-density-multi-stream-object-detector",
-    "single-stream-instance-segmenter",
 }
 
 

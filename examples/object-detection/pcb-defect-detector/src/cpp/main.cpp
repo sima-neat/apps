@@ -160,8 +160,8 @@ int run_app(const fs::path& config_path) {
   // Used by both the model and the box decode.
   const int max_detections = config.integer("inference.max_detections");
   // Used by the model, the build seed, and the size check of each image.
-  const pcb::ImageSize max_size{config.integer("app.input_max_width"),
-                                config.integer("app.input_max_height")};
+  const pcb::ImageSize max_size{config.integer("inference.input_max_width"),
+                                config.integer("inference.input_max_height")};
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
   neat::Model model(model_path.string(), model_options(config, labels, max_size, max_detections));
   // The seed fixes the route's input caps, so it is an image of the largest accepted size.

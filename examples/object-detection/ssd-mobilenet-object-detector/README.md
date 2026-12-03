@@ -14,7 +14,7 @@
 
 ## Concept
 
-Detects objects in a folder of images with SSD-MobileNet, saves annotated PNGs, and can write every detection to a JSON report.
+Detects objects in a folder of images with SSD-MobileNet and saves annotated PNGs.
 
 ```text
 How does an image move through ssd-mobilenet-object-detector?
@@ -32,17 +32,16 @@ How does an image move through ssd-mobilenet-object-detector?
 ╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
         ▼ BBOX tensor, decode_bbox_tensor
    ┌────────────────────────────────────────┐
-   │ annotate                               │
+   │ draw_detections (support/image_folder) │
    └────────────────────────────────────────┘
-        │ boxes drawn          │ every box
-        ▼                      ▼
-   ┌─────────────────┐   ┌──────────────────────┐
-   │ output.dir      │   │ app.detections_json  │
-   │ PNG per image   │   │ one JSON report      │
-   └─────────────────┘   └──────────────────────┘
+        │ boxes drawn
+        ▼
+   ┌────────────────────────────────────────┐
+   │ output.dir, one <image>_<ext>.png each │
+   └────────────────────────────────────────┘
 ```
 
-The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. Neat stretches the image to the model's input size, normalizes it, runs the model, and decodes the boxes with `BoxDecodeType::Ssd`, which owns the SSD priors, class scoring, and non-maximum suppression. The application draws each image's boxes on a copy, saves it as a PNG under `output.dir`, and adds its boxes to the report at `app.detections_json` when that key names a path.
+The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. Neat stretches the image to the model's input size, normalizes it, runs the model, and decodes the boxes with `BoxDecodeType::Ssd`, which owns the SSD priors, class scoring, and non-maximum suppression. The application draws each image's boxes on a copy and saves it as a PNG under `output.dir`.
 
 The application supports TensorFlow's 300×300 SSD-MobileNet V1 and V2 models and normalizes each image as they were trained, to -1 to 1. A model trained with other statistics needs `normalize.mean` and `normalize.stddev` changed in `model_options`.
 
@@ -90,7 +89,6 @@ Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded model from `mo
 
 - `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/coco` folder holds 21 images.
 - `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
-- `app.detections_json`: the path of a JSON report with the class, label, score, and box of every detection, such as `sandbox/ssd-mobilenet-object-detector.json`. The default `""` writes no report.
 
 ## Run
 
@@ -123,10 +121,8 @@ of objects found, then how many images it processed:
 Done: 21 images processed
 ```
 
-`output.dir` then holds one annotated PNG per input image: 21 files for the
-packaged `assets/datasets/coco` folder. Both implementations print this format. With
-`app.detections_json` set to a path, the report is written there and the last line ends with
-`, detections in <path>`.
+`output.dir` then holds one annotated PNG per input image, 21 for the packaged
+`assets/datasets/coco` folder. Both implementations print this format.
 
 ## Troubleshooting
 
@@ -138,8 +134,8 @@ packaged `assets/datasets/coco` folder. Both implementations print this format. 
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`, and `src/cpp/utils/annotate.h` for the annotated images and the report
-- Python source: `src/python/main.py`, and `src/python/utils/annotate.py`
+- C++ reference source: `src/cpp/main.cpp`
+- Python source: `src/python/main.py`
 - Shared config: `src/common/config.yaml`
 - Class labels: `support/labels/coco91.txt`, shared with the DETR examples
 - Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`

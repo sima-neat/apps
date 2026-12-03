@@ -137,7 +137,7 @@ does.
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
 | Auto | `InputMemoryPolicy::Auto` | `pyneat.InputMemoryPolicy.Auto` | Core looks at the first node after the input, skipping `Cast`. `Preproc`, `Quant`, `Tess`, `QuantTess` and `CastTess` get `Ev74`, and `push()` then requires device tensors. A model fragment gets `Dms0`, also with device tensors required. A node that prefers device memory, for example `VideoSender` fed NV12, gets `Ev74` but still accepts CPU tensors. Any other node gets system memory | Almost always |
-| EV74 | `InputMemoryPolicy::Ev74` | `pyneat.InputMemoryPolicy.Ev74` | Memory visible to the EV74 processor. `push()` rejects CPU tensors, so create them with `TensorMemory::EV74` | The next node runs on EV74 and `Auto` cannot see it, for example a named endpoint that feeds Insight video |
+| EV74 | `InputMemoryPolicy::Ev74` | `pyneat.InputMemoryPolicy.Ev74` | Memory visible to the EV74 processor. `push()` rejects CPU tensors, so create them with `TensorMemory::EV74` | The next node runs on EV74 and `Auto` cannot see it |
 | DMS0 | `InputMemoryPolicy::Dms0` | `pyneat.InputMemoryPolicy.Dms0` | DMS0 memory that the MLA reads. `push()` rejects CPU tensors, so create them with `TensorMemory::MLA` | Tensors go straight to the MLA |
 | System memory | `InputMemoryPolicy::SystemMemory` | `pyneat.InputMemoryPolicy.SystemMemory` | Plain CPU memory | The graph runs only on the CPU, or the next node copies the data anyway |
 
@@ -156,8 +156,7 @@ does.
     `Cast`, is `Preproc`, `Quant`, `Tess`, `QuantTess` or `CastTess`;
   - `memory_policy` is `Auto` and the first node after the input is a model
     fragment;
-  - `memory_policy` is set to `Ev74` or `Dms0`, for example on a named
-    endpoint that feeds Insight.
+  - `memory_policy` is set to `Ev74` or `Dms0`.
 
   Other nodes, such as `VideoSender`, accept CPU tensors. Fix: create the
   tensor with `TensorMemory::EV74`, or with `TensorMemory::MLA` for a `Dms0`
@@ -176,16 +175,15 @@ does.
   not wait when the input already holds `max_bytes`, so a producer faster than
   the graph keeps adding frames, and memory use and latency grow. Core also
   copies the payload of a non-blocking encoded input instead of passing it
-  without a copy. The multi-stream examples set `block = true` explicitly.
-  Not verified on a device.
+  without a copy. Leave the default `true`, which keeps every frame. Not
+  verified on a device.
 
 ## Used in
 
 - [face-detector](../../../examples/face-detection/face-detector/) (`model.input_appsrc_options(true)`)
-- [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`model.input_appsrc_options(true)`)
+- [face-recognizer](../../../examples/face-recognition/face-recognizer/) (default options, named after the `Branch` output that feeds the model)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`model.input_appsrc_options(false)`, one input per model)
-- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`max_bytes`, `pool_max_buffers`, `block`)
-- [mipi-multi-model](../../../examples/benchmarking/mipi-multi-model/) (`memory_policy = Ev74`, Python only)
+- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`model.input_appsrc_options(false)` as the shared model's input)
 
 ## Source
 

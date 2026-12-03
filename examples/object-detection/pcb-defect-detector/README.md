@@ -41,7 +41,7 @@ How does an image move through pcb-defect-detector?
  └────────────────────────────────────┘
 ```
 
-- `model.build` makes one `Model::Runner` (Python `pyneat.ModelRunner`) for the whole folder, seeded with an image of the largest accepted size, `app.input_max_width` x `app.input_max_height`. Images of any size up to that, mixed in one folder, go through it: Core letterboxes each one to the model input on the device and returns the boxes in the image's own pixels, so the application does no geometry.
+- `model.build` makes one `Model::Runner` (Python `pyneat.ModelRunner`) for the whole folder, seeded with an image of the largest accepted size, `inference.input_max_width` x `inference.input_max_height`. Images of any size up to that, mixed in one folder, go through it: Core letterboxes each one to the model input on the device and returns the boxes in the image's own pixels, so the application does no geometry.
 - `runner.run` sends one image and waits for its result. The run uses the `Realtime` preset, the only one that applies a new input size on the first frame.
 - `draw_boxes` (in `src/*/utils/overlay.*`) draws each defect in its class's color on the source image.
 
@@ -96,7 +96,7 @@ The detector is trained on a custom PCB defect dataset rather than published in
 Model Zoo. The pack is a BF16 build with MLA tessellation, compiled from the
 trained YOLO26n ONNX export with the raw detection heads exposed and C2PSA
 attention rewritten to BF16-friendly Einsum nodes. Class order is fixed by the
-checkpoint and must match `src/common/pcb_label.txt`.
+checkpoint and must match `support/labels/pcb6.txt`.
 
 Dataset and source-model reference:
 [PCB defects detection](https://platform.ultralytics.com/muhammadrizwanmunawar/datasets/pcb-defects-detection).
@@ -107,7 +107,7 @@ Five sample boards ship under `assets/datasets/pcb/`, so the example runs with t
 
 - `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, or `.bmp` images. The application reads the images directly in it, in file-name order, and not those in subfolders.
 - `output.dir`: the folder for the annotated images, not `input.source`.
-- `app.input_max_width` and `app.input_max_height`: the largest image size, 3840 x 2160 as shipped. A larger image is reported as failed; raise both for larger scans.
+- `inference.input_max_width` and `inference.input_max_height`: the largest image size, 3840 x 2160 as shipped. A larger image is reported as failed; raise both for larger scans.
 - `inference.min_score`: lower it to show more defects, raise it to show fewer.
 
 ## Run
@@ -148,19 +148,19 @@ Per-class totals: {<class>: <n>, ...}
 ## Troubleshooting
 
 - `[ERR] <image>: not a readable image`: the file has an image extension but does not decode. The run continues and exits 1.
-- `[ERR] <image>: <width>x<height> is larger than app.input_max_width x app.input_max_height`: raise both keys to at least the image's size.
+- `[ERR] <image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height`: raise both keys to at least the image's size.
 - `[ERR] image folder does not exist: <folder>`: set `input.source` to an existing folder; a relative path starts at the working directory.
 - `[ERR] no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
 - `[ERR] <output path>: could not be written`: check that `output.dir` is writable. The run continues and exits 1.
 - If no defects are reported, lower `inference.min_score`; if boxes overlap heavily, lower `inference.nms_iou`.
-- Class names in `src/common/pcb_label.txt` follow the model's class order. Loading fails when the file lists a different number of classes than the model.
+- Class names in `support/labels/pcb6.txt` follow the model's class order. Loading fails when the file lists a different number of classes than the model.
 
 ## Source Files
 
 - C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/images.*` and `src/cpp/utils/overlay.*`
 - Python source: `src/python/main.py`, with `src/python/utils/images.py` and `src/python/utils/overlay.py`
 - Shared config: `src/common/config.yaml`
-- Class labels: `src/common/pcb_label.txt`
+- Class labels: `support/labels/pcb6.txt` at the root of the installed bundle
 - Sample images: `assets/datasets/pcb/`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.

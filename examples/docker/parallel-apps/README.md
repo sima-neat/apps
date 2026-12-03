@@ -45,7 +45,7 @@ Run the remaining commands in the Neat SDK container, from `prebuilt-apps/`. `sc
 
 ## Prepare the Model
 
-Each container gets its own folder under `models/`, named after the container, and its image holds only that folder. Inside the image that folder appears as `/apps/models/`. The three converted examples, `neat-detection`, `neat-drone`, and `neat-blazepose`, already point there and need no model path of their own; the other three ship a `<model-path>` placeholder that Configure below fills in.
+Each container gets its own folder under `models/`, named after the container, and its image holds only that folder. Inside the image that folder appears as `/apps/models/`, which is where every config's relative `model.path` lands. Download each model to the path its config already names, and no config needs a model path of its own.
 
 ```bash
 mkdir -p models/neat-segmentation models/neat-detection models/neat-tracking \
@@ -79,22 +79,22 @@ mkdir -p models/neat-blazepose/yolo26m/w8a8
 cp models/neat-tracking/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz models/neat-blazepose/yolo26m/w8a8/
 ```
 
-Six applications share one MLA, so this example uses the `w8a8` segmentation model, with 8-bit integer weights and activations, instead of the BF16 build that example's own README defaults to. To use another model, follow that example's README and place the file in the container's folder, keeping the path its config names.
+Six applications share one MLA, so this example uses the `w8a8` segmentation model, with 8-bit integer weights and activations, instead of the `w16a16` BF16 build its config ships with. That is the one `model.path` to edit, and Configure below names it. To use another model anywhere, follow that example's README and place the file in the container's folder, keeping the path its config names.
 
 ## Configure
 
-Each image holds its example's own `src/common/config.yaml`. Edit the six configs as their READMEs describe, with one difference: give each example its own Insight channel. Insight maps video port `9000 + N` and metadata port `9100 + N` to channel `N`, and all six configs start on channel 0.
+Each image holds its example's own `src/common/config.yaml`. Every config already points at its model, so the edits below are the stream, the Insight channel, and the one segmentation model path. Insight maps video port `9000 + N` and metadata port `9100 + N` to channel `N`, and all six configs ship on channel 0.
 
 | Container | Example | Set in its config |
 | --- | --- | --- |
-| `neat-segmentation` | `segmentation/single-stream-instance-segmenter` | `model.path: models/yolo26m_seg/w8a8/yolo26m_seg_w8a8_mpk.tar.gz`; `source.rtsp.url`; `output.insight.video_port: 9000`, `metadata_port: 9100` |
-| `neat-detection` | `object-detection/rfdetr-detection-segmentation` | `input.source`; `output.insight.video_port_base: 9001`, `metadata_port_base: 9101` |
-| `neat-tracking` | `tracking/multi-stream-tracker` | `model.path: models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`; one URL under `streams`; `inference.fps: 15`, to leave MLA time for the others; `output.insight.video_port_base: 9002`, `metadata_port_base: 9102` |
-| `neat-pose` | `pose-estimation/multi-stream-pose-estimator` | `model.path: models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz`; one URL under `streams`; `output.insight.video_port_base: 9003`, `metadata_port_base: 9103` |
-| `neat-drone` | `tracking/yolo26-tiny-drone-tracker` | one URL under `input.source`; `output.insight.video_port_base: 9004`, `metadata_port_base: 9104` |
-| `neat-blazepose` | `pose-estimation/multi-stream-blazepose3d` | one URL under `input.source`; `output.insight.video_port_base: 9005`, `metadata_port_base: 9105` |
+| `neat-segmentation` | `segmentation/single-stream-instance-segmenter` | `input.source`; `model.path` to the `w8a8` package downloaded above; ports `9000` and `9100` |
+| `neat-detection` | `object-detection/rfdetr-detection-segmentation` | `input.source`; ports `9001` and `9101` |
+| `neat-tracking` | `tracking/multi-stream-tracker` | `input.source`; ports `9002` and `9102` |
+| `neat-pose` | `pose-estimation/multi-stream-pose-estimator` | `input.source`; ports `9003` and `9103` |
+| `neat-drone` | `tracking/yolo26-tiny-drone-tracker` | `input.source`; ports `9004` and `9104` |
+| `neat-blazepose` | `pose-estimation/multi-stream-blazepose3d` | `input.source`; ports `9005` and `9105` |
 
-Set `output.insight.host` in all six: `127.0.0.1` when Insight runs on the DevKit, otherwise the Insight host's address. The three converted examples, `neat-detection`, `neat-drone`, and `neat-blazepose`, need no model path: a relative `model.path` starts at the config file, and the five levels its packaged value climbs land on the image's `/apps/models/`. The other three still read `model.path` from the working directory, which is the image's `/apps`, so their paths start at `models/`. The config is copied into the image, so after a config change run `build` and `deploy` again.
+The two ports are `output.insight.video_port_base` and `output.insight.metadata_port_base`. Set `output.insight.host` in all six: `127.0.0.1` when Insight runs on the DevKit, otherwise the Insight host's address. `input.source` is one RTSP URL for the first two examples and a list for the other four; leave a single entry in each list, so every container drives one stream. The config is copied into the image, so after a config change run `build` and `deploy` again.
 
 ## Run
 

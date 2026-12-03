@@ -27,7 +27,8 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
-from sima_examples.config import Config
+from sima_examples.config import Config, lookup
+from sima_examples.nv12 import nv12_planes
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
 from sima_examples.stop_signals import stop_on_signals
 from utils import pose
@@ -175,7 +176,7 @@ def estimate_poses(
 ) -> list[pose.Pose]:
     """The poses of one frame: YOLO26 refreshes the tracked people when due, and BlazePose
     runs on a crop around each of them."""
-    max_people = config.integer("app.max_people")
+    max_people = config.integer("inference.max_detections")
     now_s = time.monotonic()
     if tracker.needs_detection(now_s):
         boxes = pyneat.detections.decode_bbox_tensor(
@@ -189,7 +190,7 @@ def estimate_poses(
     if not tracker.people:
         return []
 
-    y, uv = pose.nv12_planes(frame)
+    y, uv = nv12_planes(frame)
     poses = []
     for index, person in enumerate(tracker.people):
         roi = pose.square_roi(person, config.number("app.roi_scale"))
@@ -325,7 +326,11 @@ def main(argv: list[str] | None = None) -> int:
         config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")
     )
     config_dir = args.config.resolve().parent
-    pose_model = pyneat.Model(str(config_dir / config.string("app.pose_model_path")), pose_options())
+    model_paths = {
+        entry.string("id"): config_dir / entry.string("path")
+        for entry in config.mapping_list("model")
+    }
+    pose_model = pyneat.Model(str(lookup("model.id", "pose", model_paths)), pose_options())
 
     metadata_senders = [
         pyneat.MetadataSender(metadata_options(config, index)) for index in range(len(sources))
@@ -352,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
     if not streams:
         raise RuntimeError("no stream could be read")
     detector_model = pyneat.Model(
-        str(config_dir / config.string("model.path")), detector_options(config, streams)
+        str(lookup("model.id", "detector", model_paths)), detector_options(config, streams)
     )
     print(
         f"streams={len(sources)} insight={config.string('output.insight.host')} "

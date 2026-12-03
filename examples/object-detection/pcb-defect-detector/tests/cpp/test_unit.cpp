@@ -63,8 +63,8 @@ bool test_shipped_config_names_the_model_labels_and_folders() {
           config.number("inference.nms_iou") >= 0.0 && config.number("inference.nms_iou") <= 1.0,
       "the shipped score threshold is from 0 up to 1, and the IoU threshold from 0 to 1");
   ok &= expect_true(config.integer("inference.max_detections") > 0 &&
-                        config.integer("app.input_max_width") > 0 &&
-                        config.integer("app.input_max_height") > 0,
+                        config.integer("inference.input_max_width") > 0 &&
+                        config.integer("inference.input_max_height") > 0,
                     "the shipped detection cap and largest image size are positive");
   return ok;
 }
@@ -84,10 +84,10 @@ bool test_image_problem_names_what_the_model_cannot_take() {
                         "an unreadable image is named");
   ok &= expect_true(pcb::image_problem(cv::Mat::zeros(480, 640, CV_8UC3), max_size).empty(),
                     "an image of the largest size fits");
-  ok &=
-      expect_true(pcb::image_problem(cv::Mat::zeros(480, 641, CV_8UC3), max_size) ==
-                      "641x480 is larger than app.input_max_width x app.input_max_height (640x480)",
-                  "a wider image is named with both sizes");
+  ok &= expect_true(
+      pcb::image_problem(cv::Mat::zeros(480, 641, CV_8UC3), max_size) ==
+          "641x480 is larger than inference.input_max_width x inference.input_max_height (640x480)",
+      "a wider image is named with both sizes");
   ok &= expect_true(!pcb::image_problem(cv::Mat::zeros(481, 640, CV_8UC3), max_size).empty(),
                     "a taller image is named");
   return ok;

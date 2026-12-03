@@ -49,7 +49,6 @@ bool test_serialize_builds_insight_payload() {
   frame.duration_ns = 50'000'000;
   frame.input_seq = 88;
   frame.orig_input_seq = 77;
-  frame.rtp_timestamp = 111'111;
 
   const auto parsed = nlohmann::json::parse(
       sima_examples::detection_egress::serialize(boxes, labels, 100, 100, frame));
@@ -68,19 +67,14 @@ bool test_serialize_builds_insight_payload() {
                     "metadata clamps boxes to the frame edge");
   ok &= expect_true(parsed.at("data").at("objects").at(2).at("label") == "unknown",
                     "metadata preserves unknown-class labels");
-  ok &= expect_true(parsed.at("rtp_timestamp") == *frame.rtp_timestamp,
-                    "metadata preserves the source-aligned RTP timestamp");
 
   frame.frame_id = -1;
   frame.pts_ns = -1;
-  frame.rtp_timestamp.reset();
   const std::string no_pts =
       sima_examples::detection_egress::serialize(boxes, labels, 100, 100, frame);
   const auto parsed_no_pts = nlohmann::json::parse(no_pts);
   ok &= expect_true(parsed_no_pts.at("timestamp") == -1 && parsed_no_pts.at("frame_id") == "",
                     "metadata marks a frame without PTS");
-  ok &= expect_true(!parsed_no_pts.contains("rtp_timestamp"),
-                    "metadata omits RTP timestamp when source PTS is absent");
   return ok;
 }
 
@@ -141,8 +135,8 @@ bool test_frame_metadata_copies_the_sample_identity() {
   return expect_true(frame.stream_index == 3 && frame.stream_id == "decoder" &&
                          frame.frame_id == 42 && frame.pts_ns == 1'000'000'000 &&
                          frame.dts_ns == 900'000'000 && frame.duration_ns == 33'333'333 &&
-                         frame.input_seq == 7 && frame.orig_input_seq == 6 && !frame.rtp_timestamp,
-                     "frame_metadata copies the sample identity and sets no RTP timestamp");
+                         frame.input_seq == 7 && frame.orig_input_seq == 6,
+                     "frame_metadata copies the sample identity");
 }
 
 // tests/scripts/test_rtsp_probe.py covers the Python probe. The C++ probe reads a real stream, so
@@ -200,7 +194,7 @@ bool test_shipped_profiles_load() {
     ok &= expect_true(config.integer("input.width") == 0 && config.integer("input.height") == 0,
                       filename + " reads each stream's frame size");
     ok &= expect_true(config.integer("inference.max_detections") > 0 &&
-                          config.integer("app.queue_depth") > 0 &&
+                          config.integer("inference.queue_depth") > 0 &&
                           !config.string("output.insight.host").empty(),
                       filename + " sets usable inference and output values");
   }
@@ -211,10 +205,10 @@ bool test_shipped_profiles_load() {
 bool test_floor_follows_the_som_memory() {
   namespace hd = high_density::testing;
   const std::vector<std::pair<std::uint64_t, std::pair<double, double>>> cases{
-      {8'388'608, {500.0, 12.5}},
-      {8'388'609, {520.0, 13.0}},
-      {6'839'664, {500.0, 12.5}},
-      {14'042'352, {520.0, 13.0}}};
+      {8'388'608, {520.0, 13.0}},
+      {8'388'609, {560.0, 14.0}},
+      {6'839'664, {520.0, 13.0}},
+      {14'042'352, {560.0, 14.0}}};
   bool ok = true;
   for (const auto& [mem_total, floors] : cases) {
     const auto total = hd::mem_total_kb("MemTotal:       " + std::to_string(mem_total) +

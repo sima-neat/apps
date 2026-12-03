@@ -16,7 +16,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
-#include <numeric>
 #include <stdexcept>
 
 using json = nlohmann::json;
@@ -94,74 +93,49 @@ bool nv16_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) 
   return true;
 }
 
-bool nv12_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) {
-  if (!t.is_nv12()) {
+namespace {
+
+bool nv12_convert(const simaai::neat::Tensor& t, int code, cv::Mat& out, std::string& err) {
+  const auto nv12 = t.map_nv12_read();
+  if (!nv12.has_value()) {
     err = "expected NV12 tensor";
     return false;
   }
-  int w = 0;
-  int h = 0;
-  if (!infer_dims(t, w, h)) {
-    err = "invalid tensor dimensions";
-    return false;
-  }
-  std::vector<uint8_t> nv12 = t.copy_nv12_contiguous();
-  if (nv12.empty()) {
-    err = "NV12 copy failed";
-    return false;
-  }
-  cv::Mat yuv(h + h / 2, w, CV_8UC1, nv12.data());
-  cv::cvtColor(yuv, out, cv::COLOR_YUV2BGR_NV12);
+  const auto& view = nv12->view;
+  // cvtColorTwoPlane only reads the views while the mapping lives, so dropping const writes
+  // nothing.
+  const cv::Mat y(view.height, view.width, CV_8UC1, const_cast<std::uint8_t*>(view.y),
+                  static_cast<std::size_t>(view.y_stride));
+  const cv::Mat uv(view.height / 2, view.width / 2, CV_8UC2, const_cast<std::uint8_t*>(view.uv),
+                   static_cast<std::size_t>(view.uv_stride));
+  cv::cvtColorTwoPlane(y, uv, out, code);
   return true;
+}
+
+} // namespace
+
+bool nv12_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) {
+  return nv12_convert(t, cv::COLOR_YUV2BGR_NV12, out, err);
+}
+
+bool nv12_to_rgb(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) {
+  return nv12_convert(t, cv::COLOR_YUV2RGB_NV12, out, err);
 }
 
 std::vector<float> tensor_to_floats(const simaai::neat::Tensor& t) {
   if (t.dtype != simaai::neat::TensorDType::Float32) {
     throw std::runtime_error("Expected Float32 tensor output");
   }
-  std::vector<uint8_t> raw = t.copy_dense_bytes_tight();
-  if (raw.empty()) {
+  const std::size_t bytes = t.dense_bytes_tight();
+  if (bytes == 0) {
     throw std::runtime_error("Tensor output is empty");
   }
-  const size_t bytes = raw.size();
   if (bytes % sizeof(float) != 0) {
     throw std::runtime_error("Tensor plane size is not a multiple of float");
   }
-
-  const size_t elems = bytes / sizeof(float);
-  std::vector<float> out(elems);
-  std::memcpy(out.data(), raw.data(), elems * sizeof(float));
-  return out;
-}
-
-std::vector<ScoredIndex> topk_with_softmax(const std::vector<float>& v, int k) {
-  if (v.empty() || k <= 0)
-    return {};
-  const int n = static_cast<int>(v.size());
-  k = std::min(k, n);
-
-  std::vector<int> idx(n);
-  std::iota(idx.begin(), idx.end(), 0);
-  // Tie-break by ascending index so equal scores resolve deterministically and
-  // identically to the Python implementation's np.lexsort((arange(n), -scores)).
-  std::partial_sort(idx.begin(), idx.begin() + k, idx.end(), [&v](int a, int b) {
-    if (v[a] != v[b])
-      return v[a] > v[b];
-    return a < b;
-  });
-
-  const float maxv = *std::max_element(v.begin(), v.end());
-  double sum = 0.0;
-  for (float x : v) {
-    sum += std::exp(static_cast<double>(x - maxv));
-  }
-
-  std::vector<ScoredIndex> out;
-  out.reserve(k);
-  for (int i = 0; i < k; ++i) {
-    const int id = idx[i];
-    const double prob = std::exp(static_cast<double>(v[id] - maxv)) / sum;
-    out.push_back(ScoredIndex{id, v[id], static_cast<float>(prob)});
+  std::vector<float> out(bytes / sizeof(float));
+  if (!t.copy_dense_bytes_tight_to(reinterpret_cast<std::uint8_t*>(out.data()), bytes)) {
+    throw std::runtime_error("Tensor output copy failed");
   }
   return out;
 }

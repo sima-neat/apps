@@ -80,25 +80,6 @@ def square_roi(person: Person, scale: float) -> tuple[int, int, int]:
     return round_half_away(center_x - side * 0.5), round_half_away(center_y - side * 0.5), side
 
 
-def nv12_planes(frame) -> tuple[np.ndarray, np.ndarray]:
-    """The Y (H, W) and interleaved UV (H/2, W/2, 2) planes of a decoded NV12 `pyneat.Tensor`."""
-    # Core candidate: pyneat has no NV12 plane view, so the frame is copied out of its buffer.
-    data = np.frombuffer(frame.copy_payload_bytes(), dtype=np.uint8)
-    width, height = frame.width(), frame.height()
-    planes = {plane.role.name: plane for plane in frame.planes}
-    y_plane, uv_plane = planes["Y"], planes["UV"]
-    y_stride = y_plane.strides_bytes[0] if y_plane.strides_bytes else width
-    uv_stride = uv_plane.strides_bytes[0] if uv_plane.strides_bytes else width
-    y = np.lib.stride_tricks.as_strided(
-        data[y_plane.byte_offset :], (height, width), (y_stride, 1), writeable=False
-    )
-    uv = np.lib.stride_tricks.as_strided(
-        data[uv_plane.byte_offset :], (height // 2, width // 2, 2), (uv_stride, 2, 1),
-        writeable=False,
-    )
-    return y, uv
-
-
 def crop_rgb(y: np.ndarray, uv: np.ndarray, roi: tuple[int, int, int]) -> np.ndarray:
     """The ROI resized to the BlazePose input and converted to RGB. The part of the ROI outside
     the frame is black."""

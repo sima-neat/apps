@@ -29,6 +29,10 @@ checks of flags and messages.
    `poll_messages` returns. Before the success condition, it returns false after one datagram
    per port, so a message spread over several datagrams can expire. After it, it returns true
    after one datagram from the lowest port, so the other ports starve.
+   An end-to-end test that needs hardware Apps CI lacks, such as a PCIe card or a MIPI camera,
+   makes the same assertions against an input whose results it can check. Register it in the
+   build that runs it, keep it off in `tests/test-scope.yaml` with that reason, and record its
+   manual run, commands and results, in the pull request.
 3. Write unit tests for the example's own logic, with real inputs and exact expected values,
    such as RF-DETR's proposal ranking and mask polygons. Add one test that every shipped config
    loads, because a broken shipped config stops the customer at the first step.
@@ -51,6 +55,13 @@ the example's own logic maps to a unit test, and every test was seen failing.
 3. Fix the example, rerun the same test, and confirm it passes. The pull request records both
    results in `Validation`.
 
+## When the example reads a camera
+
+A camera example's end-to-end test needs a known scene to check result entries, such as a
+person in view, whom every COCO model labels `person`. CI has no camera, so the example's
+`tests/test-scope.yaml` sets `enabled: false` with that reason for both languages, and the pull
+request records an end-to-end run by hand on a DevKit with the scene in view.
+
 ## Where other checks live
 
 - The shared config reader's missing and mistyped keys and unknown table values are tested
@@ -59,3 +70,21 @@ the example's own logic maps to a unit test, and every test was seen failing.
 - Argument parsing, `--help`, and exit codes for a missing file need no test of their own: an
   end-to-end test runs them.
 - Test helpers are exercised by the tests that use them.
+
+## C++ pitfalls
+
+- Parse a metadata payload into a named `nlohmann::json` before you loop over a member of it.
+  `for (const auto& entry : nlohmann::json::parse(text).at("data").at("segments"))` keeps only
+  the reference `at()` returns, into a parse result destroyed before the loop, so the loop reads
+  freed memory and can see no entries: a test written that way reported "no frame carried a
+  segment" while the example sent segments.
+
+## Writing the test config
+
+The Python `e2e_config_writer` starts from the whole shipped config and merges the test's values
+into it. The C++ `write_e2e_config` copies only the shipped config's scalars, and a list or a
+list of mappings only when the test passes it, as `list_overrides` or `entry_overrides`. A C++
+end-to-end test of an example whose config holds a list of mappings, such as
+`tracking`, passes the shipped entries as `entry_overrides`, read with
+`example_common_config(name).mapping_list(key)`; without them, the example fails with
+`<config> is missing <key>`.

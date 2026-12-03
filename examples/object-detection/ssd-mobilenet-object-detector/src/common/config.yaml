@@ -1,4 +1,4 @@
-# SSD-MobileNet object detection of a folder of images, saved as annotated PNGs and JSON.
+# SSD-MobileNet object detection of a folder of images, saved as annotated PNGs.
 model:
   # Compiled model package; a relative path starts at this file.
   path: ../../../../../models/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz
@@ -17,7 +17,3 @@ inference:
 
 output:
   dir: sandbox/ssd-mobilenet-object-detector  # Folder for the annotated PNGs.
-
-app:
-  # Path of a JSON report of every image's boxes; "" writes no report.
-  detections_json: ""

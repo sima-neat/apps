@@ -163,6 +163,11 @@ capability. Python reads either through DLPack (`to_numpy`, `to_torch`,
 an NV12 output cannot go straight to numpy. Use `copy_payload_bytes()` and do
 the plane arithmetic, as the superpoint example does.
 
+**Python's `copy_payload_bytes()` copies the frame twice.** In Neat Core 0.6.2
+the binding copies the payload into a C++ buffer with the C++
+`copy_payload_bytes()`, then copies that buffer into the `bytes` it returns.
+C++ reads the same planes with no copy through `map_nv12_read()`.
+
 **`__dlpack_device__` always reports CPU**, whatever `device` says. Call
 `cpu()` or `to_cpu_if_needed()` before handing a device tensor to numpy or
 torch rather than trusting the DLPack device.
@@ -226,7 +231,8 @@ not. Cast before pushing.
 - [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/) — `to_numpy(copy=True)` on `Model::run` outputs it keeps, C++ `copy_dense_bytes_tight_to`
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — `map_read()` with a copy fallback, `ZeroCopy` output
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/) — the Y plane of a pulled NV12 frame (C++ a `cv::Mat` view over `map_nv12_read()`, Python `planes` and `copy_payload_bytes`) as a `GRAY8` tensor in the default `TensorMemory::EV74`
-- [image-classification-explorer](../../../examples/classification/image-classification-explorer/) — Python `copy_dense_bytes_tight()` with an explicit dtype
+- [face-recognizer](../../../examples/face-recognition/face-recognizer/) — an NV12 frame converted to RGB from a `map_nv12_read()` view in C++ and from strided views of `copy_payload_bytes()` in Python, and C++ `copy_dense_bytes_tight_to` on the model outputs
+- [image-classification-explorer](../../../examples/classification/image-classification-explorer/) — Python `to_numpy(copy=True)` and C++ `copy_dense_bytes_tight_to` (through `sima_examples::tensor_to_floats`) on the class scores `Model::run` returns
 
 ## Source
 
