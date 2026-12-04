@@ -112,7 +112,7 @@ class Box(Protocol):
 
 @dataclass(frozen=True)
 class ClassSettings:
-    """Tracker settings for one detection class, as app.tracking.classes sets them."""
+    """Tracker settings for one detection class, as tracking sets them."""
 
     class_id: int
     high_score_threshold: float
