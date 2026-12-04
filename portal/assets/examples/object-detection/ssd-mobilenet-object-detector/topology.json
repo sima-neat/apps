@@ -1,0 +1,17 @@
+{
+  "title": "How does an image move through ssd-mobilenet-object-detector?",
+  "nodes": [
+    {"id": "folder", "label": "Image folder, input.source", "kind": "input", "row": 0, "col": 0},
+    {"id": "model", "label": "SSD-MobileNet Model", "detail": "stretch, normalize, MLA, SSD decode", "kind": "model", "row": 1, "col": 0},
+    {"id": "draw", "label": "draw_detections (support/image_folder)", "kind": "host", "row": 2, "col": 0},
+    {"id": "out", "label": "output.dir, one <image>_<ext>.png each", "kind": "external", "row": 3, "col": 0}
+  ],
+  "edges": [
+    {"from": "folder", "to": "model", "label": "one BGR image at a time, runner.run, from model.build"},
+    {"from": "model", "to": "draw", "label": "BBOX tensor, decode_bbox_tensor"},
+    {"from": "draw", "to": "out", "label": "boxes drawn"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["model"]}
+  ]
+}

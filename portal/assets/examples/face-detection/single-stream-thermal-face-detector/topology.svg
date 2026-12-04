@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="571.5" height="726" viewBox="0 0 571.5 726" role="img" aria-label="How does a frame move through single-stream-thermal-face-detector?">
+<title>How does a frame move through single-stream-thermal-face-detector?</title>
+<rect x="0.5" y="0.5" width="570.5" height="725" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through single-stream-thermal-face-detector?</text>
+<rect x="28" y="68" width="515.5" height="406" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
+<path d="M224.2 126 L399.4 126" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M407.4 126 L399.4 130.5 L399.4 121.5 Z" fill="#5f6972"/>
+<path d="M134.1 146 L134.1 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M134.1 210 L129.6 202 L138.6 202 Z" fill="#5f6972"/>
+<path d="M134.1 250 L134.1 306" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M134.1 314 L129.6 306 L138.6 306 Z" fill="#5f6972"/>
+<path d="M134.1 354 L134.1 410" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M134.1 418 L129.6 410 L138.6 410 Z" fill="#5f6972"/>
+<path d="M134.1 458 L134.1 530" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M134.1 538 L129.6 530 L138.6 530 Z" fill="#5f6972"/>
+<path d="M134.1 578 L134.1 634" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M134.1 642 L129.6 634 L138.6 634 Z" fill="#5f6972"/>
+<path d="M224.2 662 L399.4 662" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M407.4 662 L399.4 666.5 L399.4 657.5 Z" fill="#5f6972"/>
+<path d="M467.4 146 L467.4 634" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M467.4 642 L462.9 634 L471.9 634 Z" fill="#5f6972"/>
+<rect x="36" y="72" width="28" height="17" fill="#ffffff"/>
+<text x="40" y="84" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Run</text>
+<rect x="237.2" y="105" width="157.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="315.8" y="116" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">H.264 frames, as received</text>
+<rect x="140.1" y="170.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="185.4" y="181.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
+<rect x="140.1" y="274.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="176.4" y="285.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
+<rect x="140.1" y="378.5" width="84.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="182.4" y="389.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">six raw heads</text>
+<rect x="140.1" y="490.5" width="30.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="155.2" y="501.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull</text>
+<rect x="140.1" y="602.5" width="133" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="206.6" y="613.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">faces, five landmarks</text>
+<rect x="273.5" y="641" width="84.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="315.8" y="652" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">poses as JSON</text>
+<rect x="473.4" y="386.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="491.6" y="397.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
+<rect x="44" y="106" width="180.2" height="40" rx="8" fill="#5998DD"/>
+<text x="134.1" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">RtspEncodedInput</text>
+<rect x="407.4" y="106" width="120" height="40" rx="8" fill="#D1CEE6"/>
+<text x="467.4" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">VideoSender</text>
+<rect x="44" y="210" width="180.2" height="40" rx="8" fill="#C0E8DB"/>
+<text x="134.1" y="234.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">SimaDecode</text>
+<rect x="44" y="314" width="180.2" height="40" rx="8" fill="#2A9C4F"/>
+<text x="134.1" y="338.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">yolov5s-face Model</text>
+<rect x="44" y="418" width="180.2" height="40" rx="8" fill="#A4CC2D"/>
+<text x="134.1" y="442.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Output "detections"</text>
+<rect x="44" y="538" width="180.2" height="40" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
+<text x="134.1" y="562.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">yolov5_face decode</text>
+<rect x="44" y="642" width="180.2" height="40" rx="8" fill="#D1CEE6"/>
+<text x="134.1" y="666.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">MetadataSender</text>
+<rect x="407.4" y="642" width="120" height="40" rx="8" fill="#D26728"/>
+<text x="467.4" y="666.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Insight</text>
+</svg>

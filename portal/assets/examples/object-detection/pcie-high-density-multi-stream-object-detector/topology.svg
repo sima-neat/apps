@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1048" height="710" viewBox="0 0 1048 710" role="img" aria-label="How does a frame move through pcie-high-density-multi-stream-object-detector?">
+<title>How does a frame move through pcie-high-density-multi-stream-object-detector?</title>
+<rect x="0.5" y="0.5" width="1047" height="709" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through pcie-high-density-multi-stream-object-detector?</text>
+<rect x="28" y="276" width="515.8" height="406" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
+<path d="M185.2 88 L378.6 88" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M386.6 88 L378.6 92.5 L378.6 83.5 Z" fill="#5f6972"/>
+<path d="M114.6 108 L114.6 164" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M114.6 172 L110.1 164 L119.1 164 Z" fill="#5f6972"/>
+<path d="M527.8 88 L944 88 L944 164" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M944 172 L939.5 164 L948.5 164 Z" fill="#5f6972"/>
+<path d="M185.2 184 L607.8 184" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M615.8 184 L607.8 188.5 L607.8 179.5 Z" fill="#5f6972"/>
+<path d="M796 192 L876 192" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M884 192 L876 196.5 L876 187.5 Z" fill="#5f6972"/>
+<path d="M114.6 212 L114.6 306" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M114.6 314 L110.1 306 L119.1 306 Z" fill="#5f6972"/>
+<path d="M114.6 354 L114.6 410" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M114.6 418 L110.1 410 L119.1 410 Z" fill="#5f6972"/>
+<path d="M114.6 458 L114.6 514" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M114.6 522 L110.1 514 L119.1 514 Z" fill="#5f6972"/>
+<path d="M185.2 542 L443.2 542 L443.2 618" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M443.2 626 L438.7 618 L447.7 618 Z" fill="#5f6972"/>
+<path d="M471.2 626 L471.2 200 L193.2 200" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M185.2 200 L193.2 195.5 L193.2 204.5 Z" fill="#5f6972"/>
+<rect x="36" y="280" width="61.2" height="17" fill="#ffffff"/>
+<text x="40" y="292" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Card Run</text>
+<rect x="198.2" y="67" width="175.4" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="285.9" y="78" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames, latest frame</text>
+<rect x="120.6" y="132.5" width="96.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="169" y="143.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">frame ID, leaky</text>
+<rect x="717.8" y="67" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="735.9" y="78" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
+<rect x="382.4" y="163" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="400.5" y="174" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">boxes</text>
+<rect x="824.9" y="171" width="30.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="840" y="182" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">JSON</text>
+<rect x="120.6" y="255.5" width="102.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="172" y="266.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">PCIe, per stream</text>
+<rect x="120.6" y="378.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="165.9" y="389.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
+<rect x="120.6" y="482.5" width="145.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="193.2" y="493.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12, latest per stream</text>
+<rect x="277.9" y="521" width="72.5" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="314.2" y="532" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">BBOX tensor</text>
+<rect x="259.6" y="405.5" width="205.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="362.4" y="416.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">BBOX per stream, PCIe, per stream</text>
+<rect x="44" y="68" width="141.2" height="40" rx="8" fill="#5998DD"/>
+<text x="114.6" y="92.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">rtspsrc × N</text>
+<rect x="386.6" y="68" width="141.2" height="40" rx="8" fill="#D1CEE6"/>
+<text x="457.2" y="92.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">rtph264pay × N</text>
+<rect x="44" y="172" width="141.2" height="40" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
+<text x="114.6" y="196.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">neatpciehost</text>
+<rect x="615.8" y="172" width="180.2" height="40" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
+<text x="705.9" y="196.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">send_detections × N</text>
+<rect x="884" y="172" width="120" height="40" rx="8" fill="#D26728"/>
+<text x="944" y="196.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Insight</text>
+<rect x="44" y="314" width="141.2" height="40" rx="8" fill="#5998DD"/>
+<text x="114.6" y="338.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">PCIeSrc</text>
+<rect x="44" y="418" width="141.2" height="40" rx="8" fill="#C0E8DB"/>
+<text x="114.6" y="442.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">SimaDecode × N</text>
+<rect x="44" y="522" width="141.2" height="40" rx="8" fill="#2A9C4F"/>
+<text x="114.6" y="546.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">YOLO26 Model</text>
+<rect x="386.6" y="626" width="141.2" height="40" rx="8" fill="#A4CC2D"/>
+<text x="457.2" y="650.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">PcieResultSink</text>
+</svg>

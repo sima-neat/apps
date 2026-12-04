@@ -14,6 +14,8 @@
 ## Concept
 Detects faces and five facial landmarks in a live thermal RTSP stream with YOLOv5s-Face, then sends the overlay to Insight.
 
+![single-stream-thermal-face-detector graph topology](../../../portal/assets/examples/face-detection/single-stream-thermal-face-detector/topology.svg)
+
 ```text
 How does a frame move through single-stream-thermal-face-detector?
 

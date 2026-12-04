@@ -16,6 +16,8 @@
 
 Detects objects in a folder of images with YOLO26 and saves copies annotated with boxes, labels, and confidence scores.
 
+![yolo26-object-detector graph topology](../../../portal/assets/examples/object-detection/yolo26-object-detector/topology.svg)
+
 ```text
 How does an image move through yolo26-object-detector?
 

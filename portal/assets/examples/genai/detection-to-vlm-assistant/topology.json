@@ -1,0 +1,22 @@
+{
+  "title": "How does a frame move through detection-to-vlm-assistant?",
+  "nodes": [
+    {"id": "input", "label": "CameraInput", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 1},
+    {"id": "model", "label": "YOLO26 Model", "kind": "model", "row": 1, "col": 0},
+    {"id": "output", "label": "Output \"detections\"", "kind": "output", "row": 2, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 3, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 3, "col": 1}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "NV12 frames, encoded"},
+    {"from": "input", "to": "model", "label": "NV12 frames, latest"},
+    {"from": "model", "to": "output", "label": "BBOX tensor"},
+    {"from": "output", "to": "meta", "label": "pull, decode_bbox_tensor"},
+    {"from": "meta", "to": "insight", "label": "boxes as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run, input.type mipi", "nodes": ["input", "video", "model", "output"]}
+  ]
+}

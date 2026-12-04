@@ -16,6 +16,8 @@
 
 Finds SuperPoint feature points in one H.264 RTSP stream and sends the video and the points to Insight.
 
+![superpoint-feature-extractor graph topology](../../../portal/assets/examples/feature-extraction/superpoint-feature-extractor/topology.svg)
+
 ```text
 How does a frame move through superpoint-feature-extractor?
 

@@ -16,6 +16,8 @@
 
 Flags surface defects on parts in an H.264, H.265, or MJPEG RTSP stream or a folder of images by comparing each patch with a memory bank of your known-good images, and outlines each defect in Insight.
 
+![patchcore-anomaly-detector graph topology](../../../portal/assets/examples/anomaly-detection/patchcore-anomaly-detector/topology.svg)
+
 ```text
 How does a frame move through patchcore-anomaly-detector?
 

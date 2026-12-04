@@ -16,6 +16,8 @@
 
 Detects objects in one RTSP, HTTP MJPEG, or USB camera stream with YOLO26 and sends synchronized video and detection metadata to Insight.
 
+![single-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/single-stream-object-detector/topology.svg)
+
 ```text
 How does a frame move through single-stream-object-detector?
 

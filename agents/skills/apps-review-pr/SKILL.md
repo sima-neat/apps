@@ -71,7 +71,8 @@ finding against the current diff.
 - **Models:** the README's model source matches the example's `tests/test-scope.yaml` and
   follows the order `CONTRIBUTING.md` gives.
 - **Documentation:** read every added, changed, or deleted Markdown file as customer content.
-  The README's `Concept` graph matches the parts and links `main` connects.
+  The README's `Concept` graph matches the parts and links `main` connects, and its
+  `topology.svg` shows the same graph, as `agents/skills/apps-draw-topology-image` says.
 - **Tests:** they follow `agents/skills/apps-write-example-tests/SKILL.md`. Each advertised behavior
   maps to an end-to-end assertion in both languages. Stateful examples test failure,
   replacement, stop, cleanup, and restart.

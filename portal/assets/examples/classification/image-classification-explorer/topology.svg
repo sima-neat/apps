@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="525.7" height="560" viewBox="0 0 525.7 560" role="img" aria-label="How does an image move through image-classification-explorer?">
+<title>How does an image move through image-classification-explorer?</title>
+<rect x="0.5" y="0.5" width="524.7" height="559" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does an image move through image-classification-explorer?</text>
+<rect x="28" y="172" width="421" height="108" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
+<path d="M238.5 108 L238.5 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M238.5 210 L234 202 L243 202 Z" fill="#5f6972"/>
+<path d="M238.5 264 L238.5 336" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M238.5 344 L234 336 L243 336 Z" fill="#5f6972"/>
+<path d="M238.5 398 L238.5 454" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M238.5 462 L234 454 L243 454 Z" fill="#5f6972"/>
+<rect x="36" y="176" width="28" height="17" fill="#ffffff"/>
+<text x="40" y="188" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Run</text>
+<rect x="244.5" y="151.5" width="211.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="350.3" y="162.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">one BGR image at a time, model.run</text>
+<rect x="244.5" y="296.5" width="78.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="283.8" y="307.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">class scores</text>
+<rect x="244.5" y="422.5" width="217.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="353.4" y="433.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">every model's top-1 class per image</text>
+<rect x="44" y="68" width="389" height="40" rx="8" fill="#5998DD"/>
+<text x="238.5" y="92.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Image folder, input.source</text>
+<rect x="44" y="210" width="389" height="54" rx="8" fill="#2A9C4F"/>
+<text x="238.5" y="234.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Model, one per model[i], in turn</text>
+<text x="238.5" y="248.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">shorter side 256, center 224 x 224, ImageNet normalize, MLA</text>
+<rect x="44" y="344" width="389" height="54" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
+<text x="238.5" y="368.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">top_prediction (utils/classify)</text>
+<text x="238.5" y="382.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">softmax top-1, label from model[i].labels</text>
+<rect x="44" y="462" width="389" height="54" rx="8" fill="#D26728"/>
+<text x="238.5" y="486.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">A line per image: classes, agree or disagree</text>
+<text x="238.5" y="500.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">output.dir/classifications.csv</text>
+</svg>

@@ -16,6 +16,8 @@
 
 Runs one YOLO26, YOLOv8, or YOLO11 oriented-box detector on several RTSP streams of top-down aerial video. Each stream's video and rotated boxes go to Insight on their own channel.
 
+![multi-stream-obb-detector graph topology](../../../portal/assets/examples/object-detection/multi-stream-obb-detector/topology.svg)
+
 An oriented bounding box (OBB) turns with the object. It fits ships, planes, and vehicles seen from above, which an upright box would cover with mostly background. The model detects the 15 DOTA classes in `support/labels/dota15.txt`, such as plane, ship, storage tank, and small vehicle.
 
 ```text

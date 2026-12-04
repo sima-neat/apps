@@ -68,7 +68,15 @@ Keep each section minimal and precise. `Concept` starts with the one- or
 two-sentence portal summary, then shows the graph topology as a flowgraph in a
 `text` code block, drawn as `agents/references/flowgraph.md` describes: the
 inputs, decoders, models, outputs, and senders the entrypoint connects, and the
-link policies between them. `Configure` names only the keys the
+link policies between them. Between the summary and the flowgraph, `Concept`
+shows the same graph as an image, `topology.svg`, that
+`agents/skills/apps-draw-topology-image` generates from the flowgraph. The image
+and its spec, `topology.json`, live in
+`portal/assets/examples/<category>/<example>/` next to the preview image. The
+README reference shows the image on GitHub, and the Apps Portal shows it under the
+example's title, because `scripts/generate_catalog.py` gives the page its
+`topology_path`. `scripts/validate_readmes.py`
+fails a `Concept` that has a flowgraph and no image. `Configure` names only the keys the
 customer edits, one bullet each, with the value or where it comes from. Explain
 behavior in `Concept`, and list error messages with their fixes in
 `Troubleshooting`.

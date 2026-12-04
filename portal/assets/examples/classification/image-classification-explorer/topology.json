@@ -1,0 +1,17 @@
+{
+  "title": "How does an image move through image-classification-explorer?",
+  "nodes": [
+    {"id": "folder", "label": "Image folder, input.source", "kind": "input", "row": 0, "col": 0},
+    {"id": "model", "label": "Model, one per model[i], in turn", "kind": "model", "detail": "shorter side 256, center 224 x 224, ImageNet normalize, MLA", "row": 1, "col": 0},
+    {"id": "top", "label": "top_prediction (utils/classify)", "kind": "host", "detail": "softmax top-1, label from model[i].labels", "row": 2, "col": 0},
+    {"id": "csv", "label": "A line per image: classes, agree or disagree", "kind": "external", "detail": "output.dir/classifications.csv", "row": 3, "col": 0}
+  ],
+  "edges": [
+    {"from": "folder", "to": "model", "label": "one BGR image at a time, model.run"},
+    {"from": "model", "to": "top", "label": "class scores"},
+    {"from": "top", "to": "csv", "label": "every model's top-1 class per image"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["model"]}
+  ]
+}

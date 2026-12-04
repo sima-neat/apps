@@ -16,6 +16,8 @@
 
 Segment the objects in one H.264, H.265, or MJPEG RTSP stream with a YOLO26 segmentation model and view each instance's outline in Insight.
 
+![single-stream-instance-segmenter graph topology](../../../portal/assets/examples/segmentation/single-stream-instance-segmenter/topology.svg)
+
 ```text
 How does a frame move through single-stream-instance-segmenter?
 

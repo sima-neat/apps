@@ -71,6 +71,21 @@ def test_generate_catalog_uses_repo_level_portal_assets_for_example():
     )
 
 
+def test_generate_catalog_gives_the_detail_page_its_topology_image():
+    module = _load_module(
+        "generate_catalog_for_topology_test",
+        APPS_ROOT / "scripts" / "generate_catalog.py",
+    )
+    app_dir = APPS_ROOT / "examples" / "tracking" / "multi-stream-tracker"
+
+    assert module.find_topology_path(app_dir) == (
+        "portal/assets/examples/tracking/multi-stream-tracker/topology.svg"
+    )
+    assert module.find_topology_path(APPS_ROOT / "examples" / "docker" / "parallel-apps") is None
+    app_jsx = (APPS_ROOT / "portal" / "src" / "App.jsx").read_text(encoding="utf-8")
+    assert "example?.topology_path" in app_jsx
+
+
 def test_generate_catalog_rewrites_readme_preview_images_to_portal_assets(tmp_path):
     module = _load_module(
         "generate_catalog_for_preview_test",

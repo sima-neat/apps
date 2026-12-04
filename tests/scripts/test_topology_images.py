@@ -1,0 +1,125 @@
+"""Repository contract: every topology image is drawn by scripts/render_topology.py.
+
+`agents/skills/apps-draw-topology-image` writes `topology.json` from an example's README
+flowgraph, and the script draws `topology.svg` from it. An SVG edited by hand, or left
+behind after its spec or the style changed, shows a graph the example does not have.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+APPS_ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location(
+    "render_topology_for_test", APPS_ROOT / "scripts" / "render_topology.py"
+)
+RENDER = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+sys.modules[SPEC.name] = RENDER  # dataclasses resolve annotations through sys.modules
+SPEC.loader.exec_module(RENDER)
+
+TOPOLOGY_SPECS = sorted((APPS_ROOT / "portal" / "assets" / "examples").glob("*/*/topology.json"))
+ALLOWED_COLORS = {
+    color.lower()
+    for color in (
+        RENDER.SIMA_BLUE, RENDER.SIMA_TEAL, RENDER.SIMA_GREEN, RENDER.SIMA_LIME,
+        RENDER.SIMA_PURPLE, RENDER.SIMA_ORANGE,
+        RENDER.INK, RENDER.MUTED, RENDER.LINE, RENDER.PANEL, RENDER.PANEL_LINE,
+    )
+}
+
+
+def test_topology_specs_were_found() -> None:
+    assert TOPOLOGY_SPECS, "no portal/assets/examples/*/*/topology.json"
+
+
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+def test_committed_svg_matches_its_spec(spec: Path) -> None:
+    svg = spec.with_suffix(".svg")
+    assert svg.is_file(), f"{svg} is missing: run scripts/render_topology.py {spec}"
+    assert svg.read_text(encoding="utf-8") == RENDER.render(RENDER.load_spec(spec)), (
+        f"{svg} is out of date: run scripts/render_topology.py {spec}"
+    )
+
+
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+def test_svg_uses_only_recorded_colors(spec: Path) -> None:
+    text = spec.with_suffix(".svg").read_text(encoding="utf-8")
+    colors = {c.lower() for c in re.findall(r"#[0-9a-fA-F]{6}\b", text)}
+    assert colors <= ALLOWED_COLORS, f"unrecorded colors: {sorted(colors - ALLOWED_COLORS)}"
+
+
+def placed_labels(spec: object) -> list[tuple[float, float, float, float]]:
+    """Lay out a spec as render() does and return its edge label boxes."""
+    width, _ = RENDER.layout(spec)
+    RENDER.route(spec)
+    reach = width + max(
+        [RENDER.sans_width(e.label, RENDER.EDGE_SIZE) + 2 * RENDER.LABEL_GAP for e in spec.edges],
+        default=0.0,
+    )
+    boxes: list[tuple[float, float, float, float]] = []
+    for e in spec.edges:
+        if e.label:
+            boxes.append(RENDER.label_box(e, spec, list(boxes), reach))
+    return boxes
+
+
+def overlaps(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
+    return not (a[2] <= b[0] or a[0] >= b[2] or a[3] <= b[1] or a[1] >= b[3])
+
+
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+def test_labels_cover_no_box_and_no_other_label(spec: Path) -> None:
+    topology = RENDER.load_spec(spec)
+    labels = placed_labels(topology)
+    nodes = [(n.x, n.y, n.x + n.w, n.y + n.h) for n in topology.nodes.values()]
+    for i, label in enumerate(labels):
+        assert label[0] >= 0 and label[1] >= 0, f"label at {label} leaves the card"
+        assert not any(overlaps(label, box) for box in nodes), f"label at {label} covers a box"
+        assert not any(overlaps(label, other) for other in labels[i + 1:]), f"labels overlap at {label}"
+
+
+def test_same_spec_renders_the_same_svg(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(
+        json.dumps({
+            "title": "How does a frame move through sample?",
+            "nodes": [
+                {"id": "in", "label": "ImageInput", "kind": "input", "row": 0, "col": 0},
+                {"id": "m", "label": "Model", "kind": "model", "row": 1, "col": 0},
+                {"id": "out", "label": "Insight", "kind": "external", "row": 1, "col": 1},
+            ],
+            "edges": [
+                {"from": "in", "to": "m", "label": "NV12 frames"},
+                {"from": "m", "to": "out", "label": "boxes as JSON"},
+            ],
+            "groups": [{"label": "Run", "nodes": ["in", "m"]}],
+        }),
+        encoding="utf-8",
+    )
+    first = RENDER.render(RENDER.load_spec(spec))
+    assert first == RENDER.render(RENDER.load_spec(spec))
+    assert first.startswith("<svg ")
+
+
+def test_renderer_rejects_an_edge_through_a_box(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(
+        json.dumps({
+            "nodes": [
+                {"id": "a", "label": "A", "kind": "input", "row": 0, "col": 0},
+                {"id": "b", "label": "B", "kind": "model", "row": 1, "col": 0},
+                {"id": "c", "label": "C", "kind": "output", "row": 2, "col": 0},
+            ],
+            "edges": [{"from": "a", "to": "c"}],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(RENDER.SpecError, match="no clear path"):
+        RENDER.render(RENDER.load_spec(spec))

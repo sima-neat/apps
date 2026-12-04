@@ -1,0 +1,30 @@
+{
+  "title": "How does a frame move through rfdetr-detection-segmentation?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 1},
+    {"id": "decode", "label": "SimaDecode", "kind": "decode", "row": 1, "col": 0},
+    {"id": "backbone", "label": "Backbone Model", "kind": "model", "row": 2, "col": 0},
+    {"id": "output", "label": "Output \"backbone\"", "kind": "output", "row": 3, "col": 0},
+    {"id": "proposals", "label": "top proposals (utils/)", "kind": "host", "row": 4, "col": 0},
+    {"id": "transformer", "label": "Transformer Runner", "kind": "model", "row": 5, "col": 0},
+    {"id": "results", "label": "results (utils/)", "kind": "host", "row": 6, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 7, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 7, "col": 1}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "encoded, as received"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "backbone", "label": "NV12, newest 4"},
+    {"from": "backbone", "to": "output", "label": "features, proposals"},
+    {"from": "output", "to": "proposals", "label": "pull"},
+    {"from": "proposals", "to": "transformer", "label": "boxes, features"},
+    {"from": "transformer", "to": "results", "label": "logits, boxes, masks"},
+    {"from": "results", "to": "meta", "label": "boxes or polygons"},
+    {"from": "meta", "to": "insight", "label": "JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["input", "video", "decode", "backbone", "output"]}
+  ]
+}

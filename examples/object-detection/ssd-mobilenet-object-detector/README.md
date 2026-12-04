@@ -16,6 +16,8 @@
 
 Detects objects in a folder of images with SSD-MobileNet and saves annotated PNGs.
 
+![ssd-mobilenet-object-detector graph topology](../../../portal/assets/examples/object-detection/ssd-mobilenet-object-detector/topology.svg)
+
 ```text
 How does an image move through ssd-mobilenet-object-detector?
 

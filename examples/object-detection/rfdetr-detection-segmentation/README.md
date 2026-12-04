@@ -16,6 +16,8 @@
 
 Run RF-DETR detection or instance segmentation on one H.264, H.265, or MJPEG RTSP stream and view the result in Insight.
 
+![rfdetr-detection-segmentation graph topology](../../../portal/assets/examples/object-detection/rfdetr-detection-segmentation/topology.svg)
+
 ```text
 How does a frame move through rfdetr-detection-segmentation?
 

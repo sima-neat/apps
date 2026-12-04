@@ -16,6 +16,8 @@
 
 Tracks up to five object classes in up to four RTSP streams with one shared YOLO26 model and a ByteTrack tracker per class, and sends each stream's video and tracks to Insight.
 
+![multi-stream-tracker graph topology](../../../portal/assets/examples/tracking/multi-stream-tracker/topology.svg)
+
 ```text
 How does a frame move through multi-stream-tracker?
 

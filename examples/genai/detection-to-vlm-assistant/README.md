@@ -16,6 +16,8 @@
 
 Detects objects in one MIPI or USB camera stream with YOLO26 and sends synchronized video and detection metadata to Insight.
 
+![detection-to-vlm-assistant graph topology](../../../portal/assets/examples/genai/detection-to-vlm-assistant/topology.svg)
+
 ```text
 How does a frame move through detection-to-vlm-assistant?
 

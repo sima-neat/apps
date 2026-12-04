@@ -16,6 +16,8 @@
 
 Detects objects in a folder of images with DETR and saves annotated images with class labels and confidence scores.
 
+![detr-object-detector graph topology](../../../portal/assets/examples/object-detection/detr-object-detector/topology.svg)
+
 ```text
 How does an image move through detr-object-detector?
 

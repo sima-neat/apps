@@ -1,0 +1,31 @@
+{
+  "title": "How does a frame move through efficientsam3-promptable-segmenter?",
+  "nodes": [
+    {"id": "input", "label": "RtspDecodedInput", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 1},
+    {"id": "frames", "label": "Output \"frames\"", "kind": "output", "detail": "holds 8, drops the oldest", "row": 1, "col": 0},
+    {"id": "pre", "label": "preprocess", "kind": "host", "row": 2, "col": 0},
+    {"id": "tok", "label": "CLIP tokenizer", "kind": "host", "detail": "app.prompt, once at startup", "row": 2, "col": 1},
+    {"id": "sam", "label": "EfficientSAM3 Model", "kind": "model", "detail": "up to 3 frames at a time", "row": 3, "col": 0},
+    {"id": "enc", "label": "text encoder Model", "kind": "model", "row": 3, "col": 1},
+    {"id": "seg", "label": "segments_of", "kind": "host", "row": 4, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 5, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 2}
+  ],
+  "edges": [
+    {"from": "tok", "to": "enc", "label": "16 token ids, one-hot"},
+    {"from": "enc", "to": "sam", "label": "text features, kept for every frame"},
+    {"from": "input", "to": "video", "label": "NV12 frames, encoded as H.264"},
+    {"from": "input", "to": "frames", "label": "NV12 frames"},
+    {"from": "frames", "to": "pre", "label": "pull, newest frame"},
+    {"from": "pre", "to": "sam", "label": "1008x1008 RGB"},
+    {"from": "sam", "to": "seg", "label": "boxes, mask logits"},
+    {"from": "seg", "to": "meta", "label": "outlines as JSON, nearest result per frame"},
+    {"from": "meta", "to": "insight"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["input", "video", "frames"]},
+    {"label": "Model Run", "nodes": ["sam"]}
+  ]
+}

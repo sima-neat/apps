@@ -16,6 +16,8 @@
 
 Runs one YOLO26 detector across 20, 30, or 60 RTSP streams and sends synchronized video and detection metadata to Insight.
 
+![high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/high-density-multi-stream-object-detector/topology.svg)
+
 ```text
 How does a frame move through high-density-multi-stream-object-detector?
 

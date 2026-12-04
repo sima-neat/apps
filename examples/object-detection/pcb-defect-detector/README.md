@@ -16,6 +16,8 @@
 
 Batch visual inspection of printed circuit boards with a custom-trained YOLO26n detector. Every image in a folder is run on the MLA and saved annotated with its defect boxes and labels.
 
+![pcb-defect-detector graph topology](../../../portal/assets/examples/object-detection/pcb-defect-detector/topology.svg)
+
 ```text
 How does an image move through pcb-defect-detector?
 

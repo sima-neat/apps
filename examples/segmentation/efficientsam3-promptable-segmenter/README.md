@@ -16,6 +16,8 @@
 
 Segments whatever a text prompt names, such as a person or a red car, in one RTSP H.264 or H.265 stream with EfficientSAM3, and sends the video and the instance outlines to Insight.
 
+![efficientsam3-promptable-segmenter graph topology](../../../portal/assets/examples/segmentation/efficientsam3-promptable-segmenter/topology.svg)
+
 ```text
 How does a frame move through efficientsam3-promptable-segmenter?
 

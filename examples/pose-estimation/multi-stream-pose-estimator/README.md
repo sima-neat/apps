@@ -16,6 +16,8 @@
 
 Estimates 17-point COCO poses in up to four RTSP streams with one shared YOLO26 Pose model, and sends each stream's video and poses to Insight.
 
+![multi-stream-pose-estimator graph topology](../../../portal/assets/examples/pose-estimation/multi-stream-pose-estimator/topology.svg)
+
 ```text
 How does a frame move through multi-stream-pose-estimator?
 

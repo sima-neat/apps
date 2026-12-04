@@ -16,6 +16,8 @@
 
 Classifies a folder of images with several ImageNet models and shows, for each image, every model's top class and whether the models agree.
 
+![image-classification-explorer graph topology](../../../portal/assets/examples/classification/image-classification-explorer/topology.svg)
+
 ```text
 How does an image move through image-classification-explorer?
 

@@ -16,6 +16,8 @@
 
 Runs YOLO26 object detection across 20, 30, or 60 RTSP streams with a host PC and a Modalix PCIe Card, and sends each stream's video and detections to Insight.
 
+![pcie-high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/pcie-high-density-multi-stream-object-detector/topology.svg)
+
 The example has two programs. The host program receives the RTSP streams and sends the encoded video to the card and to Insight. The card program decodes every stream, runs one shared model, and returns each stream's boxes to the host, which sends them to Insight.
 
 ```text

@@ -1,0 +1,26 @@
+{
+  "title": "How does a frame move through multi-stream-tracker?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "count": "N", "kind": "sender", "row": 0, "col": 1},
+    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "decode", "row": 1, "col": 0},
+    {"id": "model", "label": "YOLO26 Model (shared)", "kind": "model", "row": 2, "col": 0},
+    {"id": "output", "label": "Output \"detections\"", "kind": "output", "row": 3, "col": 0},
+    {"id": "tracker", "label": "MultiClassTracker", "count": "N", "detail": "(ByteTracker per class)", "kind": "host", "row": 4, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "sender", "row": 5, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 1}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "encoded frames"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "model", "label": "NV12, latest/stream"},
+    {"from": "model", "to": "output", "label": "BBOX tensor"},
+    {"from": "output", "to": "tracker", "label": "pull, decode_bbox_tensor, route by stream_id"},
+    {"from": "tracker", "to": "meta", "label": "boxes with track IDs"},
+    {"from": "meta", "to": "insight", "label": "tracks as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["input", "video", "decode", "model", "output"]}
+  ]
+}

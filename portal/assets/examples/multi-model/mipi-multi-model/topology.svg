@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="542" height="518" viewBox="0 0 542 518" role="img" aria-label="How does a frame move through mipi-multi-model?">
+<title>How does a frame move through mipi-multi-model?</title>
+<rect x="0.5" y="0.5" width="541" height="517" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through mipi-multi-model?</text>
+<rect x="28" y="68" width="486" height="302" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
+<path d="M200.8 126 L370 126" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M378 126 L370 130.5 L370 121.5 Z" fill="#5f6972"/>
+<path d="M122.4 146 L122.4 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M122.4 210 L117.9 202 L126.9 202 Z" fill="#5f6972"/>
+<path d="M122.4 250 L122.4 306" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M122.4 314 L117.9 306 L126.9 306 Z" fill="#5f6972"/>
+<path d="M122.4 354 L122.4 426" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M122.4 434 L117.9 426 L126.9 426 Z" fill="#5f6972"/>
+<path d="M200.8 454 L370 454" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M378 454 L370 458.5 L370 449.5 Z" fill="#5f6972"/>
+<path d="M438 146 L438 426" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M438 434 L433.5 426 L442.5 426 Z" fill="#5f6972"/>
+<rect x="36" y="72" width="28" height="17" fill="#ffffff"/>
+<text x="40" y="84" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Run</text>
+<rect x="213.8" y="105" width="151.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="289.4" y="116" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames, every frame</text>
+<rect x="128.4" y="170.5" width="114.9" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="185.9" y="181.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12, latest frame</text>
+<rect x="128.4" y="274.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="173.8" y="285.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">result tensors</text>
+<rect x="128.4" y="386.5" width="30.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="143.5" y="397.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull</text>
+<rect x="241" y="433" width="96.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="289.4" y="444" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">results as JSON</text>
+<rect x="444" y="282.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="462.1" y="293.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
+<rect x="44" y="106" width="156.8" height="40" rx="8" fill="#5998DD"/>
+<text x="122.4" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">CameraInput</text>
+<rect x="378" y="106" width="120" height="40" rx="8" fill="#D1CEE6"/>
+<text x="438" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">VideoSender</text>
+<rect x="44" y="210" width="156.8" height="40" rx="8" fill="#2A9C4F"/>
+<text x="122.4" y="234.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Model</text>
+<rect x="44" y="314" width="156.8" height="40" rx="8" fill="#A4CC2D"/>
+<text x="122.4" y="338.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Output "results"</text>
+<rect x="44" y="434" width="156.8" height="40" rx="8" fill="#D1CEE6"/>
+<text x="122.4" y="458.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">MetadataSender</text>
+<rect x="378" y="434" width="120" height="40" rx="8" fill="#D26728"/>
+<text x="438" y="458.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Insight</text>
+</svg>

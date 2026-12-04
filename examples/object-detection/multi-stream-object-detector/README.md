@@ -16,6 +16,8 @@
 
 Runs one YOLO26 object detector on several RTSP streams. Each stream's video and detection boxes go to Insight on their own channel.
 
+![multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/multi-stream-object-detector/topology.svg)
+
 ```text
 How does a frame move through multi-stream-object-detector?
 

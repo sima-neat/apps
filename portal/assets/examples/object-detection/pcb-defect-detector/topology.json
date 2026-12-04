@@ -1,0 +1,17 @@
+{
+  "title": "How does an image move through pcb-defect-detector?",
+  "nodes": [
+    {"id": "input", "label": "imread, one image at a time", "kind": "input", "row": 0, "col": 0},
+    {"id": "model", "label": "YOLO26n Model", "kind": "model", "row": 1, "col": 0},
+    {"id": "decode", "label": "decode_bbox_tensor, draw_boxes", "kind": "host", "row": 2, "col": 0},
+    {"id": "out", "label": "imwrite to output.dir", "kind": "external", "row": 3, "col": 0}
+  ],
+  "edges": [
+    {"from": "input", "to": "model", "label": "BGR image, any size"},
+    {"from": "model", "to": "decode", "label": "BBOX tensor, from runner.run"},
+    {"from": "decode", "to": "out", "label": "annotated image"}
+  ],
+  "groups": [
+    {"label": "Run: Model::Runner from model.build", "nodes": ["model"]}
+  ]
+}

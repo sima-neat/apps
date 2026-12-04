@@ -118,6 +118,9 @@ def main() -> int:
         image_path = example.get("image_path")
         if image_path:
             example["image_path"] = copy_asset(image_path)
+        topology_path = example.get("topology_path")
+        if topology_path:
+            example["topology_path"] = copy_asset(topology_path)
 
         synced_asset_paths: list[str] = []
         for asset_path in example.get("asset_paths", []):

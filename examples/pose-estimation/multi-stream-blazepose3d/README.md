@@ -16,6 +16,8 @@
 
 Tracks people in one to four H.264 or H.265 RTSP streams with YOLO26 and BlazePose Heavy, and sends each frame's 2D landmarks and 3D world landmarks to Insight.
 
+![multi-stream-blazepose3d graph topology](../../../portal/assets/examples/pose-estimation/multi-stream-blazepose3d/topology.svg)
+
 ```text
 How does a frame move through multi-stream-blazepose3d?
 

@@ -16,6 +16,8 @@
 
 Runs one detection, segmentation, or pose model on a MIPI camera. Insight shows the video with each box, outline, or skeleton.
 
+![mipi-multi-model graph topology](../../../portal/assets/examples/multi-model/mipi-multi-model/topology.svg)
+
 ```text
 How does a frame move through mipi-multi-model?
 

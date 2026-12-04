@@ -1,0 +1,26 @@
+{
+  "title": "How does a frame move through single-stream-thermal-face-detector?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 1},
+    {"id": "decode", "label": "SimaDecode", "kind": "decode", "row": 1, "col": 0},
+    {"id": "model", "label": "yolov5s-face Model", "kind": "model", "row": 2, "col": 0},
+    {"id": "output", "label": "Output \"detections\"", "kind": "output", "row": 3, "col": 0},
+    {"id": "facedecode", "label": "yolov5_face decode", "kind": "host", "row": 4, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 5, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 1}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "H.264 frames, as received"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "model", "label": "NV12 frames"},
+    {"from": "model", "to": "output", "label": "six raw heads"},
+    {"from": "output", "to": "facedecode", "label": "pull"},
+    {"from": "facedecode", "to": "meta", "label": "faces, five landmarks"},
+    {"from": "meta", "to": "insight", "label": "poses as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["input", "video", "decode", "model", "output"]}
+  ]
+}

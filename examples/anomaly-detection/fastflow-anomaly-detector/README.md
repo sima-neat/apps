@@ -16,6 +16,8 @@
 
 Flags surface defects on parts in one H.264, H.265, or MJPEG RTSP stream with an anomaly model trained on good parts only, and outlines each defect in Insight.
 
+![fastflow-anomaly-detector graph topology](../../../portal/assets/examples/anomaly-detection/fastflow-anomaly-detector/topology.svg)
+
 ```text
 How does a frame move through fastflow-anomaly-detector?
 

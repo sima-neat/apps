@@ -1,0 +1,31 @@
+{
+  "title": "How does a frame move through multi-stream-blazepose3d?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 2},
+    {"id": "decode", "label": "SimaDecode", "kind": "decode", "row": 1, "col": 0},
+    {"id": "output", "label": "Output \"frames\"", "kind": "output", "row": 2, "col": 0},
+    {"id": "roi", "label": "ROI tracker (utils/)", "kind": "host", "row": 3, "col": 0},
+    {"id": "yolo", "label": "YOLO26 Runner", "kind": "model", "row": 3, "col": 1},
+    {"id": "blaze", "label": "BlazePose Runner", "kind": "model", "row": 4, "col": 0},
+    {"id": "poses", "label": "poses (utils/)", "kind": "host", "row": 5, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "sender", "row": 6, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 6, "col": 2}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "encoded, as received"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "output", "label": "NV12 frames"},
+    {"from": "output", "to": "roi", "label": "pull, newest frame"},
+    {"from": "roi", "to": "yolo", "label": "NV12 frame"},
+    {"from": "yolo", "to": "roi", "label": "person boxes"},
+    {"from": "roi", "to": "blaze", "label": "RGB crop per person"},
+    {"from": "blaze", "to": "poses", "label": "landmarks, presence, world landmarks"},
+    {"from": "poses", "to": "meta", "label": "2D and 3D landmarks"},
+    {"from": "meta", "to": "insight", "label": "JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run × N, one per camera", "nodes": ["input", "video", "decode", "output"]}
+  ]
+}

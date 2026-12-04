@@ -93,6 +93,7 @@ HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?/?>")
 FENCE_START_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})")
 PREVIEW_IMAGE_SUFFIXES = {".jpeg", ".jpg", ".png", ".webp"}
+FLOWGRAPH_RE = re.compile(r"^[ \t]{0,3}```text[ \t]*$", re.MULTILINE)
 
 
 def parse_metadata_table(content: str) -> dict[str, str] | None:
@@ -223,6 +224,13 @@ def validate_portal_content(
         return errors
 
     repo_root = readme_path.parents[3]
+    errors.extend(
+        validate_topology_image(
+            concept=sections.get("Concept", ""),
+            readme_path=readme_path,
+            asset_dir=repo_root / "portal" / "assets" / "examples" / category / example,
+        )
+    )
     image_path = (readme_path.parent / match.group(1)).resolve()
     expected_dir = (
         repo_root / "portal" / "assets" / "examples" / category / example
@@ -239,6 +247,34 @@ def validate_portal_content(
     elif not image_path.is_file():
         errors.append(f"Preview image does not exist: {match.group(1)}")
 
+    return errors
+
+
+def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path) -> list[str]:
+    """Require the rendered topology image for a Concept that draws a flowgraph.
+
+    The flowgraph is the source. agents/skills/apps-draw-topology-image turns it into
+    topology.json, and scripts/render_topology.py draws topology.svg from that spec.
+    """
+    if not FLOWGRAPH_RE.search(concept):
+        return []
+    expected = f"portal/assets/examples/{asset_dir.parent.name}/{asset_dir.name}/topology.svg"
+    visible = HTML_COMMENT_RE.sub("", strip_fenced_code(concept))
+    images = [
+        (readme_path.parent / raw.strip().strip("<>")).resolve()
+        for raw in PREVIEW_IMAGE_RE.findall(visible)
+    ]
+    svg = (asset_dir / "topology.svg").resolve()
+    if svg not in images:
+        return [f"Concept must show its flowgraph as an image: ![...]({expected})"]
+    errors = []
+    if not svg.is_file():
+        errors.append(f"Topology image does not exist: {expected}")
+    if not (asset_dir / "topology.json").is_file():
+        errors.append(
+            f"Topology spec does not exist: {expected[: -len('.svg')]}.json; "
+            "draw it with agents/skills/apps-draw-topology-image"
+        )
     return errors
 
 

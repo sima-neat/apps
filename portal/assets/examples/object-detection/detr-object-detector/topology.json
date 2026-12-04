@@ -1,0 +1,17 @@
+{
+  "title": "How does an image move through detr-object-detector?",
+  "nodes": [
+    {"id": "input", "label": "Image folder, input.source", "kind": "input", "row": 0, "col": 0},
+    {"id": "model", "label": "DETR Model", "detail": "stretch, ImageNet, MLA, DETR box decode", "kind": "model", "row": 1, "col": 0},
+    {"id": "draw", "label": "draw_detections (support/image_folder)", "kind": "host", "row": 2, "col": 0},
+    {"id": "out", "label": "output.dir, one <image>_detr.png per image", "kind": "external", "row": 3, "col": 0}
+  ],
+  "edges": [
+    {"from": "input", "to": "model", "label": "one BGR image at a time, runner.run, from model.build"},
+    {"from": "model", "to": "draw", "label": "BBOX tensor, decode_bbox_tensor"},
+    {"from": "draw", "to": "out", "label": "boxes drawn"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["model"]}
+  ]
+}

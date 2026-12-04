@@ -1,0 +1,26 @@
+{
+  "title": "How does a frame move through single-stream-instance-segmenter?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 1},
+    {"id": "decode", "label": "SimaDecode", "kind": "decode", "row": 1, "col": 0},
+    {"id": "model", "label": "YOLO26 Seg Model", "kind": "model", "row": 2, "col": 0},
+    {"id": "output", "label": "Output \"segments\"", "kind": "output", "row": 3, "col": 0},
+    {"id": "egress", "label": "segmentation_egress", "kind": "host", "row": 4, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 5, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 1}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "encoded, as received"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "model", "label": "NV12, newest 4"},
+    {"from": "model", "to": "output", "label": "boxes and masks"},
+    {"from": "output", "to": "egress", "label": "pull, decode_segmentation"},
+    {"from": "egress", "to": "meta", "label": "polygons, within 32 KB"},
+    {"from": "meta", "to": "insight", "label": "JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["input", "video", "decode", "model", "output"]}
+  ]
+}

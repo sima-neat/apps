@@ -16,6 +16,8 @@
 
 Runs a different YOLO model on each of up to four RTSP cameras. Insight shows each camera's video with its detection, segmentation, or pose results.
 
+![multi-stream-multi-model graph topology](../../../portal/assets/examples/multi-model/multi-stream-multi-model/topology.svg)
+
 ```text
 How does a frame move through multi-stream-multi-model?
 

@@ -4,7 +4,8 @@ An example's README shows its graph topology in `Concept`, and a pull request de
 shows the graph of each example it changes. Both use this guide. The graph answers one
 question, written as its first line: "How does a frame move through `<example>`?". It shows
 the parts `main.py` and `main.cpp` connect, at that altitude only. A pull request copies the
-README's graph and adds change markers.
+README's graph and adds change markers. The README also shows the graph as an image, which
+[`apps-draw-topology-image`](../skills/apps-draw-topology-image/SKILL.md) generates from it.
 
 ## Parts
 

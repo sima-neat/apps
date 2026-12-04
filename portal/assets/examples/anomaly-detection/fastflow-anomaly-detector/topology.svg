@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="588" height="726" viewBox="0 0 588 726" role="img" aria-label="How does a frame move through fastflow-anomaly-detector?">
+<title>How does a frame move through fastflow-anomaly-detector?</title>
+<rect x="0.5" y="0.5" width="587" height="725" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through fastflow-anomaly-detector?</text>
+<rect x="28" y="68" width="532" height="406" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
+<path d="M271 126 L416 126" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M424 126 L416 130.5 L416 121.5 Z" fill="#5f6972"/>
+<path d="M157.5 146 L157.5 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M157.5 210 L153 202 L162 202 Z" fill="#5f6972"/>
+<path d="M157.5 250 L157.5 306" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M157.5 314 L153 306 L162 306 Z" fill="#5f6972"/>
+<path d="M157.5 354 L157.5 410" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M157.5 418 L153 410 L162 410 Z" fill="#5f6972"/>
+<path d="M157.5 458 L157.5 530" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M157.5 538 L153 530 L162 530 Z" fill="#5f6972"/>
+<path d="M157.5 578 L157.5 634" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M157.5 642 L153 634 L162 634 Z" fill="#5f6972"/>
+<path d="M271 662 L416 662" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M424 662 L416 666.5 L416 657.5 Z" fill="#5f6972"/>
+<path d="M484 146 L484 634" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M484 642 L479.5 634 L488.5 634 Z" fill="#5f6972"/>
+<rect x="36" y="72" width="28" height="17" fill="#ffffff"/>
+<text x="40" y="84" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Run</text>
+<rect x="284" y="105" width="127" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="347.5" y="116" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded, as received</text>
+<rect x="163.5" y="170.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="208.8" y="181.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
+<rect x="163.5" y="274.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="199.8" y="285.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
+<rect x="163.5" y="378.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="199.8" y="389.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">anomaly map</text>
+<rect x="163.5" y="490.5" width="30.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="178.6" y="501.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull</text>
+<rect x="163.5" y="602.5" width="102.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="214.9" y="613.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">polygons, scores</text>
+<rect x="332.4" y="641" width="30.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="347.5" y="652" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">JSON</text>
+<rect x="490" y="386.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="508.1" y="397.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
+<rect x="44" y="106" width="227" height="40" rx="8" fill="#5998DD"/>
+<text x="157.5" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">RtspEncodedInput</text>
+<rect x="424" y="106" width="120" height="40" rx="8" fill="#D1CEE6"/>
+<text x="484" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">VideoSender</text>
+<rect x="44" y="210" width="227" height="40" rx="8" fill="#C0E8DB"/>
+<text x="157.5" y="234.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">SimaDecode</text>
+<rect x="44" y="314" width="227" height="40" rx="8" fill="#2A9C4F"/>
+<text x="157.5" y="338.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">FastFlow Model</text>
+<rect x="44" y="418" width="227" height="40" rx="8" fill="#A4CC2D"/>
+<text x="157.5" y="442.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Output "anomaly_map"</text>
+<rect x="44" y="538" width="227" height="40" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
+<text x="157.5" y="562.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">defect regions (support/)</text>
+<rect x="44" y="642" width="227" height="40" rx="8" fill="#D1CEE6"/>
+<text x="157.5" y="666.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">MetadataSender</text>
+<rect x="424" y="642" width="120" height="40" rx="8" fill="#D26728"/>
+<text x="484" y="666.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Insight</text>
+</svg>

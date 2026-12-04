@@ -1,0 +1,29 @@
+{
+  "title": "How does a frame move through pcie-high-density-multi-stream-object-detector?",
+  "nodes": [
+    {"id": "rtsp", "label": "rtspsrc", "count": "N", "kind": "input", "row": 0, "col": 0},
+    {"id": "pay", "label": "rtph264pay", "count": "N", "kind": "sender", "row": 0, "col": 1},
+    {"id": "host", "label": "neatpciehost", "kind": "host", "row": 1, "col": 0},
+    {"id": "send", "label": "send_detections", "count": "N", "kind": "host", "row": 1, "col": 2},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 1, "col": 3},
+    {"id": "pciesrc", "label": "PCIeSrc", "kind": "input", "row": 2, "col": 0},
+    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "decode", "row": 3, "col": 0},
+    {"id": "model", "label": "YOLO26 Model", "kind": "model", "row": 4, "col": 0},
+    {"id": "sink", "label": "PcieResultSink", "kind": "output", "row": 5, "col": 1}
+  ],
+  "edges": [
+    {"from": "rtsp", "to": "pay", "label": "encoded frames, latest frame"},
+    {"from": "rtsp", "to": "host", "label": "frame ID, leaky"},
+    {"from": "pay", "to": "insight", "label": "video"},
+    {"from": "host", "to": "send", "label": "boxes"},
+    {"from": "send", "to": "insight", "label": "JSON"},
+    {"from": "host", "to": "pciesrc", "label": "PCIe, per stream"},
+    {"from": "pciesrc", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "model", "label": "NV12, latest per stream"},
+    {"from": "model", "to": "sink", "label": "BBOX tensor"},
+    {"from": "sink", "to": "host", "label": "BBOX per stream, PCIe, per stream"}
+  ],
+  "groups": [
+    {"label": "Card Run", "nodes": ["pciesrc", "decode", "model", "sink"]}
+  ]
+}

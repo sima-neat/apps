@@ -394,3 +394,69 @@ def test_docker_readme_contract_requires_run_script(tmp_path: Path) -> None:
     assert validate_readme(readme) == [
         "Run must use '${APP_DIR}/src/common/parallel-apps.sh'"
     ]
+
+
+FLOWGRAPH_CONCEPT = """Classifies one image with a compiled model and prints the result.
+
+{image}
+
+```text
+How does a frame move through sample?
+```"""
+TOPOLOGY_IMAGE = "![sample graph topology](../../../portal/assets/examples/classification/sample/topology.svg)"
+
+
+def write_topology(tmp_path: Path, *, svg: bool = True, spec: bool = True) -> None:
+    asset_dir = tmp_path / "portal" / "assets" / "examples" / "classification" / "sample"
+    if svg:
+        (asset_dir / "topology.svg").write_text("<svg/>", encoding="utf-8")
+    if spec:
+        (asset_dir / "topology.json").write_text("{}", encoding="utf-8")
+
+
+def test_readme_contract_accepts_flowgraph_with_topology_image(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=FLOWGRAPH_CONCEPT.format(image=TOPOLOGY_IMAGE),
+    )
+    write_topology(tmp_path)
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_requires_topology_image_for_flowgraph(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=FLOWGRAPH_CONCEPT.format(image=""),
+    )
+    write_topology(tmp_path)
+
+    assert any("Concept must show its flowgraph as an image" in e for e in validate_readme(readme))
+
+
+def test_readme_contract_rejects_topology_image_without_spec(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=FLOWGRAPH_CONCEPT.format(image=TOPOLOGY_IMAGE),
+    )
+    write_topology(tmp_path, spec=False)
+
+    assert any("Topology spec does not exist" in e for e in validate_readme(readme))
+
+
+def test_readme_contract_rejects_missing_topology_image(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=FLOWGRAPH_CONCEPT.format(image=TOPOLOGY_IMAGE),
+    )
+    write_topology(tmp_path, svg=False)
+
+    assert any("Topology image does not exist" in e for e in validate_readme(readme))

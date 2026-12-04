@@ -1,0 +1,17 @@
+{
+  "title": "How does an image move through yolo26-object-detector?",
+  "nodes": [
+    {"id": "folder", "label": "Image folder, input.source", "kind": "input", "row": 0, "col": 0},
+    {"id": "model", "label": "YOLO26 Model", "kind": "model", "detail": "letterbox, COCO_YOLO, MLA, YOLO26 box decode", "row": 1, "col": 0},
+    {"id": "draw", "label": "draw_detections (support/image_folder)", "kind": "host", "row": 2, "col": 0},
+    {"id": "out", "label": "output.dir, one <image>_yolo26.png per image", "kind": "external", "row": 3, "col": 0}
+  ],
+  "edges": [
+    {"from": "folder", "to": "model", "label": "one BGR image at a time, runner.run, from model.build"},
+    {"from": "model", "to": "draw", "label": "BBOX tensor, decode_bbox_tensor"},
+    {"from": "draw", "to": "out", "label": "boxes drawn"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["model"]}
+  ]
+}

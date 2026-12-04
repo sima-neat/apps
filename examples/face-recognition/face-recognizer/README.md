@@ -16,6 +16,8 @@
 
 Names the known people in one RTSP H.264 or H.265 stream with SCRFD face detection and ArcFace recognition. Insight receives the video with each face's box and name.
 
+![face-recognizer graph topology](../../../portal/assets/examples/face-recognition/face-recognizer/topology.svg)
+
 ```text
 How does a frame move through face-recognizer?
 

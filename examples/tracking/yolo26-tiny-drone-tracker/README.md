@@ -16,6 +16,8 @@
 
 Tracks tiny drones in up to four RTSP streams with one shared YOLO26 model, and sends each stream's video and drone tracks to Insight.
 
+![yolo26-tiny-drone-tracker graph topology](../../../portal/assets/examples/tracking/yolo26-tiny-drone-tracker/topology.svg)
+
 ```text
 How does a frame move through yolo26-tiny-drone-tracker?
 

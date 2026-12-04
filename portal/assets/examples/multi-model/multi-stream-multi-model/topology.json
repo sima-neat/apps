@@ -1,0 +1,29 @@
+{
+  "title": "How does a frame move through multi-stream-multi-model?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "input", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "count": "N", "kind": "sender", "row": 0, "col": 1},
+    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "decode", "row": 1, "col": 0},
+    {"id": "frames", "label": "Output \"frames_i\"", "count": "N", "kind": "output", "row": 1, "col": 1},
+    {"id": "model", "label": "YOLO Model", "count": "N", "kind": "model", "detail": "one per stream", "row": 2, "col": 0},
+    {"id": "results", "label": "Output \"results_i\"", "count": "N", "kind": "output", "row": 3, "col": 0},
+    {"id": "pull", "label": "Pull loop: metadata, result deadline", "kind": "host", "row": 4, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "sender", "row": 5, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 2}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "every frame"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "frames", "label": "latest/stream"},
+    {"from": "decode", "to": "model", "label": "NV12, latest/stream"},
+    {"from": "model", "to": "results", "label": "result tensors"},
+    {"from": "results", "to": "pull", "label": "pull"},
+    {"from": "frames", "to": "pull", "label": "newest frame, pull"},
+    {"from": "pull", "to": "meta", "label": "objects, segments, or poses as JSON"},
+    {"from": "meta", "to": "insight"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "groups": [
+    {"label": "Run", "nodes": ["input", "video", "decode", "frames", "model", "results"]}
+  ]
+}
