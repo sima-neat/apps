@@ -87,7 +87,7 @@ Each image holds its example's own `src/common/config.yaml`. Every config alread
 
 | Container | Example | Set in its config |
 | --- | --- | --- |
-| `neat-segmentation` | `segmentation/single-stream-instance-segmenter` | `input.source`; `model.path` to the `w8a8` package downloaded above; ports `9000` and `9100` |
+| `neat-segmentation` | `segmentation/single-stream-instance-segmenter` | `input.source`; `model.path: ../../../../../models/yolo26m_seg/w8a8/yolo26m_seg_w8a8_mpk.tar.gz`, the `w8a8` package downloaded above; ports `9000` and `9100` |
 | `neat-detection` | `object-detection/rfdetr-detection-segmentation` | `input.source`; ports `9001` and `9101` |
 | `neat-tracking` | `tracking/multi-stream-tracker` | `input.source`; ports `9002` and `9102` |
 | `neat-pose` | `pose-estimation/multi-stream-pose-estimator` | `input.source`; ports `9003` and `9103` |
