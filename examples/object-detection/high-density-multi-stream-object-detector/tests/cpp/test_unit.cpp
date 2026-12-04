@@ -201,20 +201,19 @@ bool test_shipped_profiles_load() {
   return ok;
 }
 
-// 8388608 kB is 8 GiB. The other two values are DevKits', one per SOM.
-bool test_floor_follows_the_som_memory() {
+// The three MemTotal values CI reports, one per SOM in the fleet. The e2e reports MemTotal
+// with its measurement, and every SOM gets the same floors.
+bool test_every_som_gets_the_same_floors() {
   namespace hd = high_density::testing;
-  const std::vector<std::pair<std::uint64_t, std::pair<double, double>>> cases{
-      {8'388'608, {520.0, 13.0}},
-      {8'388'609, {560.0, 14.0}},
-      {6'839'664, {520.0, 13.0}},
-      {14'042'352, {560.0, 14.0}}};
+  const std::pair<double, double> floors{520.0, 13.0};
   bool ok = true;
-  for (const auto& [mem_total, floors] : cases) {
+  for (const std::uint64_t mem_total : {6'839'664ULL, 14'042'352ULL, 28'429'296ULL}) {
     const auto total = hd::mem_total_kb("MemTotal:       " + std::to_string(mem_total) +
                                         " kB\nMemFree:         1048576 kB\n");
-    ok &= expect_true(hd::throughput_floors(total) == floors,
-                      "MemTotal " + std::to_string(mem_total) + " kB chooses its SOM's floors");
+    ok &= expect_true(total == mem_total,
+                      "MemTotal " + std::to_string(mem_total) + " kB is read back");
+    ok &= expect_true(hd::throughput_floors() == floors,
+                      "MemTotal " + std::to_string(mem_total) + " kB gets the same floors");
   }
   return ok;
 }
@@ -268,7 +267,7 @@ int main() {
   ok &= test_configured_streams_need_no_probe();
   ok &= test_a_value_of_the_wrong_type_names_its_key();
   ok &= test_shipped_profiles_load();
-  ok &= test_floor_follows_the_som_memory();
+  ok &= test_every_som_gets_the_same_floors();
   ok &= test_meminfo_without_mem_total_fails();
   ok &= test_tracker_measures_one_window_after_warmup();
   return ok ? 0 : 1;

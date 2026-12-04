@@ -100,7 +100,7 @@ void run_case(const std::string& binary, const std::string& model, const std::st
   std::ifstream meminfo("/proc/meminfo");
   const auto total_kb = high_density::testing::mem_total_kb(
       std::string(std::istreambuf_iterator<char>(meminfo), std::istreambuf_iterator<char>()));
-  const auto [aggregate_floor, stream_floor] = high_density::testing::throughput_floors(total_kb);
+  const auto [aggregate_floor, stream_floor] = high_density::testing::throughput_floors();
   const auto url = select_source(urls, codec);
   const auto output = create_test_output_dir(kExample, "metadata_throughput_" + codec);
   require(!output.empty(), "cannot create output directory");

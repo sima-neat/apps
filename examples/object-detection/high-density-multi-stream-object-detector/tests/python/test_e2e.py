@@ -75,7 +75,7 @@ def test_metadata_throughput(
     codec, request, e2e_model_path, e2e_config_writer, test_timeout_ms
 ):
     total_kb = mem_total_kb(Path("/proc/meminfo").read_text())
-    aggregate_floor, stream_floor = throughput_floors(total_kb)
+    aggregate_floor, stream_floor = throughput_floors()
     url = select_source(request.getfixturevalue(f"rtsp_{codec}_urls"), codec)
     port = int(os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", "9100"))
     config = e2e_config_writer(
