@@ -138,7 +138,7 @@ def test_the_camera_reaches_insight_as_video_and_boxes(
                 }
             },
             # Video and tracking do not need the VLM, so this test needs no GenAI server.
-            "app": {"vlm": {"enabled": False}},
+            "genai": {"enabled": False},
         }
     )
     messages, packets, output = _run_example(config)
@@ -171,7 +171,7 @@ def _genai_server(config_path: Path) -> tuple[str, int] | None:
     import urllib.error
     import urllib.request
 
-    vlm = yaml.safe_load(config_path.read_text(encoding="utf-8"))["app"]["vlm"]
+    vlm = yaml.safe_load(config_path.read_text(encoding="utf-8"))["genai"]
     host, port = str(vlm["host"]), int(vlm["port"])
     try:
         with urllib.request.urlopen(f"http://{host}:{port}/v1/models", timeout=5) as answer:
@@ -182,7 +182,7 @@ def _genai_server(config_path: Path) -> tuple[str, int] | None:
 
 def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless_e2e_ready):
     """#805's description criterion: a track reaches Insight carrying what the VLM said about
-    it. Needs genai_server.py already serving the model app.vlm.model names."""
+    it. Needs genai_server.py already serving the model genai.model names."""
     shipped = EXAMPLE_DIR / "src" / "common" / "config.yaml"
     source = _usb_camera_id()
     input_type = "usb" if source else "mipi"
@@ -205,7 +205,7 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
                     "metadata_port_base": metadata_port,
                 }
             },
-            "app": {"vlm": {"enabled": True}},
+            "genai": {"enabled": True},
         }
     )
     messages, _, output = _run_example(config)

@@ -265,23 +265,23 @@ def test_shipped_config_names_a_usable_vlm_server():
     """The VLM settings the application leaves to its config, including the pacing the shared
     MLA needs: more than one description in flight costs detection frame rate (#805)."""
     config = _shipped_config()
-    assert isinstance(config.boolean("app.vlm.enabled"), bool)
-    assert config.string("app.vlm.host")
-    assert 1 <= config.integer("app.vlm.port") <= 65535
+    assert isinstance(config.boolean("genai.enabled"), bool)
+    assert config.string("genai.host")
+    assert 1 <= config.integer("genai.port") <= 65535
     # 9998 is GenAI Studio's, and the two cannot both bind it.
-    assert config.integer("app.vlm.port") != 9998
-    assert config.string("app.vlm.model")
-    assert config.integer("app.vlm.max_tokens") > 0
-    assert config.number("app.vlm.timeout_seconds") > 0
-    assert config.integer("app.vlm.max_pending_requests") >= 1
-    assert config.number("app.vlm.interval_seconds") >= 0
-    assert config.integer("app.vlm.cache_tracks") > 0
-    for key in ("app.vlm.system_prompt", "app.vlm.user_prompt"):
+    assert config.integer("genai.port") != 9998
+    assert config.string("genai.model")
+    assert config.integer("genai.max_tokens") > 0
+    assert config.number("genai.timeout_seconds") > 0
+    assert config.integer("genai.max_pending_requests") >= 1
+    assert config.number("genai.interval_seconds") >= 0
+    assert config.integer("genai.cache_entries") > 0
+    for key in ("genai.system_prompt", "genai.user_prompt"):
         assert config.string(key).strip()
 
 
 def test_no_describer_runs_without_a_vlm(tmp_path):
-    """app.vlm.enabled false tracks with plain labels and asks for no server."""
+    """genai.enabled false tracks with plain labels and asks for no server."""
     shipped = (COMMON_DIR / "config.yaml").read_text()
     without_vlm = tmp_path / "config.yaml"
     without_vlm.write_text(shipped.replace("enabled: true", "enabled: false", 1))
@@ -301,7 +301,7 @@ def _describer(**overrides):
         timeout_seconds=1.0,
         max_pending_requests=4,
         interval_seconds=0.0,
-        cache_tracks=2,
+        cache_entries=2,
     )
     options.update(overrides)
     return main_module.TrackDescriber(main_module.DescriberOptions(**options))
@@ -324,12 +324,17 @@ def test_a_full_queue_leaves_the_track_to_a_later_frame():
     describer = _describer(max_pending_requests=1)
     describer.request(1, object())
     describer.request(2, object())
+
+    assert describer._queue.qsize() == 1  # noqa: SLF001 - the worker is not running here
+    assert not describer.wants(2), "the bound admitted a second request while it was full"
+
+    describer._queue.get_nowait()  # noqa: SLF001 - stands in for the worker taking the crop
     assert describer.wants(2), "a track dropped by the bound is asked for again"
 
 
 def test_the_oldest_description_is_forgotten_first():
-    """cache_tracks bounds a run that never ends, and the forgotten track may be asked again."""
-    describer = _describer(cache_tracks=2)
+    """cache_entries bounds a run that never ends, and the forgotten track may be asked again."""
+    describer = _describer(cache_entries=2)
     for track_id in (1, 2, 3):
         describer._remember(track_id, f"description {track_id}")  # noqa: SLF001
     assert sorted(describer.descriptions()) == [2, 3]
@@ -355,3 +360,29 @@ def test_a_box_with_too_little_in_the_frame_is_not_cropped():
     assert main_module.crop(frame, SimpleNamespace(x1=0, y1=0, x2=2, y2=2)) is None
     patch = main_module.crop(frame, SimpleNamespace(x1=100, y1=100, x2=200, y2=300))
     assert patch is not None and patch.shape[2] == 3
+
+
+def test_work_in_flight_counts_against_the_limit():
+    """A crop the worker has taken off the queue still holds the MLA, so counting only the
+    queue would allow one more request than max_pending_requests names."""
+    describer = _describer(max_pending_requests=1)
+    describer.request(1, object())
+    # The worker takes it: the queue empties while the request is still running.
+    describer._queue.get_nowait()  # noqa: SLF001 - the worker is not running here
+    describer._active = 1  # noqa: SLF001
+    assert not describer.wants(2), "a second track was admitted while one was in flight"
+    describer._active = 0  # noqa: SLF001
+    assert describer.wants(2)
+
+
+def test_the_interval_paces_tracks_that_appear_in_one_frame():
+    """wants() is asked for every new track before any of them is queued, so the interval is
+    rechecked when each is queued or a frame of new tracks would burst past it."""
+    describer = _describer(max_pending_requests=4, interval_seconds=60.0)
+    assert describer.wants(1) and describer.wants(2)
+
+    describer.request(1, object())
+    describer.request(2, object())
+    assert describer._queue.qsize() == 1, "two requests were queued inside one interval"  # noqa: SLF001
+    # The second track keeps no reservation, so a later frame can still describe it.
+    assert 2 not in describer._requested  # noqa: SLF001

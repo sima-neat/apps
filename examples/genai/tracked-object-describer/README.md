@@ -91,9 +91,9 @@ The tracker counts the frames it receives, so a lost track ages by the frames it
 is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses
 another object of its class while both are hidden, or a scene cut gets a new ID.
 
-The vision-language model runs in `genai_server.py`, a second process started before the application. Core allows one MLA handle per process, so a `VisionLanguageModel` cannot be built beside the detector's `Model`; the two talk over HTTP instead. Detection and generation still share the MLA, so a description costs frame rate while it runs: `app.vlm.max_pending_requests` and `app.vlm.interval_seconds` are what bound that cost.
+The vision-language model runs in `genai_server.py`, a second process started before the application. Core allows one MLA handle per process, so a `VisionLanguageModel` cannot be built beside the detector's `Model`; the two talk over HTTP instead. Detection and generation still share the MLA, so a description costs frame rate while it runs: `genai.max_pending_requests` and `genai.interval_seconds` are what bound that cost.
 
-Set `app.vlm.enabled` to `false` to run detection and tracking alone. The application then needs no GenAI server, and every track keeps its plain label.
+Set `genai.enabled` to `false` to run detection and tracking alone. The application then needs no GenAI server, and every track keeps its plain label.
 
 ## Preview
 
@@ -106,7 +106,7 @@ The preview is an earlier version of this example on a Modalix DevKit with a USB
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - A MIPI camera module fitted to the DevKit, or a USB camera attached to it.
 - An [Insight](https://developer.sima.ai/software/tools/insight/) host reachable from the target.
-- A LLiMa vision-language model on the DevKit, for the descriptions. Not needed with `app.vlm.enabled` set to `false`.
+- A LLiMa vision-language model on the DevKit, for the descriptions. Not needed with `genai.enabled` set to `false`.
 
 ## Install Apps
 
@@ -150,15 +150,25 @@ Set `model.path` to the unpacked `.tar.gz` package, not to the ZIP file.
 
 ## Prepare the VLM
 
-The descriptions come from a LLiMa vision-language model served by `genai_server.py`. The default is `Qwen3-VL-4B-Instruct-Autoround-a16w4`, which takes an image and text together. Download it from Hugging Face onto the DevKit:
+The descriptions come from a LLiMa vision-language model served by `genai_server.py`. The default is `Qwen3-VL-4B-Instruct-Autoround-a16w4`, which takes an image and text together.
+
+The DevKit does not ship a Hugging Face client, so install one first:
 
 ```bash
-huggingface-cli download simaai/Qwen3-VL-4B-Instruct-Autoround-a16w4 --local-dir /media/nvme/llima/models/Qwen3-VL-4B-Instruct-Autoround-a16w4
+pip install huggingface_hub
 ```
 
-Point `app.vlm.model_dir` at that directory and `app.vlm.model` at the name the server should serve it under. Any LLiMa model that accepts an image works; a larger one describes better and holds the MLA longer, which costs detection frame rate.
+Then download the model onto the DevKit. It is several gigabytes, so put it on the NVMe drive:
 
-Skip this section entirely by setting `app.vlm.enabled` to `false`.
+```bash
+hf download simaai/Qwen3-VL-4B-Instruct-Autoround-a16w4 --local-dir /media/nvme/llima/models/Qwen3-VL-4B-Instruct-Autoround-a16w4
+```
+
+On `huggingface_hub` older than 0.34, that command is `huggingface-cli download` with the same arguments.
+
+Point `genai.model_dir` at that directory and `genai.model` at the name the server should serve it under. Any LLiMa model that accepts an image works; a larger one describes better and holds the MLA longer, which costs detection frame rate.
+
+Skip this section entirely by setting `genai.enabled` to `false`.
 
 ## Prepare Insight
 
@@ -174,17 +184,17 @@ Open `examples/genai/tracked-object-describer/src/common/config.yaml`.
 - `model.path`: the unpacked detector package.
 - `output.insight.host`, `output.insight.video_port_base`, `output.insight.metadata_port_base`: from `neat`.
 - `tracking`: one entry per tracked class, each a label from `model.labels` with its own tracker settings. The shipped config tracks `person` and `car`, and only the classes listed here reach Insight.
-- `app.vlm.enabled`: `false` tracks without descriptions and needs no GenAI server.
-- `app.vlm.host`, `app.vlm.port`: where `genai_server.py` listens. The default is `9997`, not `9998`, which GenAI Studio binds.
-- `app.vlm.model`, `app.vlm.model_dir`: the name the server serves the model under, and the directory it reads it from.
-- `app.vlm.max_tokens`: generated tokens per description, which caps how long it is.
-- `app.vlm.max_pending_requests`, `app.vlm.interval_seconds`: how much generation may contend with detection for the MLA.
-- `app.vlm.cache_tracks`: descriptions kept before the oldest track is forgotten.
-- `app.vlm.system_prompt`, `app.vlm.user_prompt`: what the model is asked. The shipped prompts ask for visible attributes and forbid guessing identity.
+- `genai.enabled`: `false` tracks without descriptions and needs no GenAI server.
+- `genai.host`, `genai.port`: where `genai_server.py` listens. The default is `9997`, not `9998`, which GenAI Studio binds.
+- `genai.model`, `genai.model_dir`: the name the server serves the model under, and the directory it reads it from.
+- `genai.max_tokens`: generated tokens per description, which caps how long it is.
+- `genai.max_pending_requests`, `genai.interval_seconds`: how much generation may contend with detection for the MLA.
+- `genai.cache_entries`: descriptions kept before the oldest track is forgotten.
+- `genai.system_prompt`, `genai.user_prompt`: what the model is asked. The shipped prompts ask for visible attributes and forbid guessing identity.
 
 Keep `inference.min_score` at or below every class's `low_score_threshold`, or the model drops the weak detections that keep tracks alive.
 
-Raising `app.vlm.max_pending_requests` above 1 costs detection frame rate: detection and generation share the MLA.
+Raising `genai.max_pending_requests` above 1 costs detection frame rate: detection and generation share the MLA.
 
 ## Run
 
@@ -207,7 +217,7 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Stop either with Ctrl-C, or with `SIGTERM`; the application closes the run and reports the descriptions it collected and any dropped metadata messages. With `app.vlm.enabled` set to `false`, run only the second command.
+Stop either with Ctrl-C, or with `SIGTERM`; the application closes the run and reports the descriptions it collected and any dropped metadata messages. With `genai.enabled` set to `false`, run only the second command.
 
 ## Expected Result
 
@@ -219,7 +229,7 @@ frames=<frames>
 described=<tracks>
 ```
 
-`vlm=` names the server, or reads `off` with `app.vlm.enabled` set to `false`, in which case no `described=` line is printed. A run that could not reach the server also reports how many requests failed, and keeps tracking.
+`vlm=` names the server, or reads `off` with `genai.enabled` set to `false`, in which case no `described=` line is printed. A run that could not reach the server also reports how many requests failed, and keeps tracking.
 
 The shipped config runs until Ctrl-C, and the `frames=` line prints when you stop it. For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
 
@@ -234,10 +244,10 @@ Insight shows the camera's video with a box and an ID on every confirmed track, 
 - A detected object Insight never draws: only the classes under `tracking` are sent, and a track appears once its class's `min_confirmed_hits` detections matched it.
 - An object that changes ID: it was hidden for more than its class's `max_missing_frames`, or it crossed another object of its class while both were hidden. There is no appearance model.
 - Verify `model.path` points to the detector package, not the ZIP file.
-- Boxes but no descriptions, and `description requests failed` at the end: `genai_server.py` is not running, or `app.vlm.host` and `app.vlm.port` do not match where it listens.
-- `app.vlm.model_dir is not a directory`: the LLiMa model was not downloaded to that path.
-- A description that never arrives for one track: a crop smaller than eight pixels a side is skipped, and a track dropped by `app.vlm.max_pending_requests` is asked about again on a later frame.
-- Detection frame rate falls while descriptions appear: detection and generation share the MLA. Lower `app.vlm.max_pending_requests`, or raise `app.vlm.interval_seconds`.
+- Boxes but no descriptions, and `description requests failed` at the end: `genai_server.py` is not running, or `genai.host` and `genai.port` do not match where it listens.
+- `genai.model_dir is not a directory`: the LLiMa model was not downloaded to that path.
+- A description that never arrives for one track: a crop smaller than eight pixels a side is skipped, and a track dropped by `genai.max_pending_requests` is asked about again on a later frame.
+- Detection frame rate falls while descriptions appear: detection and generation share the MLA. Lower `genai.max_pending_requests`, or raise `genai.interval_seconds`.
 
 ## Source Files
 
