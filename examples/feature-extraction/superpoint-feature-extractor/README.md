@@ -10,7 +10,7 @@
 | Languages | C++, Python |
 | Status | stable |
 | Binary Name | superpoint-feature-extractor |
-| Model | superpoint (w8a8) |
+| Model | superpoint (w16a16) |
 
 ## Concept
 
@@ -46,18 +46,17 @@ Run the remaining commands from `prebuilt-apps/`.
 
 SuperPoint is licensed by Magic Leap under the [SuperPoint Software License Agreement](https://github.com/magicleap/SuperPointPretrainedNetwork/blob/master/LICENSE), which restricts the software to noncommercial research use and prohibits its distribution to third parties. Redistribution of a compiled SuperPoint model package is therefore prohibited, and the model browser does not offer one for download. To run this example, compile the model from its recipe in the [models repository](https://github.com/sima-neat/models/tree/main/models/superpoint) on a machine with the Model Compiler, such as the Neat SDK. Review the license terms to confirm that they permit your intended use.
 
-Follow [Getting started](https://github.com/sima-neat/models/blob/main/docs/getting-started.md) in the models repository with model ID `superpoint` and build profile `w8a8`. That guide converts the checkpoint to ONNX and compiles it into a model package. Two inputs differ from its YOLO26n walkthrough:
+Follow [Getting started](https://github.com/sima-neat/models/blob/main/docs/getting-started.md) in the models repository with model ID `superpoint` and build profile `w16a16`. That guide converts the checkpoint to ONNX and compiles it into a model package. `w16a16` declares no calibration dataset, so the build needs only the public checkpoint the recipe pins and no SiMa.ai access.
 
-- The `w8a8` build calibrates on HPatches images (`hpatches-cal` in [`model.yaml`](https://github.com/sima-neat/models/blob/main/models/superpoint/model.yaml)). The `w8a16` and `w16a16` build profiles need no calibration images.
-- The compile writes `build/superpoint/w8a8/model/superpoint_w8a8_mpk.tar.gz`.
+The compile writes `build/superpoint/w16a16/model/superpoint_w16a16_mpk.tar.gz`. Copy that file to the DevKit, into `models/superpoint/w16a16/` under `prebuilt-apps/`, where the packaged config already points.
 
-Copy that file to the DevKit, into `models/superpoint/w8a8/` under `prebuilt-apps/`. The packaged config already points `model.path` at `models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz`. For another build profile, set `model.path` to its package.
+For another build profile, copy its package into `models/superpoint/<build-profile>/` and set `model.path` to it. The `w8a8` profile is faster, but it calibrates on the `hpatches-cal` dataset that its [`model.yaml`](https://github.com/sima-neat/models/blob/main/models/superpoint/model.yaml) names, which downloads only with SiMa.ai Dataset Registry access.
 
 ## Configure
 
 Upload `assets/datasets/tum-rgbd/freiburg1-desk.mp4` to Insight and start it under Media Sources. The clip loops at its native 30 FPS.
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `source.rtsp_url` (for example, `rtsp://<insight-host-ip>:8554/src1`) and `output.insight.host`. `model.path` already points at the package you compiled; change it only if you saved it elsewhere or built another build profile.
+Open `${APP_DIR}/src/common/config.yaml`. Set `source.rtsp_url` (for example, `rtsp://<insight-host-ip>:8554/src1`) and `output.insight.host`. `model.path` already points at the `w16a16` package; change it only if you saved it elsewhere or built another build profile.
 
 Set `runtime.frames` to `0` to run until Ctrl-C. The RTSP source must keep the same resolution for the whole run.
 
@@ -102,7 +101,7 @@ investigating even though the run exits successfully.
 
 ## Troubleshooting
 
-- Confirm `model.path` points to the compiled `superpoint_w8a8_mpk.tar.gz`.
+- Confirm `model.path` points to the compiled `superpoint_w16a16_mpk.tar.gz`, or to the package of the build profile you compiled.
 - A missing or incompatible typed SuperPoint contract fails during model construction.
 - Confirm the H.264 RTSP source is running and keeps a stable resolution.
 - Confirm Insight is reachable at the configured host and UDP video port.
