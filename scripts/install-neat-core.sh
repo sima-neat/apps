@@ -117,10 +117,12 @@ current_dependency_branch() {
 # Prints SIMA_CLI_CHECK_FOR_UPDATE for one sima-cli call. sima-cli first asks whether to
 # update itself, and the question aborts the call when no terminal can answer it.
 update_check() {
-  local accept="${SIMA_CLI_AUTO_ACCEPT_UPDATE:-}"
+  # tr, not ${accept,,}: bash 3.2 (macOS /bin/bash) has no case-conversion expansion.
+  local accept
+  accept="$(printf '%s' "${SIMA_CLI_AUTO_ACCEPT_UPDATE:-}" | tr '[:upper:]' '[:lower:]')"
   if [[ -n "${SIMA_CLI_CHECK_FOR_UPDATE:-}" ]]; then
     printf '%s\n' "${SIMA_CLI_CHECK_FOR_UPDATE}"
-  elif [[ "${accept,,}" =~ ^(1|true|yes|on)$ || ( "${1:-}" == "terminal" && -t 0 ) ]]; then
+  elif [[ "${accept}" =~ ^(1|true|yes|on)$ || ( "${1:-}" == "terminal" && -t 0 ) ]]; then
     echo 1
   else
     echo 0

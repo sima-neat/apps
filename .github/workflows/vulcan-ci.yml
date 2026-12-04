@@ -133,13 +133,21 @@ jobs:
       post_build_command: |
         set -euo pipefail
 
-        mapfile -t runtime_archives < <(
+        # read loop, not mapfile: mapfile is a bash 4 builtin and this block is
+        # also run by tests/scripts/test_ci_sdk_packages.py on contributor machines,
+        # where /bin/bash is 3.2.
+        runtime_archives=()
+        while IFS= read -r runtime_archive; do
+          runtime_archives+=("${runtime_archive}")
+        done < <(
           find . -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
             ! -name 'neat-apps-tests.tar.gz' | sort
         )
         if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
           echo "Expected exactly one runtime archive, found ${#runtime_archives[@]}" >&2
-          printf '  %s\n' "${runtime_archives[@]}" >&2 || true
+          if [[ "${#runtime_archives[@]}" -gt 0 ]]; then
+            printf '  %s\n' "${runtime_archives[@]}" >&2 || true
+          fi
           exit 1
         fi
         test -f neat-apps-tests.tar.gz
