@@ -133,6 +133,36 @@ their commit identities and complete suite coverage before packaging. Existing
 contract-test, artifact-publication, portal-publication, and nightly-no-publish
 gates remain required. Matrix fail-fast cancellation is disabled.
 
+### Investigating variable performance in CI
+
+Keep the tested commit, runtime/test archives, Core package, model, media source,
+firmware, and throughput requirements unchanged for the first rerun. Record the
+actual `RUNNER_NAME` and hostname. A shard's planned candidate and its complete
+label set can still match multiple boards. To reproduce on one physical board,
+use a label unique to that runner and reject an unexpected `RUNNER_NAME` before
+installing or testing anything. Maintenance drains and disables GitHub runners;
+keep a queued reproduction pending while its board remains in maintenance.
+
+Run the original shard once, then repeat the affected suite serially at least
+five times. Keep each attempt's exit status and logs, including passing FPS
+summaries (`PYTEST_ADDOPTS=-rP` prints captured output after successful tests).
+Do not average away failures or loosen the performance assertions to make a
+rerun pass. Separate throughput failures from other failures in the same shard.
+Live-stream assertions about where an object appears also depend on the
+sampled scene; they need controlled media before they can prove a geometry bug.
+
+If the throughput failure does not recur, collect system evidence during an
+additional repetition. Sample CPU counters, process CPU/I/O counters and names,
+load, memory, CPU clock/governor, temperatures, and UDP drop counters every two
+seconds. Retain wall-clock and monotonic timestamps so samples can be matched
+to the measured interval. The investigation helper's `monitor` function in
+`scripts/ci/reproduce_performance.py` records these as JSON Lines without
+process arguments. Upload samples and all test logs even when the test fails.
+Compare this instrumented attempt separately from the unmonitored repetitions,
+because sampling itself adds work. CPU contention remains a hypothesis until
+concurrent activity correlates with the failing interval; received-metadata FPS
+also includes receiver scheduling and UDP delivery.
+
 CI caches URL-based model archives under
 `/media/nvme/kerrigan/neat-apps-model-cache/v1`, outside the cleaned checkout. NVMe must
 be mounted. Cache keys include the acquisition descriptor, Model Zoo version,
