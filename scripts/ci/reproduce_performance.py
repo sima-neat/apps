@@ -118,7 +118,7 @@ def main():
     for iteration in range(1, 6):
         execute(f'repeat-{iteration}', command, env=env)
     # If it remains elusive, capture CPU/process evidence on an extra repetition.
-    if all(record['returncode'] == 0 for record in records):
+    if all(record['returncode'] == 0 for record in records[1:]):
         execute('monitored-repeat', command, env=env, monitored=True)
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
     if summary:
