@@ -1,73 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1144.3" height="822" viewBox="0 0 1144.3 822" role="img" aria-label="How does a frame move through patchcore-anomaly-detector?">
+<svg xmlns="http://www.w3.org/2000/svg" width="1270.8" height="864" viewBox="0 0 1270.8 864" role="img" aria-label="How does a frame move through patchcore-anomaly-detector?">
 <title>How does a frame move through patchcore-anomaly-detector?</title>
-<rect x="0.5" y="0.5" width="1143.3" height="821" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
-<text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through patchcore-anomaly-detector?</text>
-<text x="28" y="73" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">Drawn for input.type rtsp, the default</text>
-<rect x="14" y="94" width="1102.3" height="436" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
-<path d="M309.8 135 L812.5 135" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M820.5 135 L812.5 139.5 L812.5 130.5 Z" fill="#5f6972"/>
-<path d="M168.9 162 L168.9 218" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M168.9 226 L164.4 218 L173.4 218 Z" fill="#5f6972"/>
-<path d="M168.9 280 L168.9 336" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M168.9 344 L164.4 336 L173.4 336 Z" fill="#5f6972"/>
-<path d="M168.9 398 L168.9 454" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M168.9 462 L164.4 454 L173.4 454 Z" fill="#5f6972"/>
-<path d="M168.9 516 L168.9 572" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M168.9 580 L164.4 572 L173.4 572 Z" fill="#5f6972"/>
-<path d="M450.7 607 L317.8 607" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M309.8 607 L317.8 602.5 L317.8 611.5 Z" fill="#5f6972"/>
-<path d="M168.9 634 L168.9 690" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M168.9 698 L164.4 690 L173.4 690 Z" fill="#5f6972"/>
-<path d="M309.8 725 L442.7 725" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M450.7 725 L442.7 729.5 L442.7 720.5 Z" fill="#5f6972"/>
-<path d="M961.4 162 L961.4 725 L740.5 725" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M732.5 725 L740.5 720.5 L740.5 729.5 Z" fill="#5f6972"/>
-<rect x="519.8" y="114" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="565.1" y="125" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
-<rect x="174.9" y="186.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="220.2" y="197.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
-<rect x="174.9" y="304.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="211.2" y="315.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
-<rect x="174.9" y="422.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="220.2" y="433.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">patch features</text>
-<rect x="174.9" y="540.5" width="127" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="238.4" y="551.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, patch features</text>
-<rect x="322.8" y="586" width="114.9" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="380.2" y="597" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">known-good patches</text>
-<rect x="174.9" y="658.5" width="133.1" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="241.4" y="669.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">push, defect polygons</text>
-<rect x="328.9" y="704" width="102.8" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="380.2" y="715" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">polygons as JSON</text>
-<rect x="967.4" y="436" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="985.5" y="447" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
-<rect x="26" y="86.8" width="89.9" height="14.5" fill="#ffffff"/>
-<text x="70.9" y="97.2" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#5998DD">graph.build()</text>
-<rect x="28" y="108" width="281.8" height="54" rx="8" fill="#A4CC2D"/>
-<text x="168.9" y="132.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
-<text x="168.9" y="146.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[H.264, H.265, MJPEG]</text>
-<rect x="820.5" y="108" width="281.8" height="54" rx="8" fill="#A4CC2D"/>
-<text x="961.4" y="139.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">VideoSender</text>
-<rect x="28" y="226" width="281.8" height="54" rx="8" fill="#A4CC2D"/>
-<text x="168.9" y="257.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">SimaDecode</text>
-<rect x="28" y="344" width="281.8" height="54" rx="8" fill="#A4CC2D"/>
-<text x="168.9" y="368.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Model</text>
-<text x="168.9" y="382.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[PatchCore]</text>
-<rect x="28" y="462" width="281.8" height="54" rx="8" fill="#A4CC2D"/>
-<text x="168.9" y="486.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Output</text>
-<text x="168.9" y="500.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">"features"</text>
-<rect x="28" y="580" width="281.8" height="54" rx="8" fill="#D1CEE6"/>
-<text x="168.9" y="611.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Score patches against the bank</text>
-<rect x="450.7" y="580" width="281.8" height="54" rx="8" fill="#D26728"/>
-<text x="591.6" y="611.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Memory bank files</text>
-<rect x="28" y="698" width="281.8" height="54" rx="8" fill="#A4CC2D"/>
-<text x="168.9" y="729.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">MetadataSender</text>
-<rect x="450.7" y="698" width="281.8" height="54" rx="8" fill="#D26728"/>
-<text x="591.6" y="729.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Insight</text>
-<line x1="28" y1="768" x2="1116.3" y2="768" stroke="#dfe3e6" stroke-width="1"/>
-<rect x="419.8" y="783" width="16" height="10" rx="3" fill="#A4CC2D"/>
-<text x="443.8" y="792" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Neat API</text>
-<rect x="514" y="783" width="16" height="10" rx="3" fill="#D1CEE6"/>
-<text x="538" y="792" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Application code</text>
-<rect x="654.4" y="783" width="16" height="10" rx="3" fill="#D26728"/>
-<text x="678.4" y="792" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">External</text>
+<rect x="0.5" y="0.5" width="1269.8" height="863" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does a frame move through patchcore-anomaly-detector?</text>
+<text x="28" y="78.5" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">Drawn for input.type rtsp, the default</text>
+<rect x="14" y="100" width="1228.8" height="460" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M347 144 L901.8 144" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M909.8 144 L901.8 148.5 L901.8 139.5 Z" fill="#5f6972"/>
+<path d="M187.5 174 L187.5 230" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 238 L183 230 L192 230 Z" fill="#5f6972"/>
+<path d="M187.5 298 L187.5 354" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 362 L183 354 L192 354 Z" fill="#5f6972"/>
+<path d="M187.5 422 L187.5 478" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 486 L183 478 L192 478 Z" fill="#5f6972"/>
+<path d="M187.5 546 L187.5 602" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 610 L183 602 L192 602 Z" fill="#5f6972"/>
+<path d="M502.8 640 L355 640" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M347 640 L355 635.5 L355 644.5 Z" fill="#5f6972"/>
+<path d="M187.5 670 L187.5 726" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 734 L183 726 L192 726 Z" fill="#5f6972"/>
+<path d="M347 764 L494.8 764" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M502.8 764 L494.8 768.5 L494.8 759.5 Z" fill="#5f6972"/>
+<path d="M1069.2 174 L1069.2 764 L829.8 764" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M821.8 764 L829.8 759.5 L829.8 768.5 Z" fill="#5f6972"/>
+<rect x="577.2" y="121.5" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="628.4" y="134" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">encoded frames</text>
+<rect x="193.5" y="197.8" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="244.6" y="210.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">encoded frames</text>
+<rect x="193.5" y="321.8" width="81.6" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="234.3" y="334.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">NV12 frames</text>
+<rect x="193.5" y="445.8" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="244.6" y="458.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">patch features</text>
+<rect x="193.5" y="569.8" width="143.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="265.2" y="582.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, patch features</text>
+<rect x="360" y="617.5" width="129.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="424.9" y="630" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">known-good patches</text>
+<rect x="193.5" y="693.8" width="150.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="268.7" y="706.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, defect polygons</text>
+<rect x="366.9" y="741.5" width="116" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="424.9" y="754" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">polygons as JSON</text>
+<rect x="1075.2" y="460.8" width="40.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="1095.4" y="473.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">video</text>
+<rect x="26" y="92" width="101.6" height="16" fill="#ffffff"/>
+<text x="76.8" y="104" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
+<rect x="28" y="114" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="141.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
+<text x="187.5" y="157.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264, H.265, MJPEG]</text>
+<rect x="909.8" y="114" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="1069.2" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender</text>
+<rect x="28" y="238" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="273.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">SimaDecode</text>
+<rect x="28" y="362" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="389.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="187.5" y="405.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[PatchCore]</text>
+<rect x="28" y="486" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="513.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Output</text>
+<text x="187.5" y="529.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">"features"</text>
+<rect x="28" y="610" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="645.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Score patches against the bank</text>
+<rect x="502.8" y="610" width="319" height="60" rx="8" fill="#D26728"/>
+<text x="662.2" y="645.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Memory bank files</text>
+<rect x="28" y="734" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="769.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">MetadataSender</text>
+<rect x="502.8" y="734" width="319" height="60" rx="8" fill="#D26728"/>
+<text x="662.2" y="769.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Insight</text>
+<line x1="28" y1="810" x2="1242.8" y2="810" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="469.8" y="825" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="493.8" y="834" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="570.6" y="825" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="594.6" y="834" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="724.2" y="825" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="748.2" y="834" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
 </svg>
