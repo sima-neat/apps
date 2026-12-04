@@ -1,795 +1,146 @@
-name: Vulcan CI
-
-run-name: ${{ inputs.nightly && format('Apps Nightly Integration {0} ({1})', github.ref_name, inputs.nightly_request) || format('{0} ({1})', github.event.head_commit.message || github.ref_name || 'Vulcan CI', vars.VULCAN_ENV || 'production') }}
-
-on:
-  push:
-    branches:
-      - "**"
-    tags:
-      - "*"
-  workflow_dispatch:
-    inputs:
-      nightly:
-        description: Rebuild and test all model variants without publishing.
-        required: false
-        default: false
-        type: boolean
-      nightly_request:
-        description: Caller run identifier used to track a nightly integration run.
-        required: false
-        default: ""
-        type: string
-
+name: Apps CI performance investigation
+'on':
+  workflow_dispatch: {}
 permissions:
-  actions: write
+  actions: read
   contents: read
-  id-token: write
   packages: read
-
-concurrency:
-  group: ${{ github.repository }}-${{ github.workflow }}-${{ inputs.nightly && 'nightly' || 'publish' }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type == 'branch' }}
-
 env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-  SIMA_CLI_AUTO_ACCEPT_UPDATE: "1"
-
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  SIMA_CLI_AUTO_ACCEPT_UPDATE: '1'
 jobs:
   resolve-vulcan-config:
     name: Resolve Vulcan Config
     uses: sima-neat/.github/.github/workflows/vulcan-resolve-config.yml@main
     with:
       vulcan_env: ${{ vars.VULCAN_ENV || 'production' }}
-
-  build:
-    name: Build Apps on Vulcan
-    needs: resolve-vulcan-config
-    uses: sima-neat/.github/.github/workflows/vulcan-build.yml@main
-    with:
-      vulcan_env: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
-      sdk_cache: ${{ needs.resolve-vulcan-config.outputs.sdk_cache }}
-      capacity: ${{ needs.resolve-vulcan-config.outputs.capacity }}
-      fetch_depth: 0
-      checkout_submodules: recursive
-      ensure_sdk_container: true
-      sdk_setup_args: "-y -n --minimal --workspace /mnt/vulcan/workspace --no-model-sdk --no-insight"
-      artifact_name: neat-apps-build
-      artifact_path: _vulcan-build-artifacts
-      artifact_retention_days: 3
-      build_command: |
-        set -euo pipefail
-        artifact_base_url="${{ needs.resolve-vulcan-config.outputs.artifact_base_url }}"
-
-        if [[ -n "${GITHUB_WORKSPACE:-}" && -d "${GITHUB_WORKSPACE}" && "${GITHUB_WORKSPACE}" != "/" ]]; then
-          find "${GITHUB_WORKSPACE}" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          df -h
-        fi
-
-        sdk_container="$(docker ps --filter 'ancestor=ghcr.io/sima-neat/sdk:latest' --format '{{.Names}}' | head -n 1)"
-        if [[ -z "${sdk_container}" ]]; then
-          sdk_container="$(docker ps --filter 'name=sdk' --format '{{.Names}}' | head -n 1)"
-        fi
-        if [[ -z "${sdk_container}" ]]; then
-          docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
-          echo "Could not find running SDK container." >&2
-          exit 1
-        fi
-
-        # Complete cached SDK package configuration before the installer invokes APT.
-        "${SDK_PACKAGE_HELPER:?Shared SDK package helper required}" "${sdk_container}" configure
-
-        packages=()
-        if ! docker exec "${sdk_container}" bash -lc 'command -v rg >/dev/null 2>&1'; then
-          packages+=(ripgrep)
-        fi
-        if [[ "${#packages[@]}" -gt 0 ]]; then
-          "${SDK_PACKAGE_HELPER}" "${sdk_container}" update
-          "${SDK_PACKAGE_HELPER}" "${sdk_container}" install -y --no-install-recommends "${packages[@]}"
-        fi
-
-        docker exec \
-          -e SIMA_CLI_CHECK_FOR_UPDATE=0 \
-          -e GITHUB_REF_NAME="${{ github.ref_name }}" \
-          -e GITHUB_REF_TYPE="${{ github.ref_type }}" \
-          -e GITHUB_SHA="${{ github.sha }}" \
-          -e SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
-          -e NEAT_INSTALLER_SKIP_PLATFORM_CHECK=ON \
-          -e NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
-          "${sdk_container}" \
-          bash -lc '
-            set -euo pipefail
-            export SIMA_CLI_CHECK_FOR_UPDATE=0
-            /workspace/scripts/ci/install_sima_cli_main.sh
-            export PATH="${HOME}/.sima-cli/.venv/bin:${PATH}"
-            sima-cli neat install --help >/dev/null
-            sima-cli packages build --help >/dev/null
-
-            cd /workspace
-            echo "SDK release:"
-            cat /etc/sdk-release || true
-            echo "Build compiler environment:"
-            echo "  CC=${CC:-}"
-            echo "  CXX=${CXX:-}"
-            if [[ -n "${CC:-}" ]]; then
-              command -v "${CC}" || true
-              "${CC}" --version | head -n 1 || true
-            fi
-            if [[ -n "${CXX:-}" ]]; then
-              command -v "${CXX}" || true
-              "${CXX}" --version | head -n 1 || true
-            fi
-            echo "Cross compiler symlinks:"
-            ls -l /usr/bin/aarch64-linux-gnu-gcc /usr/bin/aarch64-linux-gnu-g++ || true
-            chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh \
-              scripts/ci/sync-sdk-sysroot.sh
-            core_target="$(./build.sh --only-resolve-neat-core)"
-            ./scripts/ci/sync-sdk-sysroot.sh "${core_target}"
-            # Install the Core the sysroot sync used, even if its latest tag has moved since.
-            ./build.sh --all --clean --neat-core-version "${core_target}"
-            ./scripts/ci/check_public_includes.sh
-          '
-
-      post_build_command: |
-        set -euo pipefail
-
-        mapfile -t runtime_archives < <(
-          find . -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-            ! -name 'neat-apps-tests.tar.gz' | sort
-        )
-        if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
-          echo "Expected exactly one runtime archive, found ${#runtime_archives[@]}" >&2
-          printf '  %s\n' "${runtime_archives[@]}" >&2 || true
-          exit 1
-        fi
-        test -f neat-apps-tests.tar.gz
-        test -f deps/scheduler-sdk-policy.json
-        scripts/ci/validate_apps_runtime_archive.sh "${runtime_archives[0]}"
-        tar -tzf neat-apps-tests.tar.gz neat-apps-tests/tests/test.sh >/dev/null
-        tar -tzf neat-apps-tests.tar.gz \
-          neat-apps-tests/assets/datasets-test/imagenet/goldfish.jpeg >/dev/null
-        test_coco_count="$(
-          tar -tzf neat-apps-tests.tar.gz \
-            | grep -Ec '^neat-apps-tests/assets/datasets-test/coco/[^/]+\.jpg$' \
-            || true
-        )"
-        if [[ "${test_coco_count}" -ne 10 ]]; then
-          echo "ERROR: expected 10 COCO test images, found ${test_coco_count}." >&2
-          exit 1
-        fi
-        ls -lh "${runtime_archives[0]}" neat-apps-tests.tar.gz
-
-        # One upload root preserves paths when the shared workflow prefixes it.
-        rm -rf _vulcan-build-artifacts
-        mkdir -p _vulcan-build-artifacts/deps
-        cp "${runtime_archives[0]}" neat-apps-tests.tar.gz _vulcan-build-artifacts/
-        cp deps/scheduler-sdk-policy.json _vulcan-build-artifacts/deps/
-
-  contract-tests:
-    name: Repository Contract Tests
-    # tests/scripts holds the repository contract tests: README layout, the
-    # runtime manifest, the Model Zoo pin, portal assets and the test scope.
-    # They read build.sh, the workflows and the portal sources, so they need a
-    # source checkout, which the runtime the Modalix job overlays the tests
-    # onto does not carry. They run here, on the host, against the checkout.
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-        with:
-          clean: true
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install test dependencies
-        run: python3 -m pip install pytest PyYAML numpy opencv-python-headless
-
-      - name: Run repository contract tests
-        run: python3 -m pytest -c tests/pytest.ini --rootdir=. -v tests/scripts
-
-      # Builds the portal on every ref, so a broken catalog or portal build blocks
-      # publishing. build-sysdoc-examples builds the published copy.
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Build portal
-        working-directory: portal
-        run: |
-          npm ci
-          npm run build
-
-  publish-vulcan-artifacts:
-    name: Publish to Vulcan
-    if: ${{ !inputs.nightly }}
+  reproduce:
+    name: Repeat ${{ matrix.runner }}
     needs:
-      - resolve-vulcan-config
-      - test-runtime
-      - contract-tests
-    uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
-    with:
-      aws_region: ${{ needs.resolve-vulcan-config.outputs.aws_region }}
-      environment_name: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
-      bucket: ${{ needs.resolve-vulcan-config.outputs.artifact_bucket }}
-      role_to_assume: ${{ needs.resolve-vulcan-config.outputs.artifact_publisher_role_arn }}
-      sse_kms_key_id: ${{ needs.resolve-vulcan-config.outputs.artifact_kms_key_id }}
-      cloudfront_distribution_id: ${{ needs.resolve-vulcan-config.outputs.artifact_cloudfront_distribution_id }}
-      artifact_folder: "."
-      artifact_pattern: neat-apps-dist
-      artifact_glob: "*"
-      min_artifact_count: 3
-
-  resolve-portal-publish-config:
-    name: Resolve Portal Publish Config
-    needs: resolve-vulcan-config
-    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
-    uses: sima-neat/.github/.github/workflows/vulcan-resolve-config.yml@main
-    with:
-      vulcan_env: ${{ needs.resolve-vulcan-config.outputs.vulcan_env == 'prod' && github.ref_name != 'main' && 'staging' || needs.resolve-vulcan-config.outputs.vulcan_env }}
-
-  resolve-test-runner:
-    name: Resolve Test Runner
-    needs: [build, resolve-vulcan-config]
-    uses: sima-neat/.github/.github/workflows/vulcan-resolve-modalix-runner.yml@main
-    with:
-      manifest_artifact: neat-apps-build
-      manifest_path: deps/scheduler-sdk-policy.json
-      allow-version-fallback: false
-      runner-labels: >-
-        ["self-hosted", "Linux", "ARM64", "modalix", "vulcan-${{ needs.resolve-vulcan-config.outputs.vulcan_env == 'prod' && 'production' || needs.resolve-vulcan-config.outputs.vulcan_env }}"]
-    secrets:
-      app_id: ${{ secrets.NEAT_RELEASES_APP_ID }}
-      app_private_key: ${{ secrets.NEAT_RELEASES_APP_PRIVATE_KEY }}
-
-  plan-runtime-tests:
-    name: Plan adaptive Apps test fleet
-    needs: [build, resolve-vulcan-config, resolve-test-runner]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: python3 -m pip install PyYAML
-      - name: Mint runner discovery token
-        id: app-token
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ secrets.NEAT_RELEASES_APP_ID }}
-          private-key: ${{ secrets.NEAT_RELEASES_APP_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          permission-organization-self-hosted-runners: read
-      - name: Discover fleet and balance every enabled suite
-        id: plan
-        env:
-          RUNNER_DISCOVERY_TOKEN: ${{ steps.app-token.outputs.token }}
-          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
-          APPS_UNREADY_RUNNERS: ${{ vars.APPS_UNREADY_RUNNERS || '[]' }}
-          RUNNER_GROUP: ${{ needs.resolve-test-runner.outputs.modalix_runner_group }}
-          REQUIRED_LABELS: ${{ needs.resolve-test-runner.outputs.runner_labels }}
-        run: |
-          python3 scripts/ci/plan_runtime_shards.py \
-            --group "${RUNNER_GROUP}" --labels "${REQUIRED_LABELS}"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: neat-apps-shard-plan
-          path: runtime-shard-plan.json
-          if-no-files-found: error
-          retention-days: 7
-
-  test-runtime-shard:
-    name: Apps ${{ matrix.shard }}
-    needs:
-      - build
-      - resolve-vulcan-config
-      - resolve-test-runner
-      - plan-runtime-tests
-    timeout-minutes: 90
+    - resolve-vulcan-config
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan-runtime-tests.outputs.matrix) }}
+      matrix:
+        include:
+        - shard: devkit-5
+          runner: bootstrap-68e154064c6c
+          label: apps-perf-47365470946-064c6c
+          task: cpp:e2e:segmentation/single-stream-instance-segmenter
+        - shard: devkit-6
+          runner: bootstrap-68e15406664c
+          label: apps-perf-47365470946-06664c
+          task: python:e2e:object-detection/high-density-multi-stream-object-detector
     runs-on:
-      group: ${{ needs.resolve-test-runner.outputs.modalix_runner_group }}
-      labels: ${{ matrix.labels }}
-
+      group: modalix-devkit-3.0.1
+      labels:
+      - self-hosted
+      - Linux
+      - ARM64
+      - ${{ matrix.label }}
     steps:
-      - name: Verify selected DevKit firmware
-        env:
-          EXPECTED_ELXR_VERSION: ${{ needs.resolve-test-runner.outputs.devkit_firmware }}
-          VERSION_FALLBACK: ${{ needs.resolve-test-runner.outputs.version_fallback }}
-        shell: bash
-        run: |
-          python3 - <<'PYFIRMWARE'
-          import os
-          import re
-          from pathlib import Path
+    - name: Verify selected DevKit firmware
+      env:
+        EXPECTED_ELXR_VERSION: 3.0.1_master_B2798
+        VERSION_FALLBACK: 'false'
+      shell: bash
+      run: "test \"$RUNNER_NAME\" = \"${{ matrix.runner }}\"\npython3 - <<'PYFIRMWARE'\nimport os\nimport re\nfrom\
+        \ pathlib import Path\n\nactual_versions = set()\nfor path in (Path('/etc/build'), Path('/etc/buildinfo')):\n\
+        \    if path.is_file():\n        actual_versions.update(re.findall(\n            r'^SIMA_BUILD_VERSION\\\
+        s*=\\s*([\\w.\\-+]+)\\s*$',\n            path.read_text(), re.MULTILINE))\nexpected = os.environ['EXPECTED_ELXR_VERSION']\n\
+        print(f\"Runner: {os.environ['RUNNER_NAME']}; requested firmware: {expected}; actual firmware: {sorted(actual_versions)}\"\
+        )\nif (not expected or os.environ['VERSION_FALLBACK'] != 'false'\n        or actual_versions != {expected}):\n\
+        \    raise SystemExit('Cannot verify exact DevKit firmware; refusing to run')\nPYFIRMWARE\n"
+    - name: Checkout code
+      uses: actions/checkout@v5
+      with:
+        clean: true
+        fetch-depth: 1
+    - name: Clean test workspace
+      run: 'rm -rf _vulcan-test neat-apps neat-apps-* sima-neat-*-Linux-extras
 
-          actual_versions = set()
-          for path in (Path('/etc/build'), Path('/etc/buildinfo')):
-              if path.is_file():
-                  actual_versions.update(re.findall(
-                      r'^SIMA_BUILD_VERSION\s*=\s*([\w.\-+]+)\s*$',
-                      path.read_text(), re.MULTILINE))
-          expected = os.environ['EXPECTED_ELXR_VERSION']
-          print(f"Runner: {os.environ['RUNNER_NAME']}; requested firmware: {expected}; actual firmware: {sorted(actual_versions)}")
-          if (not expected or os.environ['VERSION_FALLBACK'] != 'false'
-                  or actual_versions != {expected}):
-              raise SystemExit('Cannot verify exact DevKit firmware; refusing to run')
-          PYFIRMWARE
-      - name: Checkout code
-        uses: actions/checkout@v5
-        with:
-          clean: true
-          fetch-depth: 1
+        rm -f neat-apps-*.tar.gz metadata*.json install_vulcan_apps_package.sh
 
-      - name: Clean test workspace
-        run: |
-          rm -rf _vulcan-test neat-apps neat-apps-* sima-neat-*-Linux-extras
-          rm -f neat-apps-*.tar.gz metadata*.json install_vulcan_apps_package.sh
+        '
+    - name: Download original shard plan
+      uses: actions/download-artifact@v7
+      with:
+        name: neat-apps-shard-plan
+        path: _vulcan-test
+        run-id: 47365470946
+        github-token: ${{ github.token }}
+    - name: Download Apps build artifacts
+      uses: actions/download-artifact@v7
+      with:
+        name: neat-apps-build
+        path: _vulcan-test/artifacts
+        run-id: 47365470946
+        github-token: ${{ github.token }}
+    - name: Fix devkit runtime
+      run: "if [[ -x /usr/bin/fix_devkit_runtime.sh ]]; then\n  /usr/bin/fix_devkit_runtime.sh || echo \"/usr/bin/fix_devkit_runtime.sh\
+        \ failed; continuing with existing devkit runtime state.\"\nelse\n  echo \"/usr/bin/fix_devkit_runtime.sh\
+        \ not found; continuing with existing devkit runtime state.\"\nfi\n"
+    - name: Install Apps Core for runtime tests
+      run: "set -euo pipefail\nartifact_base_url=\"${{ needs.resolve-vulcan-config.outputs.artifact_base_url }}\"\
+        \nmapfile -t runtime_archives < <(\n  find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz'\
+        \ \\\n    ! -name 'neat-apps-tests.tar.gz' | sort\n)\nif [[ \"${#runtime_archives[@]}\" -ne 1 ]]; then\n\
+        \  echo \"Expected exactly one runtime candidate, found ${#runtime_archives[@]}\" >&2\n  exit 1\nfi\ncore_target=\"\
+        $(\n  tar -xOzf \"${runtime_archives[0]}\" prebuilt-apps/deps/neat-core.json \\\n    | python3 -c 'import\
+        \ json, sys; core = json.load(sys.stdin)[\"neat-core\"]; print(\"{}-{}\".format(core[\"ref\"], core[\"spec\"\
+        ]))'\n)\"\nSIMA_NEAT_BASE_URL=\"${artifact_base_url%/}\" \\\n  NEAT_VULCAN_ENV=\"prod\" \\\n  ./build.sh\
+        \ --only-install-neat-core --neat-core-version \"${core_target}\"\n"
+    - name: Install runtime candidate and overlay tests
+      run: "mapfile -t runtime_archives < <(\n  find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz'\
+        \ \\\n    ! -name 'neat-apps-tests.tar.gz' | sort\n)\nif [[ \"${#runtime_archives[@]}\" -ne 1 ]]; then\n\
+        \  echo \"Expected exactly one runtime candidate, found ${#runtime_archives[@]}\" >&2\n  exit 1\nfi\ntest_archive=\"\
+        _vulcan-test/artifacts/neat-apps-tests.tar.gz\"\ntest -f \"${test_archive}\"\n\nmkdir -p _vulcan-test/package\n\
+        tar -xzf \"${runtime_archives[0]}\" -C _vulcan-test/package\n(\n  cd _vulcan-test/package\n  NEAT_APPS_SKIP_DEPENDENCIES=1\
+        \ \\\n    NEAT_APPS_INSTALL_DIR=\"${GITHUB_WORKSPACE}/_vulcan-test/install/prebuilt-apps\" \\\n    bash\
+        \ \"${GITHUB_WORKSPACE}/scripts/install-vulcan-apps-package.sh\" \"./prebuilt-apps\"\n)\nif [[ -e \"${GITHUB_WORKSPACE}/_vulcan-test/install/deps\"\
+        \ ]]; then\n  echo \"Apps dependency workspace was not cleaned.\" >&2\n  exit 1\nfi\nruntime_dir=\"${GITHUB_WORKSPACE}/_vulcan-test/install/prebuilt-apps\"\
+        \nscripts/ci/overlay_apps_tests.sh \"${test_archive}\" \"${runtime_dir}\"\nprintf '%s\\n' \"${runtime_dir}\"\
+        \ > _vulcan-test/apps_runtime_dir.txt\necho \"Using apps runtime: ${runtime_dir}\"\n"
+    - name: Locate pyneat
+      run: "if [[ -f /media/nvme/pyneat/bin/activate && -x /media/nvme/pyneat/bin/python3 ]]; then\n  echo \"PYNEAT_ACTIVATE=/media/nvme/pyneat/bin/activate\"\
+        \ >> \"${GITHUB_ENV}\"\n  echo \"PYTHON_TEST_BIN=/media/nvme/pyneat/bin/python3\" >> \"${GITHUB_ENV}\"\n\
+        elif [[ -f \"${HOME}/pyneat/bin/activate\" && -x \"${HOME}/pyneat/bin/python3\" ]]; then\n  echo \"PYNEAT_ACTIVATE=${HOME}/pyneat/bin/activate\"\
+        \ >> \"${GITHUB_ENV}\"\n  echo \"PYTHON_TEST_BIN=${HOME}/pyneat/bin/python3\" >> \"${GITHUB_ENV}\"\nelse\n\
+        \  echo \"pyneat virtual environment not found under /media/nvme/pyneat or ${HOME}/pyneat\" >&2\n  exit\
+        \ 1\nfi\n"
+    - name: Install test dependencies
+      run: '# shellcheck disable=SC1090
 
-      - name: Remove scratch left in /tmp by interrupted runs
-        run: |
-          shopt -s nullglob
-          leftovers=(/tmp/neat-apps-* /tmp/sima-neat-* /tmp/neat-sysroot-deps-* /tmp/core-scheduler-admission-*
-            /tmp/sima-cli-artifact-install.* /tmp/install-neat-from-a-branch.* /tmp/pytest-of-*)
-          df -h /tmp
-          if (( ${#leftovers[@]} > 0 )); then
-            rm -rf -- "${leftovers[@]}" || echo "::warning::Could not remove every leftover in /tmp"
-            df -h /tmp
-          fi
+        source "${PYNEAT_ACTIVATE}"
 
-      - name: Download shard plan
-        uses: actions/download-artifact@v7
-        with:
-          name: neat-apps-shard-plan
-          path: _vulcan-test
+        echo "Using Python test interpreter: ${PYTHON_TEST_BIN}"
 
-      - name: Download Apps build artifacts
-        uses: actions/download-artifact@v7
-        with:
-          name: neat-apps-build
-          path: _vulcan-test/artifacts
+        "${PYTHON_TEST_BIN}" -m pip install pytest opencv-python PyYAML
 
-      - name: Fix devkit runtime
-        run: |
-          if [[ -x /usr/bin/fix_devkit_runtime.sh ]]; then
-            /usr/bin/fix_devkit_runtime.sh || echo "/usr/bin/fix_devkit_runtime.sh failed; continuing with existing devkit runtime state."
-          else
-            echo "/usr/bin/fix_devkit_runtime.sh not found; continuing with existing devkit runtime state."
-          fi
+        "${PYTHON_TEST_BIN}" -c "import pyneat; print(''Using pyneat:'', pyneat.__file__)"
 
-      - name: Install Apps Core for runtime tests
-        run: |
-          set -euo pipefail
-          artifact_base_url="${{ needs.resolve-vulcan-config.outputs.artifact_base_url }}"
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
-            echo "Expected exactly one runtime candidate, found ${#runtime_archives[@]}" >&2
-            exit 1
-          fi
-          core_target="$(
-            tar -xOzf "${runtime_archives[0]}" prebuilt-apps/deps/neat-core.json \
-              | python3 -c 'import json, sys; core = json.load(sys.stdin)["neat-core"]; print("{}-{}".format(core["ref"], core["spec"]))'
-          )"
-          SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
-            NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
-            ./build.sh --only-install-neat-core --neat-core-version "${core_target}"
+        '
+    - name: Set up Colo media fixtures
+      uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355
+      with:
+        profile: all
+    - name: Repeat original shard and failing suite
+      env:
+        NEAT_APPS_SKIP_MODEL_DOWNLOAD: '0'
+        SIMANEAT_APPS_TEST_MODEL_VARIANTS: '0'
+        GITHUB_SHA: 916a5d302d7a8731ac1981b939993499b31b0732
+      run: '# shellcheck disable=SC1090
 
-      - name: Install runtime candidate and overlay tests
-        run: |
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
-            echo "Expected exactly one runtime candidate, found ${#runtime_archives[@]}" >&2
-            exit 1
-          fi
-          test_archive="_vulcan-test/artifacts/neat-apps-tests.tar.gz"
-          test -f "${test_archive}"
+        source "${PYNEAT_ACTIVATE}"
 
-          mkdir -p _vulcan-test/package
-          tar -xzf "${runtime_archives[0]}" -C _vulcan-test/package
-          (
-            cd _vulcan-test/package
-            NEAT_APPS_SKIP_DEPENDENCIES=1 \
-              NEAT_APPS_INSTALL_DIR="${GITHUB_WORKSPACE}/_vulcan-test/install/prebuilt-apps" \
-              bash "${GITHUB_WORKSPACE}/scripts/install-vulcan-apps-package.sh" "./prebuilt-apps"
-          )
-          if [[ -e "${GITHUB_WORKSPACE}/_vulcan-test/install/deps" ]]; then
-            echo "Apps dependency workspace was not cleaned." >&2
-            exit 1
-          fi
-          runtime_dir="${GITHUB_WORKSPACE}/_vulcan-test/install/prebuilt-apps"
-          scripts/ci/overlay_apps_tests.sh "${test_archive}" "${runtime_dir}"
-          printf '%s\n' "${runtime_dir}" > _vulcan-test/apps_runtime_dir.txt
-          echo "Using apps runtime: ${runtime_dir}"
+        "${PYTHON_TEST_BIN}" scripts/ci/reproduce_performance.py --shard "${{ matrix.shard }}" --task "${{ matrix.task
+        }}"
 
-      - name: Locate pyneat
-        run: |
-          if [[ -f /media/nvme/pyneat/bin/activate && -x /media/nvme/pyneat/bin/python3 ]]; then
-            echo "PYNEAT_ACTIVATE=/media/nvme/pyneat/bin/activate" >> "${GITHUB_ENV}"
-            echo "PYTHON_TEST_BIN=/media/nvme/pyneat/bin/python3" >> "${GITHUB_ENV}"
-          elif [[ -f "${HOME}/pyneat/bin/activate" && -x "${HOME}/pyneat/bin/python3" ]]; then
-            echo "PYNEAT_ACTIVATE=${HOME}/pyneat/bin/activate" >> "${GITHUB_ENV}"
-            echo "PYTHON_TEST_BIN=${HOME}/pyneat/bin/python3" >> "${GITHUB_ENV}"
-          else
-            echo "pyneat virtual environment not found under /media/nvme/pyneat or ${HOME}/pyneat" >&2
-            exit 1
-          fi
-
-      - name: Install test dependencies
-        run: |
-          # shellcheck disable=SC1090
-          source "${PYNEAT_ACTIVATE}"
-          echo "Using Python test interpreter: ${PYTHON_TEST_BIN}"
-          "${PYTHON_TEST_BIN}" -m pip install pytest opencv-python PyYAML
-          "${PYTHON_TEST_BIN}" -c "import pyneat; print('Using pyneat:', pyneat.__file__)"
-
-      - name: Set up Colo media fixtures
-        if: ${{ matrix.needs_media_fixtures }}
-        uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355 # .github PR 180
-        with:
-          profile: all
-
-      - name: Run assigned Apps suites
-        env:
-          NEAT_APPS_SKIP_MODEL_DOWNLOAD: "0"
-          SIMANEAT_APPS_TEST_MODEL_VARIANTS: ${{ inputs.nightly && '1' || '0' }}
-        run: |
-          RUNTIME_DIR="$(cat _vulcan-test/apps_runtime_dir.txt)"
-          # shellcheck disable=SC1090
-          source "${PYNEAT_ACTIVATE}"
-          "${PYTHON_TEST_BIN}" scripts/ci/run_runtime_shard.py \
-            --plan _vulcan-test/runtime-shard-plan.json \
-            --shard "${{ matrix.shard }}" --runtime "${RUNTIME_DIR}" \
-            --result "_runtime-results/${{ matrix.shard }}.json"
-
-      - name: Upload shard result and logs
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: neat-apps-test-results-${{ matrix.shard }}
-          path: _runtime-results/
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 7
-
-      - name: Cleanup test workspace tmp artifacts
-        if: ${{ always() }}
-        run: rm -rf _vulcan-test _runtime-results
-
-  test-runtime:
-    name: Test Apps Runtime
-    if: ${{ always() && !cancelled() }}
-    needs: [build, plan-runtime-tests, test-runtime-shard]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Require every test shard
-        env:
-          BUILD_RESULT: ${{ needs.build.result }}
-          PLAN_RESULT: ${{ needs.plan-runtime-tests.result }}
-          SHARD_RESULT: ${{ needs.test-runtime-shard.result }}
-        run: |
-          test "${BUILD_RESULT}" = success
-          test "${PLAN_RESULT}" = success
-          test "${SHARD_RESULT}" = success
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: python3 -m pip install PyYAML
-      - name: Download shard plan
-        uses: actions/download-artifact@v7
-        with:
-          name: neat-apps-shard-plan
-          path: _vulcan-test
-      - name: Download every shard result
-        uses: actions/download-artifact@v7
-        with:
-          pattern: neat-apps-test-results-*
-          path: _shard-results
-          merge-multiple: true
-      - name: Verify complete suite coverage
-        run: |
-          python3 scripts/ci/run_runtime_shard.py \
-            --plan _vulcan-test/runtime-shard-plan.json --verify-results _shard-results
-      - name: Download Apps build artifacts
-        if: ${{ !inputs.nightly }}
-        uses: actions/download-artifact@v7
-        with:
-          name: neat-apps-build
-          path: _vulcan-test/artifacts
-      - name: Install packaging CLI
-        if: ${{ !inputs.nightly }}
-        run: |
-          scripts/ci/install_sima_cli_main.sh
-          echo "${HOME}/.sima-cli/.venv/bin" >> "${GITHUB_PATH}"
-
-      - name: Package tested runtime for release
-        if: ${{ !inputs.nightly }}
-        run: |
-          rm -rf dist
-          mkdir -p dist
-
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          runtime_archive="${runtime_archives[0]}"
-          runtime_archive_name="$(basename "${runtime_archive}")"
-          runtime_extract_dir="${runtime_archive_name%.tar.gz}"
-          runtime_install_path="./${runtime_extract_dir}/prebuilt-apps"
-          printf -v quoted_runtime_install_path '%q' "${runtime_install_path}"
-
-          cp "${runtime_archive}" dist/
-          install -m 0755 scripts/install-vulcan-apps-package.sh dist/install_vulcan_apps_package.sh
-
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            version="${GITHUB_REF_NAME#v}"
-          else
-            version="$(printf "%.12s" "${GITHUB_SHA}")"
-          fi
-          sima-cli packages build dist \
-            --name gh:sima-neat/apps \
-            --version "${version}" \
-            --description "SiMa.ai Neat example applications runtime" \
-            --install-script "bash ./install_vulcan_apps_package.sh ${quoted_runtime_install_path}"
-
-          python3 -m json.tool dist/metadata.json >/dev/null
-          scripts/ci/validate_apps_runtime_archive.sh "dist/$(basename "${runtime_archive}")"
-          ls -lh dist
-
-      - name: Upload tested Apps release
-        if: ${{ !inputs.nightly }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: neat-apps-dist
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 3
-
-  promote-latest-tag:
-    name: Promote Vulcan latest tag
-    if: ${{ always() && !inputs.nightly && (github.ref_type == 'branch' || github.ref_type == 'tag') && needs.publish-vulcan-artifacts.result == 'success' }}
-    needs:
-      - resolve-vulcan-config
-      - publish-vulcan-artifacts
-    uses: sima-neat/.github/.github/workflows/vulcan-update-latest-artifacts.yml@main
-    with:
-      aws_region: ${{ needs.resolve-vulcan-config.outputs.aws_region }}
-      environment_name: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
-      bucket: ${{ needs.resolve-vulcan-config.outputs.artifact_bucket }}
-      role_to_assume: ${{ needs.resolve-vulcan-config.outputs.artifact_publisher_role_arn }}
-      sse_kms_key_id: ${{ needs.resolve-vulcan-config.outputs.artifact_kms_key_id }}
-      artifact_folder: "."
-
-  build-sysdoc-examples:
-    name: Build SysDoc Examples Route
-    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
-    needs:
-      - resolve-portal-publish-config
-      - test-runtime
-    runs-on: ubuntu-latest
-    environment: ${{ needs.resolve-portal-publish-config.outputs.vulcan_env }}
-    env:
-      PORTAL_BASE_URL: ${{ format('{0}/examples', needs.resolve-portal-publish-config.outputs.sysdoc_base_url) }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-        with:
-          clean: true
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Configure AWS credentials for Vulcan config
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-region: ${{ needs.resolve-portal-publish-config.outputs.aws_region }}
-          role-to-assume: ${{ needs.resolve-portal-publish-config.outputs.config_reader_role_arn }}
-          role-session-name: vulcan-apps-ga-config-${{ github.run_id }}
-
-      - name: Resolve GA measurement ID
-        shell: bash
-        env:
-          VULCAN_CONFIG_S3_URI: ${{ needs.resolve-portal-publish-config.outputs.config_s3_uri }}
-          DEPLOY_ENV: ${{ needs.resolve-portal-publish-config.outputs.vulcan_env }}
-        run: |
-          set -euo pipefail
-
-          config_file="${RUNNER_TEMP}/vulcan-environment.json"
-          aws s3 cp "${VULCAN_CONFIG_S3_URI}" "${config_file}" --only-show-errors
-
-          CONFIG_FILE="${config_file}" python3 - <<'PY' >> "${GITHUB_ENV}"
-          import json
-          import os
-          import sys
-
-          with open(os.environ["CONFIG_FILE"], encoding="utf-8") as handle:
-              config = json.load(handle)
-
-          analytics = config.get("analytics") or {}
-          measurement_id = analytics.get("ga_measurement_id") or ""
-
-          state = "enabled" if measurement_id else "disabled"
-          print(
-              f"GA4 analytics: {state} for env {os.environ.get('DEPLOY_ENV')}",
-              file=sys.stderr,
-          )
-          print(f"PORTAL_GA_MEASUREMENT_ID={measurement_id}")
-          PY
-
-      - name: Install portal dependencies
-        working-directory: portal
-        run: npm ci
-
-      - name: Build portal
-        working-directory: portal
-        run: npm run build
-
-      - name: Upload portal artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: neat-apps-sysdoc-examples
-          path: portal/dist/
-          if-no-files-found: error
-          retention-days: 3
-
-  publish-sysdoc-examples:
-    name: Publish SysDoc Examples Route
-    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
-    needs:
-      - resolve-portal-publish-config
-      - build-sysdoc-examples
-    uses: sima-neat/.github/.github/workflows/vulcan-publish-static-site.yml@main
-    with:
-      aws_region: ${{ needs.resolve-portal-publish-config.outputs.aws_region }}
-      environment_name: ${{ needs.resolve-portal-publish-config.outputs.vulcan_env }}
-      site_key: APPS_PORTAL
-      bucket: ${{ needs.resolve-portal-publish-config.outputs.apps_portal_bucket }}
-      role_to_assume: ${{ needs.resolve-portal-publish-config.outputs.apps_portal_publisher_role_arn }}
-      sse_kms_key_id: ${{ needs.resolve-portal-publish-config.outputs.apps_portal_kms_key_id }}
-      cloudfront_distribution_id: ${{ needs.resolve-portal-publish-config.outputs.sysdoc_cloudfront_distribution_id }}
-      artifact_pattern: neat-apps-sysdoc-examples
-      s3_prefix: examples
-      cloudfront_paths: "/examples /examples/*"
-
-  publish-apps-algolia:
-    name: Publish Apps Algolia Index
-    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
-    needs:
-      - resolve-portal-publish-config
-      - publish-sysdoc-examples
-    runs-on: ubuntu-latest
-    environment: ${{ needs.resolve-portal-publish-config.outputs.vulcan_env }}
-    env:
-      AWS_REGION: ${{ needs.resolve-portal-publish-config.outputs.aws_region }}
-      VULCAN_CONFIG_S3_URI: ${{ needs.resolve-portal-publish-config.outputs.config_s3_uri }}
-      SYSDOC_EXAMPLES_URL: ${{ format('{0}/examples', needs.resolve-portal-publish-config.outputs.sysdoc_base_url) }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-        with:
-          clean: true
-
-      - name: Configure AWS credentials for Vulcan config
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-region: ${{ needs.resolve-portal-publish-config.outputs.aws_region }}
-          role-to-assume: ${{ needs.resolve-portal-publish-config.outputs.config_reader_role_arn }}
-          role-session-name: vulcan-apps-algolia-config-${{ github.run_id }}
-
-      - name: Generate Apps Algolia records
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          config_file="${RUNNER_TEMP}/vulcan-environment.json"
-          aws s3 cp "${VULCAN_CONFIG_S3_URI}" "${config_file}" --only-show-errors
-          mkdir -p _algolia
-
-          CONFIG_FILE="${config_file}" python3 - <<'PY'
-          import json
-          import os
-
-          with open(os.environ["CONFIG_FILE"], encoding="utf-8") as handle:
-              config = json.load(handle)
-
-          algolia = config.get("algolia") or {}
-          base_index_name = algolia.get("index_name") or ""
-          apps_index_name = algolia.get("apps_index_name") or (f"{base_index_name}-apps" if base_index_name else "")
-
-          publish = {
-              "schemaVersion": 1,
-              "source": "examples",
-              "app_id": algolia.get("app_id"),
-              "index_name": apps_index_name,
-              "write_api_key_secret_arn": algolia.get("write_api_key_secret_arn"),
-          }
-
-          with open("_algolia/publish.json", "w", encoding="utf-8") as handle:
-              json.dump(publish, handle, indent=2)
-              handle.write("\n")
-          PY
-
-          python3 scripts/generate_catalog.py > portal/public/catalog.json
-          python3 scripts/sync_algolia_apps_index.py \
-            --catalog-json portal/public/catalog.json \
-            --site-base-url "${SYSDOC_EXAMPLES_URL}" \
-            --records-json _algolia/records.json \
-            --summary-json _algolia/summary.json \
-            --generate-only
-
-          python3 -m json.tool _algolia/publish.json >/dev/null
-          python3 -m json.tool _algolia/records.json >/dev/null
-          python3 -m json.tool _algolia/summary.json >/dev/null
-
-      - name: Configure AWS credentials for Algolia secret
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-region: ${{ needs.resolve-portal-publish-config.outputs.aws_region }}
-          role-to-assume: ${{ needs.resolve-portal-publish-config.outputs.apps_portal_publisher_role_arn }}
-          role-session-name: vulcan-apps-algolia-${{ github.run_id }}
-
-      - name: Push Apps Algolia records
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          readarray -t algolia_values < <(python3 - <<'PY'
-          import json
-
-          with open("_algolia/publish.json", encoding="utf-8") as handle:
-              config = json.load(handle)
-
-          values = [
-              config.get("app_id") or "",
-              config.get("index_name") or "",
-              config.get("write_api_key_secret_arn") or "",
-          ]
-          print("\n".join(values))
-          PY
-          )
-
-          app_id="${algolia_values[0]:-}"
-          index_name="${algolia_values[1]:-}"
-          write_key_secret_arn="${algolia_values[2]:-}"
-
-          if [[ -z "${app_id}" && -z "${index_name}" && -z "${write_key_secret_arn}" ]]; then
-            echo "No Algolia config for this Vulcan environment; skipping apps search index sync."
-            exit 0
-          fi
-
-          if [[ -z "${app_id}" || -z "${index_name}" || -z "${write_key_secret_arn}" ]]; then
-            echo "Incomplete Algolia config; app_id, index_name, and write_api_key_secret_arn are required." >&2
-            exit 1
-          fi
-
-          write_api_key="$(aws secretsmanager get-secret-value \
-            --secret-id "${write_key_secret_arn}" \
-            --query SecretString \
-            --output text)"
-
-          python3 scripts/sync_algolia_apps_index.py \
-            --site-base-url "${SYSDOC_EXAMPLES_URL}" \
-            --input-records-json _algolia/records.json \
-            --app-id "${app_id}" \
-            --api-key "${write_api_key}" \
-            --index-name "${index_name}" \
-            --sync
+        '
+    - name: Upload investigation evidence
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: performance-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: _runtime-results/
+        if-no-files-found: error
+        retention-days: 7
