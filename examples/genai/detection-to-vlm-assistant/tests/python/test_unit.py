@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 from pathlib import Path
@@ -154,12 +155,21 @@ class _RunThatTimesOutThenCloses:
         return self.pulls < 2
 
 
-def test_send_detections_waits_on_a_timeout_and_stops_when_the_detections_output_closes():
+def test_send_tracks_waits_on_a_timeout_and_stops_when_the_detections_output_closes():
     """A clean end of stream leaves running() true and last_error() empty, so can_pull() is
     what ends the loop."""
     run = _RunThatTimesOutThenCloses()
     with pytest.raises(RuntimeError, match="detections output closed unexpectedly$"):
-        main_module.send_detections(run, None, [], STREAM, 50, 0, threading.Event())
+        main_module.send_tracks(
+            run,
+            main_module.tracker.MultiClassTracker([]),
+            None,
+            [],
+            STREAM,
+            50,
+            0,
+            threading.Event(),
+        )
     assert run.pulls == 2
 
 
@@ -173,3 +183,78 @@ def test_a_usb_mode_rtp_jpeg_cannot_carry_is_rejected_by_name():
         main_module.require_rtp_jpeg_dimensions(main_module.RtspStreamInfo(320, 180, 30))
     with pytest.raises(ValueError, match="input.width=2048"):
         main_module.require_rtp_jpeg_dimensions(main_module.RtspStreamInfo(2048, 1080, 30))
+
+
+def test_shipped_config_names_tracked_classes_the_model_can_detect():
+    """Every tracked class resolves to a label of the model, with usable settings."""
+    config = _shipped_config()
+    labels = (EXAMPLE_DIR.parents[2] / config.string("model.labels")).read_text().splitlines()
+    settings = main_module.class_settings(config, labels)
+    assert [labels[entry.class_id] for entry in settings] == ["person", "car"]
+    for entry in settings:
+        # Ordered and in range. The detector's floor has to let the low-score stage see the
+        # detections it recovers tracks with, or that stage is dead code.
+        assert (
+            0
+            <= config.number("inference.min_score")
+            <= entry.low_score_threshold
+            <= entry.high_score_threshold
+            <= entry.new_track_threshold
+            <= 1
+        ), labels[entry.class_id]
+        assert 0 < entry.match_iou_threshold <= 1, labels[entry.class_id]
+        assert 0 < entry.low_match_iou_threshold <= 1, labels[entry.class_id]
+        assert entry.max_missing_frames > 0, labels[entry.class_id]
+        assert entry.min_confirmed_hits >= 1, labels[entry.class_id]
+        # position_noise seeds the covariance. At 0 every term of a coordinate stays 0, so
+        # the Kalman gain divides by zero on the first update of a matched track.
+        assert entry.position_noise > 0, labels[entry.class_id]
+        assert entry.velocity_noise > 0, labels[entry.class_id]
+
+
+def _box(x1, y1, x2, y2, score=0.9, class_id=0):
+    return SimpleNamespace(x1=x1, y1=y1, x2=x2, y2=y2, score=score, class_id=class_id)
+
+
+def test_a_track_keeps_its_id_across_frames_and_waits_for_its_confirmed_hits():
+    """One ID per object, published only once the class's min_confirmed_hits is reached."""
+    config = _shipped_config()
+    labels = (EXAMPLE_DIR.parents[2] / config.string("model.labels")).read_text().splitlines()
+    settings = main_module.class_settings(config, labels)
+    person = next(entry for entry in settings if labels[entry.class_id] == "person")
+    multi_tracker = main_module.tracker.MultiClassTracker(settings)
+
+    # The first sighting of an object is not published: a one-frame false positive would
+    # otherwise reach Insight, and later a VLM request.
+    assert multi_tracker.update([_box(100, 100, 200, 300)], 0) == []
+    ids = set()
+    for frame in range(1, person.min_confirmed_hits + 4):
+        tracks = multi_tracker.update([_box(100 + frame, 100, 200 + frame, 300)], frame)
+        assert len(tracks) == 1
+        ids.add(tracks[0].track_id)
+    assert len(ids) == 1, "the same object kept one track ID"
+
+
+def test_the_published_message_carries_the_track_id_and_its_label():
+    """The tracking message Insight colours per track, as detection_egress builds it."""
+    config = _shipped_config()
+    labels = (EXAMPLE_DIR.parents[2] / config.string("model.labels")).read_text().splitlines()
+    settings = main_module.class_settings(config, labels)
+    multi_tracker = main_module.tracker.MultiClassTracker(settings)
+    for frame in range(4):
+        tracks = multi_tracker.update([_box(100, 100, 200, 300)], frame)
+
+    payload = json.loads(
+        main_module.detection_egress.serialize_tracks(
+            tracks,
+            labels,
+            STREAM.width,
+            STREAM.height,
+            main_module.detection_egress.FrameMetadata(stream_index=0, stream_id="s0", pts_ns=0),
+        )
+    )
+    assert payload["type"] == "tracking"
+    entry = payload["data"]["tracks"][0]
+    assert entry["id"] == str(tracks[0].track_id)
+    assert entry["label"] == "person"
+    assert entry["bbox"] == [100.0, 100.0, 100.0, 200.0]

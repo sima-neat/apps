@@ -84,6 +84,11 @@ Place each piece of code by the first question it answers yes to:
   thresholds, always get a shared name, because renaming a key later breaks every customer
   config that uses it.
 - Only the example's own logic, such as BlazePose's crop scale, goes under `app.`.
+  `tests/scripts/test_config_keys.py` skips the `app.` prefix, so a setting that belongs to
+  a category and is hidden under `app.` loses both its shared name and the registered key's
+  type check, and no test fails to say so. That check is a type predicate only: a `number`
+  key accepts `2` for a threshold the registry describes as 0 to 1, so the example's own
+  unit tests still own the ranges, as Tests below says.
 - `tests/scripts/test_config_keys.py` checks every converted example's config files. The pull
   request that converts an example removes it from `PENDING_EXAMPLES`.
 - Each shipped config holds only keys the example reads. Tests write their own values with
