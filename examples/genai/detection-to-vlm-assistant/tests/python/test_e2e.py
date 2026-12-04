@@ -1,7 +1,11 @@
-"""End-to-end tests: each camera mode reaches Insight as video and as detection metadata.
+"""End-to-end tests: each camera mode reaches Insight as video and as tracking metadata.
 
 One test per README mode. Neither can run in CI, which has no camera, so each skips unless
 its camera is present; run them by hand on a DevKit.
+
+The camera must see one of the tracked classes, `person` or `car` as the shipped config sets
+them: the tracker publishes nothing for an object it does not track, so a desk of objects
+gives an empty track list and the test fails.
 """
 
 from __future__ import annotations
@@ -71,8 +75,8 @@ def _run_example(config: Path) -> tuple[list[dict], list[bytes], str]:
             "127.0.0.1",
             metadata_port,
             num_ports=1,
-            metadata_type="object-detection",
-            data_array_key="objects",
+            metadata_type="tracking",
+            data_array_key="tracks",
         ) as listener,
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as video,
     ):
@@ -106,8 +110,9 @@ def _run_example(config: Path) -> tuple[list[dict], list[bytes], str]:
 def test_the_camera_reaches_insight_as_video_and_boxes(
     input_type, e2e_config_writer, skip_unless_e2e_ready
 ):
-    """What the README promises: Insight receives the camera's video, and a box per detected
-    object with a label from the label file and a score at or above inference.min_score."""
+    """What the README promises: Insight receives the camera's video, and a box per tracked
+    object with its track ID, a label from the label file, and a score at or above
+    inference.min_score."""
     source = _usb_camera_id() if input_type == "usb" else ""
     if input_type == "usb":
         skip_unless_e2e_ready(source is not None, "no USB camera attached")
@@ -144,9 +149,11 @@ def test_the_camera_reaches_insight_as_video_and_boxes(
     # splitlines(), not split(): COCO has labels of two words, such as "cell phone".
     labels = set(LABELS.read_text(encoding="utf-8").splitlines())
     payloads = [json.loads(message.payload) for message in messages]
-    described = [obj for payload in payloads for obj in payload["data"]["objects"]]
-    assert described, f"every frame published an empty object list: {output}"
+    described = [obj for payload in payloads for obj in payload["data"]["tracks"]]
+    assert described, f"every frame published an empty track list: {output}"
     for obj in described:
-        assert obj["label"] in labels, obj
+        assert int(obj["id"]) > 0, obj
+        # A description joins the label once the VLM runs, so the label is what precedes it.
+        assert obj["label"].split(": ", 1)[0] in labels, obj
         assert obj["confidence"] >= min_score, obj
         assert len(obj["bbox"]) == 4 and obj["bbox"][2] > 0 and obj["bbox"][3] > 0, obj
