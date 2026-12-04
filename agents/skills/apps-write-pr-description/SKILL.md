@@ -14,12 +14,8 @@ it as [Writing](#writing) says, so the reviewer finds each point without reading
 1. Read the linked issue, every commit, and the full diff. List each changed example and each
    changed shared file (`support/`, `build.sh`, CI, `skills/`, `agents/`).
 2. Write the sections below in order. Leave a section out only where this skill says so.
-3. For each changed example, draw its graph topology with
-   `agents/references/flowgraph.md`: copy the graph from the example's README `Concept`, mark
-   what changed, and name the accepted inputs and codecs as that guide says, or draw it from
-   its `main.py` and `main.cpp` at the
-   pushed commit. Examples that share the same change form one group, as
-   [Rules](#rules) "Flowgraph" says.
+3. For each changed example, embed its topology image from the pushed commit, as
+   [Rules](#rules) "Topology image" says. Examples that share the same change form one group.
 4. For each changed example or group, capture one screenshot of its result: the Insight view
    for a live example, or the annotated output image for an offline one. Run it from the installed
    package or the branch build on a Modalix DevKit. GitHub's CLI cannot upload images, so save
@@ -54,7 +50,7 @@ and why, and every test and number in it traces to a file or a run.
 
 ### <example name>
 
-<Flowgraph of the example's graph topology, with change markers.>
+<The example's topology image at the pushed commit, and at the base commit when the graph changed.>
 
 - <One or two note lines per part or path worth attention.>
 
@@ -95,13 +91,16 @@ Refs #<issue>, #<issue>
   approval, because every example builds and runs against these versions.
 - **What Changed** adds only what the Summary leaves out. It names the user-visible effect first and the mechanism only when a reviewer
   needs it to judge correctness. Give before and after for a renamed key, argument, or output.
-- **Flowgraph:** one graph per changed example, showing the Neat parts the entrypoint
-  connects: inputs, decode, models, links and their policies, outputs, and senders. Mark parts
-  `(new)`, `(changed)`, or `(removed)`. A pull request that changes no example's graph draws
-  the graph of the files it rewires instead, or omits the graph.
-  When several examples get the same change to the same part, they form a group. Draw one
-  graph for it under `### <example name> and <N> more`, and list the others below it. A
-  group member whose graph differs in a way the reviewer must judge gets its own graph.
+- **Topology image:** one per changed example, the `topology.svg` that
+  `agents/skills/apps-draw-topology-image` renders, embedded from the pushed commit:
+  `![<example> graph topology](https://raw.githubusercontent.com/sima-neat/apps/<commit>/portal/assets/examples/<category>/<example>/topology.svg)`.
+  Use the full commit SHA, so a later push does not change the description. When the change
+  alters the graph, embed the base commit's image first as "Before", and name each part or
+  link the change adds, changes, or removes in the note lines under the images. A pull
+  request that changes no example's graph has no image.
+  When several examples get the same change to the same part, they form a group. Show one
+  image for it under `### <example name> and <N> more`, and list the others below it. A
+  group member whose graph differs in a way the reviewer must judge gets its own image.
 - **Tests** has one row per test file the pull request adds, changes, or relies on as
   evidence. "Checks" names the behaviors the file covers in one short sentence, such as
   "fetches one example, rejects unsafe destinations, and rolls back a failed swap". It lists

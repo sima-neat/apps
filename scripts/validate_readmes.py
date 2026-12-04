@@ -93,6 +93,9 @@ HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?/?>")
 FENCE_START_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})")
 PREVIEW_IMAGE_SUFFIXES = {".jpeg", ".jpg", ".png", ".webp"}
+FLOWGRAPH_TITLE_RE = re.compile(r"^\s*How does an? \w+ move through")
+FLOWGRAPH_ARROW_RE = re.compile(r"->|─>|→|▼")
+TOPOLOGY_IMAGE_RE = re.compile(r"\(([^)]*topology\.svg)\)")
 
 
 def parse_metadata_table(content: str) -> dict[str, str] | None:
@@ -147,9 +150,11 @@ def first_paragraph(section: str) -> str:
     return " ".join(" ".join(paragraph).split())
 
 
-def strip_fenced_code(section: str) -> str:
-    """Remove fenced code blocks before checking rendered Markdown content."""
+def split_fenced_code(section: str) -> tuple[str, list[str]]:
+    """Split a section into its rendered Markdown and the contents of its fenced blocks."""
     visible: list[str] = []
+    blocks: list[str] = []
+    block: list[str] = []
     fence_char: str | None = None
     fence_length = 0
     for line in section.splitlines():
@@ -159,8 +164,12 @@ def strip_fenced_code(section: str) -> str:
                 line,
             )
             if closing:
+                blocks.append("\n".join(block))
+                block = []
                 fence_char = None
                 fence_length = 0
+            else:
+                block.append(line)
             continue
 
         opening = FENCE_START_RE.match(line)
@@ -170,7 +179,19 @@ def strip_fenced_code(section: str) -> str:
             fence_length = len(fence)
             continue
         visible.append(line)
-    return "\n".join(visible)
+    if fence_char is not None:
+        blocks.append("\n".join(block))
+    return "\n".join(visible), blocks
+
+
+def strip_fenced_code(section: str) -> str:
+    """Remove fenced code blocks before checking rendered Markdown content."""
+    return split_fenced_code(section)[0]
+
+
+def is_text_flowgraph(block: str) -> bool:
+    """Whether a fenced block draws a graph: the flowgraph skill's title, or arrows."""
+    return bool(FLOWGRAPH_TITLE_RE.match(block) or FLOWGRAPH_ARROW_RE.search(block))
 
 
 def validate_portal_content(
@@ -223,6 +244,13 @@ def validate_portal_content(
         return errors
 
     repo_root = readme_path.parents[3]
+    errors.extend(
+        validate_topology_image(
+            concept=sections.get("Concept", ""),
+            readme_path=readme_path,
+            asset_dir=repo_root / "portal" / "assets" / "examples" / category / example,
+        )
+    )
     image_path = (readme_path.parent / match.group(1)).resolve()
     expected_dir = (
         repo_root / "portal" / "assets" / "examples" / category / example
@@ -239,6 +267,43 @@ def validate_portal_content(
     elif not image_path.is_file():
         errors.append(f"Preview image does not exist: {match.group(1)}")
 
+    return errors
+
+
+def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path) -> list[str]:
+    """Require the topology image in Concept, and no text flowgraph beside it.
+
+    The spec, topology.json, is the source of the graph topology.
+    agents/skills/apps-draw-topology-image writes it, and scripts/render_topology.py draws
+    topology.svg from it. An example needs the image once it has a spec, a reference to the
+    image, or a text flowgraph.
+    """
+    expected = f"portal/assets/examples/{asset_dir.parent.name}/{asset_dir.name}/topology.svg"
+    errors = []
+    visible, blocks = split_fenced_code(concept)
+    if any(is_text_flowgraph(block) for block in blocks):
+        errors.append(
+            "Concept shows the graph topology as its image, not as a text flowgraph: "
+            "move the graph to topology.json with agents/skills/apps-draw-topology-image"
+        )
+    visible = HTML_COMMENT_RE.sub("", visible)
+    spec = asset_dir / "topology.json"
+    if not (errors or spec.is_file() or TOPOLOGY_IMAGE_RE.search(visible)):
+        return []
+    images = [
+        (readme_path.parent / raw.strip().strip("<>")).resolve()
+        for raw in PREVIEW_IMAGE_RE.findall(visible)
+    ]
+    svg = (asset_dir / "topology.svg").resolve()
+    if svg not in images:
+        errors.append(f"Concept must show the graph topology image: ![...]({expected})")
+    if not svg.is_file():
+        errors.append(f"Topology image does not exist: {expected}")
+    if not spec.is_file():
+        errors.append(
+            f"Topology spec does not exist: {expected[: -len('.svg')]}.json; "
+            "draw it with agents/skills/apps-draw-topology-image"
+        )
     return errors
 
 

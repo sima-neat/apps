@@ -1,0 +1,30 @@
+{
+  "title": "How does a frame move through multi-stream-multi-model?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 2},
+    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0},
+    {"id": "frames", "label": "Output", "count": "N", "kind": "neat", "detail": "frames_i", "row": 1, "col": 1},
+    {"id": "stall", "label": "Watch for a stalled model", "kind": "app", "row": 4, "col": 1},
+    {"id": "model", "label": "Model", "count": "N", "kind": "neat", "detail": "YOLO", "row": 2, "col": 0},
+    {"id": "results", "label": "Output", "count": "N", "kind": "neat", "detail": "results_i", "row": 3, "col": 0},
+    {"id": "decodeapp", "label": "Results from the tensors", "kind": "app", "row": 4, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "neat", "row": 5, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 2}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "encoded frames"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "frames", "label": "NV12 frames"},
+    {"from": "frames", "to": "stall", "label": "pull, NV12 frame"},
+    {"from": "decode", "to": "model", "label": "NV12 frames"},
+    {"from": "model", "to": "results", "label": "result tensors"},
+    {"from": "results", "to": "decodeapp", "label": "pull, result tensors"},
+    {"from": "decodeapp", "to": "meta", "label": "push, results"},
+    {"from": "meta", "to": "insight", "label": "results as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "frames", "model", "results"]}
+  ]
+}

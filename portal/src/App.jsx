@@ -483,6 +483,7 @@ function DetailPage({ catalog }) {
   const githubUrl = githubUrlForExample(example);
   const displayName = example?.name || example?.binary_name || decodedId;
   const previewImage = example?.image_path ? portalAssetUrl(example.image_path) : "";
+  const topologyImage = example?.topology_path ? portalAssetUrl(example.topology_path) : "";
   const summaryHtml = marked.parseInline(example?.summary || "No summary available.");
   const docPanelRef = useRef(null);
   const [activeSection, setActiveSection] = useState("");
@@ -590,6 +591,15 @@ function DetailPage({ catalog }) {
           </figure>
         ) : null}
       </header>
+
+      {topologyImage ? (
+        <figure id="graph-topology" className="detail-topology">
+          <figcaption>Graph topology</figcaption>
+          <div className="detail-topology-scroll">
+            <img src={topologyImage} alt={`${displayName} graph topology`} />
+          </div>
+        </figure>
+      ) : null}
 
       <nav className="detail-section-nav" aria-label="Example sections">
         {groups.map((group) => (

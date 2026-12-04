@@ -16,35 +16,7 @@
 
 Runs one YOLO26 object detector on several RTSP streams. Each stream's video and detection boxes go to Insight on their own channel.
 
-```text
-How does a frame move through multi-stream-object-detector?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
-┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
-┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
-┆             │ encoded frames                                    ┆    │ video
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ SimaDecode × N       │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ NV12, latest/stream                               ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ YOLO26 Model         │  one model for every stream           ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ BBOX tensor                                       ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ Output "detections"  │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    │
-              ▼ pull                                                   ▼
-   ┌──────────────────────┐   boxes as JSON                     ┌──────────────┐
-   │ MetadataSender × N   │────────────────────────────────────►│ Insight      │
-   └──────────────────────┘                                     └──────────────┘
-```
+![multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/multi-stream-object-detector/topology.svg)
 
 Each stream is read once. Its encoded frames go to Insight unchanged, and only the branch to the model is decoded. With `output.video_enabled: false`, the `VideoSender` is left out and Insight receives only the boxes. Every stream's decoder feeds the same model. The link into the model keeps each stream's newest frames and tags them with the stream's ID. One pull loop on `detections` sends each result to its stream's channel.
 

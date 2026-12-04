@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
@@ -394,3 +396,82 @@ def test_docker_readme_contract_requires_run_script(tmp_path: Path) -> None:
     assert validate_readme(readme) == [
         "Run must use '${APP_DIR}/src/common/parallel-apps.sh'"
     ]
+
+
+TOPOLOGY_IMAGE = "![sample graph topology](../../../portal/assets/examples/classification/sample/topology.svg)"
+IMAGE_CONCEPT = f"""Classifies one image with a compiled model and prints the result.
+
+{TOPOLOGY_IMAGE}"""
+FLOWGRAPH = """```text
+How does a frame move through sample?
+```"""
+
+
+def write_topology(tmp_path: Path, *, svg: bool = True, spec: bool = True) -> None:
+    asset_dir = tmp_path / "portal" / "assets" / "examples" / "classification" / "sample"
+    if svg:
+        (asset_dir / "topology.svg").write_text("<svg/>", encoding="utf-8")
+    if spec:
+        (asset_dir / "topology.json").write_text("{}", encoding="utf-8")
+
+
+def test_readme_contract_accepts_topology_image(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=IMAGE_CONCEPT)
+    write_topology(tmp_path)
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_skips_an_example_without_topology(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_requires_topology_image_for_a_spec(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
+    write_topology(tmp_path)
+
+    assert any("Concept must show the graph topology image" in e for e in validate_readme(readme))
+
+
+def test_readme_contract_rejects_topology_image_without_spec(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=IMAGE_CONCEPT)
+    write_topology(tmp_path, spec=False)
+
+    assert any("Topology spec does not exist" in e for e in validate_readme(readme))
+
+
+def test_readme_contract_rejects_missing_topology_image(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=IMAGE_CONCEPT)
+    write_topology(tmp_path, svg=False)
+
+    assert any("Topology image does not exist" in e for e in validate_readme(readme))
+
+
+@pytest.mark.parametrize("fence", ["```text", "````text", "~~~text", "~~~ text"])
+def test_readme_contract_rejects_a_text_flowgraph(tmp_path: Path, fence: str) -> None:
+    closing = fence.split("text")[0].strip()
+    flowgraph = FLOWGRAPH.replace("```text", fence).replace("```", closing)
+    concept = f"{IMAGE_CONCEPT}\n\n{flowgraph}"
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    write_topology(tmp_path)
+
+    assert any("not as a text flowgraph" in e for e in validate_readme(readme))
+
+
+def test_readme_contract_rejects_a_text_flowgraph_without_a_title(tmp_path: Path) -> None:
+    flowgraph = "```text\nRTSP\n  ├─ encoded ─> VideoSender ─> Insight\n  └─ decode ─> model\n```"
+    concept = f"{IMAGE_CONCEPT}\n\n{flowgraph}"
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    write_topology(tmp_path)
+
+    assert any("not as a text flowgraph" in e for e in validate_readme(readme))
+
+
+def test_readme_contract_keeps_other_text_blocks_in_concept(tmp_path: Path) -> None:
+    concept = f"{IMAGE_CONCEPT}\n\n```text\nmissing_hole, mouse_bite, short\n```"
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    write_topology(tmp_path)
+
+    assert validate_readme(readme) == []

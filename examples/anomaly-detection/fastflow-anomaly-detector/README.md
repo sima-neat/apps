@@ -16,40 +16,7 @@
 
 Flags surface defects on parts in one H.264, H.265, or MJPEG RTSP stream with an anomaly model trained on good parts only, and outlines each defect in Insight.
 
-```text
-How does a frame move through fastflow-anomaly-detector?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded, as received ┌─────────────┐ ┆
-┆  │ RtspEncodedInput     │──────────────────────►│ VideoSender │─────┐
-┆  └──────────────────────┘                       └─────────────┘ ┆   │
-┆             │ encoded frames                                    ┆   │ video
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ SimaDecode           │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ NV12 frames                                       ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ FastFlow Model       │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ anomaly map                                       ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ Output "anomaly_map" │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯   │
-              ▼ pull                                                  │
-   ┌────────────────────────────┐                                     │
-   │ defect regions (support/)  │                                     │
-   └────────────────────────────┘                                     │
-              │ polygons, scores                                      │
-              ▼                                                       ▼
-   ┌────────────────────────────┐  JSON                        ┌──────────────┐
-   │ MetadataSender             │─────────────────────────────►│ Insight      │
-   └────────────────────────────┘                              └──────────────┘
-```
+![fastflow-anomaly-detector graph topology](../../../portal/assets/examples/anomaly-detection/fastflow-anomaly-detector/topology.svg)
 
 - `RtspEncodedInput` feeds both `VideoSender`, which passes the video to Insight as received, and `SimaDecode`, whose NV12 frames EV74 converts, stretches to the model input, and normalizes for FastFlow.
 - FastFlow returns a square map with, for each pixel, the probability that it does not show a good part. On the host, connected regions at or above `app.anomaly_threshold` that cover at least `app.min_region_px` map pixels are the defects; smaller ones are the speckle a good part produces.

@@ -16,32 +16,7 @@
 
 Classifies a folder of images with several ImageNet models and shows, for each image, every model's top class and whether the models agree.
 
-```text
-How does an image move through image-classification-explorer?
-
-   ┌──────────────────────────────────────────────┐
-   │ Image folder, input.source                   │
-   └──────────────────────────────────────────────┘
-╭┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN   ▼ one BGR image at a time, model.run            ┆
-┆  ┌──────────────────────────────────────────────┐     ┆
-┆  │ Model, one per model[i], in turn             │     ┆
-┆  │ shorter side 256, center 224 x 224           │     ┆
-┆  │ ImageNet normalize, MLA                      │     ┆
-┆  └──────────────────────────────────────────────┘     ┆
-╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-        ▼ class scores
-   ┌──────────────────────────────────────────────┐
-   │ top_prediction (utils/classify)              │
-   │ softmax top-1, label from model[i].labels    │
-   └──────────────────────────────────────────────┘
-        │ every model's top-1 class per image
-        ▼
-   ┌──────────────────────────────────────────────┐
-   │ A line per image: classes, agree or disagree │
-   │ output.dir/classifications.csv               │
-   └──────────────────────────────────────────────┘
-```
+![image-classification-explorer graph topology](../../../portal/assets/examples/classification/image-classification-explorer/topology.svg)
 
 - The models run one after another, in the order of the `model` entries, and only one is loaded at a time. Each classifies every image with `model.run`, which sends one image and waits for its scores.
 - The application sends each image as read, at any size up to 1920 x 1080. Neat prepares it as the model was evaluated: its `Crop` resize scales the shorter side to 256 pixels with antialiased bilinear sampling and cuts out the center 224 x 224.

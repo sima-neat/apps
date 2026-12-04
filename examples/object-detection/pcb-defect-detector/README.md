@@ -16,30 +16,7 @@
 
 Batch visual inspection of printed circuit boards with a custom-trained YOLO26n detector. Every image in a folder is run on the MLA and saved annotated with its defect boxes and labels.
 
-```text
-How does an image move through pcb-defect-detector?
-
- ┌────────────────────────────────────┐
- │ imread, one image at a time        │
- └────────────────────────────────────┘
-                    │ BGR image, any size
-                    ▼
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN: Model::Runner from model.build      ┆
-┆ ┌────────────────────────────────────┐   ┆
-┆ │ YOLO26n Model                      │   ┆
-┆ └────────────────────────────────────┘   ┆
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-                    ▼ BBOX tensor, from runner.run
- ┌────────────────────────────────────┐
- │ decode_bbox_tensor, draw_boxes     │
- └────────────────────────────────────┘
-                    │ annotated image
-                    ▼
- ┌────────────────────────────────────┐
- │ imwrite to output.dir              │
- └────────────────────────────────────┘
-```
+![pcb-defect-detector graph topology](../../../portal/assets/examples/object-detection/pcb-defect-detector/topology.svg)
 
 - `model.build` makes one `Model::Runner` (Python `pyneat.ModelRunner`) for the whole folder, seeded with an image of the largest accepted size, `inference.input_max_width` x `inference.input_max_height`. Images of any size up to that, mixed in one folder, go through it: Core letterboxes each one to the model input on the device and returns the boxes in the image's own pixels, so the application does no geometry.
 - `runner.run` sends one image and waits for its result. The run uses the `Realtime` preset, the only one that applies a new input size on the first frame.

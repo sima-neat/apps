@@ -1,0 +1,29 @@
+{
+  "title": "How does a frame move through pcie-high-density-multi-stream-object-detector?",
+  "note": "The host program runs above PCIeSrc, and the card program from PCIeSrc down",
+  "nodes": [
+    {"id": "rtsp", "label": "RTSP receive", "count": "N", "kind": "app", "row": 0, "col": 0},
+    {"id": "rtp", "label": "RTP video", "count": "N", "kind": "app", "row": 0, "col": 1},
+    {"id": "host", "label": "PCIe to the card", "kind": "app", "row": 1, "col": 0},
+    {"id": "pciesrc", "label": "PCIeSrc", "kind": "neat", "row": 2, "col": 0},
+    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 3, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "YOLO26", "row": 4, "col": 0},
+    {"id": "sink", "label": "Boxes back over PCIe", "kind": "app", "row": 5, "col": 0},
+    {"id": "send", "label": "Boxes to JSON", "count": "N", "kind": "app", "row": 6, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 6, "col": 1}
+  ],
+  "edges": [
+    {"from": "rtsp", "to": "rtp", "label": "encoded frames"},
+    {"from": "rtsp", "to": "host", "label": "encoded frames"},
+    {"from": "host", "to": "pciesrc", "label": "push, encoded frames over PCIe"},
+    {"from": "pciesrc", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "model", "label": "NV12 frames"},
+    {"from": "model", "to": "sink", "label": "box tensors"},
+    {"from": "sink", "to": "send", "label": "box tensors over PCIe"},
+    {"from": "send", "to": "insight", "label": "boxes as JSON"},
+    {"from": "rtp", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["pciesrc", "decode", "model"]}
+  ]
+}

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="733.6" height="988" viewBox="0 0 733.6 988" role="img" aria-label="How does a frame move through pcie-high-density-multi-stream-object-detector?">
+<title>How does a frame move through pcie-high-density-multi-stream-object-detector?</title>
+<rect x="0.5" y="0.5" width="732.6" height="987" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does a frame move through pcie-high-density-multi-stream-object-detector?</text>
+<text x="28" y="78.5" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">The host program runs above PCIeSrc, and the card program from PCIeSrc down</text>
+<rect x="14" y="348" width="254" height="336" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M254 144 L374.2 144" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M382.2 144 L374.2 148.5 L374.2 139.5 Z" fill="#5f6972"/>
+<path d="M141 174 L141 230" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M141 238 L136.5 230 L145.5 230 Z" fill="#5f6972"/>
+<path d="M141 298 L141 354" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M141 362 L136.5 354 L145.5 354 Z" fill="#5f6972"/>
+<path d="M141 422 L141 478" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M141 486 L136.5 478 L145.5 478 Z" fill="#5f6972"/>
+<path d="M141 546 L141 602" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M141 610 L136.5 602 L145.5 602 Z" fill="#5f6972"/>
+<path d="M141 670 L141 726" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M141 734 L136.5 726 L145.5 726 Z" fill="#5f6972"/>
+<path d="M141 794 L141 850" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M141 858 L136.5 850 L145.5 850 Z" fill="#5f6972"/>
+<path d="M254 888 L374.2 888" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M382.2 888 L374.2 892.5 L374.2 883.5 Z" fill="#5f6972"/>
+<path d="M495.2 174 L495.2 850" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M495.2 858 L490.8 850 L499.8 850 Z" fill="#5f6972"/>
+<rect x="267" y="121.5" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="318.1" y="134" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">encoded frames</text>
+<rect x="147" y="197.8" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="198.1" y="210.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">encoded frames</text>
+<rect x="147" y="321.8" width="212.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="253.1" y="334.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, encoded frames over PCIe</text>
+<rect x="147" y="445.8" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="198.1" y="458.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">encoded frames</text>
+<rect x="147" y="569.8" width="81.6" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="187.8" y="582.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">NV12 frames</text>
+<rect x="147" y="693.8" width="81.6" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="187.8" y="706.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">box tensors</text>
+<rect x="147" y="817.8" width="150.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="222.2" y="830.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">box tensors over PCIe</text>
+<rect x="270.4" y="865.5" width="95.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="318.1" y="878" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">boxes as JSON</text>
+<rect x="501.2" y="507.8" width="40.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="521.4" y="520.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">video</text>
+<rect x="26" y="340" width="101.6" height="16" fill="#ffffff"/>
+<text x="76.8" y="352" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
+<rect x="28" y="114" width="226" height="60" rx="8" fill="#D1CEE6"/>
+<text x="141" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RTSP receive × N</text>
+<rect x="382.2" y="114" width="226" height="60" rx="8" fill="#D1CEE6"/>
+<text x="495.2" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RTP video × N</text>
+<rect x="28" y="238" width="226" height="60" rx="8" fill="#D1CEE6"/>
+<text x="141" y="273.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">PCIe to the card</text>
+<rect x="28" y="362" width="226" height="60" rx="8" fill="#A4CC2D"/>
+<text x="141" y="397.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">PCIeSrc</text>
+<rect x="28" y="486" width="226" height="60" rx="8" fill="#A4CC2D"/>
+<text x="141" y="521.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">SimaDecode × N</text>
+<rect x="28" y="610" width="226" height="60" rx="8" fill="#A4CC2D"/>
+<text x="141" y="637.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="141" y="653.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">YOLO26</text>
+<rect x="28" y="734" width="226" height="60" rx="8" fill="#D1CEE6"/>
+<text x="141" y="769.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Boxes back over PCIe</text>
+<rect x="28" y="858" width="226" height="60" rx="8" fill="#D1CEE6"/>
+<text x="141" y="893.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Boxes to JSON × N</text>
+<rect x="382.2" y="858" width="226" height="60" rx="8" fill="#D26728"/>
+<text x="495.2" y="893.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Insight</text>
+<line x1="28" y1="934" x2="705.6" y2="934" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="201.2" y="949" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="225.2" y="958" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="302" y="949" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="326" y="958" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="455.6" y="949" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="479.6" y="958" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>

@@ -16,42 +16,7 @@
 
 Finds SuperPoint feature points in one H.264 RTSP stream and sends the video and the points to Insight.
 
-```text
-How does a frame move through superpoint-feature-extractor?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                ┆
-┆  ┌──────────────────────┐  H.264 as received  ┌──────────────────┐ ┆
-┆  │ RtspEncodedInput     │────────────────────►│ VideoSender      │─┼────┐
-┆  └──────────────────────┘                     └──────────────────┘ ┆    │
-┆             │ encoded frames                                       ┆    │ video
-┆             ▼                                                      ┆    │
-┆  ┌──────────────────────┐                                          ┆    │
-┆  │ SimaDecode           │                                          ┆    │
-┆  └──────────────────────┘                                          ┆    │
-┆             │ NV12 frames, latest                                  ┆    │
-┆             ▼                                                      ┆    │
-┆  ┌──────────────────────┐                                          ┆    │
-┆  │ Output "frames"      │                                          ┆    │
-┆  └──────────────────────┘                                          ┆    │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    │
-              ▼ pull, Y plane as gray                                     │
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮                                          │
-┆ MODEL RUNNER                 ┆                                          │
-┆  ┌──────────────────────┐    ┆                                          │
-┆  │ SuperPoint Model     │    ┆                                          │
-┆  └──────────────────────┘    ┆                                          │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯                                          │
-              ▼ FEATURE_POINTS_V1 tensors                                 │
-   ┌──────────────────────┐                                               │
-   │ feature_points       │                                               │
-   └──────────────────────┘                                               │
-              │ source-frame points                                       │
-              ▼                                                           ▼
-   ┌──────────────────────┐   points as pose JSON                  ┌──────────────┐
-   │ MetadataSender       │───────────────────────────────────────►│ Insight      │
-   └──────────────────────┘                                        └──────────────┘
-```
+![superpoint-feature-extractor graph topology](../../../portal/assets/examples/feature-extraction/superpoint-feature-extractor/topology.svg)
 
 The H.264 stream goes to Insight as received. The decoder's NV12 frames go to the application. The model's preprocessing converts no YUV format to gray. So the application hands the model each frame's Y plane, which is the gray image SuperPoint reads. `feature_points` maps the keypoints from the model's 640x480 input back onto the stream's frame.
 

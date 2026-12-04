@@ -16,50 +16,7 @@
 
 Run RF-DETR detection or instance segmentation on one H.264, H.265, or MJPEG RTSP stream and view the result in Insight.
 
-```text
-How does a frame move through rfdetr-detection-segmentation?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded, as received ┌─────────────┐ ┆
-┆  │ RtspEncodedInput     │──────────────────────►│ VideoSender │─────┐
-┆  └──────────────────────┘                       └─────────────┘ ┆   │
-┆             │ encoded frames                                    ┆   │ video
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ SimaDecode           │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ NV12, newest 4                                    ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ Backbone Model       │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ features, proposals                               ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ Output "backbone"    │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯   │
-              ▼ pull                                                  │
-   ┌────────────────────────────┐                                     │
-   │ top proposals (utils/)     │                                     │
-   └────────────────────────────┘                                     │
-              │ boxes, features                                       │
-              ▼                                                       │
-   ┌────────────────────────────┐                                     │
-   │ Transformer Runner         │                                     │
-   └────────────────────────────┘                                     │
-              │ logits, boxes, masks                                  │
-              ▼                                                       │
-   ┌────────────────────────────┐                                     │
-   │ results (utils/)           │                                     │
-   └────────────────────────────┘                                     │
-              │ boxes or polygons                                     │
-              ▼                                                       ▼
-   ┌────────────────────────────┐  JSON                        ┌──────────────┐
-   │ MetadataSender             │─────────────────────────────►│ Insight      │
-   └────────────────────────────┘                              └──────────────┘
-```
+![rfdetr-detection-segmentation graph topology](../../../portal/assets/examples/object-detection/rfdetr-detection-segmentation/topology.svg)
 
 Each RF-DETR model comes as two packages: a backbone and a decoder, which the code calls the transformer. The application decodes the stream to NV12 once. A 4-frame queue replaces stale decoded frames when inference falls behind. EV74 converts, resizes, and normalizes admitted frames for the backbone. Host code selects the backbone's strongest proposals and passes their boxes and the backbone's feature tensor to the transformer. Insight receives the video and the matching detection boxes or segmentation polygons.
 

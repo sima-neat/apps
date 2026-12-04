@@ -16,40 +16,7 @@
 
 Flags surface defects on parts in an H.264, H.265, or MJPEG RTSP stream or a folder of images by comparing each patch with a memory bank of your known-good images, and outlines each defect in Insight.
 
-```text
-How does a frame move through patchcore-anomaly-detector?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded, as received ┌─────────────┐ ┆
-┆  │ RtspEncodedInput     │──────────────────────►│ VideoSender │─────┐
-┆  └──────────────────────┘                       └─────────────┘ ┆   │
-┆             │ encoded frames                                    ┆   │ video
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ SimaDecode           │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ NV12 frames                                       ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ PatchCore Model      │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ patch features                                    ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ Output "features"    │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯   │
-              ▼ pull                                                  │
-   ┌────────────────────────────┐                                     │
-   │ bank scores, regions       │                                     │
-   └────────────────────────────┘                                     │
-              │ polygons, scores                                      │
-              ▼                                                       ▼
-   ┌────────────────────────────┐  JSON                        ┌──────────────┐
-   │ MetadataSender             │─────────────────────────────►│ Insight      │
-   └────────────────────────────┘                              └──────────────┘
-```
+![patchcore-anomaly-detector graph topology](../../../portal/assets/examples/anomaly-detection/patchcore-anomaly-detector/topology.svg)
 
 - `RtspEncodedInput` feeds both `VideoSender`, which passes the video to Insight as received, and `SimaDecode`, whose NV12 frames EV74 converts, stretches to the 224x224 model input, and normalizes as ImageNet.
 - The PatchCore model, `wide_resnet50_2` with torchvision `IMAGENET1K_V1` weights, turns each frame into a 28x28 grid of patch features, 1,536 values each.

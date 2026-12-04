@@ -177,6 +177,12 @@ def find_image_path(app_dir: Path) -> str | None:
     return None
 
 
+def find_topology_path(app_dir: Path) -> str | None:
+    """Return the graph topology image that agents/skills/apps-draw-topology-image draws."""
+    path = REPO_ROOT / "portal" / "assets" / "examples" / app_dir.parent.name / app_dir.name / "topology.svg"
+    return str(path.relative_to(REPO_ROOT)) if path.exists() else None
+
+
 def section_map(sections: list[dict[str, str]]) -> dict[str, dict[str, str]]:
     return {section["slug"]: section for section in sections}
 
@@ -210,6 +216,7 @@ def parse_example(readme: Path) -> dict | None:
         "source_path": str(app_dir.relative_to(REPO_ROOT)),
         "readme_path": str(readme.relative_to(REPO_ROOT)),
         "image_path": find_image_path(app_dir),
+        "topology_path": find_topology_path(app_dir),
         "asset_paths": asset_paths,
         "summary": first_nonempty_paragraph(concept),
         "metadata": metadata,
