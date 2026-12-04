@@ -45,7 +45,7 @@ Run the remaining commands in the Neat SDK container, from `prebuilt-apps/`. `sc
 
 ## Prepare the Model
 
-Each container gets its own folder under `models/`, named after the container, and its image holds only that folder. Inside the image that folder appears as `/apps/models/`, which is where every config's relative `model.path` lands. Download each model to the path its config already names, and no config needs a model path of its own.
+Each container gets its own folder under `models/`, named after the container, and its image holds only that folder. Inside the image that folder appears as `/apps/models/`, which is where every config's relative `model.path` lands. Download each model to the path its config already names. Only `neat-segmentation` needs its `model.path` edited, because this example runs a different variant of that model; Configure below gives the value.
 
 ```bash
 mkdir -p models/neat-segmentation models/neat-detection models/neat-tracking \
