@@ -10,7 +10,7 @@
 
 ## What Changed
 
-<!-- One line per change the Summary does not name. One flowgraph and one screenshot per changed example. -->
+<!-- One line per change the Summary does not name. One topology image and one screenshot per changed example. -->
 
 ## Tests
 
