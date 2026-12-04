@@ -54,8 +54,7 @@ std::vector<Entry> poses(const std::vector<float>& boxes, const std::vector<floa
                         {"confidence", round_confidence(points[k * 3 + 2])}});
     }
     entries.push_back(
-        {{"id", "pose_" + std::to_string(i + 1)},
-         {"label", "person"},
+        {{"label", "person"},
          {"confidence", round_confidence(box[4])},
          {"bbox",
           {std::lround(box[0]), std::lround(box[1]), std::lround(std::max(0.0f, box[2] - box[0])),

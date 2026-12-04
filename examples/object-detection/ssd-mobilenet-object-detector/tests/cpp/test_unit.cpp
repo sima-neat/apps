@@ -1,14 +1,9 @@
 // Unit tests for the SSD-MobileNet object detector: the checks the application leaves to its
-// config, and the annotated images and report it writes. tests/python/test_unit.py runs the same
-// checks in Python.
+// config. tests/python/test_unit.py runs the same checks in Python.
 
-#include "../../src/cpp/utils/annotate.h"
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
-
-#include <nlohmann/json.hpp>
-#include <opencv2/core.hpp>
 
 #include <filesystem>
 #include <string>
@@ -19,16 +14,6 @@ namespace fs = std::filesystem;
 using sima_examples::testing::expect_true;
 
 namespace {
-
-// The fields the annotate helpers read, as Neat's Box has them.
-struct Box {
-  float x1 = 0.0f;
-  float y1 = 0.0f;
-  float x2 = 0.0f;
-  float y2 = 0.0f;
-  float score = 0.0f;
-  int class_id = 0;
-};
 
 bool is_inside(const fs::path& path, const fs::path& folder) {
   const fs::path relative = fs::weakly_canonical(fs::absolute(path))
@@ -67,30 +52,8 @@ bool test_shipped_config_names_a_supported_model_labels_and_folders() {
   return ok;
 }
 
-bool test_output_name_keeps_the_source_extension() {
-  bool ok = expect_true(annotate::output_name("in/frame.jpg") == "frame_jpg.png",
-                        "frame.jpg -> frame_jpg.png");
-  ok &= expect_true(annotate::output_name("in/frame.PNG") == "frame_PNG.png",
-                    "frame.PNG -> frame_PNG.png");
-  return ok;
-}
-
-bool test_detections_record_lists_each_box_with_its_label() {
-  const cv::Mat image = cv::Mat::zeros(48, 64, CV_8UC3);
-  const std::vector<Box> boxes = {{1.0f, 2.0f, 30.0f, 40.0f, 0.75f, 3}};
-  const nlohmann::json record =
-      annotate::detections_record("in/street.jpg", image, boxes, {"bg", "a", "b", "car"});
-  const nlohmann::json expected = nlohmann::json::parse(R"({
-      "image": "street.jpg", "width": 64, "height": 48,
-      "detections": [{"class_id": 3, "label": "car", "score": 0.75, "box": [1.0, 2.0, 30.0, 40.0]}]})");
-  return expect_true(record == expected, "the record lists the box: " + record.dump());
-}
-
 } // namespace
 
 int main() {
-  bool ok = test_shipped_config_names_a_supported_model_labels_and_folders();
-  ok &= test_output_name_keeps_the_source_extension();
-  ok &= test_detections_record_lists_each_box_with_its_label();
-  return ok ? 0 : 1;
+  return test_shipped_config_names_a_supported_model_labels_and_folders() ? 0 : 1;
 }

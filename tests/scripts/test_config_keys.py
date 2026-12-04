@@ -32,7 +32,6 @@ TYPE_CHECKS = {
 PENDING_EXAMPLES = {
     "depth-estimator",
     "face-detector",
-    "multi-stream-pose-estimator",
     "neat-genai-studio",
 }
 

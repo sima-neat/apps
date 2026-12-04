@@ -35,7 +35,8 @@ constexpr std::array<const char*, 17> kCocoKeypointNames = {
     "right_hip",      "left_knee",  "right_knee",  "left_ankle", "right_ankle"};
 
 // The `poses` entries of `boxes` [N, 6] in frame pixels and their `keypoints` [N, 17, 3]
-// (x, y, visibility).
+// (x, y, visibility). A pose has no `id`: Insight colors a pose by its `id`, and an index within
+// the frame would change a person's color whenever the order changes.
 std::vector<Entry> poses(const std::vector<float>& boxes, const std::vector<float>& keypoints);
 
 // The `poses` entries of one decode_pose result, read from its tensors. A frame with nothing

@@ -28,16 +28,16 @@ def round_pixel(value: float) -> int:
 
 def poses(boxes: np.ndarray, keypoints: np.ndarray) -> list[dict]:
     """The `poses` entries of `boxes` [N, 6] in frame pixels and their `keypoints` [N, 17, 3]
-    (x, y, visibility)."""
+    (x, y, visibility). A pose has no `id`: Insight colors a pose by its `id`, and an index
+    within the frame would change a person's color whenever the order changes."""
     if len(boxes) != len(keypoints):
         raise RuntimeError(
             f"pose decode returned {len(boxes)} boxes but {len(keypoints)} keypoint sets"
         )
     entries = []
-    for index, (box, points) in enumerate(zip(boxes, keypoints), start=1):
+    for box, points in zip(boxes, keypoints):
         entries.append(
             {
-                "id": f"pose_{index}",
                 "label": "person",
                 "confidence": round_confidence(box[4]),
                 "bbox": [
@@ -63,4 +63,7 @@ def poses(boxes: np.ndarray, keypoints: np.ndarray) -> list[dict]:
 def decoded_poses(decoded) -> list[dict]:
     """The `poses` entries of one `pyneat.decode_pose` result. A frame with nothing found has
     zero rows."""
-    return poses(decoded.boxes.to_numpy(), decoded.keypoints.to_numpy())
+    return poses(
+        decoded.boxes.to_numpy().reshape(-1, 6),
+        decoded.keypoints.to_numpy().reshape(-1, len(COCO_KEYPOINT_NAMES), 3),
+    )

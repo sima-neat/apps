@@ -140,6 +140,17 @@ and draws its trail. Entries without an `id` draw in one color. `timestamp` and 
 as for boxes. See "Metadata colors" in
 [Insight: the video viewer](https://github.com/sima-neat/insight/blob/main/docs/user-interface.md).
 
+### Pose overlay payload
+
+For poses, send `type` `pose-estimation` with the entries in `data.poses`. Each entry has the
+box entry's fields and `keypoints`, a list of `name`, `x`, `y`, and `confidence`; Insight joins
+the skeleton by the 17 COCO keypoint names. Insight colors a pose by its `id`, separately on
+each channel, and draws poses without an `id` in one neutral color. Send an `id` only when the
+application follows the person across frames: an index within the frame, such as `pose_1`,
+gives a person a new color whenever the order of the poses changes. A message holds at most
+65507 bytes, and with four-digit coordinates one pose takes about 1.1 KB, so cap the poses per
+frame at about 50.
+
 ## Oriented boxes
 
 Oriented-box decoders emit `BBOX_OBB_V1`, which the axis-aligned `SimaRender` rejects. Draw

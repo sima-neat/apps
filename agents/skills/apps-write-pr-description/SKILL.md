@@ -132,5 +132,7 @@ Refs #<issue>, #<issue>
 - **Follow the [language rules](../../references/writing.md#language):** one name for each
   thing in every section, full sentences, the condition first, active voice,
   and the plain word.
+- **Write each paragraph and list item on one line.** GitHub shows every line break in a pull
+  request body, so text wrapped at a fixed width renders as short, ragged lines.
 - **Before publishing, read it as the reviewer.** Delete each line whose removal would not
   change the review.
