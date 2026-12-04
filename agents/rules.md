@@ -139,6 +139,12 @@ Place each piece of code by the first question it answers yes to:
 
   Run it on the board only after the user agrees, because binaries built against one Core can
   fail to load on another Core's `libsima_neat`.
+- When comparing CI with a manual run, use the same installed bundle, Core, model, input,
+  user, hardware clocks, and process limits. Read the runner service limits and the manual
+  process's `/proc/<pid>/limits` before comparing results. A user-switching tool such as
+  `runuser` can lower the soft open-file limit and cause allocation failures before the
+  measurement. Match the limits before repeating the test. Report startup failures and
+  reboot-interrupted attempts separately from measured throughput failures.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   An end-to-end test that needs hardware Apps CI lacks, such as a PCIe card, is registered in the
