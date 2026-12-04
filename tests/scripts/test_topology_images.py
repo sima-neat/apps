@@ -147,3 +147,24 @@ def test_renderer_rejects_a_label_with_no_clear_place(tmp_path: Path) -> None:
     )
     with pytest.raises(RENDER.SpecError, match="no clear place for the label of edge a->b"):
         RENDER.render(RENDER.load_spec(spec))
+
+
+
+def test_ports_stay_on_their_box_when_many_links_share_a_side(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    rows = (0, 1, 2, 4, 5, 6)
+    spec.write_text(
+        json.dumps({
+            "nodes": [{"id": "s", "label": "Source", "kind": "input", "row": 3, "col": 0}]
+            + [{"id": f"t{r}", "label": f"T{r}", "kind": "model", "row": r, "col": 1} for r in rows],
+            "edges": [{"from": "s", "to": f"t{r}"} for r in rows],
+        }),
+        encoding="utf-8",
+    )
+    loaded = RENDER.load_spec(spec)
+    RENDER.layout(loaded)
+    # Every link leaves the right side of the 40 px high source box.
+    choice = {i: ("L-hv", "right", "top") for i in range(len(rows))}
+    offsets = RENDER.assign_ports(loaded, choice)
+    half = loaded.nodes["s"].h / 2 - RENDER.PORT_INSET
+    assert all(abs(offsets[(i, "s")]) <= half for i in range(len(rows)))

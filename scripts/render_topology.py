@@ -76,6 +76,7 @@ RADIUS = 8.0
 CLEARANCE = 6.0
 PORT_STEP_TB = 28.0
 PORT_STEP_LR = 16.0
+PORT_INSET = RADIUS  # ports stay on the straight part of a side, off the rounded corners
 LABEL_GAP = 6.0
 LABEL_SLIDE = (0.5, 0.35, 0.65, 0.25, 0.75)
 # Where none of those is clear on either side, the label tries every twentieth of the segment,
@@ -249,6 +250,7 @@ def layout(spec: Spec) -> tuple[float, float]:
             need = sans_width(e.label, EDGE_SIZE) + 32
             lo, hi = sorted((s.col, t.col))
             if hi - lo == 1:
+                need += group_overhang(spec, col_w, s if s.col == lo else t)
                 col_gap[lo] = max(col_gap[lo], need)
 
     group_top_rows = {min(spec.nodes[m].row for m in g.nodes) for g in spec.groups}
@@ -301,6 +303,22 @@ def group_box(spec: Spec, group: Group) -> tuple[float, float, float, float]:
     # The boundary is at least as wide as its label.
     x1 = max(x1, x0 + group_label_width(group) + 24)
     return x0, y0, x1, y1
+
+
+def group_overhang(spec: Spec, col_w: list[float], node: Node) -> float:
+    """Return how far a long group label pushes the node's boundary into the next gap.
+
+    A boundary reaches GROUP_PAD past its last column, and further when its label is wider
+    than its columns. Only that extra reach counts, so a gap grows just for a long label.
+    """
+    reach = 0.0
+    for g in spec.groups:
+        cols = [spec.nodes[m].col for m in g.nodes]
+        if node.id not in g.nodes or max(cols) != node.col:
+            continue
+        span = sum(col_w[min(cols):node.col + 1]) + COL_GAP * (node.col - min(cols))
+        reach = max(reach, group_label_width(g) + 24 - span - 2 * GROUP_PAD)
+    return reach
 
 
 def group_label_width(group: Group) -> float:
@@ -373,6 +391,11 @@ def assign_ports(spec: Spec, choice: dict[int, tuple[str, str, str]]) -> dict[tu
         # A fixed step, not a share of the side, so both ends of a straight link line up
         # even when the two boxes differ in height.
         step = PORT_STEP_TB if side in ("top", "bottom") else PORT_STEP_LR
+        # Narrow the step only when the ports would not fit on the side, so every end stays
+        # on its box.
+        room = (n.w if side in ("top", "bottom") else n.h) - 2 * PORT_INSET
+        if k > 1:
+            step = min(step, room / (k - 1))
         for j, (_, i, end) in enumerate(items):
             offsets[(i, end)] = (j - (k - 1) / 2) * step
     return offsets

@@ -75,7 +75,9 @@ The step is done when the image and the flowgraph show the same graph, and `--ch
 - When the flowgraph also sketches another `input.type` under the main graph, draw the main
   graph only, and name its input in the group label: `"Run, input.type rtsp"`.
 - Each group is one `Run` boundary of the flowgraph, with the boxes inside it, and its label
-  as the flowgraph writes it. Keep the label short: a long one widens the boundary.
+  as the flowgraph writes it, with any note the flowgraph puts on the boundary, such as
+  `"Model Run, up to 3 frames at a time"`. A note beside a box goes in the box's `detail`, but
+  a note on the boundary stays in the group label, because it describes the whole `Run`.
 
 The script places each edge label beside the edge's longest segment where it touches no other
 line, box, or boundary, and sizes the image to hold the title and every label. When no place

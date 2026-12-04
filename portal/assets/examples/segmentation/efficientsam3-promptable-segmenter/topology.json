@@ -6,7 +6,7 @@
     {"id": "frames", "label": "Output \"frames\"", "kind": "output", "detail": "holds 8, drops the oldest", "row": 1, "col": 0},
     {"id": "pre", "label": "preprocess", "kind": "host", "row": 2, "col": 0},
     {"id": "tok", "label": "CLIP tokenizer", "kind": "host", "detail": "app.prompt, once at startup", "row": 2, "col": 1},
-    {"id": "sam", "label": "EfficientSAM3 Model", "kind": "model", "detail": "up to 3 frames at a time", "row": 3, "col": 0},
+    {"id": "sam", "label": "EfficientSAM3 Model", "kind": "model", "row": 3, "col": 0},
     {"id": "enc", "label": "text encoder Model", "kind": "model", "row": 3, "col": 1},
     {"id": "seg", "label": "segments_of", "kind": "host", "row": 4, "col": 0},
     {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 5, "col": 0},
@@ -26,6 +26,6 @@
   ],
   "groups": [
     {"label": "Run", "nodes": ["input", "video", "frames"]},
-    {"label": "Model Run", "nodes": ["sam"]}
+    {"label": "Model Run, up to 3 frames at a time", "nodes": ["sam"]}
   ]
 }

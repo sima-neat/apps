@@ -654,7 +654,9 @@ function DetailPage({ catalog }) {
       {topologyImage ? (
         <figure id="graph-topology" className="detail-topology">
           <figcaption>Graph topology</figcaption>
-          <img src={topologyImage} alt={`${displayName} graph topology`} />
+          <div className="detail-topology-scroll">
+            <img src={topologyImage} alt={`${displayName} graph topology`} />
+          </div>
         </figure>
       ) : null}
 

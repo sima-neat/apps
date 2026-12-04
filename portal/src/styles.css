@@ -893,10 +893,22 @@ select {
   font-weight: 700;
 }
 
+.detail-topology-scroll {
+  overflow-x: auto;
+}
+
 .detail-topology img {
   display: block;
   max-width: 100%;
   height: auto;
+}
+
+/* On a narrow screen the image keeps its own size and scrolls sideways, so its labels stay
+   readable instead of shrinking with the page. */
+@media (max-width: 840px) {
+  .detail-topology img {
+    max-width: none;
+  }
 }
 
 .detail-section-nav {
