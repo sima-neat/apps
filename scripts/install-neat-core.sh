@@ -127,6 +127,89 @@ update_check() {
   fi
 }
 
+# Prints deps/manifest.json's platform-version, or nothing when it names none.
+manifest_platform_version() {
+  python3 - "${APPS_MANIFEST}" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        value = json.load(handle).get("platform-version")
+except (OSError, json.JSONDecodeError):
+    value = None
+print(value.strip() if isinstance(value, str) else "")
+PY
+}
+
+# Reads the resolved Core's published metadata and answers whether it supports the
+# platform release Apps pins. Prints the Core version on the first line and the
+# platform releases it names on the second. Exits 0 when the pinned release is
+# supported or the Core restricts no platform, 2 when the Core names platforms and
+# none of them accepts the pinned release, and 3 when the metadata cannot be read,
+# printing the reason instead.
+core_supports_platform() {
+  python3 - "$1" "$2" <<'PY'
+import json
+import re
+import sys
+import urllib.request
+
+metadata_url, pinned = sys.argv[1:]
+
+VERSION = r"v?\d+(?:\.\d+)*"
+# sima-cli applies the same grammar in sima_cli/install/compatibility.py: a spec is
+# comma-separated clauses, each an optional operator and a dotted version, compared
+# as integer tuples padded to the same width.
+CLAUSE = re.compile(r"\s*(>=|<=|==|=|>|<)?\s*({})\s*".format(VERSION))
+
+
+def as_tuple(value):
+    return tuple(int(part) for part in value.lstrip("v").split("."))
+
+
+def accepts(spec, version):
+    for clause in spec.split(","):
+        match = CLAUSE.fullmatch(clause)
+        if not match:
+            return False
+        operator, target = match.groups()
+        left, right = as_tuple(version), as_tuple(target)
+        width = max(len(left), len(right))
+        left += (0,) * (width - len(left))
+        right += (0,) * (width - len(right))
+        if not {None: left == right, "=": left == right, "==": left == right,
+                ">": left > right, ">=": left >= right,
+                "<": left < right, "<=": left <= right}[operator]:
+            return False
+    return True
+
+
+if not re.fullmatch(VERSION, pinned):
+    print(f"platform-version {pinned!r} is not a plain version")
+    raise SystemExit(3)
+try:
+    with urllib.request.urlopen(metadata_url, timeout=60) as response:
+        metadata = json.load(response)
+except Exception as exc:
+    print(exc)
+    raise SystemExit(3)
+
+print(str(metadata.get("version") or "unknown version"))
+# Only "palette" and "board" entries carry a platform release in "version"; a
+# "host" entry names operating systems under "versions" instead.
+specs = [str(entry.get("version", "")).strip()
+         for entry in metadata.get("platforms", [])
+         if isinstance(entry, dict)
+         and str(entry.get("type", "")).lower() in ("palette", "board")]
+specs = list(dict.fromkeys(spec for spec in specs if spec))
+if not specs:
+    raise SystemExit(0)
+print(", ".join(specs))
+raise SystemExit(0 if any(accepts(spec, pinned) for spec in specs) else 2)
+PY
+}
+
 core_lookup() {
   SIMA_CLI_CHECK_FOR_UPDATE="$(update_check)" "${SIMA_CLI}" neat install --env "${NEAT_VULCAN_ENV}" \
     -t minimal --json "core@$1:$2" </dev/null 2>"${LOOKUP_ERR}"
@@ -139,7 +222,8 @@ lookup_failed() {
 }
 
 resolve_neat_core() {
-  local selection ref spec fallback=0 output resolved revision metadata_url tag branch=""
+  local selection ref spec fallback=0 fell_back_from="" output resolved revision
+  local metadata_url tag branch="" pinned support status core_version supported
   # A failed resolve must not leave an earlier record for install to use.
   rm -f "${NEAT_CORE_METADATA}"
   selection="$(select_core_ref "$1")"
@@ -165,6 +249,7 @@ resolve_neat_core() {
       lookup_failed "${ref}" "${spec}"
     fi
     echo "No NEAT core artifact found for dependency branch '${ref}'; using develop-latest." >&2
+    fell_back_from="${ref}"
     ref="develop"
     output="$(core_lookup "${ref}" "${spec}")" || lookup_failed "${ref}" "${spec}"
   fi
@@ -197,6 +282,35 @@ PY
       echo "ERROR: cannot fetch NEAT core metadata '${ref}-${spec}': ${metadata_url}" >&2
       return 1
     }
+  fi
+
+  # Only the fallback resolves a Core nobody asked for. develop's Core can be built
+  # for a later platform than the one Apps pins, and its Neat would then fail to load
+  # on the target board, so check it before the build links against it.
+  pinned=""
+  if [[ -n "${fell_back_from}" ]]; then
+    pinned="$(manifest_platform_version)"
+  fi
+  if [[ -n "${pinned}" ]]; then
+    status=0
+    support="$(core_supports_platform "${metadata_url}" "${pinned}")" || status=$?
+    if [[ "${status}" -eq 2 ]]; then
+      core_version="$(sed -n 1p <<<"${support}")"
+      supported="$(sed -n 2p <<<"${support}")"
+      echo "ERROR: develop-latest NEAT core core@${ref}:${revision} (${core_version}) supports" \
+        "platform ${supported}, but ${APPS_MANIFEST} pins platform-version ${pinned}." >&2
+      echo "       Core publishes no artifact for branch '${fell_back_from}', so the build fell" \
+        "back to develop-latest, which can link a different Neat ABI than the target board has." >&2
+      echo "       Build against a Core for platform ${pinned} instead: pass" \
+        "--neat-core-version <ref>-<revision> (a release-<major>.<minor> or v<version> Core)," \
+        "or set neat-core.ref in ${APPS_MANIFEST}." >&2
+      return 1
+    fi
+    if [[ "${status}" -ne 0 ]]; then
+      echo "WARNING: cannot check develop-latest NEAT core core@${ref}:${revision} against the" \
+        "pinned platform-version ${pinned}: ${support}" >&2
+      echo "         A develop-latest Core can link a different Neat ABI than the target board has." >&2
+    fi
   fi
 
   mkdir -p "${DEPS_DIR}"

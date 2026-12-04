@@ -312,8 +312,11 @@ manifest.
 through `scripts/install-neat-core.sh`, which runs `sima-cli neat install
 core@<ref>:<spec>`. Under `snap`, an Apps tag takes the Core release of the same
 name. An Apps branch takes the Core branch of the same name, or `develop` when
-Core publishes no such branch. Any other lookup failure, such as a timeout,
-fails the build. A tag, `main` and `develop` never fall back. Outside CI, a
+Core publishes no such branch. A Core reached by that fallback must support the
+manifest's `platform-version`: the script reads the resolved Core's published
+metadata and fails, naming the Core and both platform releases, when the Core
+restricts itself to other platforms. It warns instead when that metadata cannot
+be read. Any other lookup failure, such as a timeout, fails the build. A tag, `main` and `develop` never fall back. Outside CI, a
 detached checkout that is not at a tag uses `develop`. The script records the
 exact revision in `deps/neat-core.json`. `./build.sh --only-resolve-neat-core`
 writes only that record and prints it as `<ref>-<spec>`, the form

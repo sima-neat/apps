@@ -1,8 +1,9 @@
 """Behavior of scripts/install-neat-core.sh, run through build.sh.
 
 A fake sima-cli answers `neat install --json core@REF:SPEC` from a table of
-published Core branches and logs each install target. Each test checks what
-got installed and recorded, and whether the run failed.
+published Core branches and logs each install target, and serves each Core's
+published metadata as a local file. Each test checks what got installed and
+recorded, and whether the run failed.
 """
 
 from __future__ import annotations
@@ -55,16 +56,21 @@ sys.exit(int(os.environ.get("FAKE_INSTALL_STATUS", "0")))
 
 
 def _run(tmp_path: Path, neat_core: object = "", args: list[str] | None = None,
-         env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+         env: dict[str, str] | None = None,
+         metadata: dict[str, object] | None = None) -> subprocess.CompletedProcess[str]:
+    """`metadata` gives a Core ref its published metadata; None publishes none."""
     deps = tmp_path / "deps"
     deps.mkdir(exist_ok=True)
     (deps / "manifest.json").write_text(
         json.dumps({"neat-core": neat_core, "platform-version": "3.0.0"}), encoding="utf-8")
     artifacts = tmp_path / "artifacts"
     for ref, spec in [*PUBLISHED.items(), PINNED]:
-        metadata = artifacts / ref.replace("/", "_") / spec / "metadata-minimal.json"
-        metadata.parent.mkdir(parents=True, exist_ok=True)
-        metadata.write_text("{}", encoding="utf-8")
+        body = (metadata or {}).get(ref, {})
+        if body is None:
+            continue
+        metadata_file = artifacts / ref.replace("/", "_") / spec / "metadata-minimal.json"
+        metadata_file.parent.mkdir(parents=True, exist_ok=True)
+        metadata_file.write_text(json.dumps(body), encoding="utf-8")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     # The fake git reports no checkout, so the real checkout's tag or branch never applies.
@@ -206,3 +212,73 @@ def test_only_resolve_records_and_prints_the_target_without_installing(tmp_path)
     assert proc.stdout == "main-mainsha1\n"
     assert _recorded(tmp_path) == "core@main:mainsha1"
     assert _installed(tmp_path) == []
+
+
+# What the resolved Core's published metadata says about the platform it targets.
+# "version" is the Core release; a "palette" or "board" entry's "version" is the
+# platform release spec, in the grammar sima-cli's own compatibility gate accepts.
+def _core_metadata(version: str, platform_spec: str | None, platform_type: str = "palette"):
+    metadata: dict[str, object] = {"version": version}
+    if platform_spec is not None:
+        metadata["platforms"] = [{"type": platform_type, "version": platform_spec}]
+    return metadata
+
+
+def test_fallback_to_develop_fails_when_its_core_targets_another_platform(tmp_path):
+    proc = _run(tmp_path, env={"NEAT_APPS_DEPENDENCY_BRANCH": "feature/apps-only"},
+                metadata={"develop": _core_metadata("0.7.0+develop.devsha1", "3.0.2")})
+
+    _assert_failed_without_install(tmp_path, proc)
+    assert "3.0.2" in proc.stderr and "platform-version 3.0.0" in proc.stderr, proc.stderr
+    assert "--neat-core-version" in proc.stderr, proc.stderr
+
+
+def test_fallback_to_develop_names_the_branch_that_has_no_core(tmp_path):
+    proc = _run(tmp_path, args=["--only-resolve-neat-core"],
+                env={"NEAT_APPS_DEPENDENCY_BRANCH": "feature/apps-only"},
+                metadata={"develop": _core_metadata("0.7.0+develop.devsha1", "3.0.2")})
+
+    assert proc.returncode != 0, proc.stdout
+    assert "feature/apps-only" in proc.stderr, proc.stderr
+    assert _recorded(tmp_path) is None
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [_core_metadata("0.6.2+develop.devsha1", "3.0.0"),
+     _core_metadata("0.6.2+develop.devsha1", ">=3.0.0,<3.1"),
+     _core_metadata("0.6.2+develop.devsha1", "3.0.0", platform_type="board"),
+     _core_metadata("0.6.2+develop.devsha1", None),
+     {}],
+    ids=["exact", "range", "board-entry", "no-platforms", "no-metadata-fields"],
+)
+def test_fallback_to_develop_installs_a_core_that_supports_the_pinned_platform(tmp_path, metadata):
+    proc = _run(tmp_path, env={"NEAT_APPS_DEPENDENCY_BRANCH": "feature/apps-only"},
+                metadata={"develop": metadata})
+
+    _assert_installed(tmp_path, proc, "core@develop:devsha1")
+
+
+def test_fallback_to_develop_warns_but_installs_when_the_metadata_is_unreadable(tmp_path):
+    proc = _run(tmp_path, env={"NEAT_APPS_DEPENDENCY_BRANCH": "feature/apps-only"},
+                metadata={"develop": None})
+
+    _assert_installed(tmp_path, proc, "core@develop:devsha1")
+    assert "WARNING" in proc.stderr, proc.stderr
+
+
+@pytest.mark.parametrize(
+    ("neat_core", "env", "target"),
+    [({"ref": "main"}, {}, "core@main:mainsha1"),
+     ("", {"NEAT_APPS_DEPENDENCY_BRANCH": "develop"}, "core@develop:devsha1"),
+     ("", {"GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": "v0.6.0"}, "core@v0.6.0:relsha1")],
+    ids=["manifest-ref", "develop", "tag"],
+)
+def test_a_core_nobody_fell_back_to_is_installed_whatever_platform_it_targets(
+        tmp_path, neat_core, env, target):
+    ref = target.removeprefix("core@").rsplit(":", 1)[0]
+
+    proc = _run(tmp_path, neat_core=neat_core, env=env,
+                metadata={ref: _core_metadata("0.7.0", "3.0.2")})
+
+    _assert_installed(tmp_path, proc, target)
