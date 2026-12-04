@@ -64,6 +64,8 @@ def main():
     results = ROOT / '_runtime-results'
     results.mkdir(exist_ok=True)
     records = []
+    # Print captured summaries after successful tests, outside their timed windows.
+    os.environ['PYTEST_ADDOPTS'] = '-rP'
 
     def execute(name, command, env=None, monitored=False):
         stop = threading.Event()
