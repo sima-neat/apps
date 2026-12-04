@@ -30,8 +30,8 @@
 <text x="40" y="478" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Model Run</text>
 <rect x="574.7" y="445" width="133" height="15" fill="#ffffff" opacity="0.9"/>
 <text x="641.2" y="456" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">16 token ids, one-hot</text>
-<rect x="240.2" y="506" width="217.8" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="349.1" y="517" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">text features, kept for every frame</text>
+<rect x="252.4" y="506" width="217.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="361.3" y="517" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">text features, kept for every frame</text>
 <rect x="258.4" y="105" width="181.5" height="15" fill="#ffffff" opacity="0.9"/>
 <text x="349.1" y="116" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames, encoded as H.264</text>
 <rect x="141.6" y="170.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>

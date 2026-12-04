@@ -78,6 +78,11 @@ PORT_STEP_TB = 28.0
 PORT_STEP_LR = 16.0
 LABEL_GAP = 6.0
 LABEL_SLIDE = (0.5, 0.35, 0.65, 0.25, 0.75)
+# Where none of those is clear on either side, the label tries every twentieth of the segment,
+# nearest the middle first, so a label that just fits between a box and a boundary still finds
+# its place.
+LABEL_SLIDE_FINE = tuple(sorted((k / 20 for k in range(1, 20) if k / 20 not in LABEL_SLIDE),
+                                key=lambda f: (abs(f - 0.5), f)))
 ARROW_LEN = 8.0
 ARROW_HALF = 4.5
 
@@ -461,7 +466,7 @@ def label_box(edge: Edge, spec: Spec, placed: list[tuple[float, float, float, fl
     A horizontal segment gets its label above the line, and a vertical one to its right.
     The label slides along the segment, then moves to the other side, until it touches
     no other line, box, label, or `Run` boundary, as the second arrow of a two-way pair
-    would, and stays on the card.
+    would, and stays on the card. It raises SpecError when no place is clear.
     """
     best = max(range(len(edge.points) - 1),
                key=lambda k: (abs(edge.points[k + 1][0] - edge.points[k][0])
@@ -492,21 +497,28 @@ def label_box(edge: Edge, spec: Spec, placed: list[tuple[float, float, float, fl
                    for nx0, ny0, nx1, ny1 in boxes)
 
     candidates = []
-    if abs(y1 - y0) < 1:
-        for f in LABEL_SLIDE:
-            mx = x0 + (x1 - x0) * f
-            candidates.append((mx - lw / 2, y0 - LABEL_GAP - lh, mx + lw / 2, y0 - LABEL_GAP))
-        for f in LABEL_SLIDE:
-            mx = x0 + (x1 - x0) * f
-            candidates.append((mx - lw / 2, y0 + LABEL_GAP, mx + lw / 2, y0 + LABEL_GAP + lh))
-    else:
-        for f in LABEL_SLIDE:
-            my = y0 + (y1 - y0) * f
-            candidates.append((x0 + LABEL_GAP, my - lh / 2, x0 + LABEL_GAP + lw, my + lh / 2))
-        for f in LABEL_SLIDE:
-            my = y0 + (y1 - y0) * f
-            candidates.append((x0 - LABEL_GAP - lw, my - lh / 2, x0 - LABEL_GAP, my + lh / 2))
-    return next((c for c in candidates if clear(c)), candidates[0])
+    for slide in (LABEL_SLIDE, LABEL_SLIDE_FINE):
+        if abs(y1 - y0) < 1:
+            for f in slide:
+                mx = x0 + (x1 - x0) * f
+                candidates.append((mx - lw / 2, y0 - LABEL_GAP - lh, mx + lw / 2, y0 - LABEL_GAP))
+            for f in slide:
+                mx = x0 + (x1 - x0) * f
+                candidates.append((mx - lw / 2, y0 + LABEL_GAP, mx + lw / 2, y0 + LABEL_GAP + lh))
+        else:
+            for f in slide:
+                my = y0 + (y1 - y0) * f
+                candidates.append((x0 + LABEL_GAP, my - lh / 2, x0 + LABEL_GAP + lw, my + lh / 2))
+            for f in slide:
+                my = y0 + (y1 - y0) * f
+                candidates.append((x0 - LABEL_GAP - lw, my - lh / 2, x0 - LABEL_GAP, my + lh / 2))
+    for c in candidates:
+        if clear(c):
+            return c
+    raise SpecError(
+        f"no clear place for the label of edge {edge.source}->{edge.target}: "
+        "move a box to another row or column"
+    )
 
 
 def render(spec: Spec) -> str:

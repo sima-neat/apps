@@ -93,7 +93,9 @@ HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?/?>")
 FENCE_START_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})")
 PREVIEW_IMAGE_SUFFIXES = {".jpeg", ".jpg", ".png", ".webp"}
-FLOWGRAPH_RE = re.compile(r"^[ \t]{0,3}```text[ \t]*$", re.MULTILINE)
+FLOWGRAPH_RE = re.compile(
+    r"^[ \t]{0,3}(?:`{3,}|~{3,})[ \t]*text(?:[ \t][^\n]*)?$", re.MULTILINE
+)
 
 
 def parse_metadata_table(content: str) -> dict[str, str] | None:

@@ -22,8 +22,8 @@ the same style.
 2. Write `portal/assets/examples/<category>/<example>/topology.json` as [Spec](#spec) says.
    Place the boxes in the rows and columns the flowgraph uses.
 3. Run `python3 scripts/render_topology.py portal/assets/examples/<category>/<example>/topology.json`.
-   It writes `topology.svg` next to the spec. If it reports that an edge has no clear path,
-   move a box to another row or column and run it again.
+   It writes `topology.svg` next to the spec. If it reports that an edge or an edge label has
+   no clear place, move a box to another row or column and run it again.
 4. Open the SVG and compare it with the flowgraph: every box, link, label, count, and `Run`
    boundary appears once, and no label covers a line or a box.
 5. Reference the image in the README `Concept`, right after the portal summary and before the
@@ -78,8 +78,9 @@ The step is done when the image and the flowgraph show the same graph, and `--ch
   as the flowgraph writes it. Keep the label short: a long one widens the boundary.
 
 The script places each edge label beside the edge's longest segment where it touches no other
-line, box, or boundary, and sizes the image to hold the title and every label. If a label
-still sits badly, move a box, not the label.
+line, box, or boundary, and sizes the image to hold the title and every label. When no place
+is clear, it stops with an error instead of drawing the label over a box. Move a box, not the
+label.
 
 ## Colors
 

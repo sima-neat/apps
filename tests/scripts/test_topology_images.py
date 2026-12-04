@@ -91,7 +91,7 @@ def test_same_spec_renders_the_same_svg(tmp_path: Path) -> None:
         json.dumps({
             "title": "How does a frame move through sample?",
             "nodes": [
-                {"id": "in", "label": "ImageInput", "kind": "input", "row": 0, "col": 0},
+                {"id": "in", "label": "RtspDecodedInput", "kind": "input", "row": 0, "col": 0},
                 {"id": "m", "label": "Model", "kind": "model", "row": 1, "col": 0},
                 {"id": "out", "label": "Insight", "kind": "external", "row": 1, "col": 1},
             ],
@@ -122,4 +122,28 @@ def test_renderer_rejects_an_edge_through_a_box(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(RENDER.SpecError, match="no clear path"):
+        RENDER.render(RENDER.load_spec(spec))
+
+
+def test_renderer_rejects_a_label_with_no_clear_place(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(
+        json.dumps({
+            "nodes": [
+                {"id": "e", "label": "E", "kind": "input", "row": 0, "col": 0},
+                {"id": "f", "label": "F", "kind": "model", "row": 1, "col": 0},
+                {"id": "a", "label": "A", "kind": "input", "row": 0, "col": 1},
+                {"id": "b", "label": "B", "kind": "model", "row": 1, "col": 1},
+                {"id": "c", "label": "C", "kind": "input", "row": 0, "col": 2},
+                {"id": "d", "label": "D", "kind": "model", "row": 1, "col": 2},
+            ],
+            "edges": [
+                {"from": "e", "to": "f"},
+                {"from": "a", "to": "b", "label": "a very long label that needs room on both sides of the link"},
+                {"from": "c", "to": "d"},
+            ],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(RENDER.SpecError, match="no clear place for the label of edge a->b"):
         RENDER.render(RENDER.load_spec(spec))

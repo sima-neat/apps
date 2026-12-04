@@ -1,6 +1,8 @@
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
@@ -460,3 +462,13 @@ def test_readme_contract_rejects_missing_topology_image(tmp_path: Path) -> None:
     write_topology(tmp_path, svg=False)
 
     assert any("Topology image does not exist" in e for e in validate_readme(readme))
+
+
+@pytest.mark.parametrize("fence", ["````text", "~~~text", "~~~ text"])
+def test_readme_contract_requires_topology_image_for_any_text_fence(tmp_path: Path, fence: str) -> None:
+    closing = fence.split("text")[0].strip()
+    concept = FLOWGRAPH_CONCEPT.format(image="").replace("```text", fence).replace("```", closing)
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    write_topology(tmp_path)
+
+    assert any("Concept must show its flowgraph as an image" in e for e in validate_readme(readme))
