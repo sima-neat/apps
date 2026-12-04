@@ -1,4 +1,4 @@
-# Detection-to-VLM Assistant
+# Tracked Object Describer
 
 ## Metadata
 
@@ -9,7 +9,7 @@
 | Tags | object-detection, yolo26, mipi, usb, insight, multi-object-tracking, bytetrack, vlm |
 | Languages | Python |
 | Status | stable |
-| Binary Name | detection-to-vlm-assistant |
+| Binary Name | tracked-object-describer |
 | Model | yolo26m (w16a16) + Qwen3-VL-4B-Instruct-Autoround-a16w4 |
 
 ## Concept
@@ -17,7 +17,7 @@
 Detects and tracks objects in one MIPI or USB camera stream with YOLO26 and ByteTrack, and sends the video and each track with its VLM description to Insight.
 
 ```text
-How does a frame move through detection-to-vlm-assistant?
+How does a frame move through tracked-object-describer?
 
 ╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
 ┆ RUN, input.type mipi                                                              ┆
@@ -97,7 +97,7 @@ Set `app.vlm.enabled` to `false` to run detection and tracking alone. The applic
 
 ## Preview
 
-![Detection-to-VLM assistant preview](../../../portal/assets/examples/genai/detection-to-vlm-assistant/image.png)
+![Tracked object describer preview](../../../portal/assets/examples/genai/tracked-object-describer/image.png)
 
 The preview is an earlier version of this example on a Modalix DevKit with a USB camera: Insight drawing a box and a label on each detected object, without the track IDs and the VLM descriptions this version adds.
 
@@ -117,7 +117,7 @@ Install the latest Neat Apps runtime and enter the installed bundle:
 ```bash
 sima-cli neat install apps
 cd prebuilt-apps
-APP_DIR=examples/genai/detection-to-vlm-assistant
+APP_DIR=examples/genai/tracked-object-describer
 ```
 
 Run the remaining commands from `prebuilt-apps/`.
@@ -166,7 +166,7 @@ Skip this section entirely by setting `app.vlm.enabled` to `false`.
 
 ## Configure
 
-Open `examples/genai/detection-to-vlm-assistant/src/common/config.yaml`.
+Open `examples/genai/tracked-object-describer/src/common/config.yaml`.
 
 - `input.type`: `mipi` or `usb`.
 - `input.source`: a USB camera ID from `pyneat.usb_camera_ids()`. A MIPI camera reads no source: the model finds its frames by the camera's own buffer name.

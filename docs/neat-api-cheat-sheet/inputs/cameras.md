@@ -274,7 +274,7 @@ elements run in sync mode, but Core only removes the queues that
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`UsbCameraInput` with `usb_camera_info()`, `HttpMjpegDecodedInput` with `output_caps`)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`UsbCameraInput`, `HttpMjpegDecodedInput`)
 - [mipi-multi-model](../../../examples/multi-model/mipi-multi-model/) (`CameraInput` whose `buffer_name` the model route reads)
-- [detection-to-vlm-assistant](../../../examples/genai/detection-to-vlm-assistant/) (`CameraInput` and `UsbCameraInput` in one example, chosen by `input.type`)
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`CameraInput` and `UsbCameraInput` in one example, chosen by `input.type`)
 
 ## Source
 
