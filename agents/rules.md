@@ -116,14 +116,24 @@ Place each piece of code by the first question it answers yes to:
   sources live in `tests/scripts/` and run on the source checkout.
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
-  validation for a pull request description, find the Core the branch uses from
-  `deps/manifest.json`: `neat-core.ref` pins it, and under `snap`
-  `./build.sh --only-resolve-neat-core` prints it as `<ref>-<revision>`. Compare it with the
-  board's Core in `neat --json`: `components.core.provenance.vulcanRef` is the ref and
-  `components.core.tag` the revision. On a mismatch, stop, report both versions, and ask
-  whether to run `sima-cli neat install core@<ref>:<revision>` on the board with the branch's
-  values, because binaries built against one Core can fail to load on another Core's
-  `libsima_neat`.
+  validation for a pull request description, resolve the Core the branch uses. A detached
+  checkout resolves `develop`, so name the branch:
+
+  ```bash
+  NEAT_APPS_DEPENDENCY_BRANCH=<branch> ./build.sh --only-resolve-neat-core
+  ```
+
+  It prints `<ref>-<revision>`. Compare it with the board's Core in `neat --json`:
+  `components.core.provenance.vulcanRef` is the ref and `components.core.tag` the revision. On
+  a mismatch, stop, report both, and print the install command with the resolved values
+  filled in:
+
+  ```bash
+  sima-cli neat install core@<ref>:<revision>
+  ```
+
+  Run it on the board only after the user agrees, because binaries built against one Core can
+  fail to load on another Core's `libsima_neat`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   An end-to-end test that needs hardware Apps CI lacks, such as a PCIe card, is registered in the
