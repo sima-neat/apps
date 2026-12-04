@@ -18,51 +18,6 @@ Detects and tracks objects in one MIPI or USB camera stream with YOLO26 and Byte
 
 ![detection-to-vlm-assistant graph topology](../../../portal/assets/examples/genai/detection-to-vlm-assistant/topology.svg)
 
-```text
-How does a frame move through detection-to-vlm-assistant?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN, input.type mipi                                                              ┆
-┆  ┌────────────────────────────────┐                                               ┆
-┆  │ CameraInput                    │  NV12 frames,       ┌──────────────────────┐  ┆
-┆  │                                │────────────────────►│ VideoSender          │──┼─────┐
-┆  └────────────────────────────────┘  encoded            └──────────────────────┘  ┆     │
-┆             │ NV12 frames, latest                                                 ┆     │ video
-┆             ▼                                                                     ┆     │
-┆  ┌────────────────────────────────┐                                               ┆     │
-┆  │ YOLO26 Model                   │                                               ┆     │
-┆  └────────────────────────────────┘                                               ┆     │
-┆             │ BBOX tensor                                                         ┆     │
-┆             ▼                                                                     ┆     │
-┆  ┌────────────────────────────────┐                                               ┆     │
-┆  │ Output "detections"            │                                               ┆     │
-┆  └────────────────────────────────┘                                               ┆     │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
-              ▼ pull, decode_bbox_tensor                                                  │
-   ┌────────────────────────────────┐                                                     │
-   │ MultiClassTracker              │                                                     │
-   │ (ByteTracker per class)        │                                                     │
-   └────────────────────────────────┘                                                     │
-              │ boxes with track IDs                                                      │
-              ▼                                                                           ▼
-   ┌────────────────────────────────┐                                                ┌─────────┐
-   │ MetadataSender                 │───────────────────────────────────────────────►│ Insight │
-   └────────────────────────────────┘   tracks as JSON                               └─────────┘
-
-With input.type usb, the camera's own JPEG goes to Insight and only the model reads a
-decoded frame:
-
- ┌────────────────────────────────┐  camera JPEG        ┌──────────────────────┐
- │ UsbCameraInput                 │────────────────────►│ VideoSender          │
- └────────────────────────────────┘                     └──────────────────────┘
-            │ camera JPEG
-            ▼
- ┌────────────────────────────────┐
- │ SimaDecode                     │
- └────────────────────────────────┘
-            │ NV12, or NV16 from a 4:2:2 camera, to the YOLO26 Model
-```
-
 A MIPI camera delivers raw NV12 to the model and to the sender directly: the model's first stage reads the camera's buffer by name, and the sender encodes the same frames for Insight. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the model. The application pulls each frame's boxes, and one ByteTrack tracker per configured class gives every object of that class an ID that lasts across frames. Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 
 One ByteTrack tracker runs per class under `tracking`, so a detection matches only a track of

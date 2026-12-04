@@ -2,7 +2,7 @@
 """Render an example's graph topology spec as an SVG image in SiMa colors.
 
 The spec is a JSON file that `agents/skills/apps-draw-topology-image` writes from
-the flowgraph in the example's README. The same spec always gives the same SVG:
+the parts and links the example's main connects. It is the source of the graph. The same spec always gives the same SVG:
 the layout comes from the grid cells the spec names, text widths come from a
 fixed per-character estimate, and every number is rounded the same way.
 

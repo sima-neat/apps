@@ -166,9 +166,10 @@ Place each piece of code by the first question it answers yes to:
 - The demonstration is complete and small: every prerequisite is shipped, obtainable with a
   documented command, provided by the customer as the README states, or produced by an
   earlier documented step.
-- Each README flowgraph has its topology image, generated with
-  `agents/skills/apps-draw-topology-image` and referenced in `Concept`, as `CONTRIBUTING.md`
-  "README Contract" says. A change to the flowgraph regenerates the image in the same pull
+- Each example's README shows its graph topology as one image, drawn from its `topology.json`
+  with `agents/skills/apps-draw-topology-image` and referenced in `Concept`, as
+  `CONTRIBUTING.md` "README Contract" says. The README draws no text flowgraph. A change to
+  the parts or links `main` connects updates the spec and the image in the same pull
   request. `tests/scripts/test_topology_images.py` fails an image that differs from what its
   `topology.json` renders.
 - README steps for live sample streams use the Insight web page: install or pick the videos

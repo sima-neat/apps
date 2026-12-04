@@ -18,41 +18,6 @@ Tracks tiny drones in up to four RTSP streams with one shared YOLO26 model, and 
 
 ![yolo26-tiny-drone-tracker graph topology](../../../portal/assets/examples/tracking/yolo26-tiny-drone-tracker/topology.svg)
 
-```text
-How does a frame move through yolo26-tiny-drone-tracker?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                       ┆
-┆  ┌──────────────────────────┐  encoded frames     ┌──────────────────┐    ┆
-┆  │ RtspEncodedInput × N     │────────────────────►│ VideoSender × N  │────┼─────┐
-┆  └──────────────────────────┘                     └──────────────────┘    ┆     │
-┆             │ encoded frames                                              ┆     │ video
-┆             ▼                                                             ┆     │
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ SimaDecode × N           │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-┆             │ NV12, latest/stream                                         ┆     │
-┆             ▼                                                             ┆     │
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ YOLO26 Model (shared)    │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-┆             │ BBOX tensor                                                 ┆     │
-┆             ▼                                                             ┆     │
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ Output "detections"      │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
-              ▼ pull, decode_bbox_tensor, route by stream_id                      │
-   ┌──────────────────────────┐                                                   │
-   │ ObjectTracker × N        │                                                   │
-   └──────────────────────────┘                                                   │
-              │ boxes with track IDs                                              │
-              ▼                                                                   ▼
-   ┌──────────────────────────┐   tracks as JSON                            ┌───────────┐
-   │ MetadataSender × N       │────────────────────────────────────────────►│ Insight   │
-   └──────────────────────────┘                                             └───────────┘
-```
-
 Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
 The link to the model keeps the latest frames of each stream.
 When the model falls behind, a stream drops frames instead of slowing the others.

@@ -18,31 +18,6 @@ Detects objects in a folder of images with DETR and saves annotated images with 
 
 ![detr-object-detector graph topology](../../../portal/assets/examples/object-detection/detr-object-detector/topology.svg)
 
-```text
-How does an image move through detr-object-detector?
-
-   ┌────────────────────────────────────────────┐
-   │ Image folder, input.source                 │
-   └────────────────────────────────────────────┘
-        │ one BGR image at a time, runner.run
-╭┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN   ▼ from model.build                           ┆
-┆  ┌────────────────────────────────────────────┐    ┆
-┆  │ DETR Model                                 │    ┆
-┆  │ stretch, ImageNet, MLA, DETR box decode    │    ┆
-┆  └────────────────────────────────────────────┘    ┆
-╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-        ▼ BBOX tensor, decode_bbox_tensor
-   ┌────────────────────────────────────────────┐
-   │ draw_detections (support/image_folder)     │
-   └────────────────────────────────────────────┘
-        │ boxes drawn
-        ▼
-   ┌────────────────────────────────────────────┐
-   │ output.dir, one <image>_detr.png per image │
-   └────────────────────────────────────────────┘
-```
-
 - The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. The run accepts images up to the largest width and height in the folder, so a photo above 1920x1080 also works.
 - Neat stretches each image to the model's input size without padding, as its DETR decoder requires, with antialiased bilinear resampling to match how the registry calibrated the model, and applies ImageNet normalization.
 - Neat's DETR decoder turns the 100 query outputs into boxes in the image's pixels, keeps those above `inference.min_score`, and returns at most `inference.max_detections`. DETR predicts each object once, so no overlap removal is needed.

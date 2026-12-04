@@ -217,7 +217,7 @@ render_readme() {
 
 TODO: In one or two plain-English sentences under 200 characters, say what this application does and produces. Name the main model family when useful.
 
-TODO: Draw the graph topology as \`agents/references/flowgraph.md\` says, then generate its image with \`agents/skills/apps-draw-topology-image\` and reference it here, before the flowgraph:
+TODO: Draw the graph topology image with \`agents/skills/apps-draw-topology-image\` and reference it here, with no text flowgraph beside it:
 
 \`\`\`md
 ![${example_name} graph topology](../../../portal/assets/examples/${category}/${example_name}/topology.svg)

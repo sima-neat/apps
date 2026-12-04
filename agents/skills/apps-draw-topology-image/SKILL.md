@@ -1,33 +1,34 @@
 ---
 name: apps-draw-topology-image
-description: Generate or update the graph topology image that an example's README and the Apps Portal show. Use when adding or converting an example, when its README flowgraph changes, and when reviewing a pull request that changes either.
+description: Draw or update the graph topology image that an example's README and the Apps Portal show. Use when adding or converting an example, when the parts or links its main connects change, and when reviewing a pull request that changes either.
 ---
 
 # Draw an Example's Topology Image
 
-The README flowgraph is the source of truth for an example's graph topology, drawn as
-[flowgraph.md](../../references/flowgraph.md) says. This skill turns that flowgraph into an SVG
-image in SiMa colors, so the Apps Portal shows the example's shape at a glance. The image
-shows the same parts, links, and labels as the flowgraph, and nothing else.
+An example's README shows its graph topology as one image in `Concept`, and the Apps Portal
+shows the same image on the example's page. The image is the only drawing of the graph in the
+README: no text flowgraph sits beside it.
 
-An agent writes a small spec, `topology.json`, from the flowgraph. The script
+The spec, `topology.json`, is the source of truth for the graph. An agent writes it from the
+parts and links `main.py` and `main.cpp` connect, at the altitude and with the labels
+[flowgraph.md](../../references/flowgraph.md) "Parts" sets. The script
 `scripts/render_topology.py` draws the SVG from the spec. The script decides every position,
 color, and font, so the same spec always gives the same image, and every example's image has
 the same style.
 
 ## Steps
 
-1. Read the flowgraph in the example's README `Concept`. If the README has none, draw it first
-   with [flowgraph.md](../../references/flowgraph.md).
+1. Read the example's `main.py` and `main.cpp`, and list the parts and links they connect, as
+   [flowgraph.md](../../references/flowgraph.md) "Parts" says. When the example already has a
+   `topology.json`, start from it and change only what the code changed.
 2. Write `portal/assets/examples/<category>/<example>/topology.json` as [Spec](#spec) says.
-   Place the boxes in the rows and columns the flowgraph uses.
 3. Run `python3 scripts/render_topology.py portal/assets/examples/<category>/<example>/topology.json`.
    It writes `topology.svg` next to the spec. If it reports that an edge or an edge label has
    no clear place, move a box to another row or column and run it again.
-4. Open the SVG and compare it with the flowgraph: every box, link, label, count, and `Run`
+4. Open the SVG and compare it with the code: every part, link, label, count, and `Run`
    boundary appears once, and no label covers a line or a box.
-5. Reference the image in the README `Concept`, right after the portal summary and before the
-   flowgraph:
+5. Reference the image in the README `Concept`, right after the portal summary, and draw no
+   text flowgraph there:
 
    ```markdown
    ![<example> graph topology](../../../portal/assets/examples/<category>/<example>/topology.svg)
@@ -40,7 +41,9 @@ the same style.
    `python3 scripts/render_topology.py --check <spec>` fails when the SVG does not match its
    spec.
 
-The step is done when the image and the flowgraph show the same graph, and `--check` passes.
+The step is done when the image shows every part and link `main` connects, the README shows
+it, and `--check` passes. `scripts/validate_readmes.py` fails a `Concept` that draws a text
+flowgraph, and an example with a spec but no image in its README.
 
 ## Spec
 
@@ -60,24 +63,27 @@ The step is done when the image and the flowgraph show the same graph, and `--ch
 }
 ```
 
-- `title` is the flowgraph's first line.
-- Each node is one box of the flowgraph. `label` is the box's name without the count, and
-  `count` is what follows `×`, such as `N`. Put the box's other lines in `detail`, one string
-  or a list of strings, drawn smaller under the name, such as the codecs a pull request graph
-  names: `"detail": "H.264, H.265, MJPEG"`. A note the flowgraph writes beside a box, such as
-  "one model for every stream", also goes in that box's `detail`.
+- `title` is the question the graph answers: "How does a frame move through `<example>`?", or
+  "an image" for an example that reads image files.
+- Each node is one part. `label` is the box's name without the count, and
+  `count` is how many of it run, such as `N` for one per stream. Put what else the reader
+  needs about the part in `detail`, one string or a list of strings, drawn smaller under the
+  name, such as the codecs an input accepts, `"detail": "H.264, H.265, MJPEG"`, or a note such
+  as "one model for every stream".
 - `kind` picks the color, as [Colors](#colors) lists.
 - `row` and `col` start at 0, top left. The graph runs top to bottom, inputs first. Keep the
   main path in column 0, and put a branch, such as a `VideoSender`, in the next column on the
   row where it starts.
-- Each edge is one arrow, with the flowgraph's label for it. When the flowgraph gives a link
-  two labels, such as "encoded frames" and "every frame", join them with a comma.
-- When the flowgraph also sketches another `input.type` under the main graph, draw the main
-  graph only, and name its input in the group label: `"Run, input.type rtsp"`.
-- Each group is one `Run` boundary of the flowgraph, with the boxes inside it, and its label
-  as the flowgraph writes it, with any note the flowgraph puts on the boundary, such as
-  `"Model Run, up to 3 frames at a time"`. A note beside a box goes in the box's `detail`, but
-  a note on the boundary stays in the group label, because it describes the whole `Run`.
+- Each edge is one arrow, labelled with what moves and its policy, as
+  [flowgraph.md](../../references/flowgraph.md) "Parts" says. Join two labels with a comma,
+  such as "encoded frames, every frame".
+- When the config selects among several `input.type` values, draw the graph of the default
+  one, name it in the group label, `"Run, input.type rtsp"`, and describe the others in the
+  text under the image.
+- Each group is one `Run`, with the parts inside it. Its label is `Run`, or the name the code
+  gives it, with any note about the whole `Run`, such as
+  `"Model Run, up to 3 frames at a time"`. A note about one part goes in that part's
+  `detail`.
 
 The script places each edge label beside the edge's longest segment where it touches no other
 line, box, or boundary, and sizes the image to hold the title and every label. When no place

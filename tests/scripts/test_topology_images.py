@@ -1,7 +1,7 @@
 """Repository contract: every topology image is drawn by scripts/render_topology.py.
 
-`agents/skills/apps-draw-topology-image` writes `topology.json` from an example's README
-flowgraph, and the script draws `topology.svg` from it. An SVG edited by hand, or left
+`agents/skills/apps-draw-topology-image` writes `topology.json`, the source of an example's
+graph topology, and the script draws `topology.svg` from it. An SVG edited by hand, or left
 behind after its spec or the style changed, shows a graph the example does not have.
 """
 

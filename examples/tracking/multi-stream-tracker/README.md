@@ -18,42 +18,6 @@ Tracks up to five object classes in up to four RTSP streams with one shared YOLO
 
 ![multi-stream-tracker graph topology](../../../portal/assets/examples/tracking/multi-stream-tracker/topology.svg)
 
-```text
-How does a frame move through multi-stream-tracker?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                       ┆
-┆  ┌──────────────────────────┐  encoded frames     ┌──────────────────┐    ┆
-┆  │ RtspEncodedInput × N     │────────────────────►│ VideoSender × N  │────┼─────┐
-┆  └──────────────────────────┘                     └──────────────────┘    ┆     │
-┆             │ encoded frames                                              ┆     │
-┆             ▼                                                             ┆     │ video
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ SimaDecode × N           │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-┆             │ NV12, latest/stream                                         ┆     │
-┆             ▼                                                             ┆     │
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ YOLO26 Model (shared)    │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-┆             │ BBOX tensor                                                 ┆     │
-┆             ▼                                                             ┆     │
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ Output "detections"      │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
-              ▼ pull, decode_bbox_tensor, route by stream_id                      │
-   ┌──────────────────────────┐                                                   │
-   │ MultiClassTracker × N    │                                                   │
-   │ (ByteTracker per class)  │                                                   │
-   └──────────────────────────┘                                                   │
-              │ boxes with track IDs                                              │
-              ▼                                                                   ▼
-   ┌──────────────────────────┐   tracks as JSON                            ┌───────────┐
-   │ MetadataSender × N       │────────────────────────────────────────────►│ Insight   │
-   └──────────────────────────┘                                             └───────────┘
-```
-
 Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
 The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.
 The link to the video sender sends every encoded frame, so each tracking message has its frame in Insight.

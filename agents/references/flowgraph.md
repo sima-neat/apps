@@ -1,11 +1,14 @@
 # Drawing an Example's Graph Topology
 
-An example's README shows its graph topology in `Concept`, and a pull request description
-shows the graph of each example it changes. Both use this guide. The graph answers one
-question, written as its first line: "How does a frame move through `<example>`?". It shows
-the parts `main.py` and `main.cpp` connect, at that altitude only. A pull request copies the
-README's graph and adds change markers. The README also shows the graph as an image, which
-[`apps-draw-topology-image`](../skills/apps-draw-topology-image/SKILL.md) generates from it.
+An example's graph topology shows the parts `main.py` and `main.cpp` connect, at that altitude
+only, and answers one question: "How does a frame move through `<example>`?". "Parts" below
+says what it shows. Two readers see it in two forms:
+
+- The README and the Apps Portal show it as an image, drawn from the example's
+  `topology.json` with [`apps-draw-topology-image`](../skills/apps-draw-topology-image/SKILL.md).
+  The README draws no text flowgraph beside the image.
+- A pull request description draws it as a text flowgraph with change markers, as
+  "Characters and layout" says, from the example's `topology.json` or its code.
 
 ## Parts
 
@@ -28,7 +31,9 @@ README's graph and adds change markers. The README also shows the graph as an im
 
 ## Characters and layout
 
-- Put the graph in a fenced `text` code block.
+These rules apply to the text flowgraph in a pull request description.
+
+- Put the graph in a fenced `text` code block, with the question as its first line.
 - Boxes use `┌ ┐ └ ┘ ─ │`, lines use `─ │`, joins use `┬ ┴ ├ ┤ ┼`, and arrowheads `► ◄ ▼ ▲`
   touch the box they point into. Use spaces only, no tabs, emoji, or ASCII `+-|` boxes.
 - Keep the graph at most 100 columns wide. Run top to bottom, inputs first.

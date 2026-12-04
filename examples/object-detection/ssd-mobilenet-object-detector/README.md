@@ -18,31 +18,6 @@ Detects objects in a folder of images with SSD-MobileNet and saves annotated PNG
 
 ![ssd-mobilenet-object-detector graph topology](../../../portal/assets/examples/object-detection/ssd-mobilenet-object-detector/topology.svg)
 
-```text
-How does an image move through ssd-mobilenet-object-detector?
-
-   ┌────────────────────────────────────────┐
-   │ Image folder, input.source             │
-   └────────────────────────────────────────┘
-        │ one BGR image at a time, runner.run
-╭┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN   ▼ from model.build                               ┆
-┆  ┌────────────────────────────────────────┐            ┆
-┆  │ SSD-MobileNet Model                    │            ┆
-┆  │ stretch, normalize, MLA, SSD decode    │            ┆
-┆  └────────────────────────────────────────┘            ┆
-╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-        ▼ BBOX tensor, decode_bbox_tensor
-   ┌────────────────────────────────────────┐
-   │ draw_detections (support/image_folder) │
-   └────────────────────────────────────────┘
-        │ boxes drawn
-        ▼
-   ┌────────────────────────────────────────┐
-   │ output.dir, one <image>_<ext>.png each │
-   └────────────────────────────────────────┘
-```
-
 The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. Neat stretches the image to the model's input size, normalizes it, runs the model, and decodes the boxes with `BoxDecodeType::Ssd`, which owns the SSD priors, class scoring, and non-maximum suppression. The application draws each image's boxes on a copy and saves it as a PNG under `output.dir`.
 
 The application supports TensorFlow's 300×300 SSD-MobileNet V1 and V2 models and normalizes each image as they were trained, to -1 to 1. A model trained with other statistics needs `normalize.mean` and `normalize.stddev` changed in `model_options`.

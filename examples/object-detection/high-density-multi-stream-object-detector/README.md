@@ -18,36 +18,6 @@ Runs one YOLO26 detector across 20, 30, or 60 RTSP streams and sends synchronize
 
 ![high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/high-density-multi-stream-object-detector/topology.svg)
 
-```text
-How does a frame move through high-density-multi-stream-object-detector?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
-┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
-┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
-┆             │ encoded frames                                    ┆    │ video
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ SimaDecode × N       │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ NV12, latest/stream                               ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ YOLO26 Model         │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ BBOX tensor                                       ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ Output "detections"  │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    │
-              ▼ pull                                                   ▼
-   ┌──────────────────────┐   boxes as JSON                     ┌──────────────┐
-   │ MetadataSender × N   │────────────────────────────────────►│ Insight      │
-   └──────────────────────┘                                     └──────────────┘
-```
-
 Unlike the general multi-stream detector, this application tunes the pipeline for high stream counts.
 
 Each RTSP source is depacketized once, then Core fuses two branches into the same source pipeline:
