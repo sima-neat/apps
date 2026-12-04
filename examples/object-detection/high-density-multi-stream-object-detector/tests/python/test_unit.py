@@ -50,19 +50,13 @@ def test_shipped_profiles_load(filename, streams, fps):
     assert config.string("output.insight.host")
 
 
-# 8388608 kB is 8 GiB. The other two values are DevKits', one per SOM.
-@pytest.mark.parametrize(
-    ("mem_total", "floors"),
-    [
-        (8_388_608, (520.0, 13.0)),
-        (8_388_609, (560.0, 14.0)),
-        (6_839_664, (520.0, 13.0)),
-        (14_042_352, (560.0, 14.0)),
-    ],
-)
-def test_floor_follows_the_som_memory(mem_total, floors):
+# The three MemTotal values CI reports, one per SOM in the fleet. The e2e reports MemTotal
+# with its measurement, and every SOM gets the same floors.
+@pytest.mark.parametrize("mem_total", [6_839_664, 14_042_352, 28_429_296])
+def test_every_som_gets_the_same_floors(mem_total):
     meminfo = f"MemTotal:       {mem_total} kB\nMemFree:         1048576 kB\n"
-    assert throughput_floors(mem_total_kb(meminfo)) == floors
+    assert mem_total_kb(meminfo) == mem_total
+    assert throughput_floors() == (520.0, 13.0)
 
 
 @pytest.mark.parametrize("meminfo", ["MemFree: 1048576 kB\n", "MemTotal:\n"])
