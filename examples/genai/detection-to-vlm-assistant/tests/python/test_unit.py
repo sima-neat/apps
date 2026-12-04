@@ -191,15 +191,25 @@ def test_shipped_config_names_tracked_classes_the_model_can_detect():
     labels = (EXAMPLE_DIR.parents[2] / config.string("model.labels")).read_text().splitlines()
     settings = main_module.class_settings(config, labels)
     assert [labels[entry.class_id] for entry in settings] == ["person", "car"]
-    min_score = config.number("inference.min_score")
     for entry in settings:
-        # The detector's floor has to let the low-score stage see the detections it recovers
-        # tracks with, or that stage is dead code.
-        assert min_score <= entry.low_score_threshold, labels[entry.class_id]
-        assert entry.low_score_threshold <= entry.high_score_threshold
-        assert entry.high_score_threshold <= entry.new_track_threshold
-        assert entry.max_missing_frames > 0
-        assert entry.min_confirmed_hits >= 1
+        # Ordered and in range. The detector's floor has to let the low-score stage see the
+        # detections it recovers tracks with, or that stage is dead code.
+        assert (
+            0
+            <= config.number("inference.min_score")
+            <= entry.low_score_threshold
+            <= entry.high_score_threshold
+            <= entry.new_track_threshold
+            <= 1
+        ), labels[entry.class_id]
+        assert 0 < entry.match_iou_threshold <= 1, labels[entry.class_id]
+        assert 0 < entry.low_match_iou_threshold <= 1, labels[entry.class_id]
+        assert entry.max_missing_frames > 0, labels[entry.class_id]
+        assert entry.min_confirmed_hits >= 1, labels[entry.class_id]
+        # position_noise seeds the covariance. At 0 every term of a coordinate stays 0, so
+        # the Kalman gain divides by zero on the first update of a matched track.
+        assert entry.position_noise > 0, labels[entry.class_id]
+        assert entry.velocity_noise > 0, labels[entry.class_id]
 
 
 def _box(x1, y1, x2, y2, score=0.9, class_id=0):
