@@ -1,10 +1,10 @@
 {
   "title": "How does a frame move through multi-stream-obb-detector?",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "detail": "H.264, H.265, MJPEG", "row": 0, "col": 0},
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 1},
     {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0},
-    {"id": "model", "label": "Model", "kind": "neat", "detail": "YOLO26 OBB, shared", "row": 2, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "YOLO26 OBB", "row": 2, "col": 0},
     {"id": "output", "label": "Output", "kind": "neat", "detail": "detections", "row": 3, "col": 0},
     {"id": "boxes", "label": "Rotated boxes from the tensor", "kind": "app", "row": 4, "col": 0},
     {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "neat", "row": 5, "col": 0},

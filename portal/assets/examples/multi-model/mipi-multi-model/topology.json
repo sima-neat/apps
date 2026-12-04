@@ -2,7 +2,7 @@
   "title": "How does a frame move through mipi-multi-model?",
   "note": "Drawn for model.id yolo26, the default",
   "nodes": [
-    {"id": "input", "label": "CameraInput", "kind": "neat", "detail": "NV12", "row": 0, "col": 0},
+    {"id": "input", "label": "CameraInput", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 1},
     {"id": "model", "label": "Model", "kind": "neat", "detail": "YOLO26", "row": 1, "col": 0},
     {"id": "output", "label": "Output", "kind": "neat", "detail": "results", "row": 2, "col": 0},

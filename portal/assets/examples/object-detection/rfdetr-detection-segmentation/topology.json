@@ -1,7 +1,7 @@
 {
   "title": "How does a frame move through rfdetr-detection-segmentation?",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "detail": "H.264, H.265, MJPEG", "row": 0, "col": 0},
+    {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 1},
     {"id": "decode", "label": "SimaDecode", "kind": "neat", "row": 1, "col": 0},
     {"id": "backbone", "label": "Model", "kind": "neat", "detail": "RF-DETR backbone", "row": 2, "col": 0},

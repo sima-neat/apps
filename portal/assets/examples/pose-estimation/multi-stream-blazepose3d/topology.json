@@ -1,14 +1,14 @@
 {
   "title": "How does a frame move through multi-stream-blazepose3d?",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "detail": "H.264, H.265", "row": 0, "col": 0},
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 2},
     {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0},
     {"id": "output", "label": "Output", "count": "N", "kind": "neat", "detail": "frames", "row": 2, "col": 0},
     {"id": "track", "label": "Track people", "kind": "app", "row": 3, "col": 0},
-    {"id": "yolo", "label": "Model", "kind": "neat", "detail": "YOLO26, shared", "row": 3, "col": 1},
+    {"id": "yolo", "label": "Model", "kind": "neat", "detail": "YOLO26", "row": 3, "col": 1},
     {"id": "crop", "label": "Crop each person", "kind": "app", "row": 4, "col": 0},
-    {"id": "blaze", "label": "Model", "kind": "neat", "detail": "BlazePose Heavy, shared", "row": 5, "col": 0},
+    {"id": "blaze", "label": "Model", "kind": "neat", "detail": "BlazePose Heavy", "row": 5, "col": 0},
     {"id": "landmarks", "label": "Landmarks from the tensors", "kind": "app", "row": 6, "col": 0},
     {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "neat", "row": 7, "col": 0},
     {"id": "insight", "label": "Insight", "kind": "external", "row": 7, "col": 2}

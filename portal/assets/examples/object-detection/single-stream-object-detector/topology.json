@@ -2,7 +2,7 @@
   "title": "How does a frame move through single-stream-object-detector?",
   "note": "Drawn for input.type rtsp, the default",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0, "detail": "H.264, H.265, MJPEG"},
+    {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 1},
     {"id": "decode", "label": "SimaDecode", "kind": "neat", "row": 1, "col": 0},
     {"id": "model", "label": "Model", "kind": "neat", "row": 2, "col": 0, "detail": "YOLO26"},

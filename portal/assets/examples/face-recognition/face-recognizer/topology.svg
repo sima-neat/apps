@@ -92,8 +92,7 @@
 <rect x="895.5" y="808" width="87.2" height="16" fill="#ffffff"/>
 <text x="939.1" y="820" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.run()</text>
 <rect x="28" y="86" width="244.6" height="60" rx="8" fill="#A4CC2D"/>
-<text x="150.3" y="113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
-<text x="150.3" y="129.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264, H.265]</text>
+<text x="150.3" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
 <rect x="1230" y="86" width="244.6" height="60" rx="8" fill="#A4CC2D"/>
 <text x="1352.3" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender</text>
 <rect x="28" y="210" width="244.6" height="60" rx="8" fill="#A4CC2D"/>
@@ -103,7 +102,7 @@
 <text x="150.3" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">"decoded"</text>
 <rect x="462.7" y="334" width="244.6" height="60" rx="8" fill="#A4CC2D"/>
 <text x="585" y="361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="585" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[SCRFD]</text>
+<text x="585" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">SCRFD</text>
 <rect x="28" y="458" width="244.6" height="60" rx="8" fill="#A4CC2D"/>
 <text x="150.3" y="485.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Combine</text>
 <text x="150.3" y="501.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">"faces"</text>
@@ -118,12 +117,12 @@
 <text x="585" y="741.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Person photos</text>
 <rect x="28" y="830" width="244.6" height="60" rx="8" fill="#A4CC2D"/>
 <text x="150.3" y="857.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="150.3" y="873.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[ArcFace]</text>
+<text x="150.3" y="873.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">ArcFace</text>
 <rect x="462.7" y="830" width="244.6" height="60" rx="8" fill="#D1CEE6"/>
 <text x="585" y="865.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Build the gallery</text>
 <rect x="897.5" y="830" width="244.6" height="60" rx="8" fill="#A4CC2D"/>
 <text x="1019.8" y="857.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="1019.8" y="873.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[SCRFD, for photos]</text>
+<text x="1019.8" y="873.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">SCRFD</text>
 <rect x="28" y="954" width="244.6" height="60" rx="8" fill="#D1CEE6"/>
 <text x="150.3" y="989.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Name each face</text>
 <rect x="28" y="1078" width="244.6" height="60" rx="8" fill="#A4CC2D"/>

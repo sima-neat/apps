@@ -56,8 +56,7 @@
 <rect x="26" y="560" width="101.6" height="16" fill="#ffffff"/>
 <text x="76.8" y="572" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.build()</text>
 <rect x="28" y="86" width="291.1" height="60" rx="8" fill="#A4CC2D"/>
-<text x="173.6" y="113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspDecodedInput</text>
-<text x="173.6" y="129.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264, H.265]</text>
+<text x="173.6" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspDecodedInput</text>
 <rect x="860.8" y="86" width="291.1" height="60" rx="8" fill="#A4CC2D"/>
 <text x="1006.4" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender</text>
 <rect x="28" y="210" width="291.1" height="60" rx="8" fill="#A4CC2D"/>
@@ -69,10 +68,10 @@
 <text x="627.3" y="369.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Prompt to tokens</text>
 <rect x="481.7" y="458" width="291.1" height="60" rx="8" fill="#A4CC2D"/>
 <text x="627.3" y="485.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="627.3" y="501.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[EfficientSAM3 text encoder]</text>
+<text x="627.3" y="501.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">EfficientSAM3 text encoder</text>
 <rect x="28" y="582" width="291.1" height="60" rx="8" fill="#A4CC2D"/>
 <text x="173.6" y="609.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="173.6" y="625.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[EfficientSAM3]</text>
+<text x="173.6" y="625.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">EfficientSAM3</text>
 <rect x="481.7" y="582" width="291.1" height="60" rx="8" fill="#D1CEE6"/>
 <text x="627.3" y="617.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Add the prompt's token mask</text>
 <rect x="28" y="706" width="291.1" height="60" rx="8" fill="#D1CEE6"/>

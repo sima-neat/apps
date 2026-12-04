@@ -43,8 +43,7 @@
 <rect x="26" y="340" width="101.6" height="16" fill="#ffffff"/>
 <text x="76.8" y="352" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
 <rect x="28" y="114" width="226" height="60" rx="8" fill="#D1CEE6"/>
-<text x="141" y="141.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RTSP receive × N</text>
-<text x="141" y="157.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264]</text>
+<text x="141" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RTSP receive × N</text>
 <rect x="382.2" y="114" width="226" height="60" rx="8" fill="#D1CEE6"/>
 <text x="495.2" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RTP video × N</text>
 <rect x="28" y="238" width="226" height="60" rx="8" fill="#D1CEE6"/>
@@ -55,7 +54,7 @@
 <text x="141" y="521.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">SimaDecode × N</text>
 <rect x="28" y="610" width="226" height="60" rx="8" fill="#A4CC2D"/>
 <text x="141" y="637.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="141" y="653.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[YOLO26, shared]</text>
+<text x="141" y="653.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">YOLO26</text>
 <rect x="28" y="734" width="226" height="60" rx="8" fill="#D1CEE6"/>
 <text x="141" y="769.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Boxes back over PCIe</text>
 <rect x="28" y="858" width="226" height="60" rx="8" fill="#D1CEE6"/>

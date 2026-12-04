@@ -1,7 +1,7 @@
 {
   "title": "How does a frame move through superpoint-feature-extractor?",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0, "detail": "H.264"},
+    {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 1},
     {"id": "decode", "label": "SimaDecode", "kind": "neat", "row": 1, "col": 0},
     {"id": "output", "label": "Output", "kind": "neat", "row": 2, "col": 0, "detail": "frames"},

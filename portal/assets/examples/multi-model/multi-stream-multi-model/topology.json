@@ -1,7 +1,7 @@
 {
   "title": "How does a frame move through multi-stream-multi-model?",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "detail": "H.264, H.265", "row": 0, "col": 0},
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 2},
     {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0},
     {"id": "frames", "label": "Output", "count": "N", "kind": "neat", "detail": "frames_i", "row": 1, "col": 1},

@@ -138,10 +138,10 @@ class Node:
     @property
     def bracket(self) -> str:
         """The detail as the box shows it, on its own line under the name: the name the code
-        gives a named part in quotes, and what any other part runs in brackets."""
+        gives a named part in quotes, and the model a Model runs as it is."""
         if not self.detail:
             return ""
-        return f'"{self.detail}"' if self.label in NAMED_PARTS else f"[{self.detail}]"
+        return f'"{self.detail}"' if self.label in NAMED_PARTS else self.detail
 
     def text_width(self) -> float:
         return max(bold_width(self.name, NAME_SIZE), sans_width(self.bracket, DETAIL_SIZE))
@@ -221,8 +221,8 @@ def load_spec(path: Path) -> Spec:
             count=item.get("count"),
             detail=text_field(where, item, "detail"),
         )
-        if node.kind == "external" and node.detail:
-            raise SpecError(f"{where}: an external box has no detail; its label says what it is")
+        if node.detail and node.label not in NAMED_PARTS | {"Model"}:
+            raise SpecError(f"{where}: only a Model or a named part has a detail; its label says what it is")
         if node.id in nodes:
             raise SpecError(f"node {node.id!r} is defined twice")
         if (node.row, node.col) in cells:

@@ -31,7 +31,7 @@
 <text x="154.9" y="245.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Read the image</text>
 <rect x="28" y="334" width="253.9" height="60" rx="8" fill="#A4CC2D"/>
 <text x="154.9" y="361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="154.9" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[YOLO26]</text>
+<text x="154.9" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">YOLO26</text>
 <rect x="28" y="458" width="253.9" height="60" rx="8" fill="#D1CEE6"/>
 <text x="154.9" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Boxes from the tensor</text>
 <rect x="28" y="582" width="253.9" height="60" rx="8" fill="#D1CEE6"/>

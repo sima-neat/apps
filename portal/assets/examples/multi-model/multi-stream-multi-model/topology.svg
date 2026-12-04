@@ -46,8 +46,7 @@
 <rect x="26" y="64" width="101.6" height="16" fill="#ffffff"/>
 <text x="76.8" y="76" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
 <rect x="28" y="86" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
-<text x="164.2" y="113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput × N</text>
-<text x="164.2" y="129.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264, H.265]</text>
+<text x="164.2" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput × N</text>
 <rect x="768.6" y="86" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
 <text x="904.9" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender × N</text>
 <rect x="28" y="210" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
@@ -57,7 +56,7 @@
 <text x="544.4" y="253.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">"frames_i"</text>
 <rect x="28" y="334" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
 <text x="164.2" y="361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model × N</text>
-<text x="164.2" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[YOLO]</text>
+<text x="164.2" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">YOLO</text>
 <rect x="28" y="458" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
 <text x="164.2" y="485.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Output × N</text>
 <text x="164.2" y="501.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">"results_i"</text>

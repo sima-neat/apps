@@ -39,15 +39,14 @@
 <rect x="26" y="92" width="101.6" height="16" fill="#ffffff"/>
 <text x="76.8" y="104" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
 <rect x="28" y="114" width="235.3" height="60" rx="8" fill="#A4CC2D"/>
-<text x="145.7" y="141.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
-<text x="145.7" y="157.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264, H.265, MJPEG]</text>
+<text x="145.7" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
 <rect x="391.6" y="114" width="235.3" height="60" rx="8" fill="#A4CC2D"/>
 <text x="509.2" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender</text>
 <rect x="28" y="238" width="235.3" height="60" rx="8" fill="#A4CC2D"/>
 <text x="145.7" y="273.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">SimaDecode</text>
 <rect x="28" y="362" width="235.3" height="60" rx="8" fill="#A4CC2D"/>
 <text x="145.7" y="389.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="145.7" y="405.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[YOLO26]</text>
+<text x="145.7" y="405.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">YOLO26</text>
 <rect x="28" y="486" width="235.3" height="60" rx="8" fill="#A4CC2D"/>
 <text x="145.7" y="513.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Output</text>
 <text x="145.7" y="529.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">"detections"</text>

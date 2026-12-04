@@ -79,8 +79,7 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
 
 | Where | Write |
 |---|---|
-| Input `detail` | The codecs the example accepts on that input, from its config comments: `H.264`, `H.264, H.265`, or `H.264, H.265, MJPEG` |
-| `Model` `detail` | The model name as the README calls it, such as `YOLO26` or `SuperPoint`. Add `, shared` when one model serves every stream, and put `"count": "N"` on the `Model` when each stream has its own |
+| `Model` `detail` | The model name as the README calls it, such as `YOLO26` or `SuperPoint`. Put `"count": "N"` on the `Model` when each stream has its own, and none when one model serves every stream |
 | `Output`, `Branch`, `Combine` `detail` | The name the code passes, such as `frames` or `detections`. The box shows it in quotes |
 | Edge between two Neat parts | What moves: "encoded frames", "NV12 frames", "box tensors", "video" |
 | Edge from Neat to application code | `pull, <what moves>`, where the code calls `pull` or a call that returns a result, such as `runner.run` |
@@ -101,7 +100,7 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
   "title": "How does a frame move through <example>?",
   "note": "Drawn for input.type rtsp, the default",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "count": "N", "detail": "H.264, H.265", "kind": "neat", "row": 0, "col": 0},
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "row": 0, "col": 0},
     {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0}
   ],
   "edges": [
@@ -120,7 +119,7 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
   in the README, or which program runs which part when the example runs two.
 - Each node is one part. `label` is the box's name without the count, `count` is how many of
   it run, and `detail` is one string the box shows under the name: in quotes for a part the
-  code names, and in brackets for any other. An external box has no `detail`, because its
+  code names, and as written for a `Model`. Any other box has no `detail`, because its
   label says what it is.
 - `builds` lists the outlines, each a `call` and the `nodes` it starts, as [Parts](#parts)
   says. An outline holds only its own boxes, so place a build's boxes next to each other.

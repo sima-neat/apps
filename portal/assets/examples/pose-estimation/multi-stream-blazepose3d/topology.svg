@@ -60,8 +60,7 @@
 <rect x="26" y="684" width="101.6" height="16" fill="#ffffff"/>
 <text x="76.8" y="696" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.build()</text>
 <rect x="28" y="86" width="281.8" height="60" rx="8" fill="#A4CC2D"/>
-<text x="168.9" y="113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput × N</text>
-<text x="168.9" y="129.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264, H.265]</text>
+<text x="168.9" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput × N</text>
 <rect x="821.6" y="86" width="281.8" height="60" rx="8" fill="#A4CC2D"/>
 <text x="962.5" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender × N</text>
 <rect x="28" y="210" width="281.8" height="60" rx="8" fill="#A4CC2D"/>
@@ -73,12 +72,12 @@
 <text x="168.9" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Track people</text>
 <rect x="451.8" y="458" width="281.8" height="60" rx="8" fill="#A4CC2D"/>
 <text x="592.7" y="485.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="592.7" y="501.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[YOLO26, shared]</text>
+<text x="592.7" y="501.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">YOLO26</text>
 <rect x="28" y="582" width="281.8" height="60" rx="8" fill="#D1CEE6"/>
 <text x="168.9" y="617.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Crop each person</text>
 <rect x="28" y="706" width="281.8" height="60" rx="8" fill="#A4CC2D"/>
 <text x="168.9" y="733.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="168.9" y="749.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[BlazePose Heavy, shared]</text>
+<text x="168.9" y="749.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">BlazePose Heavy</text>
 <rect x="28" y="830" width="281.8" height="60" rx="8" fill="#D1CEE6"/>
 <text x="168.9" y="865.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Landmarks from the tensors</text>
 <rect x="28" y="954" width="281.8" height="60" rx="8" fill="#A4CC2D"/>

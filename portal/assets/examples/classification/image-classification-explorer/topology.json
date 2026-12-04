@@ -3,7 +3,7 @@
   "nodes": [
     {"id": "files", "label": "Image files", "kind": "external", "row": 0, "col": 0},
     {"id": "read", "label": "Read the image", "kind": "app", "row": 1, "col": 0},
-    {"id": "model", "label": "Model", "kind": "neat", "detail": "ImageNet classifiers, in turn", "row": 2, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "ImageNet classifiers", "row": 2, "col": 0},
     {"id": "top", "label": "Top class and label", "kind": "app", "row": 3, "col": 0},
     {"id": "labels", "label": "Labels file", "kind": "external", "row": 3, "col": 1},
     {"id": "compare", "label": "Compare the models", "kind": "app", "row": 4, "col": 0},

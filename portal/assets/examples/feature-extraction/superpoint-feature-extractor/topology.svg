@@ -45,8 +45,7 @@
 <rect x="26" y="560" width="101.6" height="16" fill="#ffffff"/>
 <text x="76.8" y="572" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.build()</text>
 <rect x="28" y="86" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
-<text x="164.2" y="113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
-<text x="164.2" y="129.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264]</text>
+<text x="164.2" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
 <rect x="449.4" y="86" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
 <text x="585.6" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender</text>
 <rect x="28" y="210" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
@@ -58,7 +57,7 @@
 <text x="164.2" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Y plane as gray frame</text>
 <rect x="28" y="582" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
 <text x="164.2" y="609.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="164.2" y="625.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[SuperPoint]</text>
+<text x="164.2" y="625.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">SuperPoint</text>
 <rect x="28" y="706" width="272.5" height="60" rx="8" fill="#D1CEE6"/>
 <text x="164.2" y="741.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Keypoints to frame pixels</text>
 <rect x="28" y="830" width="272.5" height="60" rx="8" fill="#A4CC2D"/>

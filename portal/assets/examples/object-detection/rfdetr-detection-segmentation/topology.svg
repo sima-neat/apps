@@ -49,15 +49,14 @@
 <rect x="26" y="684" width="101.6" height="16" fill="#ffffff"/>
 <text x="76.8" y="696" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.build()</text>
 <rect x="28" y="86" width="319" height="60" rx="8" fill="#A4CC2D"/>
-<text x="187.5" y="113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
-<text x="187.5" y="129.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[H.264, H.265, MJPEG]</text>
+<text x="187.5" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RtspEncodedInput</text>
 <rect x="550.9" y="86" width="319" height="60" rx="8" fill="#A4CC2D"/>
 <text x="710.4" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">VideoSender</text>
 <rect x="28" y="210" width="319" height="60" rx="8" fill="#A4CC2D"/>
 <text x="187.5" y="245.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">SimaDecode</text>
 <rect x="28" y="334" width="319" height="60" rx="8" fill="#A4CC2D"/>
 <text x="187.5" y="361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="187.5" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[RF-DETR backbone]</text>
+<text x="187.5" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">RF-DETR backbone</text>
 <rect x="28" y="458" width="319" height="60" rx="8" fill="#A4CC2D"/>
 <text x="187.5" y="485.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Output</text>
 <text x="187.5" y="501.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">"backbone"</text>
@@ -65,7 +64,7 @@
 <text x="187.5" y="617.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Pick the best proposals</text>
 <rect x="28" y="706" width="319" height="60" rx="8" fill="#A4CC2D"/>
 <text x="187.5" y="733.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="187.5" y="749.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">[RF-DETR transformer]</text>
+<text x="187.5" y="749.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">RF-DETR transformer</text>
 <rect x="28" y="830" width="319" height="60" rx="8" fill="#D1CEE6"/>
 <text x="187.5" y="865.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Boxes or polygons from tensors</text>
 <rect x="28" y="954" width="319" height="60" rx="8" fill="#A4CC2D"/>
