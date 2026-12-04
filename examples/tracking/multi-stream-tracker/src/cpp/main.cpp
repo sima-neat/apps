@@ -78,7 +78,6 @@ neat::Model::Options model_options(const sima_examples::Config& config,
                                    int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   // Lets streams above Core's 1920x1080 default in.
   options.preprocess.input_max_width = stream.width;

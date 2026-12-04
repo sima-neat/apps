@@ -62,7 +62,6 @@ def model_options(config: Config, stream: RtspStreamInfo) -> pyneat.ModelOptions
     """
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.input_max_width = stream.width
     options.preprocess.input_max_height = stream.height

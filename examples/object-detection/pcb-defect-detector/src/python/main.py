@@ -46,7 +46,6 @@ def model_options(
     """YOLO26 on BGR images of any size up to max_size."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.BGR
     options.preprocess.input_max_width = max_size[0]
     options.preprocess.input_max_height = max_size[1]

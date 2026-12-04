@@ -71,7 +71,6 @@ fs::path parse_args(int argc, char** argv) {
 neat::Model::Options model_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::GRAY8;
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;

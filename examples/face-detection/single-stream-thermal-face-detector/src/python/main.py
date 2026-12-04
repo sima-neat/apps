@@ -38,7 +38,6 @@ def model_options() -> pyneat.ModelOptions:
     device. No box decode: the model outputs its raw heads."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
     return options

@@ -83,7 +83,6 @@ neat::Model::Options detector_options(const sima_examples::Config& config,
                                       const std::vector<sima_examples::RtspStreamInfo>& streams) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   for (const auto& stream : streams) {
     options.preprocess.input_max_width = std::max(options.preprocess.input_max_width, stream.width);
@@ -102,7 +101,6 @@ neat::Model::Options detector_options(const sima_examples::Config& config,
 neat::Model::Options pose_options() {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::RGB;
   options.preprocess.normalize.enable = neat::AutoFlag::On; // Pixels / 255, as BlazePose expects.
   options.preprocess.input_max_width = pose::kInputSize;

@@ -58,7 +58,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def model_options(config: Config) -> pyneat.ModelOptions:
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     # COCO_YOLO letterboxes, so rotated boxes map back when both axes scale by the same factor.
     options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO

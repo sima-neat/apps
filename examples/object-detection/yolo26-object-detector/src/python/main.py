@@ -39,7 +39,6 @@ def model_options(config: Config, max_detections: int) -> pyneat.ModelOptions:
     """OpenCV BGR images in, boxes out of Core's YOLO26 decoder."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.BGR
     options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
     options.decode_type = pyneat.BoxDecodeType.YoloV26

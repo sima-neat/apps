@@ -63,7 +63,6 @@ def model_options(
     decode."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     # Lets camera modes above Core's 1920x1080 default in.
     options.preprocess.input_max_width = camera.width

@@ -66,7 +66,6 @@ def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     """EV74 converts each NV12 frame to RGB, stretches it to the model input, and normalizes it."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.input_max_width = stream.width
     options.preprocess.input_max_height = stream.height
     options.preprocess.input_max_depth = 3

@@ -54,7 +54,6 @@ neat::Model::Options model_options(const sima_examples::Config& config, int num_
                                    int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   // The SSD decoder needs a Stretch resize; Core's default is Letterbox.
   options.preprocess.resize.enable = neat::AutoFlag::On;
   options.preprocess.resize.mode = neat::ResizeMode::Stretch;

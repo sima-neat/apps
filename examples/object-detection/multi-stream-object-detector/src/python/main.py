@@ -42,7 +42,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def model_options(config: Config, max_detections: int) -> pyneat.ModelOptions:
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
     options.decode_type = pyneat.BoxDecodeType.YoloV26

@@ -64,7 +64,6 @@ neat::Model::Options model_options(const sima_examples::Config& config,
                                    int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::BGR;
   options.preprocess.input_max_width = max_size.first;
   options.preprocess.input_max_height = max_size.second;

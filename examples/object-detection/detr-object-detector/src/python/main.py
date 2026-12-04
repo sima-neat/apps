@@ -42,7 +42,6 @@ def model_options(
     """OpenCV BGR images in, boxes out of Core's DETR decoder."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     # Neat rejects images larger than 1920x1080 unless these limits are raised.
     options.preprocess.input_max_width = max_width
     options.preprocess.input_max_height = max_height

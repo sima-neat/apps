@@ -43,7 +43,6 @@ def model_options(config: Config, num_classes: int, max_detections: int) -> pyne
     """OpenCV BGR images in, boxes out of Core's SSD decoder."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     # The SSD decoder needs a Stretch resize; Core's default is Letterbox.
     options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
