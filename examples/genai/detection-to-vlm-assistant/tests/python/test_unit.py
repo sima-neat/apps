@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from tests.utils.config_cases import load_example_main
@@ -81,9 +82,6 @@ def test_the_mipi_path_feeds_the_model_and_the_sender_from_the_camera():
     # The camera's own buffer name, not one the config invents.
     assert camera.buffer_name
 
-    route = main_module.mipi_model_route(camera.buffer_name)
-    assert route.upstream_name == camera.buffer_name
-
     # The sender encodes the camera's raw frames at the camera's rate.
     video = main_module.video_options(config, "mipi", STREAM)
     assert video.host == config.string("output.insight.host")
@@ -126,9 +124,11 @@ def test_the_model_link_takes_the_newest_frame():
     assert main_module.model_link().policy == pyneat.GraphLinkPolicy.RealtimeLatestByStream
 
 
-def test_a_sample_without_a_bbox_tensor_names_what_arrived():
-    with pytest.raises(RuntimeError, match="expected a BBOX tensor"):
-        main_module.decode_boxes(SimpleNamespace(kind="audio", tensors=[]), STREAM, 50)
+def test_a_joined_sample_without_the_field_names_the_one_it_wanted():
+    """The frame and the detections arrive as named fields of one joined sample."""
+    sample = SimpleNamespace(fields=[SimpleNamespace(stream_label="frame")])
+    with pytest.raises(RuntimeError, match="no detections field"):
+        main_module.field_tensors(sample, "detections")
 
 
 class _RunThatTimesOutThenCloses:
@@ -139,10 +139,10 @@ class _RunThatTimesOutThenCloses:
         self.pulls = 0
 
     def pull(self, name, _timeout_ms):
-        assert name == "detections"
+        assert name == main_module.OUTPUT_NAME
         self.pulls += 1
         if self.pulls > 2:
-            raise AssertionError("kept polling after the detections output closed")
+            raise AssertionError(f"kept polling after the {name} output closed")
         return None
 
     def last_error(self):
@@ -155,14 +155,15 @@ class _RunThatTimesOutThenCloses:
         return self.pulls < 2
 
 
-def test_send_tracks_waits_on_a_timeout_and_stops_when_the_detections_output_closes():
+def test_send_tracks_waits_on_a_timeout_and_stops_when_the_joined_output_closes():
     """A clean end of stream leaves running() true and last_error() empty, so can_pull() is
     what ends the loop."""
     run = _RunThatTimesOutThenCloses()
-    with pytest.raises(RuntimeError, match="detections output closed unexpectedly$"):
+    with pytest.raises(RuntimeError, match="tracked output closed unexpectedly$"):
         main_module.send_tracks(
             run,
             main_module.tracker.MultiClassTracker([]),
+            None,
             None,
             [],
             STREAM,
@@ -258,3 +259,99 @@ def test_the_published_message_carries_the_track_id_and_its_label():
     assert entry["id"] == str(tracks[0].track_id)
     assert entry["label"] == "person"
     assert entry["bbox"] == [100.0, 100.0, 100.0, 200.0]
+
+
+def test_shipped_config_names_a_usable_vlm_server():
+    """The VLM settings the application leaves to its config, including the pacing the shared
+    MLA needs: more than one description in flight costs detection frame rate (#805)."""
+    config = _shipped_config()
+    assert isinstance(config.boolean("app.vlm.enabled"), bool)
+    assert config.string("app.vlm.host")
+    assert 1 <= config.integer("app.vlm.port") <= 65535
+    # 9998 is GenAI Studio's, and the two cannot both bind it.
+    assert config.integer("app.vlm.port") != 9998
+    assert config.string("app.vlm.model")
+    assert config.integer("app.vlm.max_tokens") > 0
+    assert config.number("app.vlm.timeout_seconds") > 0
+    assert config.integer("app.vlm.max_pending_requests") >= 1
+    assert config.number("app.vlm.interval_seconds") >= 0
+    assert config.integer("app.vlm.cache_tracks") > 0
+    for key in ("app.vlm.system_prompt", "app.vlm.user_prompt"):
+        assert config.string(key).strip()
+
+
+def test_no_describer_runs_without_a_vlm(tmp_path):
+    """app.vlm.enabled false tracks with plain labels and asks for no server."""
+    shipped = (COMMON_DIR / "config.yaml").read_text()
+    without_vlm = tmp_path / "config.yaml"
+    without_vlm.write_text(shipped.replace("enabled: true", "enabled: false", 1))
+
+    assert main_module.track_describer(main_module.Config.load(without_vlm)) is None
+    assert main_module.track_describer(_shipped_config()) is not None
+
+
+def _describer(**overrides):
+    options = dict(
+        host="127.0.0.1",
+        port=9997,
+        model="test-model",
+        system_prompt="s",
+        user_prompt="u",
+        max_tokens=8,
+        timeout_seconds=1.0,
+        max_pending_requests=4,
+        interval_seconds=0.0,
+        cache_tracks=2,
+    )
+    options.update(overrides)
+    return main_module.TrackDescriber(main_module.DescriberOptions(**options))
+
+
+def test_each_track_is_asked_for_once():
+    """A description costs MLA time, so a track that already has one is never asked again."""
+    describer = _describer()
+    crop = object()
+
+    assert describer.wants(7)
+    describer.request(7, crop)
+    assert not describer.wants(7), "the same track was offered to the server twice"
+    describer.request(7, crop)
+    assert describer._queue.qsize() == 1  # noqa: SLF001 - the worker is not running here
+
+
+def test_a_full_queue_leaves_the_track_to_a_later_frame():
+    """The bound is what keeps generation off the MLA; a dropped request is not a lost track."""
+    describer = _describer(max_pending_requests=1)
+    describer.request(1, object())
+    describer.request(2, object())
+    assert describer.wants(2), "a track dropped by the bound is asked for again"
+
+
+def test_the_oldest_description_is_forgotten_first():
+    """cache_tracks bounds a run that never ends, and the forgotten track may be asked again."""
+    describer = _describer(cache_tracks=2)
+    for track_id in (1, 2, 3):
+        describer._remember(track_id, f"description {track_id}")  # noqa: SLF001
+    assert sorted(describer.descriptions()) == [2, 3]
+    assert describer.wants(1)
+
+
+def test_a_description_follows_the_label_of_its_own_track():
+    """Insight draws one line per box, so the description reads as part of the label."""
+    track = SimpleNamespace(x1=10, y1=20, x2=40, y2=60, score=0.9, class_id=0, track_id=5)
+    entries = main_module.detection_egress.track_entries(
+        [track], ["person"], 640, 480, {5: "red jacket"}
+    )
+    assert entries[0]["label"] == "person: red jacket"
+    # A track with no description keeps the plain label.
+    assert main_module.detection_egress.track_entries([track], ["person"], 640, 480)[0][
+        "label"
+    ] == "person"
+
+
+def test_a_box_with_too_little_in_the_frame_is_not_cropped():
+    """A crop of a few pixels tells the model nothing, so no request is made for it."""
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    assert main_module.crop(frame, SimpleNamespace(x1=0, y1=0, x2=2, y2=2)) is None
+    patch = main_module.crop(frame, SimpleNamespace(x1=100, y1=100, x2=200, y2=300))
+    assert patch is not None and patch.shape[2] == 3
