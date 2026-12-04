@@ -1,77 +1,18 @@
 {
   "title": "How does an image move through ssd-mobilenet-object-detector?",
   "nodes": [
-    {
-      "id": "files",
-      "label": "Image files",
-      "kind": "external",
-      "detail": "input.source",
-      "row": 0,
-      "col": 0
-    },
-    {
-      "id": "read",
-      "label": "Read the image",
-      "kind": "app",
-      "row": 1,
-      "col": 0
-    },
-    {
-      "id": "model",
-      "label": "Model",
-      "kind": "neat",
-      "detail": "SSD-MobileNet",
-      "row": 2,
-      "col": 0
-    },
-    {
-      "id": "boxes",
-      "label": "Boxes from the tensor",
-      "kind": "app",
-      "row": 3,
-      "col": 0
-    },
-    {
-      "id": "draw",
-      "label": "Draw boxes on the image",
-      "kind": "app",
-      "row": 4,
-      "col": 0
-    },
-    {
-      "id": "png",
-      "label": "PNG files",
-      "kind": "external",
-      "detail": "output.dir",
-      "row": 5,
-      "col": 0
-    }
+    {"id": "files", "label": "Image files", "kind": "external", "detail": "input.source", "row": 0, "col": 0},
+    {"id": "read", "label": "Read the image", "kind": "app", "row": 1, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "SSD-MobileNet", "row": 2, "col": 0},
+    {"id": "boxes", "label": "Boxes from the tensor", "kind": "app", "row": 3, "col": 0},
+    {"id": "draw", "label": "Draw boxes on the image", "kind": "app", "row": 4, "col": 0},
+    {"id": "png", "label": "PNG files", "kind": "external", "detail": "output.dir", "row": 5, "col": 0}
   ],
   "edges": [
-    {
-      "from": "files",
-      "to": "read",
-      "label": "image file"
-    },
-    {
-      "from": "read",
-      "to": "model",
-      "label": "push, BGR image"
-    },
-    {
-      "from": "model",
-      "to": "boxes",
-      "label": "pull, box tensor"
-    },
-    {
-      "from": "boxes",
-      "to": "draw",
-      "label": "boxes"
-    },
-    {
-      "from": "draw",
-      "to": "png",
-      "label": "annotated image"
-    }
+    {"from": "files", "to": "read", "label": "image file"},
+    {"from": "read", "to": "model", "label": "push, BGR image"},
+    {"from": "model", "to": "boxes", "label": "pull, box tensor"},
+    {"from": "boxes", "to": "draw", "label": "boxes"},
+    {"from": "draw", "to": "png", "label": "annotated image"}
   ]
 }
