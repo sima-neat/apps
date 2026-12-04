@@ -1,4 +1,4 @@
-"""Unit tests for the detection-to-VLM example: the checks the application leaves to its config."""
+"""Unit tests for the tracked-object-describer example: the checks the application leaves to its config."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from tests.utils.config_cases import load_example_main
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 
-main_module = load_example_main(EXAMPLE_DIR, "detection_to_vlm_assistant_main")
+main_module = load_example_main(EXAMPLE_DIR, "tracked_object_describer_main")
 
 pytestmark = pytest.mark.unit
 

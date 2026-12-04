@@ -55,7 +55,7 @@ when only its model uses those classes.
 
 | File | Classes | Used by |
 | --- | --- | --- |
-| `coco80.txt` | The 80 COCO classes as IDs 0 to 79, as YOLO models score them | single-stream, multi-stream, high-density, PCIe high-density, multi-stream multi-model, MIPI multi-model, YOLO26, instance segmenter, tracker, detection-to-VLM |
+| `coco80.txt` | The 80 COCO classes as IDs 0 to 79, as YOLO models score them | single-stream, multi-stream, high-density, PCIe high-density, multi-stream multi-model, MIPI multi-model, YOLO26, instance segmenter, tracker, tracked-object-describer |
 | `coco91.txt` | The COCO class IDs 0 to 90, with `N/A` for the 11 IDs that name no class, as DETR and SSD models score them | DETR, RF-DETR, SSD-MobileNet, MIPI multi-model |
 | `dota15.txt` | The 15 DOTA classes, as the OBB model scores them | multi-stream OBB |
 | `face.txt` | One class, `face` | thermal face |
