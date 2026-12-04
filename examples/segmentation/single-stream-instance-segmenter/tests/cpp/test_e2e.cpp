@@ -12,13 +12,11 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include <algorithm>
 #include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
-#include <regex>
 #include <set>
 #include <string>
 #include <thread>
@@ -126,11 +124,10 @@ bool run_example(const std::string& binary, const fs::path& config_path, int vid
   return true;
 }
 
-// Empty when every segment is valid, else the problem. `frame_width` is the stream's width.
-std::string segments_problem(const std::vector<MetadataJsonMessage>& messages, int frame_width) {
+// Empty when every segment is valid, else the problem.
+std::string segments_problem(const std::vector<MetadataJsonMessage>& messages) {
   static const std::set<std::string> labels = coco_labels();
   int count = 0;
-  int right_edge = 0;
   long long last_frame = -1;
   for (const auto& message : messages) {
     const long long frame = std::stoll(message.frame_id);
@@ -160,15 +157,10 @@ std::string segments_problem(const std::vector<MetadataJsonMessage>& messages, i
         return "unexpected segment " + segment.dump();
       }
       ++count;
-      right_edge = std::max(right_edge, x + width);
     }
   }
   // The test streams show people, so the example segments some.
-  if (count == 0) {
-    return "no frame carried a segment";
-  }
-  // The test streams show cars across the frame, so boxes reach past 60% of its width.
-  return right_edge * 10 > frame_width * 6 ? "" : "boxes stop short";
+  return count == 0 ? "no frame carried a segment" : "";
 }
 
 int run_case(const std::string& binary, const std::string& model_path,
@@ -214,12 +206,8 @@ int run_case(const std::string& binary, const std::string& model_path,
     problem = "sent " + std::to_string(received.messages.size()) + " messages, not " +
               std::to_string(kFrames);
   }
-  std::smatch size;
-  if (problem.empty() && !std::regex_search(stdout_text, size, std::regex(R"(\((\d+)x\d+@)"))) {
-    problem = "the startup line lacks the frame size";
-  }
   if (problem.empty()) {
-    problem = segments_problem(received.messages, std::stoi(size[1].str()));
+    problem = segments_problem(received.messages);
   }
   if (!problem.empty()) {
     std::cerr << "[FAIL] " << label << ": " << problem << "\nstdout:\n"

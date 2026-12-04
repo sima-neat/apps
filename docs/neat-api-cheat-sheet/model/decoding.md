@@ -278,6 +278,21 @@ payload stores whole pixels, so the floats have no fractional part.
 
 ## Pitfalls
 
+- **A tracker's recovery stage needs the boxes `score_threshold` drops.**
+  ByteTrack-style matching has a second stage that continues an existing track
+  from a detection below the class's high threshold, down to its
+  `low_score_threshold`. A `score_threshold` above that value means those
+  detections never leave the model, so that stage is dead code: an object whose
+  score dips does not continue its track but goes unmatched, which marks the
+  track lost. A lost track publishes nothing, survives `max_missing_frames`
+  frames and is then dropped, and only a detection at or above the class's high
+  threshold can recover its ID. The track therefore breaks or disappears for as
+  long as the object stays weak, rather than riding the dip out. Fix: keep
+  `score_threshold` at or below the lowest matching threshold of every tracked
+  class, and assert it in the example's unit test, because nothing at runtime
+  reports the mismatch. `detection-to-vlm-assistant` and
+  `multi-stream-tracker` both set `inference.min_score` to `0.10` for class
+  thresholds that reach `0.10`.
 - **SuperPoint keypoints are in model-input pixels** (sima-neat/core#1328).
   Fix: scale them by the source size over `resolved_preprocess_plan().mla_contract`.
   This holds only after a `Stretch` resize that runs. See the pitfall "An unset

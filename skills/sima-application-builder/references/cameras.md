@@ -14,6 +14,12 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
 - **Check the camera first:** on the DevKit, `cam -l` lists the cameras libcamera sees, and
   `sima-cli peripherals describe <camera>` lists a camera's modes. Set `width`, `height`, and
   `framerate_num` to one of them.
+- **Sensor orientation:** a sensor with no rotation control delivers its frames as mounted.
+  When libcamera reports `Rotation control not available, default to 0 degrees`, an inverted
+  module yields an inverted frame: `CameraInputOptions` has no rotation option and the
+  model's preprocessing does not rotate, so a detector that expects upright scenes finds
+  nothing in them. Mount the module in the orientation the model expects, or rotate the
+  frame in the application before inference.
 - **MIPI camera into a model:** make the camera the graph's first node and add the model with
   `Model::RouteOptions`: `include_input = false`, and `upstream_name` set to the camera's
   `buffer_name`. The frames then reach the model without a copy or a CPU conversion. The

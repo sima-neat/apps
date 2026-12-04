@@ -60,6 +60,16 @@ When the user names a model, look for a compiled package in the
   `Model::Options`. Core's `docs/reference/boxdecode_decode_types.md` defines each value.
   - `score_threshold`: the lowest score a box needs. Zero keeps zero-score boxes. The
     high-density example uses `0.30`.
+    - When a tracker consumes the decoded boxes, keep `score_threshold` at or below the
+      lowest score at which that tracker still matches a detection to an existing track.
+      ByteTrack-style matching has a second stage that continues a track from a detection
+      below the class's high threshold, down to its low threshold. Boxes the model drops
+      never reach that stage, so it becomes dead code: an object whose score dips goes
+      unmatched and its track is marked lost. A lost track publishes nothing, survives the
+      class's `max_missing_frames` frames and is then dropped, and only a detection at or
+      above the high threshold recovers its ID, so the track breaks or disappears for as
+      long as the object stays weak. Nothing reports the mismatch at runtime, so assert the
+      ordering in a test.
   - `top_k`: the most boxes per frame. Zero builds only when the model package supplies a cap.
     The high-density example uses `50`.
   - `nms_iou_threshold`: zero keeps the value the model package carries. When the package

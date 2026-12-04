@@ -1,6 +1,9 @@
-"""Detect objects in a MIPI or USB camera stream with YOLO26, shown in Insight.
+"""Detect and track objects in a MIPI or USB camera stream with YOLO26, shown in Insight.
 
-The camera's frames feed the model. Insight receives the video and every frame's boxes.
+The camera's frames feed the model. Each frame's boxes go to one ByteTrack tracker per class
+under `tracking`, so Insight receives the video and one tracking message per frame, carrying
+only those classes and only the tracks their class's `min_confirmed_hits` has confirmed. A
+first sighting, and any class the config does not track, therefore reach Insight as nothing.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from sima_examples.config import Config
 from sima_examples.labels import load_labels
 from sima_examples.rtsp_probe import RtspStreamInfo
 from sima_examples.stop_signals import stop_on_signals
+from utils import tracker
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
@@ -173,6 +177,26 @@ def run_options() -> pyneat.RunOptions:
     return options
 
 
+def class_settings(config: Config, labels: list[str]) -> list[tracker.ClassSettings]:
+    """The tracker settings of each class under tracking."""
+    class_ids = {label: class_id for class_id, label in enumerate(labels)}
+    return [
+        tracker.ClassSettings(
+            class_id=entry.choice("class", class_ids),
+            high_score_threshold=entry.number("high_score_threshold"),
+            low_score_threshold=entry.number("low_score_threshold"),
+            new_track_threshold=entry.number("new_track_threshold"),
+            match_iou_threshold=entry.number("match_iou_threshold"),
+            low_match_iou_threshold=entry.number("low_match_iou_threshold"),
+            max_missing_frames=entry.integer("max_missing_frames"),
+            min_confirmed_hits=entry.integer("min_confirmed_hits"),
+            position_noise=entry.number("position_noise"),
+            velocity_noise=entry.number("velocity_noise"),
+        )
+        for entry in config.mapping_list("tracking")
+    ]
+
+
 def decode_boxes(sample: pyneat.Sample, stream: RtspStreamInfo, max_detections: int) -> list:
     """The boxes in a detections sample, whose first tensor is the BBOX payload."""
     # Core candidate: decode_bbox_tensor takes a Tensor, so each example picks the BBOX tensor
@@ -189,8 +213,9 @@ def decode_boxes(sample: pyneat.Sample, stream: RtspStreamInfo, max_detections: 
     return result.boxes
 
 
-def send_detections(
+def send_tracks(
     run: pyneat.Run,
+    multi_tracker: tracker.MultiClassTracker,
     metadata_sender: pyneat.MetadataSender,
     labels: list[str],
     stream: RtspStreamInfo,
@@ -198,8 +223,8 @@ def send_detections(
     frames: int,
     stop: threading.Event,
 ) -> int:
-    """Send every frame's boxes to Insight until `frames` (0: no limit) or a stop signal; return
-    the count."""
+    """Track every frame's boxes and send the tracks to Insight until `frames` (0: no limit) or a
+    stop signal; return the count."""
     processed = 0
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("detections", PULL_TIMEOUT_MS)
@@ -212,8 +237,11 @@ def send_detections(
                     "detections output closed unexpectedly" + (f": {detail}" if detail else "")
                 )
             continue
-        payload = detection_egress.serialize(
-            decode_boxes(sample, stream, max_detections),
+        # The tracker counts frames, so a lost track ages by the frames it misses.
+        tracks = multi_tracker.update(decode_boxes(sample, stream, max_detections), processed)
+        processed += 1
+        payload = detection_egress.serialize_tracks(
+            tracks,
             labels,
             stream.width,
             stream.height,
@@ -222,7 +250,6 @@ def send_detections(
         # A nonblocking send drops the message while the socket buffer is full; the drops are
         # counted in the sender's stats and reported when the run ends. Any other failure raises.
         metadata_sender.send_raw_json(payload)
-        processed += 1
     return processed
 
 
@@ -237,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     # Used by both the model and the box decode.
     max_detections = config.integer("inference.max_detections")
     labels = load_labels(Path(config.string("model.labels")))
+    tracking = class_settings(config, labels)
     model_path = args.config.absolute().parent / config.string("model.path")
 
     graph = pyneat.Graph()
@@ -271,13 +299,15 @@ def main(argv: list[str] | None = None) -> int:
     source = f"source={config.string('input.source')} " if input_type == "usb" else ""
     print(
         f"{source}type={input_type} "
-        f"stream={stream.width}x{stream.height}@{stream.fps} insight={host} "
+        f"stream={stream.width}x{stream.height}@{stream.fps} "
+        f"classes={','.join(labels[entry.class_id] for entry in tracking)} insight={host} "
         f"video={config.integer('output.insight.video_port_base')} "
         f"metadata={config.integer('output.insight.metadata_port_base')}"
     )
     try:
-        processed = send_detections(
+        processed = send_tracks(
             run,
+            tracker.MultiClassTracker(tracking),
             metadata_sender,
             labels,
             stream,

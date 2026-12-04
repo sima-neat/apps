@@ -187,6 +187,25 @@ elements run in sync mode, but Core only removes the queues that
 
 ## Pitfalls
 
+- **A sensor that no device-tree overlay enables gives `CameraInput` no
+  camera.** When `cam -l` lists nothing and every `csi2video@N` node reads
+  `status = "disabled"`, no sensor was probed, so `CameraInput` has nothing to
+  open and the failure reads as a broken camera or module rather than as
+  configuration. Fix: enable the sensor's overlay in the target's boot
+  configuration and confirm with `cam -l` before building a graph. How overlays
+  are selected belongs to the target's bootloader, not to Core, and a target
+  whose base device tree already enables the sensor needs none of this.
+  Verified on one pairing: a Modalix DevKit with a waveshare carrier and an
+  e-con `e-CAM810_CUMI678C_MOD_H01` (Sony IMX678), whose overlay list lives in
+  U-Boot's `dtbos` variable and whose sensor then enumerated as
+  `imx678 6-0042`.
+- **A sensor with no rotation control delivers its frames as mounted.** When
+  libcamera reports `Rotation control not available, default to 0 degrees`, an
+  inverted module yields an inverted frame: `CameraInputOptions` has no
+  rotation option and the model's preprocessing does not rotate, so an upright
+  detector finds nothing. Fix: mount the module in the orientation the model
+  expects, or rotate the frame in the application. Verified on the pairing
+  above.
 - **Empty values are filled in for `CameraInput` but rejected by
   `UsbCameraInput`.** `CameraInput` turns an empty `format` into `NV12`, a
   `framerate_den` of `0` into `1` and an empty `buffer_name` into `"camera"`.

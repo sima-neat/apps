@@ -203,6 +203,11 @@ jobs:
           npm ci
           npm run build
 
+      # Portal unit tests: plain Node, no dependencies (portal/src/*.test.js).
+      - name: Run portal unit tests
+        working-directory: portal
+        run: npm test
+
   publish-vulcan-artifacts:
     name: Publish to Vulcan
     if: ${{ !inputs.nightly }}
