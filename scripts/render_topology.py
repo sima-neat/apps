@@ -615,7 +615,7 @@ def render(spec: Spec) -> str:
     for b in spec.builds:
         x0, y0, x1, y1 = b.rect
         w(f'<rect x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(x1 - x0)}" height="{fmt(y1 - y0)}" '
-          f'rx="{fmt(RADIUS + BUILD_PAD / 2)}" fill="none" stroke="{SIMA_BLUE}" stroke-width="2" stroke-dasharray="6 4"/>')
+          f'rx="{fmt(RADIUS + BUILD_PAD / 2)}" fill="none" stroke="{SIMA_BLUE}" stroke-width="4" stroke-dasharray="8 5"/>')
 
     for e in spec.edges:
         # Stop the line at the arrowhead's base, then draw the head as its own triangle,

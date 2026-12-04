@@ -2,8 +2,8 @@
 <title>How does a frame move through rfdetr-detection-segmentation?</title>
 <rect x="0.5" y="0.5" width="815.9" height="1031" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through rfdetr-detection-segmentation?</text>
-<rect x="14" y="68" width="774.9" height="436" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
-<rect x="14" y="658" width="309.8" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="14" y="68" width="774.9" height="436" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="14" y="658" width="309.8" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
 <path d="M309.8 109 L485.1 109" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
 <path d="M493.1 109 L485.1 113.5 L485.1 104.5 Z" fill="#5f6972"/>
 <path d="M168.9 136 L168.9 192" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>

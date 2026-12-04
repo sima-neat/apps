@@ -2,8 +2,8 @@
 <title>How does a frame move through superpoint-feature-extractor?</title>
 <rect x="0.5" y="0.5" width="686.9" height="913" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through superpoint-feature-extractor?</text>
-<rect x="14" y="68" width="645.9" height="318" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
-<rect x="14" y="540" width="269.5" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="14" y="68" width="645.9" height="318" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="14" y="540" width="269.5" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
 <path d="M269.5 109 L396.4 109" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
 <path d="M404.4 109 L396.4 113.5 L396.4 104.5 Z" fill="#5f6972"/>
 <path d="M148.8 136 L148.8 192" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>

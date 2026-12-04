@@ -2,7 +2,7 @@
 <title>How does an image move through ssd-mobilenet-object-detector?</title>
 <rect x="0.5" y="0.5" width="524.7" height="795" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does an image move through ssd-mobilenet-object-detector?</text>
-<rect x="14" y="304" width="253.4" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="14" y="304" width="253.4" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
 <path d="M140.7 136 L140.7 192" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
 <path d="M140.7 200 L136.2 192 L145.2 192 Z" fill="#5f6972"/>
 <path d="M140.7 254 L140.7 310" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>

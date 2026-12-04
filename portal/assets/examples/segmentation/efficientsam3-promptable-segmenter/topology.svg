@@ -2,9 +2,9 @@
 <title>How does a frame move through efficientsam3-promptable-segmenter?</title>
 <rect x="0.5" y="0.5" width="1076.8" height="913" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through efficientsam3-promptable-segmenter?</text>
-<rect x="14" y="68" width="1035.8" height="200" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
-<rect x="418.6" y="422" width="285.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
-<rect x="14" y="540" width="285.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="14" y="68" width="1035.8" height="200" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="418.6" y="422" width="285.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="14" y="540" width="285.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
 <path d="M285.6 109 L770.2 109" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
 <path d="M778.2 109 L770.2 113.5 L770.2 104.5 Z" fill="#5f6972"/>
 <path d="M156.8 136 L156.8 192" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>

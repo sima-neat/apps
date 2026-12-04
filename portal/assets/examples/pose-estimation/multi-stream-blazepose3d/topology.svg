@@ -2,9 +2,9 @@
 <title>How does a frame move through multi-stream-blazepose3d?</title>
 <rect x="0.5" y="0.5" width="1034.5" height="1031" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through multi-stream-blazepose3d?</text>
-<rect x="14" y="68" width="993.5" height="318" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
-<rect x="392.4" y="422" width="277.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
-<rect x="14" y="658" width="277.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="14" y="68" width="993.5" height="318" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="392.4" y="422" width="277.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="14" y="658" width="277.6" height="82" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
 <path d="M277.6 109 L735.9 109" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
 <path d="M743.9 109 L735.9 113.5 L735.9 104.5 Z" fill="#5f6972"/>
 <path d="M152.8 136 L152.8 192" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
