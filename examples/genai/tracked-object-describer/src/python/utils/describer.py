@@ -49,6 +49,7 @@ class TrackDescriber:
         self._requested: set[int] = set()
         self._failures = 0
         self._active = 0
+        self._described = 0
         self._last_request_at = 0.0
         self._worker = threading.Thread(target=self._run, name="track-describer", daemon=True)
 
@@ -60,6 +61,13 @@ class TrackDescriber:
     def failures(self) -> int:
         with self._lock:
             return self._failures
+
+    @property
+    def described(self) -> int:
+        """Descriptions the server returned. Counted here rather than from the cache, which
+        `cache_entries` bounds, and a track asked about again after eviction counts again."""
+        with self._lock:
+            return self._described
 
     def start(self) -> None:
         self._worker.start()
@@ -127,6 +135,7 @@ class TrackDescriber:
     def _remember(self, track_id: int, text: str) -> None:
         with self._lock:
             self._descriptions[track_id] = text
+            self._described += 1
             while len(self._descriptions) > self._options.cache_entries:
                 evicted, _ = self._descriptions.popitem(last=False)
                 self._requested.discard(evicted)

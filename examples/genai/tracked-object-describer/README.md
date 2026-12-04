@@ -226,10 +226,10 @@ The startup banner names the camera, the tracked classes and the Insight destina
 ```text
 type=mipi stream=1920x1080@30 classes=person,car insight=<insight-host-ip> video=9000 metadata=9100 vlm=http://127.0.0.1:9997/v1/chat/completions
 frames=<frames>
-described=<tracks>
+described=<descriptions>
 ```
 
-`vlm=` names the server, or reads `off` with `genai.enabled` set to `false`, in which case no `described=` line is printed. A run that could not reach the server also reports how many requests failed, and keeps tracking.
+`vlm=` names the server, or reads `off` with `genai.enabled` set to `false`, in which case no `described=` line is printed. `described=` counts the descriptions the server returned, not the descriptions still cached: `genai.cache_entries` bounds the cache, and a track asked about again after its entry was evicted counts again. A run that could not reach the server also reports how many requests failed, and keeps tracking.
 
 The shipped config runs until Ctrl-C, and the `frames=` line prints when you stop it. For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
 

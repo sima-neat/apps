@@ -381,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"frames={processed}", flush=True)
     if describer is not None:
-        print(f"described={len(describer.descriptions())}", flush=True)
+        print(f"described={describer.described}", flush=True)
         if describer.failures:
             print(f"{describer.failures} description requests failed", flush=True)
     if metadata_sender.stats().send_failures:

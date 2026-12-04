@@ -341,6 +341,16 @@ def test_the_oldest_description_is_forgotten_first():
     assert describer.wants(1)
 
 
+def test_the_described_count_is_not_capped_by_the_cache():
+    """`described=` reports the generations a run paid for; the cache it reads from is bounded."""
+    describer = _describer(cache_entries=2)
+    for track_id in (1, 2, 3, 4):
+        describer._remember(track_id, f"description {track_id}")  # noqa: SLF001
+
+    assert len(describer.descriptions()) == 2, "cache_entries stopped bounding the cache"
+    assert describer.described == 4, "the count followed the cache instead of the generations"
+
+
 def test_a_description_follows_the_label_of_its_own_track():
     """Insight draws one line per box, so the description reads as part of the label."""
     track = SimpleNamespace(x1=10, y1=20, x2=40, y2=60, score=0.9, class_id=0, track_id=5)
