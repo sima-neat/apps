@@ -125,7 +125,6 @@ def test_the_model_preprocesses_as_fastflow_was_trained(e2e_model_path):
         resolved.mla_contract.height,
     )
     assert plan.resize.mode == pyneat.ResizeMode.Stretch
-    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
     assert plan.normalize.enable == pyneat.AutoFlag.On
     assert list(plan.normalize.mean) == pytest.approx(
         main.NORMALIZE_MEANS[config.string("model.id")]

@@ -24,8 +24,9 @@ When the user names a model, look for a compiled package in the
 - **Decoded camera or RTSP frames:** set `preprocess.kind = InputKind::Image`,
   `preprocess.color_convert.input_format = PreprocessColorFormat::NV12`, and the normalization
   `preprocess.preset` the model was trained with (`COCO_YOLO` for YOLO, `ImageNet` for RF-DETR).
-  Leave `preprocess.enable` and the per-step `enable` flags at `Auto` (sima-neat/core#1283).
-  These settings turn the color and normalize steps on. `COCO_YOLO` also turns the resize on.
+  Leave `preprocess.enable` and the color and normalize `enable` flags at `Auto`
+  (sima-neat/core#1283). These settings turn the color and normalize steps on. `COCO_YOLO`
+  also turns the resize on.
   The model's preprocessing then converts each NV12 frame on the EV74, so the decoder can hand
   it frames at the stream's own size.
 - **Images the application decodes itself,** such as an OpenCV `cv::Mat` or a NumPy array:
@@ -43,11 +44,10 @@ When the user names a model, look for a compiled package in the
 - When frames reach a model through `VideoConvert`, or `SimaDecode` with `raw_output = false`,
   the model failed on a DevKit with `GstSimaMeta needs nonnegative frame-id and timestamp`.
   Convert on the host and run a `Model::Runner`.
-- On Neat Core 0.6.2, `Stretch` and `pad_value` apply only when the resize is on
-  (sima-neat/core#1721). Otherwise the image is letterboxed with black padding. Set
-  `resize.interpolation` to turn it on (`Bilinear` is the default sampler), and leave
-  `resize.width` and `resize.height` at `0`, so the size comes from the model. `Crop` turns the
-  resize on by itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
+- When you set `resize.mode` or `resize.pad_value`, also set `resize.enable = On`. Without it
+  the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
+  `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
+  itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.
@@ -131,8 +131,8 @@ When the user names a model, look for a compiled package in the
 - `decode_superpoint` returns keypoints in model-input pixels until sima-neat/core#1328 is
   fixed. Scale them to the source frame with the width and height of
   `Model::resolved_preprocess_plan().mla_contract`. This holds only after a `Stretch` resize
-  that runs, which on Neat Core 0.6.2 needs something that turns the resize on, as above. A
-  letterbox needs its padding removed first.
+  that runs, which needs `resize.enable = On`, as above. A letterbox needs its padding removed
+  first.
 - **A centered letterbox rounds the other axis up.** When the host maps boxes back to the frame,
   or letterboxes images itself for the same model, it must place the image as Neat does. In Neat
   Core 0.6.2, the axis with the smaller scale fills the input, which is the long side for a square

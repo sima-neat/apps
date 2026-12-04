@@ -78,7 +78,6 @@ def test_the_model_preprocesses_images_as_ssd_was_trained(e2e_model_path):
         resolved.mla_contract.height,
     )
     assert plan.resize.mode == pyneat.ResizeMode.Stretch
-    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
     assert plan.color_convert.output_format == pyneat.PreprocessColorFormat.RGB
     assert plan.normalize.enable == pyneat.AutoFlag.On
     assert list(plan.normalize.mean) == pytest.approx([0.5, 0.5, 0.5])

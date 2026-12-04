@@ -66,9 +66,7 @@ def model_options(config: Config, stream: RtspStreamInfo) -> pyneat.ModelOptions
     options.preprocess.input_max_width = stream.width
     options.preprocess.input_max_height = stream.height
     options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
-    # Core gap: Neat Core 0.6.2 ignores resize.mode until the resize is on.
-    # A typed interpolation turns it on (core#1721).
-    options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.Bilinear
+    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.normalize.mean = config.choice("model.id", NORMALIZE_MEANS)
     options.preprocess.normalize.has_explicit_stats = True
     return options

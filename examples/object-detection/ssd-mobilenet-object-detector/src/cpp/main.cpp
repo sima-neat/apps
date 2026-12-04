@@ -56,9 +56,7 @@ neat::Model::Options model_options(const sima_examples::Config& config, int num_
   options.preprocess.kind = neat::InputKind::Image;
   // The SSD decoder needs a Stretch resize; Core's default is Letterbox.
   options.preprocess.resize.mode = neat::ResizeMode::Stretch;
-  // Core gap: Neat Core 0.6.2 ignores resize.mode until the resize is on.
-  // A typed interpolation turns it on (core#1721).
-  options.preprocess.resize.interpolation = neat::ResizeInterpolation::Bilinear;
+  options.preprocess.resize.enable = neat::AutoFlag::On;
   // TensorFlow's SSD-MobileNet V1 and V2 were trained on pixels scaled to -1 to 1: mean 0.5 and
   // stddev 0.5 per channel, on pixels scaled to 0-1.
   options.preprocess.normalize.mean = {0.5f, 0.5f, 0.5f};

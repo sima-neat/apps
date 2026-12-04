@@ -217,7 +217,6 @@ def test_the_model_preprocesses_stream_frames_as_patchcore_was_trained(e2e_model
         resolved.mla_contract.height,
     )
     assert plan.resize.mode == pyneat.ResizeMode.Stretch
-    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
     assert plan.normalize.enable == pyneat.AutoFlag.On
     assert list(plan.normalize.mean) == pytest.approx([0.485, 0.456, 0.406])
     assert list(plan.normalize.stddev) == pytest.approx([0.229, 0.224, 0.225])

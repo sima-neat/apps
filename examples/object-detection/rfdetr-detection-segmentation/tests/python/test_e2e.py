@@ -173,7 +173,6 @@ def test_the_model_preprocesses_frames_as_the_backbone_was_trained(
         resolved.mla_contract.height,
     )
     assert plan.resize.mode == pyneat.ResizeMode.Stretch
-    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
     assert plan.color_convert.input_format == pyneat.PreprocessColorFormat.NV12
     assert plan.color_convert.output_format == pyneat.PreprocessColorFormat.RGB
     assert plan.normalize.enable == pyneat.AutoFlag.On

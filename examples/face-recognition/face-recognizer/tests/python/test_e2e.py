@@ -261,7 +261,6 @@ def test_the_model_preprocesses_frames_as_scrfd_decode_expects(models_dir, skip_
     assert plan.resize.mode == pyneat.ResizeMode.Letterbox
     assert plan.resize.placement == pyneat.LetterboxPlacement.Center
     assert plan.resize.pad_value == 0
-    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
     assert plan.normalize.enable == pyneat.AutoFlag.On
     assert list(plan.normalize.mean) == pytest.approx([0, 0, 0])
     assert list(plan.normalize.stddev) == pytest.approx([1, 1, 1])

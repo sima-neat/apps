@@ -70,9 +70,7 @@ def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     options.preprocess.input_max_height = stream.height
     options.preprocess.input_max_depth = 3
     options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
-    # Core gap: Neat Core 0.6.2 ignores resize.mode until the resize is on.
-    # A typed interpolation turns it on (core#1721).
-    options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.Bilinear
+    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.RGB
     options.preprocess.preset = pyneat.NormalizePreset.ImageNet

@@ -84,9 +84,7 @@ neat::Model::Options detector_options(const sima_examples::RtspStreamInfo& strea
   // Black bars (pad 0) on Core's default centered letterbox, which scrfd::decode and
   // scrfd::photo_input reproduce on the host.
   options.preprocess.resize.pad_value = 0;
-  // Core gap: Neat Core 0.6.2 ignores resize.pad_value until the resize is on.
-  // A typed interpolation turns it on (core#1721).
-  options.preprocess.resize.interpolation = neat::ResizeInterpolation::Bilinear;
+  options.preprocess.resize.enable = neat::AutoFlag::On;
   // The default mean 0 and stddev 1, marked explicit, turn normalization on: pixels / 255.
   options.preprocess.normalize.has_explicit_stats = true;
   return options;

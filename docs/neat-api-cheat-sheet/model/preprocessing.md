@@ -119,12 +119,12 @@ Python `pyneat.ResizeSpec`.
 
 | Field | Default | What it controls | When to set it |
 |---|---|---|---|
-| `enable` (legacy, core#1283) | `Auto` | `On` forces the resize. `Auto` turns it on when you set a size, `Crop` or `shorter_side`, a typed interpolation, `scaling_type = "BILINEAR_ANTIALIASED"` or the `COCO_YOLO` preset. | Leave it. To apply a `mode` or `pad_value`, see the Pitfall "An unset resize letterboxes with black padding". |
+| `enable` (legacy, core#1283) | `Auto` | `On` forces the resize. `Auto` turns it on when you set a size, `Crop` or `shorter_side`, a typed interpolation, `scaling_type = "BILINEAR_ANTIALIASED"` or the `COCO_YOLO` preset. | Set `On` when you set `mode` or `pad_value`, which do not turn the resize on (core#1721). Otherwise leave it. |
 | `width`, `height` | `0`: taken from the model input | The size the image is resized to. With the resize on, the loaded `Model` fills each one left at `0` from the package's input size, which `resolved_preprocess_plan().mla_contract` reports on any route. A size filled from the model adds two advisory planner warnings. `[WARN] Model preprocess planner produced N advisory messages` counts them with any other planner warnings. They are expected. | Leave both at `0` for a compiled model, which fixes its input size. |
 | `mode` | `ResizeMode::Letterbox` | How the image fits the model input: see the [`ResizeMode` values](#resizemode-values). | Match the training pipeline: `Letterbox` for YOLO, `Stretch` for TensorFlow SSD models (MIPI multi-model example) and the depth estimator, `Crop` with `shorter_side` for the ImageNet "resize 256, crop 224" recipe. |
 | `pad_value` | `114` | Fill value of letterbox padding (114 is mid-gray, the YOLO convention). | A model trained with another pad, such as `0` (black). |
 | `scaling_type` (legacy, core#1283) | `"BILINEAR"` | Legacy string for the sampler: `BILINEAR`, `NEAREST_NEIGHBOUR`, `BICUBIC`, `INTERAREA`, `NO_SCALING`, `BILINEAR_ANTIALIASED`. `BILINEAR_ANTIALIASED` turns the resize on. | Leave it. Set `interpolation` instead. |
-| `interpolation` | Not set (`None`): `scaling_type` applies | Typed sampler: `ResizeInterpolation::Nearest`, `Bilinear`, `Bicubic`, `BoxAverage`, `BilinearAntialiased`. Setting it turns the resize on. A value that conflicts with a non-default `scaling_type` is rejected. | `BilinearAntialiased` for a model whose reference preprocessing resizes with Pillow or torchvision, which antialias. `Bicubic` for a model trained on bicubic resizes, such as the depth estimator. `Bilinear`, the default sampler, to turn the resize on. See the Pitfall "An unset resize letterboxes with black padding". |
+| `interpolation` | Not set (`None`): `scaling_type` applies | Typed sampler: `ResizeInterpolation::Nearest`, `Bilinear`, `Bicubic`, `BoxAverage`, `BilinearAntialiased`. Setting it turns the resize on. A value that conflicts with a non-default `scaling_type` is rejected. | `BilinearAntialiased` for a model whose reference preprocessing resizes with Pillow or torchvision, which antialias. `Bicubic` for a model trained on bicubic resizes, such as the depth estimator. |
 | `shorter_side` | Not set (`None`) | With `Crop` only: resize the shorter side to this many pixels (1–4096) before the center crop. | The classic ImageNet "resize 256, crop 224" pipeline. |
 | `placement` | `LetterboxPlacement::Center` | Where a letterbox puts the image: see the [`LetterboxPlacement` values](#letterboxplacement-values). | Segment Anything models need `TopLeft`. |
 
@@ -309,9 +309,8 @@ use `input_specs()` to know what to send.
   differed from `Stretch` and from `Letterbox` with pad 114. `mode` and
   `pad_value` do not turn the resize on, so a `mode = Stretch` alone is not
   applied, though the plan's `effective.resize.mode` shows it (core#1721).
-  Fix: also set `resize.interpolation`, which turns the resize on. `Bilinear`
-  is the default sampler. It needs an image route without `transforms`.
-  `Crop`, a target size and the `COCO_YOLO` preset turn the resize on too.
+  Fix: also set `resize.enable = On`. `Crop`, a target size and the
+  `COCO_YOLO` preset turn the resize on too.
 - **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Core
   0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
   `[misconfig.kernel_request] The kernel request violates its operation
@@ -323,7 +322,7 @@ use `input_specs()` to know what to send.
 - **`COCO_YOLO` overrides your resize mode.** The preset sets `Letterbox` and
   pad 114 even if you set `resize.mode = Stretch`; the plan shows `Letterbox`
   and gives no warning. Fix: for another resize mode, leave `preset` at
-  `None`, set `resize.mode` and `resize.interpolation`, and set the statistics
+  `None`, set `resize.mode` and `resize.enable = On`, and set the statistics
   yourself (mean 0 and stddev 1 with `has_explicit_stats = true` is what
   `COCO_YOLO` uses). This fix does not work together with YOLO box decoding.
   On a DevKit with Neat Core 0.6.2, a `Stretch` resize with `decode_type =
@@ -355,14 +354,14 @@ use `input_specs()` to know what to send.
 - [Single-Stream Object Detector](../../../examples/object-detection/single-stream-object-detector/): NV12 or NV16 video frames, input capacity set to the frame size
 - [YOLO26 Tiny Drone Tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/): NV12 video frames from up to four streams, input capacity set to the stream size, `COCO_YOLO`
 - [Depth Estimator](../../../examples/depth-estimation/depth-estimator/): `Stretch` with `ResizeInterpolation::Bicubic`, the size taken from the model, and the warm-up image sized from `resolved_preprocess_plan().mla_contract`
-- [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset on RGB images resized on the host and on NV12 frames with `Stretch` and `interpolation = Bilinear`
-- [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` with `interpolation = Bilinear`
+- [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset on RGB images resized on the host and on NV12 frames with `Stretch` and `resize.enable = On`
+- [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` with `resize.enable = On`
 - [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
-- [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with `interpolation = Bilinear` and mean and stddev 0.5 for SSD
-- [Face Recognizer](../../../examples/face-recognition/face-recognizer/): NV12 video frames, `Letterbox` with `pad_value = 0` and `interpolation = Bilinear`, and the default statistics marked explicit for SCRFD
-- [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch` with `interpolation = Bilinear`, and the default statistics marked explicit
-- [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/): NV12 frames to RGB, `Stretch` with `interpolation = Bilinear`, `ImageNet` preset
-- [SSD-MobileNet Object Detector](../../../examples/object-detection/ssd-mobilenet-object-detector/): BGR images to RGB, `Stretch` with `interpolation = Bilinear`, mean and stddev 0.5
+- [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with `resize.enable = On` and mean and stddev 0.5 for SSD
+- [Face Recognizer](../../../examples/face-recognition/face-recognizer/): NV12 video frames, `Letterbox` with `pad_value = 0` and `resize.enable = On`, and the default statistics marked explicit for SCRFD
+- [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch` with `resize.enable = On`, and the default statistics marked explicit
+- [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/): NV12 frames to RGB, `Stretch` with `resize.enable = On`, `ImageNet` preset
+- [SSD-MobileNet Object Detector](../../../examples/object-detection/ssd-mobilenet-object-detector/): BGR images to RGB, `Stretch` with `resize.enable = On`, mean and stddev 0.5
 - Other detection, pose, segmentation and tracking examples set `preprocess` too; list them with `git grep -n "preprocess\." -- examples`.
 
 ## Source
