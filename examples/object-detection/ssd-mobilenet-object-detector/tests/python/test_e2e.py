@@ -1,6 +1,6 @@
 """E2E tests for ssd-mobilenet-object-detector (Python)."""
 
-import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -14,24 +14,7 @@ from tests.utils.output_assertions import (
 
 EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-
-
-def _assert_valid_detections(report, expected_images):
-    entries = report["images"]
-    assert {entry["image"] for entry in entries} == expected_images
-    detection_count = 0
-    for entry in entries:
-        width, height = entry["width"], entry["height"]
-        assert width > 0 and height > 0
-        for detection in entry["detections"]:
-            detection_count += 1
-            x1, y1, x2, y2 = detection["box"]
-            assert 0 <= x1 < x2 <= width
-            assert 0 <= y1 < y2 <= height
-            assert 0 <= detection["score"] <= 1
-            assert 0 < detection["class_id"] < 91
-            assert detection["label"]
-    assert detection_count > 0, "expected at least one decoded detection"
+DETECTION_LINE = re.compile(r"^\[\d+/\d+\] (.+?) -> .+? \((\d+) detections\)$", re.MULTILINE)
 
 
 @pytest.mark.e2e
@@ -50,23 +33,11 @@ class TestE2E:
             f"test_images_dir has no images to process: {test_images_dir}",
         )
 
-        detections_path = tmp_output_dir.parent / "detections.json"
         config_path = e2e_config_writer(
-            {
-                "io": {
-                    "input_dir": str(test_images_dir),
-                    "output_dir": str(tmp_output_dir),
-                    "detections_json": str(detections_path),
-                }
-            }
+            {"input": {"source": str(test_images_dir)}, "output": {"dir": str(tmp_output_dir)}}
         )
         result = subprocess.run(
-            [
-                sys.executable,
-                str(MAIN_PY),
-                "--config",
-                str(config_path),
-            ],
+            [sys.executable, str(MAIN_PY), "--config", str(config_path)],
             capture_output=True,
             text=True,
             timeout=test_timeout_ms / 1000,
@@ -78,13 +49,11 @@ class TestE2E:
             f"main.py exited with code {result.returncode}\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
-        assert_saved_frames_are_usable(
-            tmp_output_dir, len(supported_image_files(test_images_dir))
-        )
+        images = supported_image_files(test_images_dir)
+        assert_saved_frames_are_usable(tmp_output_dir, len(images))
 
-        assert detections_path.is_file(), (
-            f"Expected a detections report at {detections_path}"
-        )
-        reported = json.loads(detections_path.read_text(encoding="utf-8"))
-        expected_images = {path.name for path in supported_image_files(test_images_dir)}
-        _assert_valid_detections(reported, expected_images)
+        # Every packaged COCO test image shows at least one object above the threshold.
+        counts = {name: int(count) for name, count in DETECTION_LINE.findall(result.stdout)}
+        assert sorted(counts) == sorted(path.name for path in images), result.stdout
+        empty = [name for name, count in counts.items() if count == 0]
+        assert not empty, f"no detections for {empty}\nstdout:\n{result.stdout}"

@@ -12,856 +12,296 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Estimates 17-point COCO poses on up to four RTSP streams with one shared YOLO26 Pose model.
+// Every stream's video and its poses go to Insight, one channel per stream.
+
 #include "neat.h"
-#include "neat/models.h"
-#include "neat/node_groups.h"
-#include "neat/nodes.h"
-#include "support/runtime/config_utils.h"
-#include "support/runtime/example_utils.h"
-#include "support/runtime/pull_status.h"
-
-#include <nodes/groups/VideoSender.h>
-#include <nodes/io/MetadataSender.h>
-
-#include <nlohmann/json.hpp>
-#include <opencv2/imgcodecs.hpp>
-#include <opencv2/imgproc.hpp>
+#include "sima_examples/config.h"
+#include "sima_examples/example_utils.h"
+#include "sima_examples/pose_egress.h"
+#include "sima_examples/pull_status.h"
+#include "sima_examples/rtsp_probe.h"
+#include "sima_examples/stop_signals.h"
 
 #include <algorithm>
-#include <array>
-#include <cctype>
-#include <cmath>
-#include <functional>
-#include <numeric>
-#include <csignal>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <exception>
+#include <atomic>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <memory>
-#include <optional>
+#include <map>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
+namespace neat = simaai::neat;
+namespace groups = simaai::neat::nodes::groups;
 
 namespace {
 
-volatile std::sig_atomic_t g_stop_requested = 0;
-
-void request_stop(int) {
-  g_stop_requested = 1;
-}
-
-/// COCO keypoint names in the order the BoxDecode pose payload emits them.
-///
-/// The order is fixed by the wire format, not by configuration: `decode_pose` returns a
-/// `[N, 17, 3]` tensor whose second axis is positional. Insight joins skeleton edges by
-/// name, so these strings are part of the published metadata contract.
-constexpr std::array<const char*, 17> kCocoKeypointNames = {
-    "nose",           "left_eye",   "right_eye",   "left_ear",   "right_ear",   "left_shoulder",
-    "right_shoulder", "left_elbow", "right_elbow", "left_wrist", "right_wrist", "left_hip",
-    "right_hip",      "left_knee",  "right_knee",  "left_ankle", "right_ankle"};
-
-/// Skeleton edges drawn between keypoints, expressed as index pairs into
-/// `kCocoKeypointNames`. Mirrors the COCO topology Insight renders.
-constexpr std::array<std::pair<int, int>, 17> kCocoSkeleton = {{{0, 1},
-                                                                {0, 2},
-                                                                {1, 3},
-                                                                {2, 4},
-                                                                {0, 5},
-                                                                {0, 6},
-                                                                {5, 7},
-                                                                {7, 9},
-                                                                {6, 8},
-                                                                {8, 10},
-                                                                {5, 11},
-                                                                {6, 12},
-                                                                {11, 12},
-                                                                {11, 13},
-                                                                {13, 15},
-                                                                {12, 14},
-                                                                {14, 16}}};
-
-/// One keypoint in source-frame pixel space. `visibility` is the decoder's per-joint
-/// confidence in [0, 1]; the debug overlay uses it to hide uncertain joints.
-struct Keypoint {
-  float x = 0.0f;
-  float y = 0.0f;
-  float visibility = 0.0f;
+constexpr int kPullTimeoutMs = 100;
+constexpr int kQueueDepth = 4; // Poses waiting in the output queue to be sent.
+const std::map<std::string, groups::RtspCodec> kRtspCodecs = {
+    {"h264", groups::RtspCodec::H264},
+    {"h265", groups::RtspCodec::H265},
+};
+const std::map<std::string, neat::SimaDecodeType> kDecodeTypes = {
+    {"h264", neat::SimaDecodeType::H264},
+    {"h265", neat::SimaDecodeType::H265},
 };
 
-/// One detected person: the bounding box that anchors the pose plus its 17 keypoints.
-struct Pose {
-  float x1 = 0.0f;
-  float y1 = 0.0f;
-  float x2 = 0.0f;
-  float y2 = 0.0f;
-  float score = 0.0f;
-  std::array<Keypoint, 17> keypoints{};
-};
-
-struct AppConfig {
-  std::string model_path;
-  std::vector<std::string> rtsp_urls;
-  /// Encoded RTSP path used for every stream in this application.
-  simaai::neat::nodes::groups::RtspCodec codec = simaai::neat::nodes::groups::RtspCodec::H264;
-  int latency_ms = 100;
-  bool tcp = true;
-  int input_max_width = 1920;
-  int input_max_height = 1080;
-  int frames = 0;
-  int max_inflight_per_stream = 4;
-  int max_inflight_total = 16;
-  double min_score = 0.55;
-  double nms_iou = 0.60;
-  int max_poses = 50;
-  double min_keypoint_visibility = 0.30;
-  bool profile = false;
-  int warmup_frames = 30;
-  std::string insight_host = "127.0.0.1";
-  int video_port_base = 9000;
-  int metadata_port_base = 9100;
-  bool video_enabled = true;
-  fs::path save_dir;
-  int save_every = 0;
-};
-
-std::string lower_copy(std::string value) {
-  std::transform(value.begin(), value.end(), value.begin(),
-                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-  return value;
-}
-
-simaai::neat::nodes::groups::RtspCodec parse_input_codec(const std::string& value) {
-  const std::string lowered = lower_copy(value);
-  if (lowered == "h264" || lowered == "avc" || lowered == "h.264") {
-    return simaai::neat::nodes::groups::RtspCodec::H264;
-  }
-  if (lowered == "h265" || lowered == "hevc" || lowered == "h.265") {
-    return simaai::neat::nodes::groups::RtspCodec::H265;
-  }
-  throw std::runtime_error("input.codec must be h264/avc or h265/hevc");
-}
-
-struct CliOptions {
-  fs::path config_path;
-  bool validate_config_only = false;
-};
-
-struct ProfileWindow {
-  bool enabled = false;
-  int stream_index = 0;
-  int interval = 100;
-  int frames = 0;
-  int poses = 0;
-  double start_ms = 0.0;
-  double detection_pull_ms = 0.0;
-  double metadata_send_ms = 0.0;
-
-  void add(double detection_pull, double metadata_send, int pose_count) {
-    if (!enabled)
-      return;
-    if (frames == 0)
-      start_ms = sima_examples::time_ms();
-    ++frames;
-    poses += pose_count;
-    detection_pull_ms += detection_pull;
-    metadata_send_ms += metadata_send;
-    if (frames >= interval)
-      flush();
-  }
-
-  void flush() {
-    if (!enabled || frames == 0)
-      return;
-    const double elapsed = sima_examples::time_ms() - start_ms;
-    const double output_fps = elapsed > 0.0 ? static_cast<double>(frames) * 1000.0 / elapsed : 0.0;
-    const auto avg = [this](double value) { return value / static_cast<double>(frames); };
-    std::cout << "[profile stream=" << stream_index << "] frames=" << frames
-              << " output_fps=" << output_fps << " avg_detection_pull_ms=" << avg(detection_pull_ms)
-              << " avg_metadata_send_ms=" << avg(metadata_send_ms)
-              << " avg_poses=" << static_cast<double>(poses) / static_cast<double>(frames) << "\n";
-    frames = 0;
-    poses = 0;
-    start_ms = 0.0;
-    detection_pull_ms = 0.0;
-    metadata_send_ms = 0.0;
-  }
-};
-
-struct StreamRuntime {
-  int index = 0;
-  std::string url;
-  int source_fps = 0;
-  std::unique_ptr<simaai::neat::MetadataSender> metadata_sender;
-  ProfileWindow profile;
-  std::optional<cv::Mat> latest_debug_frame;
-  int frame_w = 0;
-  int frame_h = 0;
-  int processed = 0;
-};
-
-struct AppRuntime {
-  simaai::neat::Graph graph;
-  simaai::neat::Run run;
-  std::unique_ptr<simaai::neat::Model> model;
-  std::vector<StreamRuntime> streams;
-};
-
-CliOptions parse_args(int argc, char** argv) {
-  CliOptions options;
-  options.config_path = sima_examples::default_config_path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR);
+fs::path parse_args(int argc, char** argv) {
+  const fs::path adjacent_config = fs::path(argv[0]).parent_path() / "config.yaml";
+  fs::path config_path = fs::exists(adjacent_config)
+                             ? adjacent_config
+                             : sima_examples::default_config_path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR);
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
-    if (arg == "--config") {
-      if (i + 1 >= argc) {
-        throw std::runtime_error("--config requires a path");
-      }
-      options.config_path = argv[++i];
-    } else if (arg == "--validate-config-only") {
-      options.validate_config_only = true;
-    } else if (arg == "--help" || arg == "-h") {
-      std::cout << "Usage: " << argv[0] << " [--config <path>] [--validate-config-only]\n";
-      std::exit(0);
+    if (arg == "--config" && i + 1 < argc) {
+      config_path = argv[++i];
     } else {
-      throw std::runtime_error("unknown argument: " + arg);
+      throw std::runtime_error("usage: " + std::string(argv[0]) + " [--config <path>]");
     }
+  }
+  return config_path;
+}
+
+// YOLO26 Pose on the decoded NV12 frames of every stream, which all have the size of `stream`.
+neat::Model::Options model_options(const sima_examples::Config& config,
+                                   const sima_examples::RtspStreamInfo& stream,
+                                   int max_detections) {
+  neat::Model::Options options;
+  options.preprocess.kind = neat::InputKind::Image;
+  options.preprocess.enable = neat::AutoFlag::On;
+  options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
+  // Lets streams above Core's 1920x1080 default in.
+  options.preprocess.input_max_width = stream.width;
+  options.preprocess.input_max_height = stream.height;
+  options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
+  options.decode_type = neat::BoxDecodeType::YoloV26Pose;
+  options.score_threshold = config.number("inference.min_score");
+  options.nms_iou_threshold = config.number("inference.nms_iou");
+  options.top_k = max_detections;
+  return options;
+}
+
+// The model every stream shares: "estimator_frame" input -> model -> "poses" output.
+neat::Graph estimator_graph(neat::Model& model) {
+  neat::Graph frames;
+  frames.add(neat::nodes::Input("estimator_frame", model.input_appsrc_options(false)));
+
+  neat::Graph poses;
+  poses.add(neat::nodes::Output("poses", neat::OutputOptions::EveryFrame(kQueueDepth)));
+
+  neat::Graph model_graph = model.graph();
+  neat::Graph graph;
+  graph.connect(frames, model_graph);
+  graph.connect(model_graph, poses);
+  return graph;
+}
+
+groups::RtspEncodedInputOptions rtsp_options(const sima_examples::Config& config,
+                                             const std::string& url,
+                                             const sima_examples::RtspStreamInfo& stream) {
+  groups::RtspEncodedInputOptions options;
+  options.url = url;
+  options.codec = config.choice("input.codec", kRtspCodecs);
+  options.tcp = config.boolean("input.rtsp.tcp");
+  options.latency_ms = config.integer("input.rtsp.latency_ms");
+  // input.fps declares the rate of a stream that does not announce one. A probed rate stays out:
+  // it is whole, and 30 for a stream at 30000/1001 fails the build.
+  if (config.integer("input.fps") > 0) {
+    options.source_fps = config.integer("input.fps");
+  }
+  if (options.codec == groups::RtspCodec::H264) {
+    options.fallback_h264_width = stream.width;
+    options.fallback_h264_height = stream.height;
   }
   return options;
 }
 
-std::string strip_inline_comment(const std::string& line) {
-  bool in_single = false;
-  bool in_double = false;
-  std::string out;
-  out.reserve(line.size());
-  for (char c : line) {
-    if (c == '\'' && !in_double) {
-      in_single = !in_single;
-    } else if (c == '"' && !in_single) {
-      in_double = !in_double;
-    } else if (c == '#' && !in_single && !in_double) {
-      break;
-    }
-    out.push_back(c);
-  }
-  return out;
-}
-
-std::string unquote(std::string value) {
-  value = sima_examples::trim_copy(value);
-  if (value.size() >= 2 && ((value.front() == '"' && value.back() == '"') ||
-                            (value.front() == '\'' && value.back() == '\''))) {
-    return value.substr(1, value.size() - 2);
-  }
-  return value;
-}
-
-std::vector<std::string> parse_streams(const fs::path& config_path) {
-  std::ifstream input(config_path);
-  if (!input.is_open()) {
-    throw std::runtime_error("failed to open config file: " + config_path.string());
-  }
-
-  std::vector<std::string> streams;
-  bool in_streams = false;
-  int streams_indent = -1;
-  std::string raw_line;
-  while (std::getline(input, raw_line)) {
-    const std::string line_without_comment = strip_inline_comment(raw_line);
-    if (sima_examples::trim_copy(line_without_comment).empty()) {
-      continue;
-    }
-
-    int indent = 0;
-    while (indent < static_cast<int>(line_without_comment.size()) &&
-           (line_without_comment[static_cast<std::size_t>(indent)] == ' ' ||
-            line_without_comment[static_cast<std::size_t>(indent)] == '\t')) {
-      ++indent;
-    }
-    const std::string line = sima_examples::trim_copy(line_without_comment);
-
-    if (in_streams && indent <= streams_indent && line.rfind("- ", 0) != 0) {
-      in_streams = false;
-    }
-    if (!in_streams && line == "streams:") {
-      in_streams = true;
-      streams_indent = indent;
-      continue;
-    }
-    if (in_streams && line.rfind("- ", 0) == 0) {
-      const std::string value = unquote(line.substr(2));
-      if (value.empty()) {
-        throw std::runtime_error("streams entries must be non-empty strings");
-      }
-      streams.push_back(value);
-    }
-  }
-  if (streams.empty()) {
-    throw std::runtime_error("streams must be a non-empty list");
-  }
-  return streams;
-}
-
-void validate_config(const AppConfig& cfg) {
-  sima_examples::require(!cfg.model_path.empty(), "model.path must be set");
-  sima_examples::require(!cfg.rtsp_urls.empty(), "streams must be set");
-  sima_examples::require(cfg.rtsp_urls.size() <= 4, "this phase supports up to four streams");
-  sima_examples::require(!cfg.insight_host.empty(), "output.insight.host must be set");
-  sima_examples::require(cfg.latency_ms >= 0, "input.latency_ms must be >= 0");
-  sima_examples::require(cfg.input_max_width > 0, "input.max_width must be > 0");
-  sima_examples::require(cfg.input_max_height > 0, "input.max_height must be > 0");
-  sima_examples::require(cfg.frames >= 0, "inference.frames must be >= 0");
-  sima_examples::require(cfg.max_inflight_per_stream == -1 || cfg.max_inflight_per_stream > 0,
-                         "inference.max_inflight_per_stream must be -1 or > 0");
-  sima_examples::require(cfg.max_inflight_total == -1 || cfg.max_inflight_total > 0,
-                         "inference.max_inflight_total must be -1 or > 0");
-  sima_examples::require(cfg.min_score >= 0.0 && cfg.min_score <= 1.0,
-                         "inference.min_score must be between 0 and 1");
-  sima_examples::require(cfg.nms_iou >= 0.0 && cfg.nms_iou <= 1.0,
-                         "inference.nms_iou must be between 0 and 1");
-  sima_examples::require(cfg.max_poses > 0, "inference.max_poses must be > 0");
-  sima_examples::require(cfg.min_keypoint_visibility >= 0.0 && cfg.min_keypoint_visibility <= 1.0,
-                         "output.min_keypoint_visibility must be between 0 and 1");
-  sima_examples::require(cfg.warmup_frames >= 0, "runtime.warmup_frames must be >= 0");
-  sima_examples::require(cfg.video_port_base > 0, "output.insight.video_port_base must be > 0");
-  sima_examples::require(cfg.metadata_port_base > 0,
-                         "output.insight.metadata_port_base must be > 0");
-  sima_examples::require(cfg.save_every >= 0, "output.save_every must be >= 0");
-}
-
-AppConfig load_app_config(const fs::path& config_path) {
-  const auto raw = sima_examples::ScalarConfig::load(config_path);
-
-  AppConfig cfg;
-  cfg.model_path = raw.string_or("model.path", "");
-  cfg.rtsp_urls = parse_streams(config_path);
-  cfg.codec = parse_input_codec(raw.string_or("input.codec", "h264"));
-  cfg.tcp = raw.bool_or("input.tcp", true);
-  cfg.latency_ms = raw.int_or("input.latency_ms", 100);
-  cfg.input_max_width = raw.int_or("input.max_width", 1920);
-  cfg.input_max_height = raw.int_or("input.max_height", 1080);
-  cfg.frames = raw.int_or("inference.frames", 0);
-  cfg.max_inflight_per_stream = raw.int_or("inference.max_inflight_per_stream", 4);
-  cfg.max_inflight_total = raw.int_or("inference.max_inflight_total", 16);
-  cfg.min_score = raw.double_or("inference.min_score", 0.55);
-  cfg.nms_iou = raw.double_or("inference.nms_iou", 0.60);
-  cfg.max_poses = raw.int_or("inference.max_poses", 50);
-  cfg.min_keypoint_visibility = raw.double_or("output.min_keypoint_visibility", 0.30);
-  cfg.profile = raw.bool_or("runtime.profile", false);
-  cfg.warmup_frames = raw.int_or("runtime.warmup_frames", 30);
-  cfg.insight_host = raw.string_or("output.insight.host", "");
-  cfg.video_port_base = raw.int_or("output.insight.video_port_base", 9000);
-  cfg.metadata_port_base = raw.int_or("output.insight.metadata_port_base", 9100);
-  cfg.video_enabled = raw.bool_or("output.video_enabled", true);
-  cfg.save_dir = raw.string_or("output.debug_dir", "");
-  cfg.save_every = raw.int_or("output.save_every", 0);
-  validate_config(cfg);
-  return cfg;
-}
-
-std::vector<float> tensor_floats(const simaai::neat::Tensor& tensor) {
-  // A frame with no person decodes to a zero-row tensor. Copying one throws, because a
-  // zero-byte payload has nothing to map, so treat "no rows" as an empty result.
-  const int64_t elements = std::accumulate(tensor.shape.begin(), tensor.shape.end(), int64_t{1},
-                                           std::multiplies<int64_t>());
-  if (tensor.shape.empty() || elements == 0) {
-    return {};
-  }
-
-  const auto bytes = tensor.contiguous().copy_payload_bytes();
-  std::vector<float> values(bytes.size() / sizeof(float));
-  if (!values.empty()) {
-    std::memcpy(values.data(), bytes.data(), values.size() * sizeof(float));
-  }
-  return values;
-}
-
-/// Decode one pose sample into `Pose` records in source-frame pixel space.
-///
-/// `decode_pose` returns boxes as `[N, 6]` (x1, y1, x2, y2, score, class_id) and keypoints
-/// as `[N, 17, 3]` (x, y, visibility), positionally aligned. Passing the frame size clamps
-/// box coordinates to the frame; keypoints are emitted by the decoder unclamped, so the
-/// visibility floor and the drawing code are what keep stray joints off the overlay.
-std::vector<Pose> decode_poses(const simaai::neat::Sample& sample, int frame_w, int frame_h,
-                               int max_poses) {
-  const auto tensors = simaai::neat::tensors_from_sample(sample, false);
-  if (tensors.empty()) {
-    throw std::runtime_error("pose sample carried no tensors");
-  }
-
-  const auto decoded = simaai::neat::decode_pose(tensors, frame_w, frame_h, max_poses, false);
-  std::vector<Pose> poses;
-  for (const auto& item : decoded) {
-    const auto boxes = tensor_floats(item.boxes);
-    const auto keypoints = tensor_floats(item.keypoints);
-    if (boxes.size() % 6U != 0 || keypoints.size() % (17U * 3U) != 0) {
-      throw std::runtime_error("pose decode returned malformed tensor sizes");
-    }
-    const std::size_t box_count = boxes.size() / 6U;
-    const std::size_t keypoint_count = keypoints.size() / (17U * 3U);
-    if (box_count != keypoint_count) {
-      throw std::runtime_error("pose decode returned " + std::to_string(box_count) + " boxes but " +
-                               std::to_string(keypoint_count) + " keypoint sets");
-    }
-
-    for (std::size_t i = 0; i < box_count && poses.size() < static_cast<std::size_t>(max_poses);
-         ++i) {
-      const float* box = boxes.data() + i * 6U;
-      Pose pose;
-      pose.x1 = box[0];
-      pose.y1 = box[1];
-      pose.x2 = box[2];
-      pose.y2 = box[3];
-      pose.score = box[4];
-      if (std::lround(box[5]) != 0) {
-        throw std::runtime_error("pose decode returned a non-person class id");
-      }
-
-      const float* points = keypoints.data() + i * 17U * 3U;
-      for (std::size_t k = 0; k < 17U; ++k) {
-        pose.keypoints[k] = Keypoint{points[k * 3U], points[k * 3U + 1U], points[k * 3U + 2U]};
-      }
-      poses.push_back(pose);
-    }
-  }
-  return poses;
-}
-
-/// Serialize poses into the `data` object Insight's `pose-estimation` overlay consumes.
-///
-/// Pixel rounding and three-decimal confidence preserve overlay precision while keeping the
-/// configured 50-pose maximum within Core's logical metadata-message limit.
-/// Poses carry no `id`: Insight colors poses by `id`, and this app does not track people
-/// across frames, so a per-frame index would change a person's color.
-std::string pose_metadata_data_json(const std::vector<Pose>& poses) {
-  nlohmann::json data;
-  data["poses"] = nlohmann::json::array();
-  for (const auto& pose : poses) {
-    nlohmann::json keypoints = nlohmann::json::array();
-    for (std::size_t k = 0; k < pose.keypoints.size(); ++k) {
-      const Keypoint& point = pose.keypoints[k];
-      keypoints.push_back({{"name", kCocoKeypointNames[k]},
-                           {"x", std::lround(point.x)},
-                           {"y", std::lround(point.y)},
-                           {"confidence", std::round(point.visibility * 1000.0f) / 1000.0f}});
-    }
-    data["poses"].push_back({{"label", "person"},
-                             {"confidence", std::round(pose.score * 1000.0f) / 1000.0f},
-                             {"bbox",
-                              {std::lround(pose.x1), std::lround(pose.y1),
-                               std::lround(std::max(0.0f, pose.x2 - pose.x1)),
-                               std::lround(std::max(0.0f, pose.y2 - pose.y1))}},
-                             {"keypoints", std::move(keypoints)}});
-  }
-  return data.dump();
-}
-
-void draw_poses(cv::Mat& frame, const std::vector<Pose>& poses, double min_visibility) {
-  const cv::Scalar color(0, 255, 0);
-  for (const auto& pose : poses) {
-    const cv::Point top_left(std::max(0, static_cast<int>(pose.x1)),
-                             std::max(0, static_cast<int>(pose.y1)));
-    const cv::Point bottom_right(std::min(frame.cols - 1, static_cast<int>(pose.x2)),
-                                 std::min(frame.rows - 1, static_cast<int>(pose.y2)));
-    if (bottom_right.x > top_left.x && bottom_right.y > top_left.y) {
-      cv::rectangle(frame, top_left, bottom_right, color, 2);
-    }
-
-    const auto visible = [&](const Keypoint& point) {
-      return point.visibility >= min_visibility && point.x >= 0.0f && point.y >= 0.0f &&
-             point.x < static_cast<float>(frame.cols) && point.y < static_cast<float>(frame.rows);
-    };
-
-    for (const auto& [start, end] : kCocoSkeleton) {
-      const Keypoint& a = pose.keypoints[static_cast<std::size_t>(start)];
-      const Keypoint& b = pose.keypoints[static_cast<std::size_t>(end)];
-      if (visible(a) && visible(b)) {
-        cv::line(frame, cv::Point(static_cast<int>(a.x), static_cast<int>(a.y)),
-                 cv::Point(static_cast<int>(b.x), static_cast<int>(b.y)), color, 2);
-      }
-    }
-    for (const auto& point : pose.keypoints) {
-      if (visible(point)) {
-        cv::circle(frame, cv::Point(static_cast<int>(point.x), static_cast<int>(point.y)), 3, color,
-                   -1);
-      }
-    }
-  }
-}
-
-void probe_stream(const AppConfig& cfg, StreamRuntime& stream) {
-  sima_examples::RtspStreamInfo probe;
-  sima_examples::RtspProbeOptions probe_options;
-  probe_options.payload_type = 96;
-  probe_options.latency_ms = cfg.latency_ms;
-  probe_options.rtsp_tcp = cfg.tcp;
-  probe_options.debug = cfg.profile;
-  (void)sima_examples::probe_rtsp_stream_info(stream.url, probe_options, probe);
-  sima_examples::require(probe.width > 0 && probe.height > 0,
-                         "failed to probe RTSP frame dimensions");
-  sima_examples::require(probe.fps > 0, "failed to probe RTSP frame rate");
-  stream.frame_w = probe.width;
-  stream.frame_h = probe.height;
-  stream.source_fps = probe.fps;
-}
-
-simaai::neat::nodes::groups::RtspEncodedInputOptions source_options(const AppConfig& cfg,
-                                                                    const StreamRuntime& stream) {
-  simaai::neat::nodes::groups::RtspEncodedInputOptions opt;
-  opt.url = stream.url;
-  opt.codec = cfg.codec;
-  opt.latency_ms = cfg.latency_ms;
-  opt.tcp = cfg.tcp;
-  opt.source_fps = stream.source_fps;
-  if (cfg.codec == simaai::neat::nodes::groups::RtspCodec::H264) {
-    opt.fallback_h264_width = stream.frame_w;
-    opt.fallback_h264_height = stream.frame_h;
-  }
-  return opt;
-}
-
-simaai::neat::SimaDecodeOptions decoder_options(const AppConfig& cfg, const StreamRuntime& stream) {
-  simaai::neat::SimaDecodeOptions opt;
-  opt.type = cfg.codec == simaai::neat::nodes::groups::RtspCodec::H265
-                 ? simaai::neat::SimaDecodeType::H265
-                 : simaai::neat::SimaDecodeType::H264;
-  opt.out_format = "NV12";
-  opt.decoder_name = "decoder";
-  opt.raw_output = true;
-  opt.dec_width = stream.frame_w;
-  opt.dec_height = stream.frame_h;
-  opt.dec_fps = stream.source_fps;
-  return opt;
-}
-
-std::unique_ptr<simaai::neat::Model> build_model(const AppConfig& cfg) {
-  simaai::neat::Model::Options model_opt;
-  model_opt.preprocess.kind = simaai::neat::InputKind::Image;
-  model_opt.preprocess.enable = simaai::neat::AutoFlag::On;
-  model_opt.preprocess.color_convert.input_format = simaai::neat::PreprocessColorFormat::NV12;
-  model_opt.preprocess.input_max_width = cfg.input_max_width;
-  model_opt.preprocess.input_max_height = cfg.input_max_height;
-  model_opt.preprocess.preset = simaai::neat::NormalizePreset::COCO_YOLO;
-  model_opt.decode_type = simaai::neat::BoxDecodeType::YoloV26Pose;
-  // YOLO26 pose ships single-class ("person") score heads. The packaged MPK still declares
-  // the 80-class detector metadata, so state the real class count rather than inheriting it.
-  model_opt.num_classes = 1;
-  model_opt.score_threshold = cfg.min_score;
-  model_opt.nms_iou_threshold = cfg.nms_iou;
-  model_opt.top_k = cfg.max_poses;
-  return std::make_unique<simaai::neat::Model>(cfg.model_path, model_opt);
-}
-
-simaai::neat::RunOptions build_run_options() {
-  simaai::neat::RunOptions run_options;
-  run_options.preset = simaai::neat::RunPreset::Realtime;
-  run_options.output_memory = simaai::neat::OutputMemory::ZeroCopy;
-  return run_options;
-}
-
-bool save_frames_enabled(const AppConfig& cfg) {
-  return !cfg.save_dir.empty() && cfg.save_every > 0;
-}
-
-std::string stream_id_for(int stream_index) {
-  return "stream" + std::to_string(stream_index);
-}
-
-int stream_index_from_sample(const simaai::neat::Sample& sample, int stream_count) {
-  const std::string prefix = "stream";
-  if (sample.stream_id.rfind(prefix, 0) != 0) {
-    if (stream_count == 1) {
-      return 0;
-    }
-    throw std::runtime_error("pose sample missing stream id: " + sample.stream_id);
-  }
-  const std::string suffix = sample.stream_id.substr(prefix.size());
-  if (suffix.empty() || !std::all_of(suffix.begin(), suffix.end(),
-                                     [](unsigned char c) { return std::isdigit(c) != 0; })) {
-    throw std::runtime_error("invalid pose stream id: " + sample.stream_id);
-  }
-  const int index = std::stoi(suffix);
-  if (index < 0 || index >= stream_count) {
-    throw std::runtime_error("pose stream id out of range: " + sample.stream_id);
-  }
-  return index;
-}
-
-simaai::neat::GraphLinkOptions realtime_link(int stream_index, int max_inflight_per_stream = -1,
-                                             int max_inflight_total = -1) {
-  simaai::neat::GraphLinkOptions link;
-  link.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
-  link.max_inflight_per_stream = max_inflight_per_stream;
-  link.max_inflight_total = max_inflight_total;
-  link.stream_id = stream_id_for(stream_index);
-  return link;
-}
-
-// Drops the oldest encoded frame instead of slowing the source when Insight lags.
-simaai::neat::GraphLinkOptions latest_link() {
-  simaai::neat::GraphLinkOptions link;
-  link.policy = simaai::neat::GraphLinkPolicy::RealtimeLatestByStream;
-  return link;
-}
-
-simaai::neat::nodes::groups::VideoSenderOptions make_video_options(const AppConfig& cfg,
-                                                                   int stream_index) {
-  auto video_options = simaai::neat::nodes::groups::VideoSenderOptions::Passthrough(cfg.codec);
-  video_options.host = cfg.insight_host;
-  video_options.channel = stream_index;
-  video_options.video_port_base = cfg.video_port_base;
-  video_options.async = false;
-  return video_options;
-}
-
-StreamRuntime build_stream_runtime(const AppConfig& cfg, int stream_index, const std::string& url) {
-  StreamRuntime runtime;
-  runtime.index = stream_index;
-  runtime.url = url;
-  probe_stream(cfg, runtime);
-
-  runtime.profile.enabled = cfg.profile;
-  runtime.profile.stream_index = stream_index;
-  int video_port = 0;
-  if (cfg.video_enabled) {
-    video_port = make_video_options(cfg, stream_index).video_port();
-  }
-
-  simaai::neat::MetadataSenderOptions metadata_options;
-  metadata_options.host = cfg.insight_host;
-  metadata_options.channel = stream_index;
-  metadata_options.metadata_port_base = cfg.metadata_port_base;
-  std::string metadata_err;
-  runtime.metadata_sender =
-      std::make_unique<simaai::neat::MetadataSender>(metadata_options, &metadata_err);
-  sima_examples::require(runtime.metadata_sender->ok(), metadata_err);
-
-  std::cout << "[stream " << stream_index << "] rtsp=" << url << " stream=" << runtime.frame_w
-            << "x" << runtime.frame_h << "@" << runtime.source_fps
-            << " insight=" << cfg.insight_host << " video=";
-  if (cfg.video_enabled) {
-    std::cout << video_port;
-  } else {
-    std::cout << "disabled";
-  }
-  std::cout << " metadata=" << runtime.metadata_sender->metadata_port() << "\n";
-  return runtime;
-}
-
-void send_metadata(StreamRuntime& stream, const simaai::neat::Sample& sample,
-                   const std::vector<Pose>& poses) {
-  const std::string data_json = pose_metadata_data_json(poses);
-  const int64_t timestamp_ms = sample.pts_ns >= 0 ? sample.pts_ns / 1'000'000 : -1;
-  const std::string frame_id = sample.frame_id >= 0 ? std::to_string(sample.frame_id) : "";
-  std::string err;
-  if (!stream.metadata_sender->send_metadata("pose-estimation", data_json, timestamp_ms, frame_id,
-                                             &err)) {
-    std::cerr << "[warn] stream " << stream.index << " metadata send failed: " << err << "\n";
-  }
-}
-
-void maybe_save_debug_frame(const AppConfig& cfg, const StreamRuntime& stream, const cv::Mat* frame,
-                            const std::vector<Pose>& poses) {
-  if (cfg.save_dir.empty() || cfg.save_every <= 0 || stream.processed % cfg.save_every != 0) {
-    return;
-  }
-  if (frame == nullptr || frame->empty()) {
-    return;
-  }
-
-  cv::Mat bgr = frame->clone();
-  draw_poses(bgr, poses, cfg.min_keypoint_visibility);
-  const auto out_path = cfg.save_dir / ("stream_" + std::to_string(stream.index) + "_frame_" +
-                                        std::to_string(stream.processed) + ".jpg");
-  if (!cv::imwrite(out_path.string(), bgr)) {
-    std::cerr << "[warn] failed to write output frame: " << out_path.string() << "\n";
-  }
-}
-
-bool all_streams_done(const std::vector<StreamRuntime>& streams, int frame_limit) {
-  if (frame_limit <= 0) {
-    return false;
-  }
-  return std::all_of(streams.begin(), streams.end(), [frame_limit](const StreamRuntime& stream) {
-    return stream.processed >= frame_limit;
-  });
-}
-
-void process_output_sample(StreamRuntime& stream, const AppConfig& cfg,
-                           const simaai::neat::Sample& sample, double detection_pull_ms) {
-  if (cfg.frames > 0 && stream.processed >= cfg.frames) {
-    return;
-  }
-
-  const auto poses = decode_poses(sample, stream.frame_w, stream.frame_h, cfg.max_poses);
-
-  ++stream.processed;
-  const bool warming_up = stream.processed <= cfg.warmup_frames;
-  if (!warming_up) {
-    const double metadata_start = sima_examples::time_ms();
-    send_metadata(stream, sample, poses);
-    const double metadata_end = sima_examples::time_ms();
-    if (save_frames_enabled(cfg)) {
-      maybe_save_debug_frame(
-          cfg, stream, stream.latest_debug_frame ? &*stream.latest_debug_frame : nullptr, poses);
-    }
-    stream.profile.add(detection_pull_ms, metadata_end - metadata_start,
-                       static_cast<int>(poses.size()));
-  }
-}
-
-std::string debug_frame_output_name(int stream_index) {
-  return "debug_frame_" + std::to_string(stream_index);
-}
-
-void drain_debug_frames(AppRuntime& app, const AppConfig& cfg) {
-  if (!save_frames_enabled(cfg)) {
-    return;
-  }
-
-  for (auto& stream : app.streams) {
-    const std::string output_name = debug_frame_output_name(stream.index);
-    for (;;) {
-      simaai::neat::Sample sample;
-      simaai::neat::PullError pull_error;
-      const auto status = app.run.pull(output_name, 0, sample, &pull_error);
-      if (status == simaai::neat::PullStatus::Timeout ||
-          status == simaai::neat::PullStatus::Closed) {
-        break;
-      }
-      if (status != simaai::neat::PullStatus::Ok) {
-        throw std::runtime_error("failed to pull " + output_name + ": " + pull_error.message);
-      }
-      const auto tensors = simaai::neat::tensors_from_sample(sample, false);
-      if (tensors.empty()) {
-        continue;
-      }
-      cv::Mat bgr;
-      std::string err;
-      if (!sima_examples::nv12_to_bgr(tensors.front(), bgr, err)) {
-        std::cerr << "[warn] failed to prepare debug frame: " << err << "\n";
-        continue;
-      }
-      stream.latest_debug_frame = std::move(bgr);
-    }
-  }
-}
-
-// Feeds every stream into one shared pose model; Core renders a single pipeline.
-simaai::neat::Graph build_graph(const AppConfig& cfg, const std::vector<StreamRuntime>& streams,
-                                simaai::neat::Model& model) {
-  auto estimator_input = model.input_appsrc_options(false);
-  estimator_input.block = true;
-  simaai::neat::Graph estimator("estimator");
-  estimator.connect(simaai::neat::nodes::Input("estimator_frame", estimator_input), model);
-
-  simaai::neat::Graph graph;
-  for (const auto& stream : streams) {
-    simaai::neat::Graph source("rtsp_encoded_source");
-    source.add(simaai::neat::nodes::groups::RtspEncodedInput(source_options(cfg, stream)));
-
-    simaai::neat::Graph decoder("decode");
-    decoder.add(simaai::neat::nodes::SimaDecode(decoder_options(cfg, stream)));
-    decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.frame_w, stream.frame_h,
-                                             stream.source_fps, simaai::neat::CapsMemory::Any));
-    // Named so connect() can match the shared model's "estimator_frame" input.
-    decoder.add(simaai::neat::nodes::Output("estimator_frame"));
-
-    // A plain source link lets Core tee the encoded stream to the decoder and the sender.
-    graph.connect(source, decoder);
-    graph.connect(decoder, estimator,
-                  realtime_link(stream.index, cfg.max_inflight_per_stream, cfg.max_inflight_total));
-    if (cfg.video_enabled) {
-      simaai::neat::Graph video("video_sender");
-      video.add(simaai::neat::nodes::groups::VideoSender(make_video_options(cfg, stream.index)));
-      graph.connect(source, video, latest_link());
-    }
-    if (save_frames_enabled(cfg)) {
-      simaai::neat::Graph frames("debug_frame");
-      frames.connect(simaai::neat::nodes::Input("debug_frame"),
-                     simaai::neat::nodes::Output(debug_frame_output_name(stream.index),
-                                                 simaai::neat::OutputOptions::EveryFrame(4)));
-      graph.connect(decoder, frames, realtime_link(stream.index));
-    }
-  }
-
-  simaai::neat::Graph poses("poses");
-  poses.add(simaai::neat::nodes::Output("poses", simaai::neat::OutputOptions::EveryFrame(4)));
-  graph.connect(estimator, poses);
+// Hardware decode to NV12 frames at the stream's size, ending at "estimator_frame".
+neat::Graph decoder_graph(const sima_examples::Config& config,
+                          const sima_examples::RtspStreamInfo& stream) {
+  neat::SimaDecodeOptions decode;
+  decode.type = config.choice("input.codec", kDecodeTypes);
+  // Names the output buffer "decoder", the default Model::Options::upstream_name.
+  decode.decoder_name = "decoder";
+  decode.dec_width = stream.width;
+  decode.dec_height = stream.height;
+  neat::Graph graph("decoder");
+  graph.add(neat::nodes::SimaDecode(std::move(decode)));
+  // Core takes the rate from the stream unless input.fps sets one. A probed rate is whole: a probed
+  // 30 for 30000/1001 failed the build as dec_fps on H.264 and as source_fps on H.265.
+  graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps")));
+  graph.add(neat::nodes::Output("estimator_frame"));
   return graph;
 }
 
-void run_app(const AppConfig& cfg) {
-  g_stop_requested = 0;
-  auto previous_sigint = std::signal(SIGINT, request_stop);
-  if (save_frames_enabled(cfg)) {
-    fs::create_directories(cfg.save_dir);
-  }
+std::string stream_id(int index) {
+  return "stream" + std::to_string(index);
+}
 
-  AppRuntime app;
-  app.model = build_model(cfg);
-  app.streams.reserve(cfg.rtsp_urls.size());
-  for (std::size_t index = 0; index < cfg.rtsp_urls.size(); ++index) {
-    app.streams.push_back(build_stream_runtime(cfg, static_cast<int>(index), cfg.rtsp_urls[index]));
-  }
-  app.graph = build_graph(cfg, app.streams, *app.model);
+// Feed the shared model the latest frames of each stream, tagged with the stream's ID.
+neat::GraphLinkOptions estimator_link(int index) {
+  neat::GraphLinkOptions link;
+  link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
+  link.stream_id = stream_id(index);
+  return link;
+}
 
-  if (cfg.profile) {
-    std::cout << "Backend:\n" << app.graph.describe_backend() << "\n";
-  }
+// Send the encoded stream to Insight unchanged, on video port base + index.
+groups::VideoSenderOptions video_options(const sima_examples::Config& config, int index) {
+  auto options = groups::VideoSenderOptions::Passthrough(config.choice("input.codec", kRtspCodecs));
+  options.host = config.string("output.insight.host");
+  options.channel = index;
+  options.video_port_base = config.integer("output.insight.video_port_base");
+  return options;
+}
 
-  app.run = app.graph.build(build_run_options());
-  while (g_stop_requested == 0 && !all_streams_done(app.streams, cfg.frames)) {
-    constexpr int kPullTimeoutMs = 50;
-    drain_debug_frames(app, cfg);
-    const double pull_start = sima_examples::time_ms();
-    simaai::neat::Sample sample;
-    simaai::neat::PullError pull_error;
-    const auto status = app.run.pull("poses", kPullTimeoutMs, sample, &pull_error);
-    const double pull_end = sima_examples::time_ms();
-    if (!sima_examples::pull_status_has_sample(status, "poses", pull_error, app.run.last_error())) {
+neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config, int index) {
+  neat::MetadataSenderOptions options;
+  options.host = config.string("output.insight.host");
+  options.channel = index;
+  options.metadata_port_base = config.integer("output.insight.metadata_port_base");
+  return options;
+}
+
+neat::RunOptions run_options() {
+  neat::RunOptions options;
+  options.preset = neat::RunPreset::Realtime;
+  options.output_memory = neat::OutputMemory::ZeroCopy;
+  return options;
+}
+
+// The `poses` entries of a poses sample, in the stream's frame pixels.
+std::vector<sima_examples::pose_egress::Entry>
+decode_poses(const neat::Sample& sample, const sima_examples::RtspStreamInfo& stream,
+             int max_detections) {
+  std::vector<sima_examples::pose_egress::Entry> entries;
+  for (const auto& decoded : neat::decode_pose(neat::tensors_from_sample(sample), stream.width,
+                                               stream.height, max_detections, /*strict=*/true)) {
+    const auto poses = sima_examples::pose_egress::decoded_poses(decoded);
+    entries.insert(entries.end(), poses.begin(), poses.end());
+  }
+  return entries;
+}
+
+struct SentCounts {
+  std::vector<int> frames;
+  std::vector<int> poses;
+};
+
+// Send every poses sample to its stream's Insight channel, until every stream has sent
+// inference.frames frames (0: no limit) or a stop signal; return the frames and the poses sent
+// per stream.
+SentCounts send_poses(neat::Run& run, std::vector<neat::MetadataSender>& metadata_senders,
+                      const std::vector<sima_examples::RtspStreamInfo>& streams, int max_detections,
+                      int frames, const std::atomic<bool>& stop) {
+  SentCounts sent{std::vector<int>(metadata_senders.size(), 0),
+                  std::vector<int>(metadata_senders.size(), 0)};
+  while (!stop &&
+         (frames == 0 || *std::min_element(sent.frames.begin(), sent.frames.end()) < frames)) {
+    neat::Sample sample;
+    neat::PullError error;
+    const auto status = run.pull("poses", kPullTimeoutMs, sample, &error);
+    if (!sima_examples::pull_status_has_sample(status, "poses", error, run.last_error())) {
       continue;
     }
-    const int stream_index = stream_index_from_sample(sample, static_cast<int>(app.streams.size()));
-    process_output_sample(app.streams[static_cast<std::size_t>(stream_index)], cfg, sample,
-                          pull_end - pull_start);
-    drain_debug_frames(app, cfg);
-  }
-  app.run.close();
 
-  for (auto& stream : app.streams) {
-    stream.profile.flush();
-    std::cout << "[stream " << stream.index << "] processed=" << stream.processed << "\n";
+    // With one source, Core names the sample after the decoder instead of the stream.
+    int index = 0;
+    if (metadata_senders.size() > 1) {
+      index = std::stoi(sample.stream_id.substr(std::string("stream").size()));
+    }
+    const auto slot = static_cast<std::size_t>(index);
+    if (frames != 0 && sent.frames.at(slot) >= frames) {
+      continue;
+    }
+    const auto poses = decode_poses(sample, streams.at(slot), max_detections);
+    ++sent.frames.at(slot);
+    sent.poses.at(slot) += static_cast<int>(poses.size());
+    const std::string data = sima_examples::pose_egress::Entry{{"poses", poses}}.dump();
+    // A nonblocking send drops the message while the socket buffer is full; the drops are counted
+    // in the sender's stats and reported when the run ends. Any other failure throws.
+    std::string send_error;
+    if (!metadata_senders.at(slot).send_metadata(
+            "pose-estimation", data, sample.pts_ns >= 0 ? sample.pts_ns / 1000000 : -1,
+            sample.frame_id >= 0 ? std::to_string(sample.frame_id) : "", &send_error) &&
+        !send_error.empty()) {
+      throw std::runtime_error("metadata send failed: " + send_error);
+    }
   }
-  std::signal(SIGINT, previous_sigint);
+  return sent;
+}
+
+int run_app(const fs::path& config_path) {
+  const auto config = sima_examples::Config::load(config_path);
+  const auto sources = config.string_list("input.source");
+  // Each stream's frame size and rate: the configured values, and a probe's for each 0.
+  const auto streams = sima_examples::probe_rtsp_streams(
+      sources, config.boolean("input.rtsp.tcp"),
+      {config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")});
+  const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
+  // Used by both the model and the pose decode.
+  const int max_detections = config.integer("inference.max_detections");
+  neat::Model model(model_path.string(), model_options(config, streams.front(), max_detections));
+  const neat::Graph estimator = estimator_graph(model);
+
+  neat::Graph graph;
+  std::vector<neat::MetadataSender> metadata_senders;
+  for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
+    const auto& stream = streams[static_cast<std::size_t>(index)];
+    const neat::Graph rtsp = groups::RtspEncodedInput(
+        rtsp_options(config, sources[static_cast<std::size_t>(index)], stream));
+    const neat::Graph decoder = decoder_graph(config, stream);
+    graph.connect(rtsp, decoder);
+    graph.connect(decoder, estimator, estimator_link(index));
+    if (config.boolean("output.video_enabled")) {
+      // A plain link sends every encoded frame, so each pose message has its frame in Insight; a
+      // realtime link would drop frames in a burst and leave their poses unshown.
+      graph.connect(rtsp, groups::VideoSender(video_options(config, index)));
+    }
+    std::string error;
+    metadata_senders.emplace_back(metadata_options(config, index), &error);
+    sima_examples::require(metadata_senders.back().ok(), error);
+  }
+  const std::string video_ports =
+      config.boolean("output.video_enabled")
+          ? std::to_string(config.integer("output.insight.video_port_base")) + "+"
+          : "disabled";
+  std::cout << "streams=" << sources.size() << " insight=" << config.string("output.insight.host")
+            << " video_ports=" << video_ports
+            << " metadata_ports=" << config.integer("output.insight.metadata_port_base") << "+"
+            << std::endl;
+
+  const std::atomic<bool>& stop = sima_examples::stop_on_signals();
+  // The Run's destructor closes it when send_poses throws.
+  neat::Run run = graph.build(run_options());
+  const auto sent = send_poses(run, metadata_senders, streams, max_detections,
+                               config.integer("inference.frames"), stop);
+  run.close();
+
+  // Core candidate (#673): stdout is not flushed at exit after an RTSP run, so std::endl does it.
+  for (std::size_t index = 0; index < metadata_senders.size(); ++index) {
+    std::cout << "stream " << index << ": frames=" << sent.frames[index]
+              << " poses=" << sent.poses[index] << std::endl;
+    const auto failures = metadata_senders[index].stats().send_failures;
+    if (failures > 0) {
+      std::cout << "stream " << index << ": " << failures << " metadata messages dropped"
+                << std::endl;
+    }
+  }
+  return 0;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
   try {
-    const CliOptions cli = parse_args(argc, argv);
-    if (!fs::exists(cli.config_path)) {
-      std::cerr << "Error: config file not found: " << cli.config_path << "\n";
-      return 2;
-    }
-
-    const AppConfig cfg = load_app_config(cli.config_path);
-    if (cli.validate_config_only) {
-      std::cout << "Config validated: " << cli.config_path << " (streams=" << cfg.rtsp_urls.size()
-                << ", max_inflight_per_stream=" << cfg.max_inflight_per_stream
-                << ", max_inflight_total=" << cfg.max_inflight_total << ")\n";
-      return 0;
-    }
-    run_app(cfg);
-    return 0;
-  } catch (const std::exception& e) {
-    std::cerr << "[ERR] " << e.what() << "\n";
+    return run_app(parse_args(argc, argv));
+  } catch (const std::exception& error) {
+    std::cerr << "[ERR] " << error.what() << "\n";
     return 1;
   }
 }
