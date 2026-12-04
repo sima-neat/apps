@@ -5,6 +5,7 @@ permissions:
   actions: read
   contents: read
   packages: read
+  id-token: write
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   SIMA_CLI_AUTO_ACCEPT_UPDATE: '1'
