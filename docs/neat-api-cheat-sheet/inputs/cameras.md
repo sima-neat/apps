@@ -187,6 +187,21 @@ elements run in sync mode, but Core only removes the queues that
 
 ## Pitfalls
 
+- **No MIPI camera is probed until a device-tree overlay selects it.** With
+  `dtbos` unset, every `csi2video@N` node stays `disabled`, no sensor is probed,
+  `cam -l` lists nothing and `CameraInput` has no camera to open, which looks
+  exactly like a broken camera or a bad module. Fix: select the overlay for the
+  module, such as `modalix-som-waveshare-ECON-IMX678-DUAL.dtbo`, with
+  `fw_setenv dtbos` after `mount -o remount,rw /var/uboot`, then reboot; the
+  sensor then enumerates, such as `imx678 6-0042`. Measured on a Modalix DevKit
+  with an e-con `e-CAM810_CUMI678C_MOD_H01` (Sony IMX678).
+- **A MIPI camera's mounting orientation is not corrected anywhere.**
+  libcamera warns `Rotation control not available, default to 0 degrees` on
+  this sensor, so a module mounted inverted delivers an inverted frame, and
+  neither `CameraInput` nor the model's preprocessing rotates it; an upright
+  detector then finds nothing. Fix: mount the module upright, because no option
+  compensates. Measured on a Modalix DevKit with an e-con
+  `e-CAM810_CUMI678C_MOD_H01` (Sony IMX678).
 - **Empty values are filled in for `CameraInput` but rejected by
   `UsbCameraInput`.** `CameraInput` turns an empty `format` into `NV12`, a
   `framerate_den` of `0` into `1` and an empty `buffer_name` into `"camera"`.
