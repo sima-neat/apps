@@ -1,6 +1,9 @@
-"""Detect objects in a MIPI or USB camera stream with YOLO26, shown in Insight.
+"""Detect and track objects in a MIPI or USB camera stream with YOLO26, shown in Insight.
 
-The camera's frames feed the model. Insight receives the video and every frame's boxes.
+The camera's frames feed the model. Each frame's boxes go to one ByteTrack tracker per class
+under `tracking`, so Insight receives the video and one tracking message per frame, carrying
+only those classes and only the tracks their class's `min_confirmed_hits` has confirmed. A
+first sighting, and any class the config does not track, therefore reach Insight as nothing.
 """
 
 from __future__ import annotations
