@@ -35,25 +35,25 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def server_options(config: Config) -> pyneat.GenAIServerOptions:
     options = pyneat.GenAIServerOptions()
-    options.host = config.string("app.vlm.host")
-    options.port = config.integer("app.vlm.port")
+    options.host = config.string("genai.host")
+    options.port = config.integer("genai.port")
     return options
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    model_dir = Path(config.string("app.vlm.model_dir"))
+    model_dir = Path(config.string("genai.model_dir"))
     if not model_dir.is_dir():
-        raise ValueError(f"app.vlm.model_dir is not a directory: {model_dir}")
+        raise ValueError(f"genai.model_dir is not a directory: {model_dir}")
 
     server = pyneat.GenAIServer(server_options(config))
-    served = server.add_model(model_dir, config.string("app.vlm.model"))
+    served = server.add_model(model_dir, config.string("genai.model"))
     stop = stop_on_signals()
     server.start()
     print(
         f"model={served} "
-        f"serving=http://{config.string('app.vlm.host')}:{config.integer('app.vlm.port')}",
+        f"serving=http://{config.string('genai.host')}:{config.integer('genai.port')}",
         flush=True,
     )
     try:

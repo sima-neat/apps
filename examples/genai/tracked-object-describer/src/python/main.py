@@ -220,22 +220,22 @@ def decode_boxes(bbox: pyneat.Tensor, stream: RtspStreamInfo, max_detections: in
 
 
 def track_describer(config: Config) -> TrackDescriber | None:
-    """The describer the config asks for, or None where app.vlm.enabled is false: without a
+    """The describer the config asks for, or None where genai.enabled is false: without a
     GenAI server the application still tracks, and every track keeps its plain label."""
-    if not config.boolean("app.vlm.enabled"):
+    if not config.boolean("genai.enabled"):
         return None
     return TrackDescriber(
         DescriberOptions(
-            host=config.string("app.vlm.host"),
-            port=config.integer("app.vlm.port"),
-            model=config.string("app.vlm.model"),
-            system_prompt=config.string("app.vlm.system_prompt"),
-            user_prompt=config.string("app.vlm.user_prompt"),
-            max_tokens=config.integer("app.vlm.max_tokens"),
-            timeout_seconds=config.number("app.vlm.timeout_seconds"),
-            max_pending_requests=config.integer("app.vlm.max_pending_requests"),
-            interval_seconds=config.number("app.vlm.interval_seconds"),
-            cache_tracks=config.integer("app.vlm.cache_tracks"),
+            host=config.string("genai.host"),
+            port=config.integer("genai.port"),
+            model=config.string("genai.model"),
+            system_prompt=config.string("genai.system_prompt"),
+            user_prompt=config.string("genai.user_prompt"),
+            max_tokens=config.integer("genai.max_tokens"),
+            timeout_seconds=config.number("genai.timeout_seconds"),
+            max_pending_requests=config.integer("genai.max_pending_requests"),
+            interval_seconds=config.number("genai.interval_seconds"),
+            cache_entries=config.integer("genai.cache_entries"),
         )
     )
 

@@ -33,7 +33,7 @@ class DescriberOptions:
     timeout_seconds: float
     max_pending_requests: int
     interval_seconds: float
-    cache_tracks: int
+    cache_entries: int
 
 
 class TrackDescriber:
@@ -48,6 +48,7 @@ class TrackDescriber:
         self._descriptions: OrderedDict[int, str] = OrderedDict()
         self._requested: set[int] = set()
         self._failures = 0
+        self._active = 0
         self._last_request_at = 0.0
         self._worker = threading.Thread(target=self._run, name="track-describer", daemon=True)
 
@@ -68,25 +69,33 @@ class TrackDescriber:
         self._worker.join(timeout=self._options.timeout_seconds + WORKER_POLL_SECONDS)
 
     def wants(self, track_id: int) -> bool:
-        """Whether this track still needs a description, and whether the interval allows one.
-        Asked before cropping, so a frame of known tracks costs no pixels."""
+        """Whether this track still needs a description, and whether the limit and the interval
+        allow one. Asked before cropping, so a frame of known tracks costs no pixels."""
         with self._lock:
-            if track_id in self._requested:
-                return False
-            return time.monotonic() - self._last_request_at >= self._options.interval_seconds
+            return self._admits(track_id)
 
     def request(self, track_id: int, crop: np.ndarray) -> None:
+        """Queue one description. The limit and the interval are rechecked under the lock, so
+        several new tracks in one frame cannot enqueue past either."""
         with self._lock:
-            if track_id in self._requested:
+            if not self._admits(track_id):
                 return
             self._requested.add(track_id)
             self._last_request_at = time.monotonic()
-        try:
-            self._queue.put_nowait((track_id, crop))
-        except Full:
-            # The track is asked for again on a later frame, once the worker has drained one.
-            with self._lock:
+            try:
+                self._queue.put_nowait((track_id, crop))
+            except Full:
+                # The track is asked for again on a later frame, once the worker has drained one.
                 self._requested.discard(track_id)
+
+    def _admits(self, track_id: int) -> bool:
+        """Caller holds the lock. A crop the worker has taken off the queue still holds the MLA,
+        so in-flight work counts against the limit as queued work does."""
+        if track_id in self._requested:
+            return False
+        if self._queue.qsize() + self._active >= self._options.max_pending_requests:
+            return False
+        return time.monotonic() - self._last_request_at >= self._options.interval_seconds
 
     def descriptions(self) -> dict[int, str]:
         with self._lock:
@@ -98,6 +107,8 @@ class TrackDescriber:
                 track_id, crop = self._queue.get(timeout=WORKER_POLL_SECONDS)
             except Empty:
                 continue
+            with self._lock:
+                self._active += 1
             try:
                 text = self._describe(crop)
             except (OSError, urllib.error.URLError, TimeoutError, ValueError, KeyError):
@@ -107,6 +118,8 @@ class TrackDescriber:
                     self._requested.discard(track_id)
                 text = ""
             finally:
+                with self._lock:
+                    self._active -= 1
                 self._queue.task_done()
             if text:
                 self._remember(track_id, text)
@@ -114,7 +127,7 @@ class TrackDescriber:
     def _remember(self, track_id: int, text: str) -> None:
         with self._lock:
             self._descriptions[track_id] = text
-            while len(self._descriptions) > self._options.cache_tracks:
+            while len(self._descriptions) > self._options.cache_entries:
                 evicted, _ = self._descriptions.popitem(last=False)
                 self._requested.discard(evicted)
 
