@@ -40,7 +40,9 @@ checks of flags and messages.
    `min_score`, and confirm a test fails. Unit tests break on any host that runs them, and
    end-to-end tests on the DevKit run that validates the change. Rewrite or delete a test that
    still passes, and record each break and the failing test in the pull request.
-5. Give the C++ and Python tests the same names, inputs, and assertions.
+5. Give the C++ and Python tests the same names, inputs, and assertions. The check of the
+   Model options an entrypoint builds is the exception: it runs in Python only, as "Where
+   other checks live" says.
 
 The step is done when every README behavior maps to an end-to-end assertion, every function of
 the example's own logic maps to a unit test, and every test was seen failing.
@@ -70,6 +72,11 @@ request records an end-to-end run by hand on a DevKit with the scene in view.
 - Argument parsing, `--help`, and exit codes for a missing file need no test of their own: an
   end-to-end test runs them.
 - Test helpers are exercised by the tests that use them.
+- A check of the Model options an entrypoint builds, such as the preprocessing recipe a
+  model needs, runs in the Python end-to-end test. It loads the example's `main.py` with
+  `load_example_main`, builds the `Model` with the example's option function, and reads
+  `resolved_preprocess_plan()`. A C++ test runs the example binary and cannot call the
+  functions in `main.cpp`, so the pull request compares the C++ plan on a DevKit.
 
 ## C++ pitfalls
 
