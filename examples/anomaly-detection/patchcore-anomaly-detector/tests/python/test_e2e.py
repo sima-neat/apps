@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 import pytest
 
+from tests.utils.config_cases import load_example_main
 from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -197,3 +198,26 @@ def test_publishes_insight_video_and_regions(
     # VideoSender forwards the stream as received: RTP H.264 (96), H.265 (98), or JPEG (26).
     assert len(video_packet) > 12 and video_packet[0] >> 6 == 2
     assert video_packet[1] & 0x7F == {"h264": 96, "h265": 98, "mjpeg": 26}[codec]
+
+
+@pytest.mark.e2e
+def test_the_model_preprocesses_stream_frames_as_patchcore_was_trained(e2e_model_path):
+    """Each stream frame is stretched with the bilinear sampler and normalized as ImageNet
+    (#893)."""
+    import pyneat
+
+    main = load_example_main(EXAMPLE_DIR, "patchcore_anomaly_detector_main")
+    options = main.stream_model_options(main.RtspStreamInfo(1280, 720, 30))
+    resolved = pyneat.Model(str(e2e_model_path), options).resolved_preprocess_plan()
+    plan = resolved.effective
+    # The resize runs, at the model's input size.
+    assert plan.resize.enable == pyneat.AutoFlag.On
+    assert (plan.resize.width, plan.resize.height) == (
+        resolved.mla_contract.width,
+        resolved.mla_contract.height,
+    )
+    assert plan.resize.mode == pyneat.ResizeMode.Stretch
+    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
+    assert plan.normalize.enable == pyneat.AutoFlag.On
+    assert list(plan.normalize.mean) == pytest.approx([0.485, 0.456, 0.406])
+    assert list(plan.normalize.stddev) == pytest.approx([0.229, 0.224, 0.225])

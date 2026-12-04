@@ -118,8 +118,10 @@ neat::Model::Options stream_model_options(const sima_examples::RtspStreamInfo& s
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;
-  options.preprocess.resize.enable = neat::AutoFlag::On;
   options.preprocess.resize.mode = neat::ResizeMode::Stretch;
+  // Core gap: Neat Core 0.6.2 ignores resize.mode until the resize is on.
+  // A typed interpolation turns it on (core#1721).
+  options.preprocess.resize.interpolation = neat::ResizeInterpolation::Bilinear;
   options.preprocess.preset = neat::NormalizePreset::ImageNet;
   return options;
 }

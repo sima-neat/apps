@@ -69,7 +69,8 @@ def pose_options() -> pyneat.ModelOptions:
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.RGB
-    options.preprocess.normalize.enable = pyneat.AutoFlag.On  # Pixels / 255, as BlazePose expects.
+    # The default mean 0 and stddev 1, marked explicit, turn normalization on: pixels / 255.
+    options.preprocess.normalize.has_explicit_stats = True
     options.preprocess.input_max_width = pose.INPUT_SIZE
     options.preprocess.input_max_height = pose.INPUT_SIZE
     return options

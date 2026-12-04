@@ -74,8 +74,10 @@ neat::Model::Options model_options(const sima_examples::RtspStreamInfo& stream) 
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::GRAY8;
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;
-  options.preprocess.resize.enable = neat::AutoFlag::On;
   options.preprocess.resize.mode = neat::ResizeMode::Stretch;
+  // Core gap: Neat Core 0.6.2 ignores resize.mode until the resize is on.
+  // A typed interpolation turns it on (core#1721).
+  options.preprocess.resize.interpolation = neat::ResizeInterpolation::Bilinear;
   // The default mean 0 and stddev 1, marked explicit, turn normalization on: pixels / 255.
   options.preprocess.normalize.has_explicit_stats = true;
   options.decode_type = neat::BoxDecodeType::SuperPoint;

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.utils.config_cases import load_example_main
 from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -149,3 +150,32 @@ def test_publishes_insight_video_and_metadata(
         assert len(entry["bbox"]) == 4
         if task == "segmentation":
             assert entry["mask_format"] == "polygon" and len(entry["mask"]) >= 3
+
+
+@pytest.mark.e2e
+def test_the_model_preprocesses_frames_as_the_backbone_was_trained(
+    models_dir, skip_unless_e2e_ready
+):
+    """Each NV12 frame is converted to RGB, stretched with the bilinear sampler, and normalized as
+    ImageNet (#893)."""
+    model = models_dir / "rf_detr_nano_w8a8_mixed_w16a16_backbone_mpk.tar.gz"
+    skip_unless_e2e_ready(model.exists(), f"missing RF-DETR artifact: {model}")
+    import pyneat
+
+    main = load_example_main(EXAMPLE_DIR, "rfdetr_detection_segmentation_main")
+    options = main.backbone_options(main.RtspStreamInfo(1280, 720, 30))
+    resolved = pyneat.Model(str(model), options).resolved_preprocess_plan()
+    plan = resolved.effective
+    # The resize runs, at the model's input size.
+    assert plan.resize.enable == pyneat.AutoFlag.On
+    assert (plan.resize.width, plan.resize.height) == (
+        resolved.mla_contract.width,
+        resolved.mla_contract.height,
+    )
+    assert plan.resize.mode == pyneat.ResizeMode.Stretch
+    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
+    assert plan.color_convert.input_format == pyneat.PreprocessColorFormat.NV12
+    assert plan.color_convert.output_format == pyneat.PreprocessColorFormat.RGB
+    assert plan.normalize.enable == pyneat.AutoFlag.On
+    assert list(plan.normalize.mean) == pytest.approx([0.485, 0.456, 0.406])
+    assert list(plan.normalize.stddev) == pytest.approx([0.229, 0.224, 0.225])

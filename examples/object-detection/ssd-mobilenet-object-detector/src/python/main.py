@@ -44,8 +44,10 @@ def model_options(config: Config, num_classes: int, max_detections: int) -> pyne
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     # The SSD decoder needs a Stretch resize; Core's default is Letterbox.
-    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
+    # Core gap: Neat Core 0.6.2 ignores resize.mode until the resize is on.
+    # A typed interpolation turns it on (core#1721).
+    options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.Bilinear
     # TensorFlow's SSD-MobileNet V1 and V2 were trained on pixels scaled to -1 to 1: mean 0.5 and
     # stddev 0.5 per channel, on pixels scaled to 0-1.
     options.preprocess.normalize.mean = [0.5, 0.5, 0.5]

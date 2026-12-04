@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.utils.config_cases import load_example_main
 from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -236,3 +237,31 @@ def test_stream_reaches_insight_with_names(
     both = [edges for edges in both if len(edges) == 2]
     assert both, "no message named both people"
     assert all(edges["PersonA"] < edges["PersonB"] for edges in both), both
+
+
+@pytest.mark.e2e
+def test_the_model_preprocesses_frames_as_scrfd_decode_expects(models_dir, skip_unless_e2e_ready):
+    """Each frame gets black bars on the centered letterbox scrfd.decode reproduces, and pixels
+    / 255 (#893)."""
+    model = models_dir / "scrfd_2.5g_bnkps.mla_mpk.tar.gz"
+    skip_unless_e2e_ready(model.exists(), f"missing model: {model}")
+    import pyneat
+
+    main = load_example_main(EXAMPLE_DIR, "face_recognizer_main")
+    options = main.detector_options(main.RtspStreamInfo(1280, 720, 30))
+    resolved = pyneat.Model(str(model), options).resolved_preprocess_plan()
+    plan = resolved.effective
+    # The resize runs, at the model's input size.
+    assert plan.resize.enable == pyneat.AutoFlag.On
+    assert (plan.resize.width, plan.resize.height) == (
+        resolved.mla_contract.width,
+        resolved.mla_contract.height,
+    )
+    # scrfd.decode and scrfd.photo_input reproduce this letterbox on the host.
+    assert plan.resize.mode == pyneat.ResizeMode.Letterbox
+    assert plan.resize.placement == pyneat.LetterboxPlacement.Center
+    assert plan.resize.pad_value == 0
+    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
+    assert plan.normalize.enable == pyneat.AutoFlag.On
+    assert list(plan.normalize.mean) == pytest.approx([0, 0, 0])
+    assert list(plan.normalize.stddev) == pytest.approx([1, 1, 1])

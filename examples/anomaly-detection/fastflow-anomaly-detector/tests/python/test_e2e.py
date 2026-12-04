@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.utils.config_cases import load_example_main
 from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -104,3 +105,28 @@ def test_publishes_insight_video_and_regions(
     # VideoSender forwards the stream as received: RTP H.264 (96), H.265 (98), or JPEG (26).
     assert len(video_packet) > 12 and video_packet[0] >> 6 == 2
     assert video_packet[1] & 0x7F == {"h264": 96, "h265": 98, "mjpeg": 26}[codec]
+
+
+@pytest.mark.e2e
+def test_the_model_preprocesses_as_fastflow_was_trained(e2e_model_path):
+    """Each frame is stretched with the bilinear sampler and normalized with the model's mean
+    (#893)."""
+    import pyneat
+
+    main = load_example_main(EXAMPLE_DIR, "fastflow_anomaly_detector_main")
+    config = main.Config.load(EXAMPLE_DIR / "src" / "common" / "config.yaml")
+    options = main.model_options(config, main.RtspStreamInfo(1280, 720, 30))
+    resolved = pyneat.Model(str(e2e_model_path), options).resolved_preprocess_plan()
+    plan = resolved.effective
+    # The resize runs, at the model's input size.
+    assert plan.resize.enable == pyneat.AutoFlag.On
+    assert (plan.resize.width, plan.resize.height) == (
+        resolved.mla_contract.width,
+        resolved.mla_contract.height,
+    )
+    assert plan.resize.mode == pyneat.ResizeMode.Stretch
+    assert plan.resize.interpolation == pyneat.ResizeInterpolation.Bilinear
+    assert plan.normalize.enable == pyneat.AutoFlag.On
+    assert list(plan.normalize.mean) == pytest.approx(
+        main.NORMALIZE_MEANS[config.string("model.id")]
+    )
