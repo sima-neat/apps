@@ -63,6 +63,22 @@ def main():
     runtime = Path(runtime)
     results = ROOT / '_runtime-results'
     results.mkdir(exist_ok=True)
+    original_sha = os.environ['ORIGINAL_APPS_SHA']
+    plan = json.loads((ROOT / '_vulcan-test/runtime-shard-plan.json').read_text())
+    if plan['sha'] != original_sha:
+        raise ValueError('Downloaded plan does not match the original application commit')
+    # GitHub reserves GITHUB_SHA. Validate the replayed sources before setting
+    # the original identity for the existing shard harness in this process.
+    subprocess.run(['git', 'diff', '--exit-code', original_sha, 'HEAD', '--',
+                    'examples', 'support', 'deps', 'tests/utils', 'tests/harness',
+                    'tests/test.sh', 'tests/pytest.ini',
+                    'scripts/ci/run_runtime_shard.py', 'scripts/ci/cache_test_models.py',
+                    'scripts/ci/model_cache_storage.py', 'scripts/ci/plan_runtime_shards.py'],
+                   cwd=ROOT, check=True)
+    (results / 'context.json').write_text(json.dumps({
+        'workflow_sha': os.environ.get('GITHUB_SHA'), 'application_sha': original_sha,
+        'runner': os.environ.get('RUNNER_NAME')}, indent=2) + '\n')
+    os.environ['GITHUB_SHA'] = original_sha
     records = []
     # Print captured summaries after successful tests, outside their timed windows.
     os.environ['PYTEST_ADDOPTS'] = '-rP'

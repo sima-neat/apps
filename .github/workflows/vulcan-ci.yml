@@ -56,7 +56,7 @@ jobs:
       uses: actions/checkout@v5
       with:
         clean: true
-        fetch-depth: 1
+        fetch-depth: 0
     - name: Clean test workspace
       run: 'rm -rf _vulcan-test neat-apps neat-apps-* sima-neat-*-Linux-extras
 
@@ -128,7 +128,7 @@ jobs:
       env:
         NEAT_APPS_SKIP_MODEL_DOWNLOAD: '0'
         SIMANEAT_APPS_TEST_MODEL_VARIANTS: '0'
-        GITHUB_SHA: 916a5d302d7a8731ac1981b939993499b31b0732
+        ORIGINAL_APPS_SHA: 916a5d302d7a8731ac1981b939993499b31b0732
       run: '# shellcheck disable=SC1090
 
         source "${PYNEAT_ACTIVATE}"
