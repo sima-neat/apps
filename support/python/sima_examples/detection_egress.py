@@ -7,7 +7,7 @@ so the C++ and Python examples send the same JSON values (key order differs).
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -75,11 +75,20 @@ def serialize(
 
 
 def track_entries(
-    tracks: Iterable[Track], labels: list[str], frame_w: int, frame_h: int
+    tracks: Iterable[Track],
+    labels: list[str],
+    frame_w: int,
+    frame_h: int,
+    descriptions: Mapping[int, str] | None = None,
 ) -> list[dict]:
     """The `data.tracks` entries of a tracking message, for an application that builds its own
     message: each box with its label and its track ID as `id`."""
-    return [_entry(str(track.track_id), track, labels, frame_w, frame_h) for track in tracks]
+    described = descriptions or {}
+    return [
+        _describe(_entry(str(track.track_id), track, labels, frame_w, frame_h),
+                  described.get(track.track_id))
+        for track in tracks
+    ]
 
 
 def serialize_tracks(
@@ -88,10 +97,12 @@ def serialize_tracks(
     frame_w: int,
     frame_h: int,
     frame: FrameMetadata,
+    descriptions: Mapping[int, str] | None = None,
 ) -> str:
     """The tracking message: each box with its label and its track ID, which Insight colors and
-    draws with a trail."""
-    return _message("tracking", {"tracks": track_entries(tracks, labels, frame_w, frame_h)}, frame)
+    draws with a trail. A track's description, when one is given, follows its label."""
+    entries = track_entries(tracks, labels, frame_w, frame_h, descriptions)
+    return _message("tracking", {"tracks": entries}, frame)
 
 
 def _clip(value: float, limit: int) -> float:
@@ -113,6 +124,13 @@ def _entry(entry_id: str, box: Box, labels: list[str], frame_w: int, frame_h: in
         "confidence": box.score,
         "bbox": [float(x1), float(y1), float(width), float(height)],
     }
+
+
+def _describe(entry: dict, description: str | None) -> dict:
+    """Insight draws one line per box, so a description reads as part of the label."""
+    if description:
+        entry["label"] = f"{entry['label']}: {description}"
+    return entry
 
 
 def _message(metadata_type: str, data: dict, frame: FrameMetadata) -> str:

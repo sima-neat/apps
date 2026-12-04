@@ -15,7 +15,10 @@ classic `*_mpk.tar.gz` archive. `include/neat/genai.h`, `include/genai/`, and Co
 | Runs GenAI as one stage inside a larger `Graph` | `genai::graphs::VisionLanguage(...)` or `genai::graphs::SpeechTranscriber(...)` |
 
 Direct in-process calls are the simplest path for embedded logic and tests. Choose
-`GenAIServer` only when the boundary is HTTP.
+`GenAIServer` when the boundary is HTTP, and also when the same process already holds a
+Neat `Model`: a GenAI handle and a `Model` cannot be built in one process, because the
+second one to ask for the MLA handle fails. An application that detects and then generates
+therefore runs the GenAI side in its own process, as the tracked-object describer does.
 
 ## GenAIModel
 

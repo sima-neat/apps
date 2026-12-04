@@ -29,6 +29,28 @@ output:
     video_port_base: 9000       # Insight video port.
     metadata_port_base: 9100    # Insight metadata port.
 
+genai:                          # Per-track descriptions from a GenAI server, which holds the
+                                # vision-language model in its own process. Start it with
+                                # genai_server.py before this application; see the README.
+  enabled: true                 # false tracks without descriptions and needs no server.
+  host: 127.0.0.1               # Machine running the GenAI server.
+  port: 9997                    # Its port. Not 9998, which GenAI Studio uses.
+  model: Qwen3-VL-4B-Instruct-Autoround-a16w4   # Name the server serves the model under.
+  model_dir: /media/nvme/llima/models/Qwen3-VL-4B-Instruct-Autoround-a16w4
+                                # Unpacked LLiMa model directory, read by genai_server.py.
+  max_tokens: 24                # Generated tokens per request, which caps the answer's length.
+  timeout_seconds: 30           # Longest wait for one answer.
+  max_pending_requests: 1       # Requests queued or in flight at once. Generation shares the
+                                # MLA with inference, so more than one costs frame rate.
+  interval_seconds: 1.0         # Shortest gap between requests, which paces a busy scene.
+  cache_entries: 256            # Answers kept; the oldest is forgotten first.
+  system_prompt: >-
+    Describe the visible attributes of the object in the crop. Be factual and concise.
+    Do not guess identity or protected attributes.
+  user_prompt: >-
+    Describe this object's visible attributes, such as color, type, and clothing, in at
+    most eight words.
+
 tracking:                       # The classes to track, each with its own settings. One
                                 # ByteTrack tracker per class, so a track never changes class.
   - class: person                # A label from model.labels.

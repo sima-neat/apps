@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -120,14 +121,20 @@ std::string serialize(const BoxRange& boxes, const std::vector<std::string>& lab
 }
 
 // The `data.tracks` entries of a tracking message, for an application that builds its own
-// message: each box with its label and its track ID (`track_id`) as `id`.
+// message: each box with its label and its track ID (`track_id`) as `id`. A track's
+// description, when `descriptions` holds one, follows its label: Insight draws one line per box.
 template <typename TrackRange>
 nlohmann::json track_entries(const TrackRange& tracks, const std::vector<std::string>& labels,
-                             int frame_w, int frame_h) {
+                             int frame_w, int frame_h,
+                             const std::map<int, std::string>& descriptions = {}) {
   nlohmann::json entries = nlohmann::json::array();
   for (const auto& track : tracks) {
-    entries.push_back(
-        detail::entry(std::to_string(track.track_id), track, labels, frame_w, frame_h));
+    auto entry = detail::entry(std::to_string(track.track_id), track, labels, frame_w, frame_h);
+    const auto described = descriptions.find(static_cast<int>(track.track_id));
+    if (described != descriptions.end() && !described->second.empty()) {
+      entry["label"] = entry["label"].template get<std::string>() + ": " + described->second;
+    }
+    entries.push_back(std::move(entry));
   }
   return entries;
 }
@@ -136,9 +143,11 @@ nlohmann::json track_entries(const TrackRange& tracks, const std::vector<std::st
 // colors and draws with a trail.
 template <typename TrackRange>
 std::string serialize_tracks(const TrackRange& tracks, const std::vector<std::string>& labels,
-                             int frame_w, int frame_h, const FrameMetadata& frame) {
-  return detail::message("tracking", {{"tracks", track_entries(tracks, labels, frame_w, frame_h)}},
-                         frame);
+                             int frame_w, int frame_h, const FrameMetadata& frame,
+                             const std::map<int, std::string>& descriptions = {}) {
+  return detail::message(
+      "tracking", {{"tracks", track_entries(tracks, labels, frame_w, frame_h, descriptions)}},
+      frame);
 }
 
 } // namespace sima_examples::detection_egress

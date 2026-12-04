@@ -1,9 +1,11 @@
-"""Detect and track objects in a MIPI or USB camera stream with YOLO26, shown in Insight.
+"""Track objects in a MIPI or USB camera stream with YOLO26, described by a VLM in Insight.
 
-The camera's frames feed the model. Each frame's boxes go to one ByteTrack tracker per class
-under `tracking`, so Insight receives the video and one tracking message per frame, carrying
-only those classes and only the tracks their class's `min_confirmed_hits` has confirmed. A
-first sighting, and any class the config does not track, therefore reach Insight as nothing.
+The camera's frames feed the model and a frame tap. Each frame's boxes go to one ByteTrack
+tracker per class under `tracking`, so Insight receives the video and one tracking message per
+frame, carrying only those classes and only the tracks their class's `min_confirmed_hits` has
+confirmed. A first sighting, and any class the config does not track, therefore reach Insight
+as nothing. Each confirmed track is described once by a GenAI server, and the description
+follows its label.
 """
 
 from __future__ import annotations
@@ -29,6 +31,8 @@ from sima_examples.labels import load_labels
 from sima_examples.rtsp_probe import RtspStreamInfo
 from sima_examples.stop_signals import stop_on_signals
 from utils import tracker
+from utils.describer import DescriberOptions, TrackDescriber
+from utils.frame_rgb import crop, frame_rgb
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
@@ -39,6 +43,8 @@ RTP_JPEG_SIDES = range(8, 2041, 8)
 # A USB camera carries MJPEG, which the hardware decoder turns into frames.
 USB_DECODE_TYPE = pyneat.SimaDecodeType.MJPEG
 PULL_TIMEOUT_MS = 100
+# The joined output: one frame paired with the detections found in it.
+OUTPUT_NAME = "tracked"
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -125,18 +131,26 @@ def decoder_graph(stream: RtspStreamInfo, frame_format: pyneat.Format) -> pyneat
     return graph
 
 
-def detector_graph(model: pyneat.Model, route: pyneat.ModelRouteOptions | None = None) -> pyneat.Graph:
-    """Frames -> model -> "detections" output."""
-    graph = model.graph(route) if route else model.graph()
-    graph.add(pyneat.nodes.output("detections"))
+def detector_graph(model: pyneat.Model) -> pyneat.Graph:
+    """The "detector" branch -> YOLO26 -> "detections" output."""
+    frames = pyneat.Graph()
+    frames.add(pyneat.nodes.input("detector"))
+    detections = pyneat.Graph()
+    detections.add(pyneat.nodes.output("detections"))
+    model_graph = model.graph()
+    graph = pyneat.Graph("detector")
+    graph.connect(frames, model_graph)
+    graph.connect(model_graph, detections)
     return graph
 
 
-def mipi_model_route(camera_buffer: str) -> pyneat.ModelRouteOptions:
-    """The model's first stage finds the camera's frames by the camera's buffer name."""
-    route = pyneat.ModelRouteOptions()
-    route.upstream_name = camera_buffer
-    return route
+def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
+    """The tensors of the field `label` of a joined sample."""
+    # Core candidate: pyneat has no tensors_from_sample, so a field's tensors are read by hand.
+    field = next((field for field in sample.fields if field.stream_label == label), None)
+    if field is None:
+        raise RuntimeError(f"the joined sample has no {label} field")
+    return [field.tensor] if field.kind == pyneat.SampleKind.Tensor else list(field.tensors)
 
 
 def video_options(
@@ -197,25 +211,52 @@ def class_settings(config: Config, labels: list[str]) -> list[tracker.ClassSetti
     ]
 
 
-def decode_boxes(sample: pyneat.Sample, stream: RtspStreamInfo, max_detections: int) -> list:
-    """The boxes in a detections sample, whose first tensor is the BBOX payload."""
-    # Core candidate: decode_bbox_tensor takes a Tensor, so each example picks the BBOX tensor
-    # out of the Sample itself.
-    if sample.kind == pyneat.SampleKind.TensorSet and sample.tensors:
-        bbox = sample.tensors[0]
-    elif sample.kind == pyneat.SampleKind.Tensor:
-        bbox = sample.tensor
-    else:
-        raise RuntimeError(f"expected a BBOX tensor, got {sample.kind}")
+def decode_boxes(bbox: pyneat.Tensor, stream: RtspStreamInfo, max_detections: int) -> list:
+    """The boxes of a detections field, whose first tensor is the BBOX payload."""
     result = pyneat.detections.decode_bbox_tensor(
         bbox, stream.width, stream.height, max_detections, strict=True
     )
     return result.boxes
 
 
+def track_describer(config: Config) -> TrackDescriber | None:
+    """The describer the config asks for, or None where genai.enabled is false: without a
+    GenAI server the application still tracks, and every track keeps its plain label."""
+    if not config.boolean("genai.enabled"):
+        return None
+    return TrackDescriber(
+        DescriberOptions(
+            host=config.string("genai.host"),
+            port=config.integer("genai.port"),
+            model=config.string("genai.model"),
+            system_prompt=config.string("genai.system_prompt"),
+            user_prompt=config.string("genai.user_prompt"),
+            max_tokens=config.integer("genai.max_tokens"),
+            timeout_seconds=config.number("genai.timeout_seconds"),
+            max_pending_requests=config.integer("genai.max_pending_requests"),
+            interval_seconds=config.number("genai.interval_seconds"),
+            cache_entries=config.integer("genai.cache_entries"),
+        )
+    )
+
+
+def describe_new_tracks(describer: TrackDescriber, sample: pyneat.Sample, tracks: list) -> None:
+    """Ask for a description of every track that has none. The frame is converted once, and
+    only for a frame that brought a new track."""
+    pending = [track for track in tracks if describer.wants(track.track_id)]
+    if not pending:
+        return
+    rgb = frame_rgb(field_tensors(sample, "frame")[0])
+    for track in pending:
+        patch = crop(rgb, track)
+        if patch is not None:
+            describer.request(track.track_id, patch)
+
+
 def send_tracks(
     run: pyneat.Run,
     multi_tracker: tracker.MultiClassTracker,
+    describer: TrackDescriber | None,
     metadata_sender: pyneat.MetadataSender,
     labels: list[str],
     stream: RtspStreamInfo,
@@ -223,29 +264,33 @@ def send_tracks(
     frames: int,
     stop: threading.Event,
 ) -> int:
-    """Track every frame's boxes and send the tracks to Insight until `frames` (0: no limit) or a
-    stop signal; return the count."""
+    """Track every frame's boxes, describe the new tracks, and send both to Insight until
+    `frames` (0: no limit) or a stop signal; return the count."""
     processed = 0
     while not stop.is_set() and (frames == 0 or processed < frames):
-        sample = run.pull("detections", PULL_TIMEOUT_MS)
+        sample = run.pull(OUTPUT_NAME, PULL_TIMEOUT_MS)
         if sample is None:
             # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
             # output. With one output, can_pull() tells them apart on a Core with core#1431.
             if run.last_error() or not run.running() or not run.can_pull():
                 detail = run.last_error()
                 raise RuntimeError(
-                    "detections output closed unexpectedly" + (f": {detail}" if detail else "")
+                    f"{OUTPUT_NAME} output closed unexpectedly" + (f": {detail}" if detail else "")
                 )
             continue
+        boxes = decode_boxes(field_tensors(sample, "detections")[0], stream, max_detections)
         # The tracker counts frames, so a lost track ages by the frames it misses.
-        tracks = multi_tracker.update(decode_boxes(sample, stream, max_detections), processed)
+        tracks = multi_tracker.update(boxes, processed)
         processed += 1
+        if describer is not None and tracks:
+            describe_new_tracks(describer, sample, tracks)
         payload = detection_egress.serialize_tracks(
             tracks,
             labels,
             stream.width,
             stream.height,
             detection_egress.frame_metadata(sample, 0),
+            describer.descriptions() if describer is not None else None,
         )
         # A nonblocking send drops the message while the socket buffer is full; the drops are
         # counted in the sender's stats and reported when the run ends. Any other failure raises.
@@ -269,13 +314,16 @@ def main(argv: list[str] | None = None) -> int:
 
     graph = pyneat.Graph()
     video = pyneat.groups.video_sender(video_options(config, input_type, stream))
+    # The frames go two ways: to the model, and to the host, so a track is described from the
+    # frame it was found in. Combine pairs the two again by frame ID.
+    decoded = pyneat.graphs.branch("decoded", ["detector", "frame"])
+    joined = pyneat.graphs.combine(["frame", "detections"], OUTPUT_NAME)
     if input_type == "mipi":
         model = pyneat.Model(
             str(model_path), model_options(config, stream, pyneat.Format.NV12, max_detections)
         )
-        camera = mipi_camera_options(stream)
-        source = mipi_camera_graph(camera)
-        graph.connect(source, detector_graph(model, mipi_model_route(camera.buffer_name)), model_link())
+        source = mipi_camera_graph(mipi_camera_options(stream))
+        graph.connect(source, decoded, model_link())
         graph.connect(source, video)
     else:
         require_rtp_jpeg_dimensions(stream)
@@ -289,25 +337,36 @@ def main(argv: list[str] | None = None) -> int:
         frames = decoder_graph(stream, camera.decoded_format)
         graph.connect(source, frames)
         graph.connect(source, video)
-        graph.connect(frames, detector_graph(model))
+        graph.connect(frames, decoded)
 
+    detections = detector_graph(model)
+    graph.connect(decoded, detections)
+    graph.connect(decoded, joined)
+    graph.connect(detections, joined)
+
+    describer = track_describer(config)
     metadata_sender = pyneat.MetadataSender(metadata_options(config))
     stop = stop_on_signals()
     run = graph.build(run_options())
     host = config.string("output.insight.host")
     # A MIPI camera reads no source, so the banner names one only where the config sets it.
     source = f"source={config.string('input.source')} " if input_type == "usb" else ""
+    vlm = describer.url if describer is not None else "off"
     print(
         f"{source}type={input_type} "
         f"stream={stream.width}x{stream.height}@{stream.fps} "
         f"classes={','.join(labels[entry.class_id] for entry in tracking)} insight={host} "
         f"video={config.integer('output.insight.video_port_base')} "
-        f"metadata={config.integer('output.insight.metadata_port_base')}"
+        f"metadata={config.integer('output.insight.metadata_port_base')} "
+        f"vlm={vlm}"
     )
+    if describer is not None:
+        describer.start()
     try:
         processed = send_tracks(
             run,
             tracker.MultiClassTracker(tracking),
+            describer,
             metadata_sender,
             labels,
             stream,
@@ -317,8 +376,14 @@ def main(argv: list[str] | None = None) -> int:
         )
     finally:
         run.close()
+        if describer is not None:
+            describer.close()
 
     print(f"frames={processed}", flush=True)
+    if describer is not None:
+        print(f"described={describer.described}", flush=True)
+        if describer.failures:
+            print(f"{describer.failures} description requests failed", flush=True)
     if metadata_sender.stats().send_failures:
         print(f"{metadata_sender.stats().send_failures} metadata messages dropped", flush=True)
     return 0
