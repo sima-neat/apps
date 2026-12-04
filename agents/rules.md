@@ -119,8 +119,8 @@ Place each piece of code by the first question it answers yes to:
   validation for a pull request description, find the Core the branch uses from
   `deps/manifest.json`: `neat-core.ref` pins it, and under `snap`
   `./build.sh --only-resolve-neat-core` prints it as `<ref>-<revision>`. Compare it with the
-  version `dpkg-query -W sima-neat` prints on the board, which for a branch Core ends in its
-  revision, as in `0.7.0+develop.<revision>`. On a mismatch, stop, report both versions, and
+  board's Core in `neat --json`: `components.core.provenance.vulcanRef` is the ref and
+  `components.core.tag` the revision. On a mismatch, stop, report both versions, and
   ask whether to update the board, because binaries built against one Core can fail to load
   on another Core's `libsima_neat`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
