@@ -128,6 +128,9 @@ flow, write each piece of code once: when a second example or test needs it, mov
   `inference 3.0 ms`.
 - Comment only what the code cannot say: why it does something, a constraint the reader would
   otherwise break, or a Core gap. Never restate what the code does or what a name says.
+- A Neat option line says what the example needs, with no comment about Core. When Core ignores
+  the option that says it, set the supported option that does it, even a legacy one. Never set
+  another option for its side effect and explain Core's internal state or version in a comment.
 - A comment is one line, and two at most. A function or file gets a comment only when its
   name and signature leave something unclear.
 - Measurements, Core file and line numbers, and how the code got this way go in the pull
