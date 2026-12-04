@@ -1,39 +1,227 @@
 {
   "title": "How does a frame move through face-recognizer?",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "detail": "(H.264, H.265)", "kind": "input", "row": 0, "col": 0},
-    {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 3},
-    {"id": "decode", "label": "SimaDecode", "kind": "decode", "row": 1, "col": 0},
-    {"id": "branch", "label": "Branch \"decoded\"", "kind": "decode", "row": 2, "col": 0},
-    {"id": "scrfd", "label": "SCRFD Model", "kind": "model", "row": 3, "col": 0},
-    {"id": "output", "label": "Output \"detections\"", "kind": "output", "row": 4, "col": 0},
-    {"id": "combine", "label": "Combine \"faces\"", "detail": "by frame", "kind": "decode", "row": 4, "col": 2},
-    {"id": "photo", "label": "SCRFD Model", "detail": "(photo tensors)", "kind": "model", "row": 5, "col": 0},
-    {"id": "gallery", "label": "build_gallery", "detail": "once at start", "kind": "host", "row": 5, "col": 1},
-    {"id": "arcface", "label": "ArcFace Model (Model.run per face)", "kind": "model", "row": 6, "col": 0},
-    {"id": "send", "label": "send_faces", "kind": "host", "row": 6, "col": 2},
-    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 7, "col": 2},
-    {"id": "insight", "label": "Insight", "kind": "external", "row": 7, "col": 3}
+    {
+      "id": "input",
+      "label": "RtspEncodedInput",
+      "kind": "neat",
+      "detail": "H.264, H.265",
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "video",
+      "label": "VideoSender",
+      "kind": "neat",
+      "row": 0,
+      "col": 3
+    },
+    {
+      "id": "decode",
+      "label": "SimaDecode",
+      "kind": "neat",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "branch",
+      "label": "Branch",
+      "kind": "neat",
+      "detail": "decoded",
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "scrfd",
+      "label": "Model",
+      "kind": "neat",
+      "detail": "SCRFD",
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "combine",
+      "label": "Combine",
+      "kind": "neat",
+      "detail": "faces",
+      "row": 3,
+      "col": 0
+    },
+    {
+      "id": "output",
+      "label": "Output",
+      "kind": "neat",
+      "detail": "detections",
+      "row": 3,
+      "col": 1
+    },
+    {
+      "id": "faces",
+      "label": "Faces from the tensors",
+      "kind": "app",
+      "row": 4,
+      "col": 0
+    },
+    {
+      "id": "align",
+      "label": "Align each face",
+      "kind": "app",
+      "row": 5,
+      "col": 0
+    },
+    {
+      "id": "photos",
+      "label": "Person photos",
+      "kind": "external",
+      "detail": "app.gallery_dir",
+      "row": 5,
+      "col": 1
+    },
+    {
+      "id": "arcface",
+      "label": "Model",
+      "kind": "neat",
+      "detail": "ArcFace",
+      "row": 6,
+      "col": 0
+    },
+    {
+      "id": "gallery",
+      "label": "Build the gallery",
+      "kind": "app",
+      "row": 6,
+      "col": 1
+    },
+    {
+      "id": "name",
+      "label": "Name each face",
+      "kind": "app",
+      "row": 7,
+      "col": 0
+    },
+    {
+      "id": "photo_scrfd",
+      "label": "Model",
+      "kind": "neat",
+      "detail": "SCRFD, for photos",
+      "row": 6,
+      "col": 2
+    },
+    {
+      "id": "meta",
+      "label": "MetadataSender",
+      "kind": "neat",
+      "row": 8,
+      "col": 0
+    },
+    {
+      "id": "insight",
+      "label": "Insight",
+      "kind": "external",
+      "row": 8,
+      "col": 1
+    }
   ],
   "edges": [
-    {"from": "input", "to": "video", "label": "encoded frames, every frame"},
-    {"from": "input", "to": "decode", "label": "encoded frames"},
-    {"from": "decode", "to": "branch", "label": "NV12 frames"},
-    {"from": "branch", "to": "combine", "label": "NV12 frames, \"frame\""},
-    {"from": "branch", "to": "scrfd", "label": "NV12 frames"},
-    {"from": "scrfd", "to": "output", "label": "nine tensors"},
-    {"from": "output", "to": "combine", "label": "detections"},
-    {"from": "combine", "to": "send", "label": "pull, by frame"},
-    {"from": "photo", "to": "gallery"},
-    {"from": "gallery", "to": "photo"},
-    {"from": "gallery", "to": "send", "label": "gallery"},
-    {"from": "send", "to": "arcface", "label": "aligned faces"},
-    {"from": "arcface", "to": "send", "label": "embeddings"},
-    {"from": "send", "to": "meta", "label": "boxes and names as JSON"},
-    {"from": "meta", "to": "insight"},
-    {"from": "video", "to": "insight", "label": "video"}
-  ],
-  "groups": [
-    {"label": "Run", "nodes": ["input", "video", "decode", "branch", "scrfd", "output", "combine"]}
+    {
+      "from": "input",
+      "to": "video",
+      "label": "encoded frames"
+    },
+    {
+      "from": "input",
+      "to": "decode",
+      "label": "encoded frames"
+    },
+    {
+      "from": "decode",
+      "to": "branch",
+      "label": "NV12 frames"
+    },
+    {
+      "from": "branch",
+      "to": "scrfd",
+      "label": "NV12 frames"
+    },
+    {
+      "from": "branch",
+      "to": "combine",
+      "label": "NV12 frames"
+    },
+    {
+      "from": "scrfd",
+      "to": "output",
+      "label": "box tensors"
+    },
+    {
+      "from": "output",
+      "to": "combine",
+      "label": "box tensors"
+    },
+    {
+      "from": "combine",
+      "to": "faces",
+      "label": "pull, frame and box tensors"
+    },
+    {
+      "from": "faces",
+      "to": "align",
+      "label": "boxes and landmarks"
+    },
+    {
+      "from": "align",
+      "to": "arcface",
+      "label": "push, aligned face"
+    },
+    {
+      "from": "arcface",
+      "to": "name",
+      "label": "pull, embedding"
+    },
+    {
+      "from": "photos",
+      "to": "gallery",
+      "label": "photos"
+    },
+    {
+      "from": "gallery",
+      "to": "photo_scrfd",
+      "label": "push, letterboxed photo"
+    },
+    {
+      "from": "photo_scrfd",
+      "to": "gallery",
+      "label": "pull, box tensor"
+    },
+    {
+      "from": "gallery",
+      "to": "arcface",
+      "label": "push, aligned face"
+    },
+    {
+      "from": "arcface",
+      "to": "gallery",
+      "label": "pull, embedding"
+    },
+    {
+      "from": "gallery",
+      "to": "name",
+      "label": "known people"
+    },
+    {
+      "from": "name",
+      "to": "meta",
+      "label": "push, boxes and names"
+    },
+    {
+      "from": "meta",
+      "to": "insight",
+      "label": "boxes and names as JSON"
+    },
+    {
+      "from": "video",
+      "to": "insight",
+      "label": "video"
+    }
   ]
 }

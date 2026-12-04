@@ -22,56 +22,50 @@ from xml.sax.saxutils import escape
 
 # SiMa brand colors, as the Model Browser uses them (sima-neat/models
 # artifact-browser/brand.css). Recorded here so Apps does not depend on Models.
-SIMA_BLUE = "#5998DD"
-SIMA_TEAL = "#C0E8DB"
-SIMA_GREEN = "#2A9C4F"
 SIMA_LIME = "#A4CC2D"
-SIMA_PURPLE = "#D1CEE6"
+SIMA_BLUE = "#5998DD"
 SIMA_ORANGE = "#D26728"
 
 # Neutrals from the Apps Portal light theme (portal/src/styles.css), for text,
 # lines and the card the graph sits on.
 INK = "#0b1220"
 MUTED = "#5f6972"
-LINE = "#c7cdd2"
 PANEL = "#ffffff"
 PANEL_LINE = "#dfe3e6"
 
-# One color per kind of part. The kind, not the example, picks the color, so
-# every image reads the same way.
-KIND_FILL = {
-    "input": SIMA_BLUE,      # RtspEncodedInput, ImageInput, camera and file inputs
-    "decode": SIMA_TEAL,     # SimaDecode and other preprocessing groups
-    "model": SIMA_GREEN,     # each Model graph
-    "output": SIMA_LIME,     # each Output
-    "sender": SIMA_PURPLE,   # VideoSender, MetadataSender
-    "host": PANEL,           # host code between models, such as utils/ postprocessing
-    "external": SIMA_ORANGE, # what runs outside the application: Insight, files, a display
+# Three kinds of part, one color each, so every image reads the same way: the Neat API the
+# example calls, the application code between Neat parts, and what is outside the application.
+KINDS = {
+    "neat": (SIMA_LIME, "Neat API"),
+    "app": (SIMA_BLUE, "Application code"),
+    "external": (SIMA_ORANGE, "External"),
 }
-KIND_STROKE = {"host": LINE}
-GROUP_STROKE = SIMA_BLUE
 
-FONT_MONO = "'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
 FONT_SANS = "Roboto, 'Helvetica Neue', Arial, sans-serif"
 
 NAME_SIZE = 13.0
 DETAIL_SIZE = 11.0
 EDGE_SIZE = 11.0
 TITLE_SIZE = 14.0
-MONO_ADVANCE = 0.6  # IBM Plex Mono and its fallbacks advance 0.6 em per character
+NOTE_SIZE = 11.0
+KEY_SIZE = 10.5
 SANS_ADVANCE = 0.55  # a generous average for Roboto and Helvetica
+BOLD_ADVANCE = 0.62  # the same for their semibold, which box names use
 
-BOX_PAD_X = 16.0
+BOX_PAD_X = 20.0
 BOX_H = 40.0
 DETAIL_LINE_H = 14.0
-BOX_MIN_W = 120.0
+BOX_MIN_W = 160.0
 ROW_GAP = 64.0
 COL_GAP = 88.0
 MARGIN = 28.0
 TITLE_H = 40.0
-GROUP_PAD = 16.0
-GROUP_LABEL_H = 22.0
-GROUP_LABEL_SIZE = 11.0
+NOTE_H = 26.0
+KEY_TOP = 16.0  # from the drawing's bottom to the key's divider
+KEY_ROW_H = 40.0  # the divider, the swatches, and the space under them
+KEY_SWATCH_W = 16.0
+KEY_SWATCH_H = 10.0
+KEY_GAP = 24.0
 RADIUS = 8.0
 CLEARANCE = 6.0
 PORT_STEP_TB = 28.0
@@ -97,12 +91,12 @@ def fmt(value: float) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
-def mono_width(text: str, size: float) -> float:
-    return len(text) * size * MONO_ADVANCE
-
-
 def sans_width(text: str, size: float) -> float:
     return len(text) * size * SANS_ADVANCE
+
+
+def bold_width(text: str, size: float) -> float:
+    return len(text) * size * BOLD_ADVANCE
 
 
 @dataclass
@@ -113,7 +107,7 @@ class Node:
     row: int
     col: int
     count: str | None = None
-    detail: list[str] = field(default_factory=list)
+    detail: str = ""
     x: float = 0.0
     y: float = 0.0
     w: float = 0.0
@@ -131,12 +125,13 @@ class Node:
     def cy(self) -> float:
         return self.y + self.h / 2
 
-    def natural_width(self) -> float:
-        text = max([mono_width(self.name, NAME_SIZE)] + [sans_width(d, DETAIL_SIZE) for d in self.detail])
-        return max(BOX_MIN_W, text + 2 * BOX_PAD_X)
+    @property
+    def bracket(self) -> str:
+        """The detail as the box shows it, on its own line under the name."""
+        return f"[{self.detail}]" if self.detail else ""
 
-    def natural_height(self) -> float:
-        return BOX_H + DETAIL_LINE_H * len(self.detail)
+    def text_width(self) -> float:
+        return max(bold_width(self.name, NAME_SIZE), sans_width(self.bracket, DETAIL_SIZE))
 
 
 @dataclass
@@ -148,28 +143,30 @@ class Edge:
 
 
 @dataclass
-class Group:
-    label: str
-    nodes: list[str]
-
-
-@dataclass
 class Spec:
     title: str
+    note: str
     nodes: dict[str, Node]
     edges: list[Edge]
-    groups: list[Group]
 
 
-def detail_lines(value: object) -> list[str]:
-    """`detail` is one line of text or a list of lines."""
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, list) and all(isinstance(v, str) for v in value):
-        return list(value)
-    raise SpecError(f"detail must be a string or a list of strings, not {value!r}")
+SPEC_KEYS = {"title", "note", "nodes", "edges"}
+NODE_KEYS = {"id", "label", "kind", "row", "col", "count", "detail"}
+EDGE_KEYS = {"from", "to", "label"}
+
+
+def check_keys(where: str, item: dict, allowed: set[str]) -> None:
+    """Reject a key the renderer does not draw, so a misspelled or retired key cannot vanish."""
+    unknown = sorted(set(item) - allowed)
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {unknown}; allowed: {sorted(allowed)}")
+
+
+def text_field(where: str, item: dict, key: str) -> str:
+    value = item.get(key, "")
+    if not isinstance(value, str):
+        raise SpecError(f"{where}: {key} must be one string, not {value!r}")
+    return value
 
 
 def load_spec(path: Path) -> Spec:
@@ -178,12 +175,15 @@ def load_spec(path: Path) -> Spec:
     except json.JSONDecodeError as exc:
         raise SpecError(f"{path}: not valid JSON: {exc}") from exc
 
+    check_keys(str(path), raw, SPEC_KEYS)
     nodes: dict[str, Node] = {}
     cells: dict[tuple[int, int], str] = {}
     for item in raw.get("nodes", []):
+        where = f"node {item.get('id')!r}"
+        check_keys(where, item, NODE_KEYS)
         kind = item.get("kind")
-        if kind not in KIND_FILL:
-            raise SpecError(f"node {item.get('id')!r}: kind must be one of {sorted(KIND_FILL)}")
+        if kind not in KINDS:
+            raise SpecError(f"{where}: kind must be one of {sorted(KINDS)}")
         node = Node(
             id=str(item["id"]),
             label=str(item["label"]),
@@ -191,7 +191,7 @@ def load_spec(path: Path) -> Spec:
             row=int(item["row"]),
             col=int(item["col"]),
             count=item.get("count"),
-            detail=detail_lines(item.get("detail")),
+            detail=text_field(where, item, "detail"),
         )
         if node.id in nodes:
             raise SpecError(f"node {node.id!r} is defined twice")
@@ -206,6 +206,7 @@ def load_spec(path: Path) -> Spec:
 
     edges = []
     for item in raw.get("edges", []):
+        check_keys(f"edge {item.get('from')}->{item.get('to')}", item, EDGE_KEYS)
         edge = Edge(source=str(item["from"]), target=str(item["to"]), label=str(item.get("label", "")))
         for end in (edge.source, edge.target):
             if end not in nodes:
@@ -214,17 +215,8 @@ def load_spec(path: Path) -> Spec:
             raise SpecError(f"edge {edge.source}->{edge.target} is a loop")
         edges.append(edge)
 
-    groups = []
-    for item in raw.get("groups", []):
-        members = [str(n) for n in item.get("nodes", [])]
-        for member in members:
-            if member not in nodes:
-                raise SpecError(f"group {item.get('label')!r}: unknown node {member!r}")
-        if not members:
-            raise SpecError(f"group {item.get('label')!r} has no nodes")
-        groups.append(Group(label=str(item.get("label", "Run")), nodes=members))
-
-    return Spec(title=str(raw.get("title", "")), nodes=nodes, edges=edges, groups=groups)
+    return Spec(title=text_field(str(path), raw, "title"), note=text_field(str(path), raw, "note"),
+                nodes=nodes, edges=edges)
 
 
 def layout(spec: Spec) -> tuple[float, float]:
@@ -232,15 +224,9 @@ def layout(spec: Spec) -> tuple[float, float]:
     n_rows = max(n.row for n in nodes) + 1
     n_cols = max(n.col for n in nodes) + 1
 
-    col_w = [0.0] * n_cols
-    row_h = [0.0] * n_rows
-    for n in nodes:
-        col_w[n.col] = max(col_w[n.col], n.natural_width())
-        row_h[n.row] = max(row_h[n.row], n.natural_height())
-    for c in range(n_cols):
-        col_w[c] = col_w[c] or BOX_MIN_W
-    for r in range(n_rows):
-        row_h[r] = row_h[r] or BOX_H
+    # Every box has one size: the widest name or detail, and a detail line when any box has one.
+    box_w = max(BOX_MIN_W, max(n.text_width() for n in nodes) + 2 * BOX_PAD_X)
+    box_h = BOX_H + (DETAIL_LINE_H if any(n.detail for n in nodes) else 0.0)
 
     # A gap between two columns fits the widest label on an edge that crosses it.
     col_gap = [COL_GAP] * max(n_cols - 1, 0)
@@ -250,79 +236,21 @@ def layout(spec: Spec) -> tuple[float, float]:
             need = sans_width(e.label, EDGE_SIZE) + 32
             lo, hi = sorted((s.col, t.col))
             if hi - lo == 1:
-                need += group_overhang(spec, col_w, s if s.col == lo else t)
                 col_gap[lo] = max(col_gap[lo], need)
 
-    group_top_rows = {min(spec.nodes[m].row for m in g.nodes) for g in spec.groups}
-    group_bottom_rows = {max(spec.nodes[m].row for m in g.nodes) for g in spec.groups}
-    row_gap = [ROW_GAP] * max(n_rows - 1, 0)
-    for r in range(n_rows - 1):
-        extra = 0.0
-        if r in group_bottom_rows:
-            extra += GROUP_PAD
-        if r + 1 in group_top_rows:
-            extra += GROUP_PAD + GROUP_LABEL_H
-        row_gap[r] += extra
-
-    top = MARGIN + (TITLE_H if spec.title else 0.0)
-    if 0 in group_top_rows:
-        top += GROUP_PAD + GROUP_LABEL_H
-    left = MARGIN + (GROUP_PAD if any(spec.nodes[m].col == 0 for g in spec.groups for m in g.nodes) else 0.0)
-
-    col_x = []
-    x = left
-    for c in range(n_cols):
-        col_x.append(x)
-        x += col_w[c] + (col_gap[c] if c < n_cols - 1 else 0.0)
-    row_y = []
-    y = top
-    for r in range(n_rows):
-        row_y.append(y)
-        y += row_h[r] + (row_gap[r] if r < n_rows - 1 else 0.0)
+    top = MARGIN + (TITLE_H if spec.title else 0.0) + (NOTE_H if spec.note else 0.0)
+    col_x = [MARGIN]
+    for gap in col_gap:
+        col_x.append(col_x[-1] + box_w + gap)
+    row_y = [top + r * (box_h + ROW_GAP) for r in range(n_rows)]
 
     for n in nodes:
-        n.w = col_w[n.col]
-        n.h = n.natural_height()
-        n.x = col_x[n.col]
-        n.y = row_y[n.row] + (row_h[n.row] - n.h) / 2
+        n.w, n.h = box_w, box_h
+        n.x, n.y = col_x[n.col], row_y[n.row]
 
     right = max(n.x + n.w for n in nodes)
     bottom = max(n.y + n.h for n in nodes)
-    if spec.groups:
-        right += GROUP_PAD
-        bottom += GROUP_PAD
     return right + MARGIN, bottom + MARGIN
-
-
-def group_box(spec: Spec, group: Group) -> tuple[float, float, float, float]:
-    members = [spec.nodes[m] for m in group.nodes]
-    x0 = min(n.x for n in members) - GROUP_PAD
-    y0 = min(n.y for n in members) - GROUP_PAD - GROUP_LABEL_H
-    x1 = max(n.x + n.w for n in members) + GROUP_PAD
-    y1 = max(n.y + n.h for n in members) + GROUP_PAD
-    # The boundary is at least as wide as its label.
-    x1 = max(x1, x0 + group_label_width(group) + 24)
-    return x0, y0, x1, y1
-
-
-def group_overhang(spec: Spec, col_w: list[float], node: Node) -> float:
-    """Return how far a long group label pushes the node's boundary into the next gap.
-
-    A boundary reaches GROUP_PAD past its last column, and further when its label is wider
-    than its columns. Only that extra reach counts, so a gap grows just for a long label.
-    """
-    reach = 0.0
-    for g in spec.groups:
-        cols = [spec.nodes[m].col for m in g.nodes]
-        if node.id not in g.nodes or max(cols) != node.col:
-            continue
-        span = sum(col_w[min(cols):node.col + 1]) + COL_GAP * (node.col - min(cols))
-        reach = max(reach, group_label_width(g) + 24 - span - 2 * GROUP_PAD)
-    return reach
-
-
-def group_label_width(group: Group) -> float:
-    return len(group.label) * GROUP_LABEL_SIZE * SANS_ADVANCE * 1.1
 
 
 def segment_hits_box(p: tuple[float, float], q: tuple[float, float], n: Node) -> bool:
@@ -477,18 +405,13 @@ def segments(points: list[tuple[float, float]]) -> list[tuple[tuple[float, float
     return list(zip(points, points[1:]))
 
 
-def group_label_box(spec: Spec, group: Group) -> tuple[float, float, float, float]:
-    x0, y0, _, _ = group_box(spec, group)
-    return x0 + 8, y0 + 4, x0 + 16 + group_label_width(group), y0 + 10 + GROUP_LABEL_SIZE
-
-
 def label_box(edge: Edge, spec: Spec, placed: list[tuple[float, float, float, float]],
               width: float) -> tuple[float, float, float, float]:
     """Return the label's box (x0, y0, x1, y1) beside the edge's longest segment.
 
     A horizontal segment gets its label above the line, and a vertical one to its right.
     The label slides along the segment, then moves to the other side, until it touches
-    no other line, box, label, or `Run` boundary, as the second arrow of a two-way pair
+    no other line, box, or label, as the second arrow of a two-way pair
     would, and stays on the card. It raises SpecError when no place is clear.
     """
     best = max(range(len(edge.points) - 1),
@@ -502,12 +425,7 @@ def label_box(edge: Edge, spec: Spec, placed: list[tuple[float, float, float, fl
     # The edge's own other legs count too, so a label wider than its segment never covers
     # the bend of its own arrow.
     obstacles += [seg for k, seg in enumerate(segments(edge.points)) if k != best]
-    for g in spec.groups:
-        gx0, gy0, gx1, gy1 = group_box(spec, g)
-        corners = [(gx0, gy0), (gx1, gy0), (gx1, gy1), (gx0, gy1), (gx0, gy0)]
-        obstacles += segments(corners)
-    boxes = [(n.x, n.y, n.x + n.w, n.y + n.h) for n in spec.nodes.values()]
-    boxes += [group_label_box(spec, g) for g in spec.groups] + placed
+    boxes = [(n.x, n.y, n.x + n.w, n.y + n.h) for n in spec.nodes.values()] + placed
 
     def clear(box: tuple[float, float, float, float]) -> bool:
         bx0, by0, bx1, by1 = box
@@ -547,6 +465,17 @@ def label_box(edge: Edge, spec: Spec, placed: list[tuple[float, float, float, fl
     )
 
 
+def key_items(spec: Spec) -> list[tuple[str, str]]:
+    """The (color, name) of each kind the image uses, in the order KINDS lists them."""
+    used = {n.kind for n in spec.nodes.values()}
+    return [KINDS[kind] for kind in KINDS if kind in used]
+
+
+def key_width(items: list[tuple[str, str]]) -> float:
+    return (sum(KEY_SWATCH_W + 8 + sans_width(name, KEY_SIZE) for _, name in items)
+            + KEY_GAP * (len(items) - 1))
+
+
 def render(spec: Spec) -> str:
     width, height = layout(spec)
     route(spec)
@@ -556,13 +485,16 @@ def render(spec: Spec) -> str:
     for e in spec.edges:
         if e.label:
             labels.append((e, label_box(e, spec, [box for _, box in labels], reach)))
-    # The card grows to hold the title and every label, not only the boxes.
+    items = key_items(spec)
+    # The card grows to hold the title, the note, every label, and the key, not only the boxes.
     right_edges = [width - MARGIN] + [box[2] for _, box in labels]
-    right_edges += [group_box(spec, g)[2] for g in spec.groups]
-    if spec.title:
-        right_edges.append(MARGIN + sans_width(spec.title, TITLE_SIZE))
+    right_edges.append(MARGIN + sans_width(spec.title, TITLE_SIZE))
+    right_edges.append(MARGIN + sans_width(spec.note, NOTE_SIZE))
+    right_edges.append(MARGIN + key_width(items))
     width = max(right_edges) + MARGIN
-    height = max([height - MARGIN] + [box[3] for _, box in labels]) + MARGIN
+    drawing_bottom = max([height - MARGIN] + [box[3] for _, box in labels])
+    key_y = drawing_bottom + KEY_TOP
+    height = key_y + KEY_ROW_H + MARGIN / 2
 
     out: list[str] = []
     w = out.append
@@ -574,11 +506,11 @@ def render(spec: Spec) -> str:
     if spec.title:
         w(f'<text x="{fmt(MARGIN)}" y="{fmt(MARGIN + TITLE_SIZE)}" font-family="{FONT_SANS}" '
           f'font-size="{fmt(TITLE_SIZE)}" font-weight="500" fill="{INK}">{escape(spec.title)}</text>')
+    if spec.note:
+        note_y = MARGIN + (TITLE_H if spec.title else 0.0) + NOTE_SIZE - 6
+        w(f'<text x="{fmt(MARGIN)}" y="{fmt(note_y)}" font-family="{FONT_SANS}" '
+          f'font-size="{fmt(NOTE_SIZE)}" fill="{MUTED}">{escape(spec.note)}</text>')
 
-    for g in spec.groups:
-        x0, y0, x1, y1 = group_box(spec, g)
-        w(f'<rect x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(x1 - x0)}" height="{fmt(y1 - y0)}" rx="12" '
-          f'fill="none" stroke="{GROUP_STROKE}" stroke-width="1.5" stroke-dasharray="6 5"/>')
     for e in spec.edges:
         # Stop the line at the arrowhead's base, then draw the head as its own triangle,
         # so every SVG renderer draws it the same way.
@@ -594,16 +526,6 @@ def render(spec: Spec) -> str:
         w(f'<path d="M{fmt(x1)} {fmt(y1)} L{fmt(bx + px)} {fmt(by + py)} L{fmt(bx - px)} {fmt(by - py)} Z" '
           f'fill="{MUTED}"/>')
 
-    for g in spec.groups:
-        # Labels after every line, on a white backing, so an edge that enters the
-        # boundary never runs through its label.
-        x0, y0, _, _ = group_box(spec, g)
-        w(f'<rect x="{fmt(x0 + 8)}" y="{fmt(y0 + 4)}" width="{fmt(group_label_width(g) + 8)}" '
-          f'height="{fmt(GROUP_LABEL_SIZE + 6)}" fill="{PANEL}"/>')
-        w(f'<text x="{fmt(x0 + 12)}" y="{fmt(y0 + 16)}" font-family="{FONT_SANS}" '
-          f'font-size="{fmt(GROUP_LABEL_SIZE)}" font-weight="700" fill="{GROUP_STROKE}">'
-          f"{escape(g.label)}</text>")
-
     for e, (x0, y0, x1, y1) in labels:
         w(f'<rect x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(x1 - x0)}" height="{fmt(y1 - y0)}" '
           f'fill="{PANEL}" opacity="0.9"/>')
@@ -611,18 +533,27 @@ def render(spec: Spec) -> str:
           f'font-family="{FONT_SANS}" font-size="{fmt(EDGE_SIZE)}" fill="{MUTED}">{escape(e.label)}</text>')
 
     for n in sorted(spec.nodes.values(), key=lambda n: (n.row, n.col)):
-        stroke = KIND_STROKE.get(n.kind)
-        stroke_attr = f' stroke="{stroke}" stroke-width="1.5"' if stroke else ""
         w(f'<rect x="{fmt(n.x)}" y="{fmt(n.y)}" width="{fmt(n.w)}" height="{fmt(n.h)}" '
-          f'rx="{fmt(RADIUS)}" fill="{KIND_FILL[n.kind]}"{stroke_attr}/>')
-        lines = 1 + len(n.detail)
-        first = n.cy - (lines - 1) * DETAIL_LINE_H / 2 + NAME_SIZE * 0.35
-        w(f'<text x="{fmt(n.cx)}" y="{fmt(first)}" text-anchor="middle" font-family="{FONT_MONO}" '
-          f'font-size="{fmt(NAME_SIZE)}" font-weight="500" fill="{INK}">{escape(n.name)}</text>')
-        for k, line in enumerate(n.detail, start=1):
-            w(f'<text x="{fmt(n.cx)}" y="{fmt(first + k * DETAIL_LINE_H)}" text-anchor="middle" '
+          f'rx="{fmt(RADIUS)}" fill="{KINDS[n.kind][0]}"/>')
+        name_y = n.cy - (DETAIL_LINE_H / 2 if n.detail else 0.0) + NAME_SIZE * 0.35
+        w(f'<text x="{fmt(n.cx)}" y="{fmt(name_y)}" text-anchor="middle" font-family="{FONT_SANS}" '
+          f'font-size="{fmt(NAME_SIZE)}" font-weight="600" fill="{INK}">{escape(n.name)}</text>')
+        if n.detail:
+            w(f'<text x="{fmt(n.cx)}" y="{fmt(name_y + DETAIL_LINE_H)}" text-anchor="middle" '
               f'font-family="{FONT_SANS}" font-size="{fmt(DETAIL_SIZE)}" fill="{INK}">'
-              f"{escape(line)}</text>")
+              f"{escape(n.bracket)}</text>")
+
+    # The key, centered under a divider at the foot of the card.
+    w(f'<line x1="{fmt(MARGIN)}" y1="{fmt(key_y)}" x2="{fmt(width - MARGIN)}" y2="{fmt(key_y)}" '
+      f'stroke="{PANEL_LINE}" stroke-width="1"/>')
+    x = (width - key_width(items)) / 2
+    swatch_y = key_y + (KEY_ROW_H - KEY_SWATCH_H) / 2
+    for color, name in items:
+        w(f'<rect x="{fmt(x)}" y="{fmt(swatch_y)}" width="{fmt(KEY_SWATCH_W)}" height="{fmt(KEY_SWATCH_H)}" '
+          f'rx="3" fill="{color}"/>')
+        w(f'<text x="{fmt(x + KEY_SWATCH_W + 8)}" y="{fmt(swatch_y + KEY_SWATCH_H - 1)}" '
+          f'font-family="{FONT_SANS}" font-size="{fmt(KEY_SIZE)}" fill="{MUTED}">{escape(name)}</text>')
+        x += KEY_SWATCH_W + 8 + sans_width(name, KEY_SIZE) + KEY_GAP
 
     w("</svg>")
     return "\n".join(out) + "\n"

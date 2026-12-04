@@ -1,17 +1,77 @@
 {
   "title": "How does an image move through pcb-defect-detector?",
   "nodes": [
-    {"id": "input", "label": "imread, one image at a time", "kind": "input", "row": 0, "col": 0},
-    {"id": "model", "label": "YOLO26n Model", "kind": "model", "row": 1, "col": 0},
-    {"id": "decode", "label": "decode_bbox_tensor, draw_boxes", "kind": "host", "row": 2, "col": 0},
-    {"id": "out", "label": "imwrite to output.dir", "kind": "external", "row": 3, "col": 0}
+    {
+      "id": "images",
+      "label": "Image files",
+      "kind": "external",
+      "detail": "input.source",
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "read",
+      "label": "Read and check the image",
+      "kind": "app",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "model",
+      "label": "Model",
+      "kind": "neat",
+      "detail": "YOLO26n",
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "boxes",
+      "label": "Boxes from the tensor",
+      "kind": "app",
+      "row": 3,
+      "col": 0
+    },
+    {
+      "id": "draw",
+      "label": "Draw boxes on the image",
+      "kind": "app",
+      "row": 4,
+      "col": 0
+    },
+    {
+      "id": "out",
+      "label": "Annotated image files",
+      "kind": "external",
+      "detail": "output.dir",
+      "row": 5,
+      "col": 0
+    }
   ],
   "edges": [
-    {"from": "input", "to": "model", "label": "BGR image, any size"},
-    {"from": "model", "to": "decode", "label": "BBOX tensor, from runner.run"},
-    {"from": "decode", "to": "out", "label": "annotated image"}
-  ],
-  "groups": [
-    {"label": "Run: Model::Runner from model.build", "nodes": ["model"]}
+    {
+      "from": "images",
+      "to": "read",
+      "label": "image file"
+    },
+    {
+      "from": "read",
+      "to": "model",
+      "label": "push, BGR image"
+    },
+    {
+      "from": "model",
+      "to": "boxes",
+      "label": "pull, box tensor"
+    },
+    {
+      "from": "boxes",
+      "to": "draw",
+      "label": "boxes"
+    },
+    {
+      "from": "draw",
+      "to": "out",
+      "label": "annotated image"
+    }
   ]
 }

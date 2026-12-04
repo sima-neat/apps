@@ -1,24 +1,110 @@
 {
   "title": "How does a frame move through multi-stream-object-detector?",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "input", "row": 0, "col": 0},
-    {"id": "video", "label": "VideoSender", "count": "N", "kind": "sender", "row": 0, "col": 1},
-    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "decode", "row": 1, "col": 0},
-    {"id": "model", "label": "YOLO26 Model", "kind": "model", "detail": "one model for every stream", "row": 2, "col": 0},
-    {"id": "output", "label": "Output \"detections\"", "kind": "output", "row": 3, "col": 0},
-    {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "sender", "row": 4, "col": 0},
-    {"id": "insight", "label": "Insight", "kind": "external", "row": 4, "col": 1}
+    {
+      "id": "input",
+      "label": "RtspEncodedInput",
+      "count": "N",
+      "kind": "neat",
+      "detail": "H.264, H.265",
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "video",
+      "label": "VideoSender",
+      "count": "N",
+      "kind": "neat",
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "decode",
+      "label": "SimaDecode",
+      "count": "N",
+      "kind": "neat",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "model",
+      "label": "Model",
+      "kind": "neat",
+      "detail": "YOLO26, shared",
+      "row": 2,
+      "col": 0
+    },
+    {
+      "id": "output",
+      "label": "Output",
+      "kind": "neat",
+      "detail": "detections",
+      "row": 3,
+      "col": 0
+    },
+    {
+      "id": "boxes",
+      "label": "Boxes from the tensor",
+      "kind": "app",
+      "row": 4,
+      "col": 0
+    },
+    {
+      "id": "meta",
+      "label": "MetadataSender",
+      "count": "N",
+      "kind": "neat",
+      "row": 5,
+      "col": 0
+    },
+    {
+      "id": "insight",
+      "label": "Insight",
+      "kind": "external",
+      "row": 5,
+      "col": 1
+    }
   ],
   "edges": [
-    {"from": "input", "to": "video", "label": "encoded frames, every frame"},
-    {"from": "input", "to": "decode", "label": "encoded frames"},
-    {"from": "decode", "to": "model", "label": "NV12, latest/stream"},
-    {"from": "model", "to": "output", "label": "BBOX tensor"},
-    {"from": "output", "to": "meta", "label": "pull"},
-    {"from": "meta", "to": "insight", "label": "boxes as JSON"},
-    {"from": "video", "to": "insight", "label": "video"}
-  ],
-  "groups": [
-    {"label": "Run", "nodes": ["input", "video", "decode", "model", "output"]}
+    {
+      "from": "input",
+      "to": "video",
+      "label": "encoded frames"
+    },
+    {
+      "from": "input",
+      "to": "decode",
+      "label": "encoded frames"
+    },
+    {
+      "from": "decode",
+      "to": "model",
+      "label": "NV12 frames"
+    },
+    {
+      "from": "model",
+      "to": "output",
+      "label": "box tensors"
+    },
+    {
+      "from": "output",
+      "to": "boxes",
+      "label": "pull, box tensor"
+    },
+    {
+      "from": "boxes",
+      "to": "meta",
+      "label": "push, boxes"
+    },
+    {
+      "from": "meta",
+      "to": "insight",
+      "label": "boxes as JSON"
+    },
+    {
+      "from": "video",
+      "to": "insight",
+      "label": "video"
+    }
   ]
 }

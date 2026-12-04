@@ -1,71 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="808" viewBox="0 0 960 808" role="img" aria-label="How does a frame move through efficientsam3-promptable-segmenter?">
+<svg xmlns="http://www.w3.org/2000/svg" width="1063.8" height="782" viewBox="0 0 1063.8 782" role="img" aria-label="How does a frame move through efficientsam3-promptable-segmenter?">
 <title>How does a frame move through efficientsam3-promptable-segmenter?</title>
-<rect x="0.5" y="0.5" width="959" height="807" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<rect x="0.5" y="0.5" width="1062.8" height="781" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through efficientsam3-promptable-segmenter?</text>
-<rect x="28" y="68" width="696" height="212" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
-<rect x="28" y="462" width="256.9" height="94" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
-<path d="M610.4 398 L610.4 492" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M610.4 500 L605.9 492 L614.9 492 Z" fill="#5f6972"/>
-<path d="M512.7 520 L235.2 520" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M227.2 520 L235.2 515.5 L235.2 524.5 Z" fill="#5f6972"/>
-<path d="M227.2 126 L504.7 126" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M512.7 126 L504.7 130.5 L504.7 121.5 Z" fill="#5f6972"/>
-<path d="M135.6 146 L135.6 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M135.6 210 L131.1 202 L140.1 202 Z" fill="#5f6972"/>
-<path d="M135.6 264 L135.6 343" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M135.6 351 L131.1 343 L140.1 343 Z" fill="#5f6972"/>
-<path d="M135.6 391 L135.6 492" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M135.6 500 L131.1 492 L140.1 492 Z" fill="#5f6972"/>
-<path d="M135.6 540 L135.6 612" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M135.6 620 L131.1 612 L140.1 612 Z" fill="#5f6972"/>
-<path d="M135.6 660 L135.6 716" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M135.6 724 L131.1 716 L140.1 716 Z" fill="#5f6972"/>
-<path d="M227.2 744 L788 744" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M796 744 L788 748.5 L788 739.5 Z" fill="#5f6972"/>
-<path d="M708 126 L856 126 L856 716" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M856 724 L851.5 716 L860.5 716 Z" fill="#5f6972"/>
-<rect x="36" y="72" width="28" height="17" fill="#ffffff"/>
-<text x="40" y="84" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Run</text>
-<rect x="36" y="466" width="240.9" height="17" fill="#ffffff"/>
-<text x="40" y="478" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Model Run, up to 3 frames at a time</text>
-<rect x="616.4" y="441.5" width="133" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="682.9" y="452.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">16 token ids, one-hot</text>
-<rect x="289.6" y="499" width="217.8" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="398.5" y="510" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">text features, kept for every frame</text>
-<rect x="279.2" y="105" width="181.5" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="370" y="116" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames, encoded as H.264</text>
-<rect x="141.6" y="170.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="177.9" y="181.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
-<rect x="141.6" y="300" width="114.9" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="199.1" y="311" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, newest frame</text>
-<rect x="141.6" y="438" width="84.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="183.9" y="449" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">1008x1008 RGB</text>
-<rect x="141.6" y="572.5" width="114.9" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="199.1" y="583.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">boxes, mask logits</text>
-<rect x="141.6" y="684.5" width="260.1" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="271.7" y="695.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">outlines as JSON, nearest result per frame</text>
-<rect x="862" y="417.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="880.2" y="428.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
-<rect x="44" y="106" width="183.2" height="40" rx="8" fill="#5998DD"/>
-<text x="135.6" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">RtspDecodedInput</text>
-<rect x="512.7" y="106" width="195.4" height="40" rx="8" fill="#D1CEE6"/>
-<text x="610.4" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">VideoSender</text>
-<rect x="44" y="210" width="183.2" height="54" rx="8" fill="#A4CC2D"/>
-<text x="135.6" y="234.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Output "frames"</text>
-<text x="135.6" y="248.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">holds 8, drops the oldest</text>
-<rect x="44" y="351" width="183.2" height="40" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
-<text x="135.6" y="375.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">preprocess</text>
-<rect x="512.7" y="344" width="195.4" height="54" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
-<text x="610.4" y="368.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">CLIP tokenizer</text>
-<text x="610.4" y="382.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">app.prompt, once at startup</text>
-<rect x="44" y="500" width="183.2" height="40" rx="8" fill="#2A9C4F"/>
-<text x="135.6" y="524.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">EfficientSAM3 Model</text>
-<rect x="512.7" y="500" width="195.4" height="40" rx="8" fill="#2A9C4F"/>
-<text x="610.4" y="524.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">text encoder Model</text>
-<rect x="44" y="620" width="183.2" height="40" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
-<text x="135.6" y="644.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">segments_of</text>
-<rect x="44" y="724" width="183.2" height="40" rx="8" fill="#D1CEE6"/>
-<text x="135.6" y="748.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">MetadataSender</text>
-<rect x="796" y="724" width="120" height="40" rx="8" fill="#D26728"/>
-<text x="856" y="748.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Insight</text>
+<path d="M285.6 95 L770.2 95" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M778.2 95 L770.2 99.5 L770.2 90.5 Z" fill="#5f6972"/>
+<path d="M156.8 122 L156.8 178" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M156.8 186 L152.3 178 L161.3 178 Z" fill="#5f6972"/>
+<path d="M156.8 240 L156.8 296" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M156.8 304 L152.3 296 L161.3 296 Z" fill="#5f6972"/>
+<path d="M156.8 358 L156.8 414" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M156.8 422 L152.3 414 L161.3 414 Z" fill="#5f6972"/>
+<path d="M561.4 240 L561.4 296" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M561.4 304 L556.9 296 L565.9 296 Z" fill="#5f6972"/>
+<path d="M561.4 358 L561.4 414" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M561.4 422 L556.9 414 L565.9 414 Z" fill="#5f6972"/>
+<path d="M432.6 449 L293.6 449" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M285.6 449 L293.6 444.5 L293.6 453.5 Z" fill="#5f6972"/>
+<path d="M156.8 476 L156.8 532" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M156.8 540 L152.3 532 L161.3 532 Z" fill="#5f6972"/>
+<path d="M156.8 594 L156.8 650" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M156.8 658 L152.3 650 L161.3 650 Z" fill="#5f6972"/>
+<path d="M285.6 685 L770.2 685" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M778.2 685 L770.2 689.5 L770.2 680.5 Z" fill="#5f6972"/>
+<path d="M907 122 L907 650" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M907 658 L902.5 650 L911.5 650 Z" fill="#5f6972"/>
+<rect x="495.6" y="74" width="72.5" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="531.9" y="85" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
+<rect x="162.8" y="146.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="199.1" y="157.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
+<rect x="162.8" y="264.5" width="102.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="214.2" y="275.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, NV12 frame</text>
+<rect x="162.8" y="382.5" width="96.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="211.2" y="393.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">push, RGB image</text>
+<rect x="567.4" y="264.5" width="127" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="630.9" y="275.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">push, one-hot tokens</text>
+<rect x="567.4" y="382.5" width="127" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="630.9" y="393.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, token features</text>
+<rect x="298.6" y="428" width="121" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="359.1" y="439" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">push, text features</text>
+<rect x="162.8" y="500.5" width="163.3" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="244.5" y="511.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, box and mask tensors</text>
+<rect x="162.8" y="618.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="208.2" y="629.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">push, outlines</text>
+<rect x="480.5" y="664" width="102.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="531.9" y="675" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">outlines as JSON</text>
+<rect x="913" y="382.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="931.1" y="393.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
+<rect x="28" y="68" width="257.6" height="54" rx="8" fill="#A4CC2D"/>
+<text x="156.8" y="92.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">RtspDecodedInput</text>
+<text x="156.8" y="106.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[H.264, H.265]</text>
+<rect x="778.2" y="68" width="257.6" height="54" rx="8" fill="#A4CC2D"/>
+<text x="907" y="99.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">VideoSender</text>
+<rect x="28" y="186" width="257.6" height="54" rx="8" fill="#A4CC2D"/>
+<text x="156.8" y="210.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Output</text>
+<text x="156.8" y="224.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[frames]</text>
+<rect x="432.6" y="186" width="257.6" height="54" rx="8" fill="#5998DD"/>
+<text x="561.4" y="217.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Prompt to tokens</text>
+<rect x="28" y="304" width="257.6" height="54" rx="8" fill="#5998DD"/>
+<text x="156.8" y="335.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Resize the frame to RGB</text>
+<rect x="432.6" y="304" width="257.6" height="54" rx="8" fill="#A4CC2D"/>
+<text x="561.4" y="328.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Model</text>
+<text x="561.4" y="342.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[EfficientSAM3 text encoder]</text>
+<rect x="28" y="422" width="257.6" height="54" rx="8" fill="#A4CC2D"/>
+<text x="156.8" y="446.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Model</text>
+<text x="156.8" y="460.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[EfficientSAM3]</text>
+<rect x="432.6" y="422" width="257.6" height="54" rx="8" fill="#5998DD"/>
+<text x="561.4" y="453.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Add the prompt's token mask</text>
+<rect x="28" y="540" width="257.6" height="54" rx="8" fill="#5998DD"/>
+<text x="156.8" y="571.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Outlines from the masks</text>
+<rect x="28" y="658" width="257.6" height="54" rx="8" fill="#A4CC2D"/>
+<text x="156.8" y="689.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">MetadataSender</text>
+<rect x="778.2" y="658" width="257.6" height="54" rx="8" fill="#D26728"/>
+<text x="907" y="689.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Insight</text>
+<line x1="28" y1="728" x2="1035.8" y2="728" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="379.5" y="743" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="403.5" y="752" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Neat API</text>
+<rect x="473.7" y="743" width="16" height="10" rx="3" fill="#5998DD"/>
+<text x="497.7" y="752" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Application code</text>
+<rect x="614.1" y="743" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="638.1" y="752" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">External</text>
 </svg>

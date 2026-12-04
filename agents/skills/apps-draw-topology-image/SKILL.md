@@ -1,33 +1,35 @@
 ---
 name: apps-draw-topology-image
-description: Draw or update the graph topology image that an example's README and the Apps Portal show. Use when adding or converting an example, when the parts or links its main connects change, and when reviewing a pull request that changes either.
+description: Draw or update the graph topology image that an example's README, the Apps Portal, and pull request descriptions show. Use when adding or converting an example, when the parts or links its main connects change, and when reviewing a pull request that changes either.
 ---
 
 # Draw an Example's Topology Image
 
-An example's README shows its graph topology as one image in `Concept`, and the Apps Portal
-shows the same image on the example's page. The image is the only drawing of the graph in the
-README: no text flowgraph sits beside it.
+An example's README shows its graph topology as one image in `Concept`, the Apps Portal shows
+the same image on the example's page, and a pull request description embeds it. The image
+shows how a frame moves through the example and which Neat APIs move it.
 
 The spec, `topology.json`, is the source of truth for the graph. An agent writes it from the
-parts and links `main.py` and `main.cpp` connect, at the altitude and with the labels
-[flowgraph.md](../../references/flowgraph.md) "Parts" sets. The script
-`scripts/render_topology.py` draws the SVG from the spec. The script decides every position,
-color, and font, so the same spec always gives the same image, and every example's image has
-the same style.
+parts and links `main.py` and `main.cpp` connect, as [Parts](#parts) and [Words](#words) say.
+The script `scripts/render_topology.py` draws the SVG from the spec. The script decides every
+position, size, color, and font, so the same spec always gives the same image, and every
+example's image has the same style.
 
 ## Steps
 
-1. Read the example's `main.py` and `main.cpp`, and list the parts and links they connect, as
-   [flowgraph.md](../../references/flowgraph.md) "Parts" says. When the example already has a
+1. Read the example's `main.py`, `main.cpp`, and `src/common/config.yaml`, and list the parts
+   and links they connect, as [Parts](#parts) says. When the example already has a
    `topology.json`, start from it and change only what the code changed.
-2. Write `portal/assets/examples/<category>/<example>/topology.json` as [Spec](#spec) says.
+2. Write `portal/assets/examples/<category>/<example>/topology.json` as [Spec](#spec) says,
+   with the labels [Words](#words) gives.
 3. Run `python3 scripts/render_topology.py portal/assets/examples/<category>/<example>/topology.json`.
    It writes `topology.svg` next to the spec. If it reports that an edge or an edge label has
    no clear place, move a box to another row or column and run it again.
-4. Open the SVG and compare it with the code: every part, link, label, count, and `Run`
-   boundary appears once, and no label covers a line or a box.
-5. Reference the image in the README `Concept`, right after the portal summary, and draw no
+4. Open the SVG and compare it with the code: every part, link, label, and count appears once,
+   and no label covers a line or a box.
+5. Read the README `Concept` text under the image, and correct each sentence the image
+   contradicts.
+6. Reference the image in the README `Concept`, right after the portal summary, and draw no
    text flowgraph there:
 
    ```markdown
@@ -37,58 +39,88 @@ the same style.
    The Apps Portal hides `Concept`, so it shows the image under the example's title from the
    catalog's `topology_path`, which `scripts/generate_catalog.py` sets when `topology.svg`
    exists.
-6. Commit `topology.json` and `topology.svg` together.
+7. Commit `topology.json` and `topology.svg` together.
    `python3 scripts/render_topology.py --check <spec>` fails when the SVG does not match its
    spec.
 
 The step is done when the image shows every part and link `main` connects, the README shows
-it, and `--check` passes. `scripts/validate_readmes.py` fails a `Concept` that draws a text
-flowgraph, and an example with a spec but no image in its README.
+it, and `--check` and `tests/scripts/test_topology_images.py` pass.
+`scripts/validate_readmes.py` fails a `Concept` that draws a text flowgraph, and an example
+with a spec but no image in its README.
+
+## Parts
+
+- **Neat API** (`kind: neat`): one box per Neat part the entrypoint creates or connects, named
+  as the API names it: the input (`RtspEncodedInput`, `ImageInput`, `UsbCameraInput`,
+  `PCIeSrc`), `SimaDecode`, `Model`, `Output`, `Branch`, `Combine`, `VideoSender`, and
+  `MetadataSender`. Fold the nodes inside a Neat group into the group's box. A Neat helper
+  function that application code calls, such as `decode_bbox_tensor`, stays inside that
+  application code's box.
+- **Application code** (`kind: app`): one box per step of the example's own code between two
+  Neat parts, such as converting a frame, decoding a tensor, or tracking. Name it with what
+  it does in two to five plain words, such as "Y plane as gray frame" or "Boxes from the
+  tensor", never with a function, class, or module name. A node the example writes itself,
+  such as a custom result sink, and a host program built from GStreamer elements, are
+  application code.
+- **External** (`kind: external`): what is outside the application, such as Insight, an image
+  folder the example reads, or the files it writes.
+- For many identical streams, draw one stream and put the count on every box that runs once
+  per stream: `"count": "N"`.
+
+## Words
+
+Labels say what a reader needs to follow a frame, in the same words in every example.
+
+| Where | Write |
+|---|---|
+| Input `detail` | The codecs the example accepts on that input, from its config comments: `H.264`, `H.264, H.265`, or `H.264, H.265, MJPEG` |
+| `Model` `detail` | The model name as the README calls it, such as `YOLO26` or `SuperPoint`. Add `, shared` when one model serves every stream, and put `"count": "N"` on the `Model` when each stream has its own |
+| `Output` `detail` | The output name the code passes, such as `frames` or `detections` |
+| External `detail` | The config key that names a folder or file, such as `output.dir` |
+| Edge between two Neat parts | What moves: "encoded frames", "NV12 frames", "box tensors", "video" |
+| Edge from Neat to application code | `pull, <what moves>`, where the code calls `pull` or a call that returns a result, such as `runner.run` |
+| Edge from application code to Neat | `push, <what moves>`, where the code calls `push`, `run`, or a sender |
+| Edge into Insight | "video", or what the metadata holds: "boxes as JSON" |
+
+- Name data in plain words. Pixel formats and codecs (`NV12`, `RGB`, `H.264`) are fine. Core
+  enum names (`BBOX`, `FEATURE_POINTS_V1`), function names, and config keys are not.
+- Leave link policies, queue sizes, and frame-dropping behavior out of the image, such as
+  "latest", "every frame", or "holds 8". The README `Concept` text explains each one that
+  matters.
 
 ## Spec
 
 ```json
 {
   "title": "How does a frame move through <example>?",
+  "note": "Drawn for input.type rtsp, the default",
   "nodes": [
-    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "input", "row": 0, "col": 0},
-    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "decode", "row": 1, "col": 0}
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "detail": "H.264, H.265", "kind": "neat", "row": 0, "col": 0},
+    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0}
   ],
   "edges": [
     {"from": "input", "to": "decode", "label": "encoded frames"}
-  ],
-  "groups": [
-    {"label": "Run", "nodes": ["input", "decode"]}
   ]
 }
 ```
 
 - `title` is the question the graph answers: "How does a frame move through `<example>`?", or
-  "an image" for an example that reads image files.
-- Each node is one part. `label` is the box's name without the count, and
-  `count` is how many of it run, such as `N` for one per stream. Put what else the reader
-  needs about the part in `detail`, one string or a list of strings, drawn smaller under the
-  name, such as the codecs an input accepts, `"detail": "H.264, H.265, MJPEG"`, or a note such
-  as "one model for every stream".
-- `kind` picks the color, as [Colors](#colors) lists.
+  "How does an image move through `<example>`?" for an example that reads image files.
+- `note` is optional, one short line drawn under the title for what applies to the whole
+  image: the `input.type` drawn when the config selects among several, with the others named
+  in the README, or which program runs which part when the example runs two.
+- Each node is one part. `label` is the box's name without the count, `count` is how many of
+  it run, and `detail` is one string the box shows in brackets under the name.
+- `kind` is `neat`, `app`, or `external`, and picks the color, as [Colors](#colors) lists.
 - `row` and `col` start at 0, top left. The graph runs top to bottom, inputs first. Keep the
-  main path in column 0, and put a branch, such as a `VideoSender`, in the next column on the
-  row where it starts.
-- Each edge is one arrow, labelled with what moves and its policy, as
-  [flowgraph.md](../../references/flowgraph.md) "Parts" says. Join two labels with a comma,
-  such as "encoded frames, every frame".
-- When the config selects among several `input.type` values, draw the graph of the default
-  one, name it in the group label, `"Run, input.type rtsp"`, and describe the others in the
-  text under the image.
-- Each group is one `Run`, with the parts inside it. Its label is `Run`, or the name the code
-  gives it, with any note about the whole `Run`, such as
-  `"Model Run, up to 3 frames at a time"`. A note about one part goes in that part's
-  `detail`.
+  path a frame takes in column 0 as one straight line, and put a branch, such as a
+  `VideoSender`, in the next column on the row where it starts.
+- Each edge is one arrow, labelled as [Words](#words) says.
 
-The script places each edge label beside the edge's longest segment where it touches no other
-line, box, or boundary, and sizes the image to hold the title and every label. When no place
-is clear, it stops with an error instead of drawing the label over a box. Move a box, not the
-label.
+The script rejects any other key. It places each edge label beside the edge's longest segment
+where it touches no other line, box, or label, and sizes the image to hold the title, the
+note, every label, and the key. When no place is clear, it stops with an error instead of
+drawing the label over a box. Move a box, not the label.
 
 ## Colors
 
@@ -96,19 +128,16 @@ The images use only the SiMa brand colors, from `artifact-browser/brand.css` in
 sima-neat/models, and the Apps Portal's own neutrals, from `portal/src/styles.css`. The
 script holds both, so this repository does not depend on the Models source.
 
-| `kind` | Parts | Color |
+| `kind` | Key | Color |
 |---|---|---|
-| `input` | `RtspEncodedInput`, `ImageInput`, camera and file inputs | blue `#5998DD` |
-| `decode` | `SimaDecode` and other preprocessing groups | teal `#C0E8DB` |
-| `model` | each `Model` graph | green `#2A9C4F` |
-| `output` | each `Output` | lime `#A4CC2D` |
-| `sender` | `VideoSender`, `MetadataSender` | purple `#D1CEE6` |
-| `external` | what runs outside the application: Insight, a file, a display | orange `#D26728` |
-| `host` | host code between models, such as postprocessing in `utils/` | white with a grey outline |
+| `neat` | Neat API | lime `#A4CC2D` |
+| `app` | Application code | blue `#5998DD` |
+| `external` | External | orange `#D26728` |
 
-The `Run` boundary is a dashed blue line. Text is ink `#0b1220`, and lines and edge labels are
-grey `#5f6972`, on a white card with a `#dfe3e6` border, so the image reads the same in the
-portal's light and dark themes.
+Every box in an image has the same size, with the name in semibold sans and the detail
+smaller under it. The key, centered at the foot of the card, lists the kinds the image uses.
+Text is ink `#0b1220`, and lines and edge labels are grey `#5f6972`, on a white card with a
+`#dfe3e6` border, so the image reads the same in the portal's light and dark themes.
 
-To change the style, change `scripts/render_topology.py` and this table together, then
+To change the style, change `scripts/render_topology.py` and this section together, then
 render every spec again: `python3 scripts/render_topology.py portal/assets/examples/*/*/topology.json`.

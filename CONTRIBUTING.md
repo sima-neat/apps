@@ -66,10 +66,10 @@ runs as written from `prebuilt-apps/`. Optional sections go in these places:
 
 Keep each section minimal and precise. `Concept` starts with the one- or
 two-sentence portal summary, then shows the graph topology as an image,
-`topology.svg`: the inputs, decoders, models, outputs, and senders the entrypoint
-connects, and the link policies between them, as `agents/references/flowgraph.md`
-describes. `agents/skills/apps-draw-topology-image` draws the image from its spec,
-`topology.json`, which is the source of the graph. `Concept` draws no text
+`topology.svg`: the Neat APIs the entrypoint connects, the application code between
+them, and what is outside the application, such as Insight.
+`agents/skills/apps-draw-topology-image` says what the image shows and draws it from
+its spec, `topology.json`, which is the source of the graph. `Concept` draws no text
 flowgraph beside the image. The image and its spec live in
 `portal/assets/examples/<category>/<example>/` next to the preview image. The
 README reference shows the image on GitHub, and the Apps Portal shows it under the

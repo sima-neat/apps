@@ -28,9 +28,8 @@ TOPOLOGY_SPECS = sorted((APPS_ROOT / "portal" / "assets" / "examples").glob("*/*
 ALLOWED_COLORS = {
     color.lower()
     for color in (
-        RENDER.SIMA_BLUE, RENDER.SIMA_TEAL, RENDER.SIMA_GREEN, RENDER.SIMA_LIME,
-        RENDER.SIMA_PURPLE, RENDER.SIMA_ORANGE,
-        RENDER.INK, RENDER.MUTED, RENDER.LINE, RENDER.PANEL, RENDER.PANEL_LINE,
+        RENDER.SIMA_LIME, RENDER.SIMA_BLUE, RENDER.SIMA_ORANGE,
+        RENDER.INK, RENDER.MUTED, RENDER.PANEL, RENDER.PANEL_LINE,
     )
 }
 
@@ -85,21 +84,85 @@ def test_labels_cover_no_box_and_no_other_label(spec: Path) -> None:
         assert not any(overlaps(label, other) for other in labels[i + 1:]), f"labels overlap at {label}"
 
 
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+def test_key_sits_below_every_box_and_label(spec: Path) -> None:
+    topology = RENDER.load_spec(spec)
+    lowest = max([n.y + n.h for n in topology.nodes.values()] + [box[3] for box in placed_labels(topology)])
+    divider = re.search(r'<line x1="[\d.]+" y1="([\d.]+)"', spec.with_suffix(".svg").read_text(encoding="utf-8"))
+    assert divider, "the image has no key"
+    assert float(divider.group(1)) > lowest
+
+
+# Words that belong in the README text, not on an arrow: link policies and queue behavior.
+POLICY_WORDS = re.compile(r"\b(latest|newest|oldest|every frame|leaky|drops?|holds|per stream)\b", re.IGNORECASE)
+# A function or module name: snake_case, a call, a path, or a C++ scope.
+CODE_NAME = re.compile(r"[a-z0-9]_[a-z0-9]|\(|/|::")
+
+
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+def test_labels_follow_the_words_the_skill_sets(spec: Path) -> None:
+    """agents/skills/apps-draw-topology-image "Words": plain words, no policies, no code names."""
+    topology = RENDER.load_spec(spec)
+    for e in topology.edges:
+        assert not POLICY_WORDS.search(e.label), f"edge {e.source}->{e.target}: policy in {e.label!r}"
+        assert not CODE_NAME.search(e.label), f"edge {e.source}->{e.target}: code name in {e.label!r}"
+        if (topology.nodes[e.source].kind, topology.nodes[e.target].kind) == ("app", "neat"):
+            assert e.label.startswith("push, "), f"edge {e.source}->{e.target}: application code pushes"
+    for n in topology.nodes.values():
+        if n.kind != "neat":
+            assert not CODE_NAME.search(n.label), f"node {n.id}: code name in {n.label!r}"
+
+
+def normalized(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+def test_every_neat_part_appears_in_the_example_code(spec: Path) -> None:
+    """A spec drifts from the code when nothing reads both, so each Neat part must be in main."""
+    example = APPS_ROOT / "examples" / spec.parent.parent.name / spec.parent.name
+    sources = list((example / "src").glob("*/main.py")) + list((example / "src").glob("*/main.cpp"))
+    assert sources, f"no main.py or main.cpp under {example / 'src'}"
+    code = "\n".join(path.read_text(encoding="utf-8") for path in sources)
+    flat = normalized(code)
+    for n in RENDER.load_spec(spec).nodes.values():
+        if n.kind != "neat":
+            continue
+        assert normalized(n.label) in flat, f"{n.label} is not in {example.name}'s main"
+        if n.label == "Output" and n.detail:
+            # A per-stream name, such as frames_i, is built in code from its prefix.
+            name = f'"{n.detail.removesuffix("_i")}' + ('"' if not n.detail.endswith("_i") else "_")
+            assert name in code, f"Output {n.detail} is not in {example.name}'s main"
+
+
+def test_renderer_rejects_a_key_it_does_not_draw(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(
+        json.dumps({
+            "nodes": [{"id": "a", "label": "A", "kind": "neat", "row": 0, "col": 0}],
+            "edges": [],
+            "groups": [{"label": "Run", "nodes": ["a"]}],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(RENDER.SpecError, match="unknown keys"):
+        RENDER.load_spec(spec)
+
+
 def test_same_spec_renders_the_same_svg(tmp_path: Path) -> None:
     spec = tmp_path / "topology.json"
     spec.write_text(
         json.dumps({
             "title": "How does a frame move through sample?",
             "nodes": [
-                {"id": "in", "label": "RtspDecodedInput", "kind": "input", "row": 0, "col": 0},
-                {"id": "m", "label": "Model", "kind": "model", "row": 1, "col": 0},
+                {"id": "in", "label": "RtspDecodedInput", "kind": "neat", "row": 0, "col": 0},
+                {"id": "m", "label": "Model", "kind": "neat", "row": 1, "col": 0},
                 {"id": "out", "label": "Insight", "kind": "external", "row": 1, "col": 1},
             ],
             "edges": [
                 {"from": "in", "to": "m", "label": "NV12 frames"},
                 {"from": "m", "to": "out", "label": "boxes as JSON"},
             ],
-            "groups": [{"label": "Run", "nodes": ["in", "m"]}],
         }),
         encoding="utf-8",
     )
@@ -113,9 +176,9 @@ def test_renderer_rejects_an_edge_through_a_box(tmp_path: Path) -> None:
     spec.write_text(
         json.dumps({
             "nodes": [
-                {"id": "a", "label": "A", "kind": "input", "row": 0, "col": 0},
-                {"id": "b", "label": "B", "kind": "model", "row": 1, "col": 0},
-                {"id": "c", "label": "C", "kind": "output", "row": 2, "col": 0},
+                {"id": "a", "label": "A", "kind": "neat", "row": 0, "col": 0},
+                {"id": "b", "label": "B", "kind": "neat", "row": 1, "col": 0},
+                {"id": "c", "label": "C", "kind": "neat", "row": 2, "col": 0},
             ],
             "edges": [{"from": "a", "to": "c"}],
         }),
@@ -130,12 +193,12 @@ def test_renderer_rejects_a_label_with_no_clear_place(tmp_path: Path) -> None:
     spec.write_text(
         json.dumps({
             "nodes": [
-                {"id": "e", "label": "E", "kind": "input", "row": 0, "col": 0},
-                {"id": "f", "label": "F", "kind": "model", "row": 1, "col": 0},
-                {"id": "a", "label": "A", "kind": "input", "row": 0, "col": 1},
-                {"id": "b", "label": "B", "kind": "model", "row": 1, "col": 1},
-                {"id": "c", "label": "C", "kind": "input", "row": 0, "col": 2},
-                {"id": "d", "label": "D", "kind": "model", "row": 1, "col": 2},
+                {"id": "e", "label": "E", "kind": "neat", "row": 0, "col": 0},
+                {"id": "f", "label": "F", "kind": "neat", "row": 1, "col": 0},
+                {"id": "a", "label": "A", "kind": "neat", "row": 0, "col": 1},
+                {"id": "b", "label": "B", "kind": "neat", "row": 1, "col": 1},
+                {"id": "c", "label": "C", "kind": "neat", "row": 0, "col": 2},
+                {"id": "d", "label": "D", "kind": "neat", "row": 1, "col": 2},
             ],
             "edges": [
                 {"from": "e", "to": "f"},
@@ -155,8 +218,8 @@ def test_ports_stay_on_their_box_when_many_links_share_a_side(tmp_path: Path) ->
     rows = (0, 1, 2, 4, 5, 6)
     spec.write_text(
         json.dumps({
-            "nodes": [{"id": "s", "label": "Source", "kind": "input", "row": 3, "col": 0}]
-            + [{"id": f"t{r}", "label": f"T{r}", "kind": "model", "row": r, "col": 1} for r in rows],
+            "nodes": [{"id": "s", "label": "Source", "kind": "neat", "row": 3, "col": 0}]
+            + [{"id": f"t{r}", "label": f"T{r}", "kind": "neat", "row": r, "col": 1} for r in rows],
             "edges": [{"from": "s", "to": f"t{r}"} for r in rows],
         }),
         encoding="utf-8",
@@ -175,8 +238,8 @@ def test_label_stays_off_the_other_legs_of_its_own_edge(tmp_path: Path) -> None:
     spec.write_text(
         json.dumps({
             "nodes": [
-                {"id": "a", "label": "A", "kind": "input", "row": 0, "col": 0},
-                {"id": "b", "label": "B", "kind": "model", "row": 1, "col": 1},
+                {"id": "a", "label": "A", "kind": "neat", "row": 0, "col": 0},
+                {"id": "b", "label": "B", "kind": "neat", "row": 1, "col": 1},
             ],
             "edges": [{"from": "a", "to": "b", "label": "a label much wider than the jog"}],
         }),
