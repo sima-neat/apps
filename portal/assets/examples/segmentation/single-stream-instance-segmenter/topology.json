@@ -19,5 +19,8 @@
     {"from": "outlines", "to": "meta", "label": "push, outlines"},
     {"from": "meta", "to": "insight", "label": "outlines as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
   ]
 }

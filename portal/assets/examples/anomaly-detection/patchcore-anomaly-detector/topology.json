@@ -8,7 +8,7 @@
     {"id": "model", "label": "Model", "kind": "neat", "detail": "PatchCore", "row": 2, "col": 0},
     {"id": "output", "label": "Output", "kind": "neat", "detail": "features", "row": 3, "col": 0},
     {"id": "score", "label": "Score patches against the bank", "kind": "app", "row": 4, "col": 0},
-    {"id": "bank", "label": "Memory bank files", "kind": "external", "detail": "app.memory_bank_dir", "row": 4, "col": 1},
+    {"id": "bank", "label": "Memory bank files", "kind": "external", "row": 4, "col": 1},
     {"id": "meta", "label": "MetadataSender", "kind": "neat", "row": 5, "col": 0},
     {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 1}
   ],
@@ -22,5 +22,8 @@
     {"from": "score", "to": "meta", "label": "push, defect polygons"},
     {"from": "meta", "to": "insight", "label": "polygons as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
   ]
 }

@@ -25,6 +25,7 @@ from xml.sax.saxutils import escape
 SIMA_LIME = "#A4CC2D"
 SIMA_BLUE = "#5998DD"
 SIMA_ORANGE = "#D26728"
+SIMA_PURPLE = "#D1CEE6"
 
 # Neutrals from the Apps Portal light theme (portal/src/styles.css), for text,
 # lines and the card the graph sits on.
@@ -37,11 +38,12 @@ PANEL_LINE = "#dfe3e6"
 # example calls, the application code between Neat parts, and what is outside the application.
 KINDS = {
     "neat": (SIMA_LIME, "Neat API"),
-    "app": (SIMA_BLUE, "Application code"),
+    "app": (SIMA_PURPLE, "Application code"),
     "external": (SIMA_ORANGE, "External"),
 }
 
 FONT_SANS = "Roboto, 'Helvetica Neue', Arial, sans-serif"
+FONT_MONO = "'SF Mono', Menlo, Consolas, monospace"
 
 NAME_SIZE = 13.0
 DETAIL_SIZE = 11.0
@@ -49,6 +51,8 @@ EDGE_SIZE = 11.0
 TITLE_SIZE = 14.0
 NOTE_SIZE = 11.0
 KEY_SIZE = 10.5
+BUILD_SIZE = 10.5
+MONO_ADVANCE = 0.6
 SANS_ADVANCE = 0.55  # a generous average for Roboto and Helvetica
 BOLD_ADVANCE = 0.62  # the same for their semibold, which box names use
 
@@ -80,6 +84,8 @@ LABEL_SLIDE_FINE = tuple(sorted((k / 20 for k in range(1, 20) if k / 20 not in L
                                 key=lambda f: (abs(f - 0.5), f)))
 ARROW_LEN = 8.0
 ARROW_HALF = 4.5
+BUILD_PAD = 14.0  # from a build's boxes to its outline
+BUILD_LEGEND_INSET = 12.0  # from the outline's corner to its label
 
 
 class SpecError(ValueError):
@@ -93,6 +99,10 @@ def fmt(value: float) -> str:
 
 def sans_width(text: str, size: float) -> float:
     return len(text) * size * SANS_ADVANCE
+
+
+def mono_width(text: str, size: float) -> float:
+    return len(text) * size * MONO_ADVANCE
 
 
 def bold_width(text: str, size: float) -> float:
@@ -127,8 +137,11 @@ class Node:
 
     @property
     def bracket(self) -> str:
-        """The detail as the box shows it, on its own line under the name."""
-        return f"[{self.detail}]" if self.detail else ""
+        """The detail as the box shows it, on its own line under the name: the name the code
+        gives a named part in quotes, and what any other part runs in brackets."""
+        if not self.detail:
+            return ""
+        return f'"{self.detail}"' if self.label in NAMED_PARTS else f"[{self.detail}]"
 
     def text_width(self) -> float:
         return max(bold_width(self.name, NAME_SIZE), sans_width(self.bracket, DETAIL_SIZE))
@@ -143,14 +156,29 @@ class Edge:
 
 
 @dataclass
+class Build:
+    """The Neat APIs one build call starts, drawn as one outline labeled with the call."""
+
+    call: str
+    nodes: list[str]
+    rect: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    legend: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+
+
+@dataclass
 class Spec:
     title: str
     note: str
     nodes: dict[str, Node]
     edges: list[Edge]
+    builds: list[Build] = field(default_factory=list)
 
 
-SPEC_KEYS = {"title", "note", "nodes", "edges"}
+# Parts the code names with a string, such as run.pull("frames"); the box quotes the name.
+NAMED_PARTS = {"Output", "Branch", "Combine"}
+
+SPEC_KEYS = {"title", "note", "nodes", "edges", "builds"}
+BUILD_KEYS = {"call", "nodes"}
 NODE_KEYS = {"id", "label", "kind", "row", "col", "count", "detail"}
 EDGE_KEYS = {"from", "to", "label"}
 
@@ -193,6 +221,8 @@ def load_spec(path: Path) -> Spec:
             count=item.get("count"),
             detail=text_field(where, item, "detail"),
         )
+        if node.kind == "external" and node.detail:
+            raise SpecError(f"{where}: an external box has no detail; its label says what it is")
         if node.id in nodes:
             raise SpecError(f"node {node.id!r} is defined twice")
         if (node.row, node.col) in cells:
@@ -215,8 +245,26 @@ def load_spec(path: Path) -> Spec:
             raise SpecError(f"edge {edge.source}->{edge.target} is a loop")
         edges.append(edge)
 
+    builds = []
+    owner: dict[str, str] = {}
+    for item in raw.get("builds", []):
+        where = f"build {item.get('call')!r}"
+        check_keys(where, item, BUILD_KEYS)
+        build = Build(call=text_field(where, item, "call"), nodes=[str(i) for i in item.get("nodes", [])])
+        if not build.call or not build.nodes:
+            raise SpecError(f"{where}: needs a call and at least one node")
+        for node_id in build.nodes:
+            if node_id not in nodes:
+                raise SpecError(f"{where}: unknown node {node_id!r}")
+            if nodes[node_id].kind != "neat":
+                raise SpecError(f"{where}: node {node_id!r} is not a Neat API")
+            if node_id in owner:
+                raise SpecError(f"node {node_id!r} is in both {owner[node_id]!r} and {build.call!r}")
+            owner[node_id] = build.call
+        builds.append(build)
+
     return Spec(title=text_field(str(path), raw, "title"), note=text_field(str(path), raw, "note"),
-                nodes=nodes, edges=edges)
+                nodes=nodes, edges=edges, builds=builds)
 
 
 def layout(spec: Spec) -> tuple[float, float]:
@@ -239,6 +287,7 @@ def layout(spec: Spec) -> tuple[float, float]:
                 col_gap[lo] = max(col_gap[lo], need)
 
     top = MARGIN + (TITLE_H if spec.title else 0.0) + (NOTE_H if spec.note else 0.0)
+    top += BUILD_PAD if spec.builds else 0.0
     col_x = [MARGIN]
     for gap in col_gap:
         col_x.append(col_x[-1] + box_w + gap)
@@ -248,9 +297,58 @@ def layout(spec: Spec) -> tuple[float, float]:
         n.w, n.h = box_w, box_h
         n.x, n.y = col_x[n.col], row_y[n.row]
 
-    right = max(n.x + n.w for n in nodes)
-    bottom = max(n.y + n.h for n in nodes)
+    outline_builds(spec)
+    right = max([n.x + n.w for n in nodes] + [b.rect[2] for b in spec.builds])
+    bottom = max([n.y + n.h for n in nodes] + [b.rect[3] for b in spec.builds])
     return right + MARGIN, bottom + MARGIN
+
+
+def boxes_overlap(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
+    return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
+
+
+def outline_builds(spec: Spec) -> None:
+    """Size each build's outline around its boxes, and refuse one that would hold another box."""
+    for b in spec.builds:
+        members = [spec.nodes[i] for i in b.nodes]
+        b.rect = (min(n.x for n in members) - BUILD_PAD, min(n.y for n in members) - BUILD_PAD,
+                  max(n.x + n.w for n in members) + BUILD_PAD, max(n.y + n.h for n in members) + BUILD_PAD)
+        for n in spec.nodes.values():
+            if n.id not in b.nodes and boxes_overlap(b.rect, (n.x, n.y, n.x + n.w, n.y + n.h)):
+                raise SpecError(f"build {b.call!r} would enclose {n.id!r}: move it out of the outline, "
+                                "or move the build's boxes next to each other")
+    for i, a in enumerate(spec.builds):
+        for b in spec.builds[i + 1:]:
+            if boxes_overlap(a.rect, b.rect):
+                raise SpecError(f"builds {a.call!r} and {b.call!r} overlap: put a row or col between them")
+
+
+def outline_segments(spec: Spec) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    segs = []
+    for b in spec.builds:
+        x0, y0, x1, y1 = b.rect
+        segs += [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+    return segs
+
+
+def place_legends(spec: Spec) -> None:
+    """Put each build's call on the top of its outline, at the left corner or else the right one,
+    where no edge crosses it."""
+    lines = [seg for e in spec.edges for seg in segments(e.points)]
+    for b in spec.builds:
+        x0, y0, x1, _ = b.rect
+        lw = mono_width(b.call, BUILD_SIZE) + 8
+        lh = BUILD_SIZE + 4
+        for lx in (x0 + BUILD_LEGEND_INSET, x1 - BUILD_LEGEND_INSET - lw):
+            box = (lx, y0 - lh / 2, lx + lw, y0 + lh / 2)
+            if not any(boxes_overlap(box, (min(p[0], q[0]) - 1, min(p[1], q[1]) - 1,
+                                           max(p[0], q[0]) + 1, max(p[1], q[1]) + 1))
+                       for p, q in lines):
+                b.legend = box
+                break
+        else:
+            raise SpecError(f"no clear place for the label of build {b.call!r}: an edge crosses "
+                            "both top corners of its outline")
 
 
 def segment_hits_box(p: tuple[float, float], q: tuple[float, float], n: Node) -> bool:
@@ -425,6 +523,7 @@ def label_box(edge: Edge, spec: Spec, placed: list[tuple[float, float, float, fl
     # The edge's own other legs count too, so a label wider than its segment never covers
     # the bend of its own arrow.
     obstacles += [seg for k, seg in enumerate(segments(edge.points)) if k != best]
+    obstacles += outline_segments(spec)
     boxes = [(n.x, n.y, n.x + n.w, n.y + n.h) for n in spec.nodes.values()] + placed
 
     def clear(box: tuple[float, float, float, float]) -> bool:
@@ -479,12 +578,14 @@ def key_width(items: list[tuple[str, str]]) -> float:
 def render(spec: Spec) -> str:
     width, height = layout(spec)
     route(spec)
+    place_legends(spec)
+    legends = [b.legend for b in spec.builds]
     labels: list[tuple[Edge, tuple[float, float, float, float]]] = []
     # A label may widen the card, but only as far as the widest label could need.
     reach = width + max([sans_width(e.label, EDGE_SIZE) + 2 * LABEL_GAP for e in spec.edges], default=0.0)
     for e in spec.edges:
         if e.label:
-            labels.append((e, label_box(e, spec, [box for _, box in labels], reach)))
+            labels.append((e, label_box(e, spec, legends + [box for _, box in labels], reach)))
     items = key_items(spec)
     # The card grows to hold the title, the note, every label, and the key, not only the boxes.
     right_edges = [width - MARGIN] + [box[2] for _, box in labels]
@@ -511,6 +612,11 @@ def render(spec: Spec) -> str:
         w(f'<text x="{fmt(MARGIN)}" y="{fmt(note_y)}" font-family="{FONT_SANS}" '
           f'font-size="{fmt(NOTE_SIZE)}" fill="{MUTED}">{escape(spec.note)}</text>')
 
+    for b in spec.builds:
+        x0, y0, x1, y1 = b.rect
+        w(f'<rect x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(x1 - x0)}" height="{fmt(y1 - y0)}" '
+          f'rx="{fmt(RADIUS + BUILD_PAD / 2)}" fill="none" stroke="{SIMA_BLUE}" stroke-width="2" stroke-dasharray="6 4"/>')
+
     for e in spec.edges:
         # Stop the line at the arrowhead's base, then draw the head as its own triangle,
         # so every SVG renderer draws it the same way.
@@ -531,6 +637,12 @@ def render(spec: Spec) -> str:
           f'fill="{PANEL}" opacity="0.9"/>')
         w(f'<text x="{fmt((x0 + x1) / 2)}" y="{fmt(y1 - 4)}" text-anchor="middle" '
           f'font-family="{FONT_SANS}" font-size="{fmt(EDGE_SIZE)}" fill="{MUTED}">{escape(e.label)}</text>')
+
+    for b in spec.builds:
+        x0, y0, x1, y1 = b.legend
+        w(f'<rect x="{fmt(x0)}" y="{fmt(y0)}" width="{fmt(x1 - x0)}" height="{fmt(y1 - y0)}" fill="{PANEL}"/>')
+        w(f'<text x="{fmt((x0 + x1) / 2)}" y="{fmt(y1 - 4)}" text-anchor="middle" font-family="{FONT_MONO}" '
+          f'font-size="{fmt(BUILD_SIZE)}" font-weight="700" fill="{SIMA_BLUE}">{escape(b.call)}</text>')
 
     for n in sorted(spec.nodes.values(), key=lambda n: (n.row, n.col)):
         w(f'<rect x="{fmt(n.x)}" y="{fmt(n.y)}" width="{fmt(n.w)}" height="{fmt(n.h)}" '

@@ -26,5 +26,10 @@
     {"from": "landmarks", "to": "meta", "label": "push, 2D and 3D landmarks"},
     {"from": "meta", "to": "insight", "label": "landmarks as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "output"]},
+    {"call": "model.build()", "nodes": ["yolo"]},
+    {"call": "model.build()", "nodes": ["blaze"]}
   ]
 }

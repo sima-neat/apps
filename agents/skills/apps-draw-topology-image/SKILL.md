@@ -66,6 +66,12 @@ with a spec but no image in its README.
   folder the example reads, or the files it writes.
 - For many identical streams, draw one stream and put the count on every box that runs once
   per stream: `"count": "N"`.
+- **Builds:** one outline per call that starts Neat APIs, around the boxes it starts:
+  `graph.build()` around the graph's parts, `model.build()` around a `Model` the application
+  pushes into and pulls from, and `model.run()` around a `Model` it runs one call at a time.
+  Name the call this way whatever the variable is called. A `Model` added to a graph with
+  `model.graph()` sits inside `graph.build()`. A `MetadataSender` the code creates on its own
+  sits outside every outline.
 
 ## Words
 
@@ -75,15 +81,15 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
 |---|---|
 | Input `detail` | The codecs the example accepts on that input, from its config comments: `H.264`, `H.264, H.265`, or `H.264, H.265, MJPEG` |
 | `Model` `detail` | The model name as the README calls it, such as `YOLO26` or `SuperPoint`. Add `, shared` when one model serves every stream, and put `"count": "N"` on the `Model` when each stream has its own |
-| `Output` `detail` | The output name the code passes, such as `frames` or `detections` |
-| External `detail` | The config key that names a folder or file, such as `output.dir` |
+| `Output`, `Branch`, `Combine` `detail` | The name the code passes, such as `frames` or `detections`. The box shows it in quotes |
 | Edge between two Neat parts | What moves: "encoded frames", "NV12 frames", "box tensors", "video" |
 | Edge from Neat to application code | `pull, <what moves>`, where the code calls `pull` or a call that returns a result, such as `runner.run` |
 | Edge from application code to Neat | `push, <what moves>`, where the code calls `push`, `run`, or a sender |
 | Edge into Insight | "video", or what the metadata holds: "boxes as JSON" |
 
 - Name data in plain words. Pixel formats and codecs (`NV12`, `RGB`, `H.264`) are fine. Core
-  enum names (`BBOX`, `FEATURE_POINTS_V1`), function names, and config keys are not.
+  enum names (`BBOX`, `FEATURE_POINTS_V1`), function names, and config keys are not. The one
+  exception is the call on a build outline.
 - Leave link policies, queue sizes, and frame-dropping behavior out of the image, such as
   "latest", "every frame", or "holds 8". The README `Concept` text explains each one that
   matters.
@@ -100,6 +106,9 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
   ],
   "edges": [
     {"from": "input", "to": "decode", "label": "encoded frames"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "decode"]}
   ]
 }
 ```
@@ -110,7 +119,11 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
   image: the `input.type` drawn when the config selects among several, with the others named
   in the README, or which program runs which part when the example runs two.
 - Each node is one part. `label` is the box's name without the count, `count` is how many of
-  it run, and `detail` is one string the box shows in brackets under the name.
+  it run, and `detail` is one string the box shows under the name: in quotes for a part the
+  code names, and in brackets for any other. An external box has no `detail`, because its
+  label says what it is.
+- `builds` lists the outlines, each a `call` and the `nodes` it starts, as [Parts](#parts)
+  says. An outline holds only its own boxes, so place a build's boxes next to each other.
 - `kind` is `neat`, `app`, or `external`, and picks the color, as [Colors](#colors) lists.
 - `row` and `col` start at 0, top left. The graph runs top to bottom, inputs first. Keep the
   path a frame takes in column 0 as one straight line, and put a branch, such as a
@@ -131,8 +144,10 @@ script holds both, so this repository does not depend on the Models source.
 | `kind` | Key | Color |
 |---|---|---|
 | `neat` | Neat API | lime `#A4CC2D` |
-| `app` | Application code | blue `#5998DD` |
+| `app` | Application code | purple `#D1CEE6` |
 | `external` | External | orange `#D26728` |
+
+A build outline is a dashed blue `#5998DD` line, and its call is bold blue.
 
 Every box in an image has the same size, with the name in semibold sans and the detail
 smaller under it. The key, centered at the foot of the card, lists the kinds the image uses.

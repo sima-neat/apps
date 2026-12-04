@@ -21,5 +21,9 @@
     {"from": "points", "to": "meta", "label": "push, keypoints"},
     {"from": "meta", "to": "insight", "label": "keypoints as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "output"]},
+    {"call": "model.build()", "nodes": ["model"]}
   ]
 }

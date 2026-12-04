@@ -23,5 +23,9 @@
     {"from": "results", "to": "meta", "label": "push, boxes or polygons"},
     {"from": "meta", "to": "insight", "label": "boxes or polygons as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "backbone", "output"]},
+    {"call": "model.build()", "nodes": ["transformer"]}
   ]
 }

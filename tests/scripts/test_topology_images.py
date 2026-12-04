@@ -28,7 +28,7 @@ TOPOLOGY_SPECS = sorted((APPS_ROOT / "portal" / "assets" / "examples").glob("*/*
 ALLOWED_COLORS = {
     color.lower()
     for color in (
-        RENDER.SIMA_LIME, RENDER.SIMA_BLUE, RENDER.SIMA_ORANGE,
+        RENDER.SIMA_LIME, RENDER.SIMA_BLUE, RENDER.SIMA_ORANGE, RENDER.SIMA_PURPLE,
         RENDER.INK, RENDER.MUTED, RENDER.PANEL, RENDER.PANEL_LINE,
     )
 }
@@ -133,6 +133,10 @@ def test_every_neat_part_appears_in_the_example_code(spec: Path) -> None:
             # A per-stream name, such as frames_i, is built in code from its prefix.
             name = f'"{n.detail.removesuffix("_i")}' + ('"' if not n.detail.endswith("_i") else "_")
             assert name in code, f"Output {n.detail} is not in {example.name}'s main"
+    for b in RENDER.load_spec(spec).builds:
+        # graph.build() and model.build() name the call, not the variable, so match the method.
+        method = b.call.split(".")[-1].removesuffix("()")
+        assert f".{method}(" in code, f"{b.call} is not in {example.name}'s main"
 
 
 def test_renderer_rejects_a_key_it_does_not_draw(tmp_path: Path) -> None:
@@ -259,3 +263,19 @@ def test_label_stays_off_the_other_legs_of_its_own_edge(tmp_path: Path) -> None:
         return
     for (px, py), (qx, qy) in (edge.points[0:2], edge.points[2:4]):
         assert max(px, qx) < bx0 or min(px, qx) > bx1 or max(py, qy) < by0 or min(py, qy) > by1
+
+
+def test_renderer_rejects_a_build_outline_around_another_box(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(json.dumps({
+        "nodes": [
+            {"id": "a", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0},
+            {"id": "app", "label": "Read the frame", "kind": "app", "row": 1, "col": 0},
+            {"id": "b", "label": "Output", "kind": "neat", "row": 2, "col": 0},
+        ],
+        "edges": [],
+        "builds": [{"call": "graph.build()", "nodes": ["a", "b"]}],
+    }), encoding="utf-8")
+
+    with pytest.raises(RENDER.SpecError, match="would enclose 'app'"):
+        RENDER.render(RENDER.load_spec(spec))

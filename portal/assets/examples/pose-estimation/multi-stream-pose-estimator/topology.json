@@ -19,5 +19,8 @@
     {"from": "poses", "to": "meta", "label": "push, poses"},
     {"from": "meta", "to": "insight", "label": "poses as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
   ]
 }

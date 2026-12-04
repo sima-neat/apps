@@ -1,13 +1,13 @@
 {
   "title": "How does an image move through image-classification-explorer?",
   "nodes": [
-    {"id": "files", "label": "Image files", "kind": "external", "detail": "input.source", "row": 0, "col": 0},
+    {"id": "files", "label": "Image files", "kind": "external", "row": 0, "col": 0},
     {"id": "read", "label": "Read the image", "kind": "app", "row": 1, "col": 0},
     {"id": "model", "label": "Model", "kind": "neat", "detail": "ImageNet classifiers, in turn", "row": 2, "col": 0},
     {"id": "top", "label": "Top class and label", "kind": "app", "row": 3, "col": 0},
-    {"id": "labels", "label": "Labels file", "kind": "external", "detail": "model[i].labels", "row": 3, "col": 1},
+    {"id": "labels", "label": "Labels file", "kind": "external", "row": 3, "col": 1},
     {"id": "compare", "label": "Compare the models", "kind": "app", "row": 4, "col": 0},
-    {"id": "csv", "label": "CSV file", "kind": "external", "detail": "output.dir", "row": 5, "col": 0}
+    {"id": "csv", "label": "CSV file", "kind": "external", "row": 5, "col": 0}
   ],
   "edges": [
     {"from": "files", "to": "read", "label": "image file"},
@@ -16,5 +16,8 @@
     {"from": "labels", "to": "top", "label": "class names"},
     {"from": "top", "to": "compare", "label": "top classes"},
     {"from": "compare", "to": "csv", "label": "classes as CSV"}
+  ],
+  "builds": [
+    {"call": "model.run()", "nodes": ["model"]}
   ]
 }

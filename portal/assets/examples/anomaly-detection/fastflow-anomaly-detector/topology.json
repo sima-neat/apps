@@ -19,5 +19,8 @@
     {"from": "regions", "to": "meta", "label": "push, defect polygons"},
     {"from": "meta", "to": "insight", "label": "polygons as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
   ]
 }

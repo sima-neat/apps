@@ -20,5 +20,8 @@
     {"from": "boxes", "to": "meta", "label": "push, boxes"},
     {"from": "meta", "to": "insight", "label": "boxes as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
   ]
 }

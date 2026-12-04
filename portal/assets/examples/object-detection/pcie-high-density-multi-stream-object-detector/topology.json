@@ -22,5 +22,8 @@
     {"from": "sink", "to": "send", "label": "box tensors over PCIe"},
     {"from": "send", "to": "insight", "label": "boxes as JSON"},
     {"from": "rtp", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["pciesrc", "decode", "model"]}
   ]
 }

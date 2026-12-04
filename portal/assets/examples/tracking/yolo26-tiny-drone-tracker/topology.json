@@ -21,5 +21,8 @@
     {"from": "tracker", "to": "meta", "label": "push, tracks"},
     {"from": "meta", "to": "insight", "label": "tracks as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
   ]
 }

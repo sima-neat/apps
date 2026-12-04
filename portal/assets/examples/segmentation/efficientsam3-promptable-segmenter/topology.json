@@ -4,14 +4,14 @@
     {"id": "input", "label": "RtspDecodedInput", "kind": "neat", "detail": "H.264, H.265", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 2},
     {"id": "frames", "label": "Output", "kind": "neat", "detail": "frames", "row": 1, "col": 0},
-    {"id": "tokens", "label": "Prompt to tokens", "kind": "app", "row": 1, "col": 1},
+    {"id": "tokens", "label": "Prompt to tokens", "kind": "app", "row": 2, "col": 1},
     {"id": "resize", "label": "Resize the frame to RGB", "kind": "app", "row": 2, "col": 0},
-    {"id": "encoder", "label": "Model", "kind": "neat", "detail": "EfficientSAM3 text encoder", "row": 2, "col": 1},
-    {"id": "model", "label": "Model", "kind": "neat", "detail": "EfficientSAM3", "row": 3, "col": 0},
-    {"id": "text", "label": "Add the prompt's token mask", "kind": "app", "row": 3, "col": 1},
-    {"id": "outlines", "label": "Outlines from the masks", "kind": "app", "row": 4, "col": 0},
-    {"id": "meta", "label": "MetadataSender", "kind": "neat", "row": 5, "col": 0},
-    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 2}
+    {"id": "encoder", "label": "Model", "kind": "neat", "detail": "EfficientSAM3 text encoder", "row": 3, "col": 1},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "EfficientSAM3", "row": 4, "col": 0},
+    {"id": "text", "label": "Add the prompt's token mask", "kind": "app", "row": 4, "col": 1},
+    {"id": "outlines", "label": "Outlines from the masks", "kind": "app", "row": 5, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "neat", "row": 6, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 6, "col": 2}
   ],
   "edges": [
     {"from": "input", "to": "video", "label": "NV12 frames"},
@@ -25,5 +25,10 @@
     {"from": "outlines", "to": "meta", "label": "push, outlines"},
     {"from": "meta", "to": "insight", "label": "outlines as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "frames"]},
+    {"call": "model.build()", "nodes": ["encoder"]},
+    {"call": "model.build()", "nodes": ["model"]}
   ]
 }

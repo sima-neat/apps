@@ -1,76 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="967" height="782" viewBox="0 0 967 782" role="img" aria-label="How does a frame move through multi-stream-multi-model?">
+<svg xmlns="http://www.w3.org/2000/svg" width="981" height="796" viewBox="0 0 981 796" role="img" aria-label="How does a frame move through multi-stream-multi-model?">
 <title>How does a frame move through multi-stream-multi-model?</title>
-<rect x="0.5" y="0.5" width="966" height="781" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<rect x="0.5" y="0.5" width="980" height="795" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through multi-stream-multi-model?</text>
-<path d="M269.5 95 L689.5 95" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M697.5 95 L689.5 99.5 L689.5 90.5 Z" fill="#5f6972"/>
-<path d="M148.8 122 L148.8 178" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M148.8 186 L144.2 178 L153.2 178 Z" fill="#5f6972"/>
-<path d="M269.5 213 L360.1 213" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M368.1 213 L360.1 217.5 L360.1 208.5 Z" fill="#5f6972"/>
-<path d="M488.8 240 L488.8 296" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M488.8 304 L484.3 296 L493.3 296 Z" fill="#5f6972"/>
-<path d="M148.8 240 L148.8 296" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M148.8 304 L144.2 296 L153.2 296 Z" fill="#5f6972"/>
-<path d="M148.8 358 L148.8 414" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M148.8 422 L144.2 414 L153.2 414 Z" fill="#5f6972"/>
-<path d="M148.8 476 L148.8 532" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M148.8 540 L144.2 532 L153.2 532 Z" fill="#5f6972"/>
-<path d="M148.8 594 L148.8 650" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M148.8 658 L144.2 650 L153.2 650 Z" fill="#5f6972"/>
-<path d="M269.5 685 L689.5 685" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M697.5 685 L689.5 689.5 L689.5 680.5 Z" fill="#5f6972"/>
-<path d="M818.3 122 L818.3 650" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M818.3 658 L813.8 650 L822.8 650 Z" fill="#5f6972"/>
-<rect x="438.2" y="74" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="483.5" y="85" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
-<rect x="154.8" y="146.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="200.1" y="157.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
-<rect x="282.5" y="192" width="72.5" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="318.8" y="203" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
-<rect x="494.8" y="264.5" width="102.8" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="546.2" y="275.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, NV12 frame</text>
-<rect x="154.8" y="264.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="191" y="275.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
-<rect x="154.8" y="382.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="200.1" y="393.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">result tensors</text>
-<rect x="154.8" y="500.5" width="127" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="218.2" y="511.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, result tensors</text>
-<rect x="154.8" y="618.5" width="84.7" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="197.1" y="629.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">push, results</text>
-<rect x="435.1" y="664" width="96.8" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="483.5" y="675" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">results as JSON</text>
-<rect x="824.3" y="382.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="842.4" y="393.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
-<rect x="28" y="68" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
-<text x="148.8" y="92.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">RtspEncodedInput × N</text>
-<text x="148.8" y="106.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[H.264, H.265]</text>
-<rect x="697.5" y="68" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
-<text x="818.3" y="99.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">VideoSender × N</text>
-<rect x="28" y="186" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
-<text x="148.8" y="217.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">SimaDecode × N</text>
-<rect x="368.1" y="186" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
-<text x="488.8" y="210.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Output × N</text>
-<text x="488.8" y="224.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[frames_i]</text>
-<rect x="28" y="304" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
-<text x="148.8" y="328.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Model × N</text>
-<text x="148.8" y="342.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[YOLO]</text>
-<rect x="368.1" y="304" width="241.5" height="54" rx="8" fill="#5998DD"/>
-<text x="488.8" y="335.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Watch for a stalled model</text>
-<rect x="28" y="422" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
-<text x="148.8" y="446.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Output × N</text>
-<text x="148.8" y="460.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[results_i]</text>
-<rect x="28" y="540" width="241.5" height="54" rx="8" fill="#5998DD"/>
-<text x="148.8" y="571.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Results from the tensors</text>
-<rect x="28" y="658" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
-<text x="148.8" y="689.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">MetadataSender × N</text>
-<rect x="697.5" y="658" width="241.5" height="54" rx="8" fill="#D26728"/>
-<text x="818.3" y="689.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Insight</text>
-<line x1="28" y1="728" x2="939" y2="728" stroke="#dfe3e6" stroke-width="1"/>
-<rect x="331.1" y="743" width="16" height="10" rx="3" fill="#A4CC2D"/>
-<text x="355.1" y="752" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Neat API</text>
-<rect x="425.3" y="743" width="16" height="10" rx="3" fill="#5998DD"/>
-<text x="449.3" y="752" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Application code</text>
-<rect x="565.7" y="743" width="16" height="10" rx="3" fill="#D26728"/>
-<text x="589.7" y="752" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">External</text>
+<rect x="14" y="68" width="939" height="436" rx="15" fill="none" stroke="#5998DD" stroke-width="2" stroke-dasharray="6 4"/>
+<path d="M269.5 109 L689.5 109" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M697.5 109 L689.5 113.5 L689.5 104.5 Z" fill="#5f6972"/>
+<path d="M148.8 136 L148.8 192" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M148.8 200 L144.2 192 L153.2 192 Z" fill="#5f6972"/>
+<path d="M269.5 227 L360.1 227" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M368.1 227 L360.1 231.5 L360.1 222.5 Z" fill="#5f6972"/>
+<path d="M488.8 254 L488.8 546" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M488.8 554 L484.3 546 L493.3 546 Z" fill="#5f6972"/>
+<path d="M148.8 254 L148.8 310" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M148.8 318 L144.2 310 L153.2 310 Z" fill="#5f6972"/>
+<path d="M148.8 372 L148.8 428" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M148.8 436 L144.2 428 L153.2 428 Z" fill="#5f6972"/>
+<path d="M148.8 490 L148.8 546" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M148.8 554 L144.2 546 L153.2 546 Z" fill="#5f6972"/>
+<path d="M148.8 608 L148.8 664" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M148.8 672 L144.2 664 L153.2 664 Z" fill="#5f6972"/>
+<path d="M269.5 699 L689.5 699" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M697.5 699 L689.5 703.5 L689.5 694.5 Z" fill="#5f6972"/>
+<path d="M818.3 136 L818.3 664" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M818.3 672 L813.8 664 L822.8 664 Z" fill="#5f6972"/>
+<rect x="438.2" y="88" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="483.5" y="99" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
+<rect x="154.8" y="160.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="200.1" y="171.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">encoded frames</text>
+<rect x="282.5" y="206" width="72.5" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="318.8" y="217" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
+<rect x="494.8" y="396.5" width="102.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="546.2" y="407.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, NV12 frame</text>
+<rect x="154.8" y="278.5" width="72.6" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="191" y="289.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">NV12 frames</text>
+<rect x="154.8" y="396.5" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="200.1" y="407.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">result tensors</text>
+<rect x="154.8" y="514.5" width="127" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="218.2" y="525.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, result tensors</text>
+<rect x="154.8" y="632.5" width="84.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="197.1" y="643.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">push, results</text>
+<rect x="435.1" y="678" width="96.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="483.5" y="689" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">results as JSON</text>
+<rect x="824.3" y="396.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="842.4" y="407.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
+<rect x="26" y="60.8" width="89.9" height="14.5" fill="#ffffff"/>
+<text x="70.9" y="71.2" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#5998DD">graph.build()</text>
+<rect x="28" y="82" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
+<text x="148.8" y="106.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">RtspEncodedInput × N</text>
+<text x="148.8" y="120.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[H.264, H.265]</text>
+<rect x="697.5" y="82" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
+<text x="818.3" y="113.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">VideoSender × N</text>
+<rect x="28" y="200" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
+<text x="148.8" y="231.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">SimaDecode × N</text>
+<rect x="368.1" y="200" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
+<text x="488.8" y="224.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Output × N</text>
+<text x="488.8" y="238.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">"frames_i"</text>
+<rect x="28" y="318" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
+<text x="148.8" y="342.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Model × N</text>
+<text x="148.8" y="356.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">[YOLO]</text>
+<rect x="28" y="436" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
+<text x="148.8" y="460.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Output × N</text>
+<text x="148.8" y="474.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">"results_i"</text>
+<rect x="28" y="554" width="241.5" height="54" rx="8" fill="#D1CEE6"/>
+<text x="148.8" y="585.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Results from the tensors</text>
+<rect x="368.1" y="554" width="241.5" height="54" rx="8" fill="#D1CEE6"/>
+<text x="488.8" y="585.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Watch for a stalled model</text>
+<rect x="28" y="672" width="241.5" height="54" rx="8" fill="#A4CC2D"/>
+<text x="148.8" y="703.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">MetadataSender × N</text>
+<rect x="697.5" y="672" width="241.5" height="54" rx="8" fill="#D26728"/>
+<text x="818.3" y="703.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#0b1220">Insight</text>
+<line x1="28" y1="742" x2="953" y2="742" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="338.1" y="757" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="362.1" y="766" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Neat API</text>
+<rect x="432.3" y="757" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="456.3" y="766" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">Application code</text>
+<rect x="572.7" y="757" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="596.7" y="766" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="10.5" fill="#5f6972">External</text>
 </svg>

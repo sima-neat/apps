@@ -19,5 +19,8 @@
     {"from": "faces", "to": "meta", "label": "push, landmarks"},
     {"from": "meta", "to": "insight", "label": "landmarks as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
   ]
 }
