@@ -119,6 +119,21 @@ Build independent runs on separate threads, since each `build` waits for its own
 start. On a Modalix DevKit, four RTSP camera runs took 1.2 to 2.2 s each to build one after
 another, and about 2 s together on four threads.
 
+## Pace GenAI generation against inference
+
+Generation and inference share the MLA, so a generation in flight costs inference throughput
+even when the two run in separate processes. Bound how much generation may be outstanding, and
+count work that has left the queue but is still running: a request the worker has taken still
+holds the MLA, so a limit that counts only the queue permits one more than it names.
+
+Pace it by how often the application actually needs an answer rather than by how fast it can
+ask. On a Modalix DevKit, a YOLO26 detector alone ran at 30.15 fps against a 30 fps camera. With
+one generation permanently in flight it fell to a median 14.26 fps over eleven runs, spread 9.58
+to 27.19, so the cost is bursty rather than a flat tax. Asking once per new tracked object
+instead, at one request outstanding, cost 1.3%: 29.43 fps against 29.83 with generation off, at
+about 0.95 s per answer
+([apps#805](https://github.com/sima-neat/apps/issues/805#issuecomment-7395394175)).
+
 ## Queues, buffers, and placement
 
 Change these only after a measurement points at them, one at a time:
