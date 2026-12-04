@@ -54,10 +54,9 @@ neat::Model::Options model_options(const sima_examples::Config& config, int num_
                                    int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   // The SSD decoder needs a Stretch resize; Core's default is Letterbox.
-  options.preprocess.resize.enable = neat::AutoFlag::On;
   options.preprocess.resize.mode = neat::ResizeMode::Stretch;
+  options.preprocess.resize.enable = neat::AutoFlag::On;
   // TensorFlow's SSD-MobileNet V1 and V2 were trained on pixels scaled to -1 to 1: mean 0.5 and
   // stddev 0.5 per channel, on pixels scaled to 0-1.
   options.preprocess.normalize.mean = {0.5f, 0.5f, 0.5f};

@@ -53,7 +53,6 @@ def detector_options(config: Config, streams: list[RtspStreamInfo]) -> pyneat.Mo
     """YOLO26 on decoded NV12 frames of any stream, with the boxes decoded."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.input_max_width = max(stream.width for stream in streams)
     options.preprocess.input_max_height = max(stream.height for stream in streams)
@@ -69,9 +68,9 @@ def pose_options() -> pyneat.ModelOptions:
     """BlazePose on the host's RGB person crops."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.RGB
-    options.preprocess.normalize.enable = pyneat.AutoFlag.On  # Pixels / 255, as BlazePose expects.
+    # The default mean 0 and stddev 1, marked explicit, turn normalization on: pixels / 255.
+    options.preprocess.normalize.has_explicit_stats = True
     options.preprocess.input_max_width = pose.INPUT_SIZE
     options.preprocess.input_max_height = pose.INPUT_SIZE
     return options

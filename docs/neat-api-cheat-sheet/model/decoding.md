@@ -48,7 +48,7 @@ constructor ([model.md](model.md)).
 
 C++, from
 [`pcb-defect-detector/src/cpp/main.cpp`](../../../examples/object-detection/pcb-defect-detector/src/cpp/main.cpp)
-(lines 72–77, de-indented):
+(lines 71–76, de-indented):
 
 ```cpp
 options.decode_type = neat::BoxDecodeType::YoloV26;
@@ -61,7 +61,7 @@ options.num_classes = static_cast<int>(labels.size());
 
 Python, from
 [`pcb-defect-detector/src/python/main.py`](../../../examples/object-detection/pcb-defect-detector/src/python/main.py)
-(lines 54–59, de-indented):
+(lines 53–58, de-indented):
 
 ```python
 options.decode_type = pyneat.BoxDecodeType.YoloV26
@@ -295,9 +295,9 @@ payload stores whole pixels, so the floats have no fractional part.
   thresholds that reach `0.10`.
 - **SuperPoint keypoints are in model-input pixels** (sima-neat/core#1328).
   Fix: scale them by the source size over `resolved_preprocess_plan().mla_contract`.
-  This holds only after a `Stretch` resize (`resize.mode = Stretch` with
-  `resize.enable = On`). A letterbox pads the image, so remove the padding
-  before you scale.
+  This holds only after a `Stretch` resize that runs. See the pitfall "An unset
+  resize letterboxes with black padding" in [preprocessing.md](preprocessing.md).
+  A letterbox pads the image, so remove the padding before you scale.
 - **Decode options without `decode_type` do nothing.** With `score_threshold`,
   `nms_iou_threshold` and `top_k` set but `decode_type` left `Unspecified`,
   YOLO26n on a DevKit returned the six raw head tensors, with no warning. Fix:

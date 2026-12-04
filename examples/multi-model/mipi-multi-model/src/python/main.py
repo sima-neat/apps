@@ -63,15 +63,14 @@ def model_options(
     decode."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     # Lets camera modes above Core's 1920x1080 default in.
     options.preprocess.input_max_width = camera.width
     options.preprocess.input_max_height = camera.height
     if decode_type == pyneat.BoxDecodeType.Ssd:
         # The SSD decoder needs a Stretch resize; Core's default is Letterbox.
-        options.preprocess.resize.enable = pyneat.AutoFlag.On
         options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
+        options.preprocess.resize.enable = pyneat.AutoFlag.On
         # TensorFlow's SSD-MobileNet V2 was trained on pixels scaled to -1 to 1: mean 0.5 and
         # stddev 0.5 per channel, on pixels scaled to 0-1.
         options.preprocess.normalize.mean = [0.5, 0.5, 0.5]

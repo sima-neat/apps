@@ -83,7 +83,9 @@ python3 ${APP_DIR}/src/python/main.py \
 
 The application prints one line per image and a final count. The C++ binary also
 prints `[INFER]` and `[DEPTH]` diagnostic lines between them and quotes the
-filenames; both are normal.
+filenames. Both are normal. At startup, both languages print `[WARN] Model
+preprocess planner produced N advisory messages`. Among them are Core's notes
+that it took the resize size from the model, which is expected.
 
 ```text
 [1/21] 000000081061.jpg -> 000000081061.png

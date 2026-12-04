@@ -90,15 +90,14 @@ neat::Model::Options model_options(const sima_examples::Config& config,
                                    const neat::CameraInputOptions& camera, int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   // Lets camera modes above Core's 1920x1080 default in.
   options.preprocess.input_max_width = static_cast<int>(camera.width);
   options.preprocess.input_max_height = static_cast<int>(camera.height);
   if (decode_type == neat::BoxDecodeType::Ssd) {
     // The SSD decoder needs a Stretch resize; Core's default is Letterbox.
-    options.preprocess.resize.enable = neat::AutoFlag::On;
     options.preprocess.resize.mode = neat::ResizeMode::Stretch;
+    options.preprocess.resize.enable = neat::AutoFlag::On;
     // TensorFlow's SSD-MobileNet V2 was trained on pixels scaled to -1 to 1: mean 0.5 and
     // stddev 0.5 per channel, on pixels scaled to 0-1.
     options.preprocess.normalize.mean = {0.5f, 0.5f, 0.5f};

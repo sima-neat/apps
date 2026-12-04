@@ -78,7 +78,6 @@ neat::Model::Options model_options(const sima_examples::Config& config,
                                    neat::FormatTag frame_format, int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = frame_format == neat::FormatTag::NV16
                                                       ? neat::PreprocessColorFormat::NV16
                                                       : neat::PreprocessColorFormat::NV12;

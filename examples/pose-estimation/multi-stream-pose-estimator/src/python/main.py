@@ -47,7 +47,6 @@ def model_options(
     `stream`."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     # Lets streams above Core's 1920x1080 default in.
     options.preprocess.input_max_width = stream.width

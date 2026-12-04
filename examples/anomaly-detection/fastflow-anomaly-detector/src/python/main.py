@@ -62,12 +62,11 @@ def model_options(config: Config, stream: RtspStreamInfo) -> pyneat.ModelOptions
     """
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.input_max_width = stream.width
     options.preprocess.input_max_height = stream.height
-    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
+    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.normalize.mean = config.choice("model.id", NORMALIZE_MEANS)
     options.preprocess.normalize.has_explicit_stats = True
     return options
