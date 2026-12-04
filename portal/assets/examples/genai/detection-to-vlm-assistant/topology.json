@@ -5,15 +5,17 @@
     {"id": "video", "label": "VideoSender", "kind": "sender", "row": 0, "col": 1},
     {"id": "model", "label": "YOLO26 Model", "kind": "model", "row": 1, "col": 0},
     {"id": "output", "label": "Output \"detections\"", "kind": "output", "row": 2, "col": 0},
-    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 3, "col": 0},
-    {"id": "insight", "label": "Insight", "kind": "external", "row": 3, "col": 1}
+    {"id": "tracker", "label": "MultiClassTracker", "kind": "host", "detail": "(ByteTracker per class)", "row": 3, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "sender", "row": 4, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 4, "col": 1}
   ],
   "edges": [
     {"from": "input", "to": "video", "label": "NV12 frames, encoded"},
     {"from": "input", "to": "model", "label": "NV12 frames, latest"},
     {"from": "model", "to": "output", "label": "BBOX tensor"},
-    {"from": "output", "to": "meta", "label": "pull, decode_bbox_tensor"},
-    {"from": "meta", "to": "insight", "label": "boxes as JSON"},
+    {"from": "output", "to": "tracker", "label": "pull, decode_bbox_tensor"},
+    {"from": "tracker", "to": "meta", "label": "boxes with track IDs"},
+    {"from": "meta", "to": "insight", "label": "tracks as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
   ],
   "groups": [

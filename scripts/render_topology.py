@@ -499,6 +499,9 @@ def label_box(edge: Edge, spec: Spec, placed: list[tuple[float, float, float, fl
     lh = EDGE_SIZE + 4
 
     obstacles = [seg for e in spec.edges if e is not edge for seg in segments(e.points)]
+    # The edge's own other legs count too, so a label wider than its segment never covers
+    # the bend of its own arrow.
+    obstacles += [seg for k, seg in enumerate(segments(edge.points)) if k != best]
     for g in spec.groups:
         gx0, gy0, gx1, gy1 = group_box(spec, g)
         corners = [(gx0, gy0), (gx1, gy0), (gx1, gy1), (gx0, gy1), (gx0, gy0)]

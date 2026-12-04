@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="541.2" height="518" viewBox="0 0 541.2 518" role="img" aria-label="How does a frame move through detection-to-vlm-assistant?">
+<svg xmlns="http://www.w3.org/2000/svg" width="541.2" height="636" viewBox="0 0 541.2 636" role="img" aria-label="How does a frame move through detection-to-vlm-assistant?">
 <title>How does a frame move through detection-to-vlm-assistant?</title>
-<rect x="0.5" y="0.5" width="540.2" height="517" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<rect x="0.5" y="0.5" width="540.2" height="635" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
 <text x="28" y="42" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="500" fill="#0b1220">How does a frame move through detection-to-vlm-assistant?</text>
 <rect x="28" y="68" width="485.2" height="302" rx="12" fill="none" stroke="#5998DD" stroke-width="1.5" stroke-dasharray="6 5"/>
 <path d="M224.2 126 L369.2 126" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
@@ -11,10 +11,12 @@
 <path d="M134.1 314 L129.6 306 L138.6 306 Z" fill="#5f6972"/>
 <path d="M134.1 354 L134.1 426" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
 <path d="M134.1 434 L129.6 426 L138.6 426 Z" fill="#5f6972"/>
-<path d="M224.2 454 L369.2 454" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M377.2 454 L369.2 458.5 L369.2 449.5 Z" fill="#5f6972"/>
-<path d="M437.2 146 L437.2 426" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M437.2 434 L432.7 426 L441.7 426 Z" fill="#5f6972"/>
+<path d="M134.1 488 L134.1 544" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M134.1 552 L129.6 544 L138.6 544 Z" fill="#5f6972"/>
+<path d="M224.2 572 L369.2 572" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M377.2 572 L369.2 576.5 L369.2 567.5 Z" fill="#5f6972"/>
+<path d="M437.2 146 L437.2 544" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M437.2 552 L432.7 544 L441.7 544 Z" fill="#5f6972"/>
 <rect x="36" y="72" width="141.1" height="17" fill="#ffffff"/>
 <text x="40" y="84" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" font-weight="700" fill="#5998DD">Run, input.type mipi</text>
 <rect x="237.2" y="105" width="127" height="15" fill="#ffffff" opacity="0.9"/>
@@ -25,10 +27,12 @@
 <text x="176.4" y="285.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">BBOX tensor</text>
 <rect x="140.1" y="386.5" width="151.2" height="15" fill="#ffffff" opacity="0.9"/>
 <text x="215.7" y="397.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">pull, decode_bbox_tensor</text>
-<rect x="258.4" y="433" width="84.6" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="300.7" y="444" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">boxes as JSON</text>
-<rect x="443.2" y="282.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
-<text x="461.3" y="293.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
+<rect x="140.1" y="512.5" width="127" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="203.6" y="523.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">boxes with track IDs</text>
+<rect x="255.3" y="551" width="90.7" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="300.7" y="562" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">tracks as JSON</text>
+<rect x="443.2" y="341.5" width="36.2" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="461.3" y="352.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#5f6972">video</text>
 <rect x="44" y="106" width="180.2" height="40" rx="8" fill="#5998DD"/>
 <text x="134.1" y="130.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">CameraInput</text>
 <rect x="377.2" y="106" width="120" height="40" rx="8" fill="#D1CEE6"/>
@@ -37,8 +41,11 @@
 <text x="134.1" y="234.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">YOLO26 Model</text>
 <rect x="44" y="314" width="180.2" height="40" rx="8" fill="#A4CC2D"/>
 <text x="134.1" y="338.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Output "detections"</text>
-<rect x="44" y="434" width="180.2" height="40" rx="8" fill="#D1CEE6"/>
-<text x="134.1" y="458.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">MetadataSender</text>
-<rect x="377.2" y="434" width="120" height="40" rx="8" fill="#D26728"/>
-<text x="437.2" y="458.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Insight</text>
+<rect x="44" y="434" width="180.2" height="54" rx="8" fill="#ffffff" stroke="#c7cdd2" stroke-width="1.5"/>
+<text x="134.1" y="458.6" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">MultiClassTracker</text>
+<text x="134.1" y="472.6" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="11" fill="#0b1220">(ByteTracker per class)</text>
+<rect x="44" y="552" width="180.2" height="40" rx="8" fill="#D1CEE6"/>
+<text x="134.1" y="576.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">MetadataSender</text>
+<rect x="377.2" y="552" width="120" height="40" rx="8" fill="#D26728"/>
+<text x="437.2" y="576.5" text-anchor="middle" font-family="'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="500" fill="#0b1220">Insight</text>
 </svg>

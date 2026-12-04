@@ -168,3 +168,31 @@ def test_ports_stay_on_their_box_when_many_links_share_a_side(tmp_path: Path) ->
     offsets = RENDER.assign_ports(loaded, choice)
     half = loaded.nodes["s"].h / 2 - RENDER.PORT_INSET
     assert all(abs(offsets[(i, "s")]) <= half for i in range(len(rows)))
+
+
+def test_label_stays_off_the_other_legs_of_its_own_edge(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(
+        json.dumps({
+            "nodes": [
+                {"id": "a", "label": "A", "kind": "input", "row": 0, "col": 0},
+                {"id": "b", "label": "B", "kind": "model", "row": 1, "col": 1},
+            ],
+            "edges": [{"from": "a", "to": "b", "label": "a label much wider than the jog"}],
+        }),
+        encoding="utf-8",
+    )
+    loaded = RENDER.load_spec(spec)
+    width, _ = RENDER.layout(loaded)
+    RENDER.route(loaded)
+    edge = loaded.edges[0]
+    # A Z route whose middle leg is the longest but shorter than the label.
+    x, y = loaded.nodes["a"].cx, loaded.nodes["a"].y + loaded.nodes["a"].h
+    edge.points = [(x, y), (x, y + 20), (x + 60, y + 20), (x + 60, y + 40)]
+    # Either the label finds a place off both other legs, or the renderer refuses the spec.
+    try:
+        bx0, by0, bx1, by1 = RENDER.label_box(edge, loaded, [], width + 400)
+    except RENDER.SpecError:
+        return
+    for (px, py), (qx, qy) in (edge.points[0:2], edge.points[2:4]):
+        assert max(px, qx) < bx0 or min(px, qx) > bx1 or max(py, qy) < by0 or min(py, qy) > by1
