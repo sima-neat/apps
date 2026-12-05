@@ -172,7 +172,10 @@ parser. The tables above describe what Core does.
   `drop_on_latency = true`, a full jitter buffer drops RTP packets even over
   TCP. Losing part of an H.264 frame can leave the depacketizer waiting for
   another keyframe. Compare sequence numbers before and after the jitter
-  buffer, then repeat with `drop_on_latency = false`. The jitter buffer's
+  buffer. If a received burst spans more RTP media time than `latency_ms`,
+  check the publisher's pacing at the source and receiver before changing
+  the buffer policy. Record the publisher's uptime when comparing runs.
+  Repeat with `drop_on_latency = false` as a diagnostic. The jitter buffer's
   `num-lost` and `num-late` statistics can stay at zero during these queue
   drops. A gap at the video output alone does not locate a network gap.
 - **H.264 with `auto_caps_from_stream = false` and missing size or frame

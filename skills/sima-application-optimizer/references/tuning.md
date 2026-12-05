@@ -29,6 +29,12 @@ missing at the jitter-buffer inputs, but 249 packets were dropped inside them. T
 logged `Queue full, dropping old packet`, and one stream's depacketizer paused for 2.11 s.
 The receiver used `latency_ms = 100` and `drop_on_latency = true`.
 
+If a burst of received packets spans more media time than `latency_ms`, check the publisher's
+pacing before changing the receiver. Compare RTP timestamps with arrival times at the
+publisher, the server output, and the receiver. Spare CPU and network bandwidth do not ensure
+steady frame delivery. Record how long a looping publisher has been running, because a fresh
+process can hide a pacing fault that appears later.
+
 When the source keeps sending but this queue drops packets, compare with
 `drop_on_latency = false` at the same latency and buffer mode. Keep the warm-up, measurement
 window, model, and clocks the same. Check the packet sequence as well as throughput. Apply a
