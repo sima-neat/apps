@@ -145,6 +145,9 @@ Place each piece of code by the first question it answers yes to:
   `runuser` can lower the soft open-file limit and cause allocation failures before the
   measurement. Match the limits before repeating the test. Report startup failures and
   reboot-interrupted attempts separately from measured throughput failures.
+  Keep detailed packet and GStreamer traces separate from acceptance measurements. After a
+  trace locates a stall, repeat the same workload without those collectors to measure their
+  effect on throughput and queue pressure.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   An end-to-end test that needs hardware Apps CI lacks, such as a PCIe card, is registered in the

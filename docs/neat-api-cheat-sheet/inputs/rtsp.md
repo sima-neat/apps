@@ -177,7 +177,10 @@ parser. The tables above describe what Core does.
   the buffer policy. Record the publisher's uptime when comparing runs.
   Repeat with `drop_on_latency = false` as a diagnostic. The jitter buffer's
   `num-lost` and `num-late` statistics can stay at zero during these queue
-  drops. A gap at the video output alone does not locate a network gap.
+  drops. TCP recovery can delay packets while preserving the RTP sequence.
+  Inspect TCP retransmissions, reordering, and receiver NIC FIFO counters too.
+  Repeat throughput measurements without detailed collectors to quantify
+  their effect. A gap at the video output alone does not locate a network gap.
 - **H.264 with `auto_caps_from_stream = false` and missing size or frame
   rate.** When auto caps are off, width, height and frame rate must all
   resolve. Width and height come from `h264_width`/`h264_height`, then the

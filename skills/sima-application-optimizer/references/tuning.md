@@ -20,7 +20,9 @@ video and metadata outputs does not by itself locate a network gap. With
 `RtspEncodedInputOptions::drop_on_latency = true`, the jitter buffer drops old RTP packets
 when it fills, even over TCP. Losing part of an H.264 frame can make the depacketizer wait for
 another keyframe. The jitter buffer's `num-lost` and `num-late` statistics can both stay at
-zero during these queue drops.
+zero during these queue drops. For TCP sources, also inspect retransmissions, reordering,
+and the receiving NIC's FIFO counters. TCP can recover missing segments and deliver them
+late, so an intact RTP sequence does not establish a clean transport path.
 
 An instrumented Python graph on a 16 GiB Modalix DevKit, with the MLA at 1 GHz and GStreamer
 1.26.2, repeated one 720p, 30000/1001 H.264 URL across 20 streams. After 100 metadata frames
@@ -40,6 +42,10 @@ When the source keeps sending but this queue drops packets, compare with
 window, model, and clocks the same. Check the packet sequence as well as throughput. Apply a
 latest-frame policy after decoding when the model should skip stale frames. Disabling the
 packet drop can retain more buffered data, so measure latency too.
+
+Use detailed packet and GStreamer traces to locate a stall, then repeat the throughput test
+without those collectors. Their CPU and I/O work can change queue pressure. Keep traced and
+untraced results separate when deciding whether a throughput floor holds.
 
 ## Remove copies
 
