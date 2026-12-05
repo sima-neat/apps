@@ -30,8 +30,10 @@ option and show each default. Set only the options whose default does not fit. C
   codec's default: 96 for H.264 and H.265, 26 for MJPEG. `0` accepts any type. Set `0` when a
   camera may announce another dynamic type: Core puts the type in the caps before the
   depayloader, so a stream of another type is never linked to it.
-- `drop_on_latency` (default `true`) drops late packets. Turn it off only when every frame
-  matters more than freshness.
+- `drop_on_latency` (default `true`) drops old RTP packets when the jitter buffer fills,
+  including over TCP. Losing part of an H.264 frame can make the depacketizer wait for another
+  keyframe. When packets arrive but encoded video pauses, compare with `false`. Apply a
+  latest-frame policy after decoding when the model should skip stale frames.
 - `buffer_mode = "none"` keeps the RTP timestamps as sent. The RF-DETR example sets it for TCP
   sources, because arrival-time corrections drift during high-rate replay.
 - Frame rate and caps for H.264:

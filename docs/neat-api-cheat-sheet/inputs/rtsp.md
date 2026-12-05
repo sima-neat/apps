@@ -91,7 +91,7 @@ SPS and PPS are the H.264 headers that a decoder needs before the first frame.
 | Codec | `codec` | `codec` | `RtspCodec::H264` | Which codec path to build. See the `RtspCodec` table | The camera streams H.265 or MJPEG |
 | Latency | `latency_ms` | `latency_ms` | `200` | Size of the receiver's jitter buffer, in milliseconds | Shipped examples set `100`, for example `single-stream-object-detector` and `high-density-multi-stream-object-detector` in their `src/common/config.yaml` |
 | TCP | `tcp` | `tcp` | `true` | `true` requests RTSP over TCP, `false` over UDP | Not changed in any shipped example; keep the default |
-| Drop on latency | `drop_on_latency` | `drop_on_latency` | `true` | Asks the receiver to drop late buffers instead of stalling | `high-density-multi-stream-object-detector` sets it from its config. Otherwise keep the default |
+| Drop on latency | `drop_on_latency` | `drop_on_latency` | `true` | Drops old RTP packets when the jitter buffer fills | Compare with `false` when packets arrive but encoded frames stall. Dropping part of an H.264 frame can make the depacketizer wait for another keyframe |
 | Buffer mode | `buffer_mode` | `buffer_mode` | `""` (receiver default) | Buffering mode of the RTSP receiver, for example `none` | The rfdetr example sets `none` for TCP streams. Otherwise leave it |
 | Insert queue | `insert_queue` | `insert_queue` | `true` | Adds a queue after the receiver and one after the depacketizer or parser, so each runs in its own thread | Not changed in any shipped example; keep the default |
 | Sync mode | `sync_mode` | `sync_mode` | `false` | `true` removes the queues that `insert_queue` adds, the same as `insert_queue = false` | Not changed in any shipped example; keep the default |
@@ -138,9 +138,9 @@ board's general-purpose CPU.
 | Decoder buffers | `num_buffers` | `num_buffers` | `-1` (decoder default) | How many decoded frames the decoder can hold | The model and preview keep frames while the decoder needs free ones, for example the rfdetr example sets `32` on its own `SimaDecode` for MJPEG |
 | Videorate | `use_videorate` | `use_videorate` | `false` | Adds a node that drops frames to lower the rate to `video_rate_fps`. It never repeats frames | The next node needs a lower frame rate than the camera sends |
 | Videorate FPS | `video_rate_fps` | `video_rate_fps` | `-1` | Frame rate that videorate outputs. `-1` means the source frame rate | Set the rate you need. Requires `use_videorate = true` |
-| Decoder input buffers | `decoder_input_buffers` | `decoder_input_buffers` | `-1` (decoder default) | How many encoded frames the decoder can queue | Many streams on one board. The high-density example sets the matching `SimaDecode` option from its config |
-| Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset, for example `low-memory` or `throughput-low-latency` | Many streams on one board run out of decoder memory or fall behind. The high-density example sets the matching `SimaDecode` option from its config |
-| Decoder memory optimization | `decoder_memory_opt` | `decoder_memory_opt` | `false` | Turns on the decoder's memory-optimized path | The high-density example turns on the matching `SimaDecode` option with the `low-memory` or `throughput-low-latency` tuning |
+| Decoder input buffers | `decoder_input_buffers` | `decoder_input_buffers` | `-1` (decoder default) | How many encoded frames the decoder can queue | Many streams on one board. The high-density example sets its `SimaDecode` option to `2` in both entrypoints |
+| Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset, for example `low-memory` or `throughput-low-latency` | Many streams on one board run out of decoder memory or fall behind. The high-density example sets its `SimaDecode` option to `throughput-low-latency` in both entrypoints |
+| Decoder memory optimization | `decoder_memory_opt` | `decoder_memory_opt` | `false` | Turns on the decoder's memory-optimized path | The high-density example sets its `SimaDecode` option to `true` with `throughput-low-latency` |
 
 `OutputCaps` (`RtspDecodedInputOptions::output_caps`, Python `pyneat.RtspDecodedInputOutputCaps`)
 
@@ -168,6 +168,13 @@ parser. The tables above describe what Core does.
 
 ## Pitfalls
 
+- **RTP arrives but encoded video and metadata pause together.** With
+  `drop_on_latency = true`, a full jitter buffer drops RTP packets even over
+  TCP. Losing part of an H.264 frame can leave the depacketizer waiting for
+  another keyframe. Compare sequence numbers before and after the jitter
+  buffer, then repeat with `drop_on_latency = false`. The jitter buffer's
+  `num-lost` and `num-late` statistics can stay at zero during these queue
+  drops. A gap at the video output alone does not locate a network gap.
 - **H.264 with `auto_caps_from_stream = false` and missing size or frame
   rate.** When auto caps are off, width, height and frame rate must all
   resolve. Width and height come from `h264_width`/`h264_height`, then the
@@ -214,7 +221,7 @@ parser. The tables above describe what Core does.
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`RtspDecodedInput`, H.264, H.265 or MJPEG, `output_caps`)
 - [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`RtspEncodedInput` with `SimaDecode`, encoded stream to Insight)
 - [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`RtspEncodedInput`, `buffer_mode = "none"` with TCP)
-- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`RtspEncodedInput`, `drop_on_latency`, decoder tuning)
+- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`RtspEncodedInput`, decoder tuning)
 - [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`RtspEncodedInput` with `SimaDecode`, one to four streams, encoded stream to Insight)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`RtspEncodedInput`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`RtspEncodedInput`)

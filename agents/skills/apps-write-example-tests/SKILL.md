@@ -62,6 +62,13 @@ person in view, whom every COCO model labels `person`. CI has no camera, so the 
 `tests/test-scope.yaml` sets `enabled: false` with that reason for both languages, and the pull
 request records an end-to-end run by hand on a DevKit with the scene in view.
 
+## When a test joins a looping stream
+
+Check a scene-dependent expectation, such as an object reaching a particular part of the
+image, against a fixed fixture with a known start and expected results. A short sample from a
+live stream can join while every valid detection lies elsewhere. Keep the metadata contract
+checks on live streams, and test coordinate scaling with known inputs and expected values.
+
 ## Where other checks live
 
 - The shared config reader's missing and mistyped keys and unknown table values are tested

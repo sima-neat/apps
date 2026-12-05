@@ -13,6 +13,28 @@ newest") lower latency by dropping stale frames. None of them raises the model's
 Use them for live input to a model, and keep every-frame paths where every frame must be
 processed, such as the link to a `VideoSender`.
 
+## Packets arrive but video pauses
+
+Compare RTP sequence numbers before and after the receiver's jitter buffer. A gap at both the
+video and metadata outputs does not by itself locate a network gap. With
+`RtspEncodedInputOptions::drop_on_latency = true`, the jitter buffer drops old RTP packets
+when it fills, even over TCP. Losing part of an H.264 frame can make the depacketizer wait for
+another keyframe. The jitter buffer's `num-lost` and `num-late` statistics can both stay at
+zero during these queue drops.
+
+An instrumented Python graph on a 16 GiB Modalix DevKit, with the MLA at 1 GHz and GStreamer
+1.26.2, repeated one 720p, 30000/1001 H.264 URL across 20 streams. After 100 metadata frames
+per stream, a 30 s window received 542.35 detections per second. No RTP sequence numbers were
+missing at the jitter-buffer inputs, but 249 packets were dropped inside them. The receiver
+logged `Queue full, dropping old packet`, and one stream's depacketizer paused for 2.11 s.
+The receiver used `latency_ms = 100` and `drop_on_latency = true`.
+
+When the source keeps sending but this queue drops packets, compare with
+`drop_on_latency = false` at the same latency and buffer mode. Keep the warm-up, measurement
+window, model, and clocks the same. Check the packet sequence as well as throughput. Apply a
+latest-frame policy after decoding when the model should skip stale frames. Disabling the
+packet drop can retain more buffered data, so measure latency too.
+
 ## Remove copies
 
 - Feed decoder or camera output to the model as NV12 frames with the model's NV12
