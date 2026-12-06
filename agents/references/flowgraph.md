@@ -8,7 +8,7 @@ README's graph and adds change markers.
 
 ## Parts
 
-- One box per Neat part the entrypoint creates or connects: the input group
+- One box per Neat part the entrypoint, or a model's class, creates or connects: the input group
   (`RtspEncodedInput`, `ImageInput`), `SimaDecode`, each `Model` graph, each `Output`, and each
   sender (`VideoSender`, `MetadataSender`). Host code between models, such as postprocessing in
   `utils/`, is one box.

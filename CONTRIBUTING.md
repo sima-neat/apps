@@ -26,7 +26,8 @@ Do not add legacy root-level paths such as `main.py`, `main.cpp`, `common/`,
 Prefer both C++ and Python for standard runtime examples. Python-only examples
 are appropriate for GenAI UI, benchmarking, orchestration, and tooling.
 
-Keep the Neat Library flow visible in each entrypoint. Readers should be able to
+Keep the Neat Library flow visible in each entrypoint, or in each model's class where an
+example picks between models with different orchestration. Readers should be able to
 identify setup, model loading, preprocessing, inference, postprocessing, and
 teardown without following opaque wrappers.
 

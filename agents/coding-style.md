@@ -20,11 +20,15 @@ flow, write each piece of code once: when a second example or test needs it, mov
   these rules call `main`.
 - Python entrypoints import the Neat Library at the top: `import pyneat`.
 - Placement of code outside `main` follows `agents/rules.md` "Where code goes".
+- Under the exception to `agents/rules.md` "Where code goes" #1, each model's class reads top to
+  bottom as the Neat flow does here, and `main` only loads the config, picks the class, and
+  prints its results, so it needs no `import pyneat`.
 
 ## Graph topology
 
 - Build the whole graph in `main`. Every `Graph`, node group, and `connect` call is visible
-  there, so a reader sees which part feeds which without searching.
+  there, so a reader sees which part feeds which without searching. Under the exception to
+  `agents/rules.md` "Where code goes" #1, each model's class builds its own graph.
 - A function that returns an option struct or a small subgraph is named for what it returns:
   `rtsp_options`, `decoder_graph`, `detector_link`, `run_options`. It sets one node's options
   and connects nothing outside the subgraph it returns.
@@ -110,7 +114,8 @@ flow, write each piece of code once: when a second example or test needs it, mov
 - In the example's own functions, give a behavior that a boolean parameter would switch its
   own function. A flag that mirrors a Core API, such as `strict` in `decode_bbox_tensor`,
   stays a parameter.
-- Keep state in `main` and pass it down. Stop on Ctrl-C, SIGTERM, and SIGHUP with
+- Keep state in `main` and pass it down, except that a model's class under the exception to
+  `agents/rules.md` "Where code goes" #1 keeps the state its model carries between calls. Stop on Ctrl-C, SIGTERM, and SIGHUP with
   `stop_on_signals()` from the shared library: `main` passes its flag to every pull loop and
   closes the run when the loop ends.
 - Delete every function, option, branch, and config key that no entry point reaches.

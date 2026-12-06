@@ -96,7 +96,7 @@ Refs #<issue>, #<issue>
 - **What Changed** adds only what the Summary leaves out. It names the user-visible effect first and the mechanism only when a reviewer
   needs it to judge correctness. Give before and after for a renamed key, argument, or output.
 - **Flowgraph:** one graph per changed example, showing the Neat parts the entrypoint
-  connects: inputs, decode, models, links and their policies, outputs, and senders. Mark parts
+  or a model's class connects: inputs, decode, models, links and their policies, outputs, and senders. Mark parts
   `(new)`, `(changed)`, or `(removed)`. A pull request that changes no example's graph draws
   the graph of the files it rewires instead, or omits the graph.
   When several examples get the same change to the same part, they form a group. Draw one

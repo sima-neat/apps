@@ -12,6 +12,13 @@ Place each piece of code by the first question it answers yes to:
    node, build a `Run`, or push to or pull from one? It is part of the Neat flow and goes in
    the entrypoint, `src/python/main.py` and `src/cpp/main.cpp`, even when other examples hold
    the same lines.
+
+   Exception: when `model.id` chooses between models whose orchestration differs, such as how
+   each splits its input, carries state between calls, and decodes its outputs, each model gets
+   one class in `utils/`, named for the model. The class holds everything that model needs: its
+   Neat options, `Model`, graph, run, and its own pre- and postprocessing. Code repeated between
+   the classes is expected. `main` loads the config, picks the class from `model.id`, and runs
+   it. The README's Concept names each class's file.
 2. Would every example need it around a Neat API call? It is a Core gap: write the smallest
    workaround in the example with a one-line comment naming what Core lacks. The review
    reports it as a Core candidate, and the maintainer decides which become Core issues. An
@@ -23,7 +30,7 @@ Place each piece of code by the first question it answers yes to:
 
 | Place | Holds | Examples |
 |---|---|---|
-| Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
+| Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown, or each model's class under the exception to #1 | `main.py`, `main.cpp` |
 | `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the trackers' `tracker.*` |
 | `src/host/`, `src/host/utils/` | A second program that runs on the PC a PCIe card is plugged into, built there from source and not packaged, and its own logic | PCIe high-density `main.cpp`, `frame_tracker.h` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
