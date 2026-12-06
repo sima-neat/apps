@@ -36,6 +36,13 @@ Direct in-process calls are the simplest path for embedded logic and tests. Choo
 - Use `audio` or `audio_file` for ASR. Set `language` when the source language is known, or
   leave it `auto`, and choose the `asr_task` the application needs. Check the returned
   language, `no_speech_prob`, and `avg_logprob` before keeping or retrying a transcription.
+- When `audio` holds a tensor, tag it as 16 kHz mono PCM: in Python set `tensor.semantic.audio`
+  to an `AudioSpec` with `sample_rate = 16000`, `channels = 1`, and `interleaved = True`. A new
+  `AudioSpec` has `sample_rate` and `channels` at `0`, and the request fails with
+  `GenerationRequest::audio requires mono PCM`.
+- When the audio runs longer than 30 s, send it to Whisper as consecutive clips of at most 30 s,
+  because a request transcribes only its first 30 s and drops the rest without an error. A word
+  across a clip edge may be lost.
 - Set `enable_thinking` only for a model that supports reasoning. Read
   `GenerationResult.reasoning` or `TokenSample.reasoning` separately from the answer text.
   `reasoning_effort` (`low` by default, `medium`, or `high`) sets how much the model reasons,

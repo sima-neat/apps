@@ -98,7 +98,7 @@ belong to it, so set only the fields for your model kind.
 | Messages | `messages` | `messages` | Empty | Chat history as a list of `ChatMessage`. | Several turns, tool results, or an image on one turn only. |
 | Images | `images` | `images` | Empty | Images for a VLM, attached to the prompt. Not allowed with `messages`. | The question is about a picture. See Language differences for how each language passes images. |
 | Use cached images | `use_cached_images` | `use_cached_images` | `false` | Use the images stored earlier by `VisionLanguageModel::encode()` instead of new ones. | You ask many questions about the same image. Call `encode()` first, or the request fails. |
-| Audio | `audio` | `audio` | Not set | Audio as a `Tensor`: 16 kHz, mono, `Float32`, one dimension. Needs audio metadata. | Audio is already in memory. Any other format fails. |
+| Audio | `audio` | `audio` | Not set | Audio as a `Tensor`: 16 kHz, mono, `Float32`, one dimension, with audio metadata. In Python set `tensor.semantic.audio` to an `AudioSpec` with `sample_rate = 16000`, `channels = 1` and `interleaved = True`. A new `AudioSpec` has `sample_rate` and `channels` at `0`, and the request then fails with `GenerationRequest::audio requires mono PCM`. Whisper transcribes only the first 30 s, see Pitfalls. | Audio is already in memory. Any other format fails. |
 | Audio file | `audio_file` | `audio_file` | Not set | Path of an audio file. Use it or `audio`, not both. | Audio is in a file. |
 | Language | `language` | `language` | `"auto"` | Spoken language of the audio, as a code or name. An empty string also means `auto`. | A short or noisy clip is detected as the wrong language and the text comes out in that language. Set `"en"` when you know it. |
 | ASR task | `asr_task` | `asr_task` | `ASRTask::Transcribe` | `Transcribe` writes the speech in its own language. `Translate` writes English. | You need English text from foreign speech. Non-ASR models ignore it. |
@@ -331,6 +331,13 @@ running.
 - **Cached images with `messages`.** Top-level `images` and `use_cached_images`
   are not allowed with `messages`; Core says to attach images to a
   `ChatMessage`. Fix: set `images` or `use_cached_images` on the message.
+- **Whisper hears only the first 30 s.** A request whose `audio` is longer
+  returns the text of its first 30 s and drops the rest without an error.
+  Fix: send longer audio as consecutive clips of at most 30 s. A word across
+  a clip edge may be lost.
+- **A model directory older than Core fails to load** with `key
+  'log_probe_enabled' not found` from its config. Fix: download the model
+  again.
 - **Speech results have no metrics.** `ASRModel::run()` leaves `metrics` at zero.
   A stream's final sample reports `generated_tokens` as `0`. Use your own timer
   for speech speed.
@@ -343,9 +350,10 @@ running.
 ## Used in
 
 - [neat-genai-studio](../../../examples/genai/neat-genai-studio/) (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
+- [speech-transcriber](../../../examples/speech-recognition/speech-transcriber/) (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in 30 s clips; Python)
 
-No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`,
-`GenerationStream`, or the graph fragments.
+No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`, or the
+graph fragments.
 
 ## Source
 

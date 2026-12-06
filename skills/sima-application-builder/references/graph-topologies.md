@@ -96,7 +96,9 @@ whole-number rate.
   only where a graph starts at `Input`, such as the shared detector below. A subgraph that starts
   at another node, such as the decoder subgraph, is built with `add`.
 - For a model with several inputs, name each upstream `Output` after the model input it feeds.
-  `model.graph().inputs()` lists those names.
+  `model.graph().inputs()` lists those names. When the application supplies every input
+  itself, one `Input` node takes a tensor list with one tensor per model input, in the model's
+  input order, and `Run::run` returns the outputs in the model's output order.
 
 ## Keep every frame or the newest
 
