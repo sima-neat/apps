@@ -28,7 +28,6 @@ MODELS = {
         "nemotron_3_5_asr_streaming_0_6b_w8a16_mpk.tar.gz",
     ),
     "whisper-small": ("whisper", "whisper-small-a16w8"),
-    "whisper-medium": ("whisper", "whisper-medium-a16w8"),
     "whisper-large-v3-turbo": ("whisper", "whisper-large-v3-turbo-a16w8"),
 }
 # Words every model gets right in the sample, away from Whisper's 30 s clip edge.

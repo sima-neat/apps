@@ -106,7 +106,7 @@ The ZIP file holds a `model/` folder with the encoder package, `parakeet_tdt_0_6
 
 For Nemotron, replace `parakeet_tdt_0_6b_v3` with `nemotron_3_5_asr_streaming_0_6b` in both commands.
 
-Whisper comes from SiMa.ai's [Speech & Audio collection](https://huggingface.co/collections/simaai/speech-and-audio-models) on Hugging Face as a model folder:
+Whisper comes from SiMa.ai's [Speech & Audio collection](https://huggingface.co/collections/simaai/speech-and-audio-models) on Hugging Face as a model folder. For large-v3-turbo, replace `whisper-small-a16w8` with `whisper-large-v3-turbo-a16w8` in the last command:
 
 ```bash
 source ~/pyneat/bin/activate
@@ -123,6 +123,7 @@ hf download simaai/whisper-small-a16w8 --local-dir models/whisper-small-a16w8
 | `parakeet` | `parakeet_tdt_0_6b_v3` (`w8a16`) | `../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz` | Default |
 | `nemotron` | `nemotron_3_5_asr_streaming_0_6b` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b/w8a16/model/nemotron_3_5_asr_streaming_0_6b_w8a16_mpk.tar.gz` | Supported |
 | `whisper` | `simaai/whisper-small-a16w8` | `../../../../../models/whisper-small-a16w8` | Supported |
+| `whisper` | `simaai/whisper-large-v3-turbo-a16w8` | `../../../../../models/whisper-large-v3-turbo-a16w8` | Supported |
 
 ## Configure
 

@@ -1,4 +1,4 @@
-"""Whisper (SiMa.ai's small, medium, or large-v3-turbo a16w8 model folders): pyneat.genai.ASRModel
+"""Whisper (SiMa.ai's small or large-v3-turbo a16w8 model folder): pyneat.genai.ASRModel
 transcribes the audio in clips of at most 30 s."""
 
 from __future__ import annotations
