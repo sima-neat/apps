@@ -51,6 +51,11 @@ When the user names a model, look for a compiled package in the
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.
+- **MLA-only execution of a BF16 model:** set `inference_terminal.mla_only = true`. The MLA then
+  takes and returns BF16 tensors with no cast stage around it. Push each input as uint16 bits,
+  float32 rounded to the nearest BF16, with the tensor's `dtype` set to `BFloat16`, through an
+  `Input` whose `payload_type` is `Tensor` and `format` is `BF16`. In Python, `to_numpy()` reads
+  a BF16 output as a float32 copy.
 - Before adding your own preprocessing or postprocessing, check what the route already runs
   with `execution_plan(...)`. The `sima-application-optimizer` skill describes reading it.
 
