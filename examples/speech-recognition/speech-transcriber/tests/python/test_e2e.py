@@ -16,12 +16,20 @@ import pytest
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-# Where the README puts each model, under the models folder.
-MODEL_PATHS = {
-    "nemotron": "nemotron_3_5_asr_streaming_0_6b/w8a16/model/"
-    "nemotron_3_5_asr_streaming_0_6b_w8a16_mpk.tar.gz",
-    "parakeet": "parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz",
-    "whisper": "whisper-small-a16w8",
+# Where the README puts each model, under the models folder, with its model.id.
+MODELS = {
+    "parakeet": (
+        "parakeet",
+        "parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz",
+    ),
+    "nemotron": (
+        "nemotron",
+        "nemotron_3_5_asr_streaming_0_6b/w8a16/model/"
+        "nemotron_3_5_asr_streaming_0_6b_w8a16_mpk.tar.gz",
+    ),
+    "whisper-small": ("whisper", "whisper-small-a16w8"),
+    "whisper-medium": ("whisper", "whisper-medium-a16w8"),
+    "whisper-large-v3-turbo": ("whisper", "whisper-large-v3-turbo-a16w8"),
 }
 # Words every model gets right in the sample, away from Whisper's 30 s clip edge.
 EXPECTED_WORDS = ("greenland", "iceland", "wildlife sanctuary", "spotted deer")
@@ -29,12 +37,13 @@ EXPECTED_WORDS = ("greenland", "iceland", "wildlife sanctuary", "spotted deer")
 pytestmark = pytest.mark.e2e
 
 
-@pytest.mark.parametrize("model_id", sorted(MODEL_PATHS))
+@pytest.mark.parametrize("model", sorted(MODELS))
 def test_transcribes_the_sample(
-    model_id, models_dir, test_timeout_ms, skip_unless_e2e_ready, e2e_config_writer
+    model, models_dir, test_timeout_ms, skip_unless_e2e_ready, e2e_config_writer
 ):
-    model_path = models_dir / MODEL_PATHS[model_id]
-    skip_unless_e2e_ready(model_path.exists(), f"{model_id} package not found: {model_path}")
+    model_id, relative_path = MODELS[model]
+    model_path = models_dir / relative_path
+    skip_unless_e2e_ready(model_path.exists(), f"{model} not found: {model_path}")
     config = e2e_config_writer({"model": {"id": model_id, "path": str(model_path)}})
 
     result = subprocess.run(

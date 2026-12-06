@@ -1,12 +1,50 @@
-"""Host work for Whisper, which hears at most 30 s of audio per request."""
+"""Whisper (SiMa.ai's small, medium, or large-v3-turbo a16w8 model folders): pyneat.genai.ASRModel
+transcribes the audio in clips of at most 30 s."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from pathlib import Path
+
 import numpy as np
+import pyneat
 
-from utils.speech_encoder import SAMPLE_RATE
-
+SAMPLE_RATE = 16000
 CLIP_SECONDS = 30
+
+
+class Whisper:
+    """Transcribes a recording clip by clip, printing the text as Whisper streams it."""
+
+    def __init__(self, model_path: Path, language: str) -> None:
+        self.language = language_code(language)
+        self.model = pyneat.genai.ASRModel(str(model_path))
+
+    def transcribe(self, audio: np.ndarray) -> Iterator[str]:
+        """Yield the text so far after each text piece Whisper streams."""
+        earlier_clips = ""
+        # Core gap: ASRModel transcribes only the first 30 s of a request's audio.
+        for clip in split_into_clips(audio):
+            request = pyneat.GenerationRequest()
+            request.audio = audio_tensor(clip)
+            request.language = self.language
+            clip_text = ""
+            for piece in self.model.stream(request):
+                if piece.text:
+                    clip_text += piece.text
+                    yield f"{earlier_clips} {clip_text.strip()}".strip()
+            earlier_clips = f"{earlier_clips} {clip_text.strip()}".strip()
+
+
+def audio_tensor(clip: np.ndarray) -> pyneat.Tensor:
+    tensor = pyneat.Tensor.from_numpy(clip)
+    # Core gap: a new AudioSpec has a sample rate and channel count of 0.
+    spec = pyneat.AudioSpec()
+    spec.sample_rate = SAMPLE_RATE
+    spec.channels = 1
+    spec.interleaved = True
+    tensor.semantic.audio = spec
+    return tensor
 
 
 def split_into_clips(audio: np.ndarray, clip_seconds: int = CLIP_SECONDS) -> list[np.ndarray]:

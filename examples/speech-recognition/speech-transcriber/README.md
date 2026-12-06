@@ -26,8 +26,8 @@ How does audio move through speech-transcriber?
                     ├─────────────────────────────────────────────┐
                     ▼ parakeet, nemotron                          ▼ whisper
    ┌────────────────────────────────┐            ┌────────────────────────────────┐
-   │ NemotronEncoderInputs or       │            │ split_into_clips (utils/)      │
-   │ ParakeetEncoderInputs (utils/) │            └────────────────────────────────┘
+   │ Parakeet windows or            │            │ split_into_clips (utils/)      │
+   │ Nemotron chunks                │            └────────────────────────────────┘
    └────────────────────────────────┘                             │ clips of up to 30 s
                     │ inputs as BF16 tensors                      ▼
 ╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮    ┌────────────────────────────────┐
@@ -48,8 +48,8 @@ How does audio move through speech-transcriber?
 ╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯                    │
                     ▼ new encoded rows                            │
    ┌────────────────────────────────┐                             │
-   │ RnntGreedyDecoder or           │                             │
-   │ TdtGreedyDecoder (utils/),     │                             │
+   │ TdtGreedyDecoder or            │                             │
+   │ RnntGreedyDecoder,             │                             │
    │ ONNX Runtime on the CPU        │                             │
    └────────────────────────────────┘                             │
                     │ text so far                                 │ text so far
@@ -59,6 +59,7 @@ How does audio move through speech-transcriber?
    └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- `model.id` picks the model's class, and each class holds that model's whole Neat flow: `ParakeetTdt_0_6b_v3` in `utils/parakeet.py`, `Nemotron_3_5_AsrStreaming_0_6b` in `utils/nemotron.py`, and `Whisper` in `utils/whisper.py`. Each model splits the audio, carries state, and decodes in its own way, so `main.py` only reads the config and the WAV file and prints the text.
 - Parakeet and Nemotron run their encoder MPK on the MLA through a `Graph` built from `model.inference()` with `mla_only`. The application converts the inputs to BF16 itself, so the encoder takes them without a cast stage, sends them as one tensor list in the MPK's input order, and reads the encoded rows back as float32 for the decoder.
 - Parakeet reads a 14 s window every 2 s, 10 s before the new audio and 2 s after it, and keeps no state. Nemotron reads the audio in 560 ms chunks, and each call's state outputs go back in as inputs on the next call.
 - The predictor and the joiner of each package decode the encoded rows on the CPU with ONNX Runtime: greedy RNN-T for Nemotron, greedy token-and-duration (TDT) for Parakeet.
@@ -174,11 +175,9 @@ Parakeet and Nemotron print after each encoder call, every 2 s and every 560 ms 
 ## Source Files
 
 - Application: `src/python/main.py`
-- Encoder ports, calls, and the log-mel frontend: `src/python/utils/speech_encoder.py`
-- Nemotron's chunks: `src/python/utils/nemotron.py`
-- Parakeet's windows: `src/python/utils/parakeet.py`
-- Greedy RNN-T and TDT decoding: `src/python/utils/transducer.py`
-- Whisper's clips and language: `src/python/utils/whisper.py`
+- Parakeet's windows, log-mel frontend, encoder run, and TDT decoder: `src/python/utils/parakeet.py`
+- Nemotron's chunks, log-mel frontend, encoder run with state feedback, and RNN-T decoder: `src/python/utils/nemotron.py`
+- Whisper's clips, language, and `ASRModel` requests: `src/python/utils/whisper.py`
 - Shared runtime files: `src/common/`
 
 The shipped `assets/datasets/speech/sample.wav` joins two recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them, converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
