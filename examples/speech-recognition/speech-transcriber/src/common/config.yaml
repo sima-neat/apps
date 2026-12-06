@@ -1,0 +1,14 @@
+# Speech transcription of one WAV file with Whisper, Parakeet, or Nemotron.
+model:
+  id: parakeet                  # whisper, parakeet, or nemotron.
+  # Nemotron's or Parakeet's encoder package, with the runtime files beside it, or Whisper's
+  # model folder. A relative path starts at this file.
+  path: ../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz
+
+input:
+  # 16 kHz mono 16-bit PCM WAV file; a relative path starts at the working directory.
+  source: assets/datasets/speech/sample.wav
+
+inference:
+  # Spoken language: auto, or a locale such as en-US. Parakeet detects the language itself.
+  language: en-US

@@ -12,7 +12,7 @@
 
 model.path:
   type: string
-  meaning: Compiled model package (.tar.gz). A relative path starts at the config file.
+  meaning: Compiled model package (.tar.gz), or the model folder of a GenAI model such as Whisper. A relative path starts at the config file.
 model.id:
   type: string
   meaning: Which model variant model.path holds, when an example supports several, such as det-small, or which stage a model entry runs, when an example chains models, such as detector or pose. The example's config lists its IDs.
@@ -29,7 +29,7 @@ input.type:
   meaning: Input kind the config sets, such as rtsp, http, or usb, for an example that takes several. Only the keys of that kind are read, and the config's comments list the keys of the others.
 input.source:
   type: string_list
-  meaning: Input streams, one RTSP URL per stream. The same URL may repeat. With input.type http or usb, an http:// or https:// MJPEG URL or a USB camera ID. For an example that reads image files, the folder that holds them, read relative to the working directory.
+  meaning: Input streams, one RTSP URL per stream. The same URL may repeat. With input.type http or usb, an http:// or https:// MJPEG URL or a USB camera ID. For an example that reads image files, the folder that holds them, and for one that reads audio, the WAV file, each read relative to the working directory.
 input.codec:
   type: string
   meaning: Encoded video format of every input stream, such as h264, h265, or mjpeg. The example's config lists the formats it decodes.
@@ -61,6 +61,9 @@ input.pcie.pool_size:
 inference.frames:
   type: integer
   meaning: Frames to process before the application stops, counted per stream where an example says so. 0 runs until interrupted, and so does a value below 0 where the example says so.
+inference.language:
+  type: string
+  meaning: Spoken language of the audio, auto or a language code or locale such as en or en-US. The example's README says which forms its model accepts.
 inference.min_score:
   type: number
   meaning: Lowest score a detection needs, from 0 to 1.
