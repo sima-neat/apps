@@ -1,4 +1,4 @@
-name: Apps CI performance investigation
+name: Apps 897 Argo LAN stress replay
 'on':
   workflow_dispatch: {}
 permissions:
@@ -24,13 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - shard: devkit-5
-          runner: bootstrap-68e154064c6c
-          label: apps-perf-47365470946-064c6c
-          task: cpp:e2e:segmentation/single-stream-instance-segmenter
         - shard: devkit-6
-          runner: bootstrap-68e15406664c
-          label: apps-perf-47365470946-06664c
+          runner: modalix-064b68
+          label: apps-897-argo-lan-064b68
           task: python:e2e:object-detection/high-density-multi-stream-object-detector
     runs-on:
       group: modalix-devkit-3.0.1
@@ -124,6 +120,35 @@ jobs:
       uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355
       with:
         profile: all
+    - name: Verify Argo LAN media path and drop-enabled runtime
+      shell: bash
+      run: |
+        set -euo pipefail
+        # shellcheck disable=SC1090
+        source "${PYNEAT_ACTIVATE}"
+        "${PYTHON_TEST_BIN}" - <<'PYLAN'
+        import json, os, subprocess
+        from pathlib import Path
+        from urllib.parse import urlsplit
+        import pyneat
+        urls = {key: os.environ[key].split(',') for key in (
+            'SIMANEAT_TEST_RTSP_H264_URLS', 'SIMANEAT_TEST_RTSP_H265_URLS')}
+        assert all(urlsplit(url).hostname == '172.17.249.60'
+                   for values in urls.values() for url in values)
+        route = subprocess.check_output(['ip', 'route', 'get', '172.17.249.60'], text=True)
+        assert 'dev end0' in route and 'tailscale' not in route
+        options = pyneat.RtspEncodedInputOptions()
+        assert options.drop_on_latency and options.tcp
+        receipt = {'runner': os.environ['RUNNER_NAME'],
+                   'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
+                   'route': route, 'media_urls': urls,
+                   'drop_on_latency_default': bool(options.drop_on_latency),
+                   'tcp_default': bool(options.tcp),
+                   'core_version': pyneat.__version__, 'core_module': pyneat.__file__}
+        Path('_runtime-results').mkdir(exist_ok=True)
+        Path('_runtime-results/lan-context.json').write_text(json.dumps(receipt, indent=2))
+        print(json.dumps(receipt))
+        PYLAN
     - name: Repeat original shard and failing suite
       env:
         NEAT_APPS_SKIP_MODEL_DOWNLOAD: '0'
