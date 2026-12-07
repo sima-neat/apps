@@ -201,6 +201,15 @@ def test_reject_non_boolean_suite_requirement(scope, key):
     )
 
 
+def test_pcie_card_suites_leave_the_devkit_plan_and_card_unit_tests_stay(scope, plan):
+    example = "object-detection/pcie-high-density-multi-stream-object-detector"
+    assert scope["examples"][example]["e2e"]["cpp"]["requires_pcie_card"] is True
+    assert f"cpp:e2e:{example}" not in plan["expected"]
+    assert f"cpp:unit:{example}" in plan["expected"]
+    del scope["examples"][example]["e2e"]["cpp"]["requires_pcie_card"]
+    assert f"cpp:e2e:{example}" in {s["id"] for s in planner.enumerate_suites(scope, {})}
+
+
 @pytest.mark.parametrize("online", [True, False])
 def test_pcie_runner_check_requires_an_online_runner_with_every_label(online):
     group = {"id": 9, "name": "pcie", "visibility": "all", "allows_public_repositories": True}
