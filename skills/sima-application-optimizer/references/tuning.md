@@ -126,13 +126,12 @@ even when the two run in separate processes. Bound how much generation may be ou
 count work that has left the queue but is still running: a request the worker has taken still
 holds the MLA, so a limit that counts only the queue permits one more than it names.
 
-Pace it by how often the application actually needs an answer rather than by how fast it can
-ask. On a Modalix DevKit, a YOLO26 detector alone ran at 30.15 fps against a 30 fps camera. With
-one generation permanently in flight it fell to a median 14.26 fps over eleven runs, spread 9.58
-to 27.19, so the cost is bursty rather than a flat tax
-([apps#805](https://github.com/sima-neat/apps/issues/805#issuecomment-7395394175)). Asking once
-per new tracked object instead cost 1.3%: 29.43 fps against 29.83 with generation off, at about
-0.95 s per answer ([apps#913](https://github.com/sima-neat/apps/pull/913)).
+Pace generation by how often the application needs an answer, not by how fast it can ask. The
+cost of generation varies from run to run, so measure several windows. On a Modalix DevKit, MLA
+1 GHz, YOLO26m `w16a16` on a 1920 × 1080 camera at 30 fps returned 30.0 results/s alone. While a
+second process generated without a pause (Qwen3-VL-4B, one image and 24 new tokens for each
+request), it returned 25.1, 30.0, and 29.8 results/s over three 60 s windows. One answer took
+0.90 s alone and 1.2 to 1.4 s beside the detector.
 
 ## Queues, buffers, and placement
 
