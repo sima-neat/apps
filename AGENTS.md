@@ -29,9 +29,11 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
   when to use it.
 - Customer skills, used here too:
   [`sima-application-builder`](skills/sima-application-builder/SKILL.md) to judge how an
-  example uses inputs, graphs, runs, and options, and
+  example uses inputs, graphs, runs, and options,
   [`sima-application-optimizer`](skills/sima-application-optimizer/SKILL.md) to judge copies,
-  queues, buffers, and throughput.
+  queues, buffers, and throughput, and
+  [`sima-run-example`](skills/sima-run-example/SKILL.md) to run an example on a DevKit the way
+  its README says.
 
 ## References
 
