@@ -164,6 +164,9 @@ oriented boxes in application code or send them as metadata.
 - Flush each result line when you print it: `std::endl` in C++, `print(..., flush=True)` in
   Python. This narrows the race but does not close it, so a test that reads the last lines can
   still miss them. `src/gst/GstInit.cpp` (`start_stdio_filter`) holds the forwarding.
+- The forwarding passes whole lines, so text printed without a newline, such as a transcript
+  streamed onto one line, appears only when the line ends. Print such text to a copy of stdout
+  taken before the first run: in Python, `sys.stdout = open(os.dup(1), "w", buffering=1)`.
 
 ## Local display
 
