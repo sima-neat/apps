@@ -8,14 +8,16 @@ run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepar
 
 ## The input kind
 
-Read `input` in `config.yaml`. Its comments list the other input types and the keys each
-reads.
+Read `input`, or `io` when there is no `input`, in `config.yaml`. Its comments list the other
+input types and the keys each reads.
 
 | The config has | The input kind is | The input comes from |
 |---|---|---|
 | `input.type: rtsp`, or an `rtsp://` URL in `input.source` | RTSP streams, one per `input.source` entry | a catalog video that Insight streams |
 | `input.source` set to a folder, such as `assets/datasets/coco` | a folder of images | the folder under `assets/datasets/` |
+| `io.input_dir` set to a folder | a folder of images | the folder under `assets/datasets/` |
 | `input.type: usb` or `mipi` | a camera on the DevKit | the camera, found as `Configure` says |
+| `input` with only `width`, `height`, and `fps` | the MIPI camera the README names, one stream | the camera, found as `Configure` says |
 | `input.type: http` | an MJPEG stream over HTTP | an Insight stream or a camera URL |
 | no `input` | nothing to supply, such as a GenAI example | the README's `Configure` section |
 
@@ -32,7 +34,7 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
   `<source_id>/<profile>/<profile>_<codec>.mp4`, and the FPS to stream it at. Use both
   exactly.
 - For images, the README names the folder under `assets/datasets/`, and the config's
-  `input.source` holds the same folder.
+  `input.source` or `io.input_dir` holds the same folder.
 
 If the README names no catalog video, choose one as
 [Insight](insight.md#choose-a-catalog-video) says, and tell the user which video you chose and
@@ -54,7 +56,7 @@ in the sky, ask the user for a video or an RTSP URL.
   `output.insight.video_port_base` and `output.insight.metadata_port_base` get the ports the
   DevKit must send to, plus the first free channel. Stream `i` then shows on channel
   `first + i`, not on channel `i` as the config comments say. Report the channels you used.
-- `output.dir` keeps its packaged value unless the folder is not writable.
+- `output.dir`, or `io.output_dir`, keeps its packaged value unless the folder is not writable.
 
 ## Check the run
 
@@ -62,7 +64,7 @@ in the sky, ask the user for a video or an RTSP URL.
 
 - Each line the README shows appears in the output, with the README's values or values of the
   same kind. A `processed=` or `Done:` count is above zero.
-- For a folder of images, `output.dir` holds one file per input image, with the file name
+- For a folder of images, `output.dir` or `io.output_dir` holds one file per input image, with the file name
   pattern the README shows. Count both folders.
 - For Insight output, the video and metadata counters of every channel the run sends to rise,
   as [Insight](insight.md#check-the-output) says.

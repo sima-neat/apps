@@ -12,7 +12,8 @@ Check these places in order, and use the first Insight that answers
 `curl -k -s "${INSIGHT}/api/envinfo"`:
 
 1. **In the SDK.** When the agent runs in the SDK, call `https://127.0.0.1:9900/api/envinfo`.
-   If it does not answer, start Insight with `insight-admin restart`. Trust the answer, not
+   If it does not answer, Insight is stopped. After the user approved the plan, start it
+   with `insight-admin restart`. Trust the answer, not
    `insight.serviceState` of `neat --json`, because that field can read `Stopped` while
    Insight answers. The agent reaches it at `https://127.0.0.1:9900`. The DevKit
    reaches it at the SDK host's address, which `curl -k -s "${INSIGHT}/api/server-ip"`
@@ -20,8 +21,8 @@ Check these places in order, and use the first Insight that answers
 2. **On the DevKit.** Call `https://127.0.0.1:9900/api/envinfo` on the DevKit, through
    `dk shell` from the SDK. Insight runs there when it answers. The example then reaches it
    at `127.0.0.1` and the default ports. If `neat --json` on the DevKit lists
-   `components.insight.version` but nothing answers, Insight is installed and stopped. Start it
-   in the background with
+   `components.insight.version` but nothing answers, Insight is installed and stopped. After
+   the user approved the plan, start it in the background with
    `cd ~ || exit 1; setsid nohup ~/.simaai/neat-insight/venv/bin/neat-insight --port 9900 > /tmp/neat-insight.log 2>&1 < /dev/null &`,
    or with `neat-insight` from `PATH` when that file is missing. It answers after about 20
    seconds. Insight streams files with FFmpeg. If `start` or `prepare` fails with
@@ -91,7 +92,9 @@ for different videos.
      -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/import/media-catalog"
    ```
 
-3. **Choose a source slot per stream.** `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
+3. **Choose a source slot per stream.** Read the slots again now, not only when you made the
+   plan, because another program may have taken one since. If a slot or channel of the plan
+   is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
    slots with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
    its own slot with no `file` and the `stopped` state, even when the streams play the same
    file. If the README or the config says that one URL may repeat in every `input.source`
@@ -143,7 +146,7 @@ curl -k -s "${INSIGHT}/api/viewer-url?src=<first>,<first+1>,...,<first+n-1>"
 ```
 
 List every channel the example sends to, one per stream: `n` is the number of
-`input.source` entries.
+`input.source` entries, or 1 for a single USB or MIPI camera.
 
 The `url` field holds the link, on the `videoUI` port. It names the host the API was called
 on. Replace that host with one the user's browser reaches: in the SDK, the host of

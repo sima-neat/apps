@@ -58,7 +58,8 @@ checks:
   branch ends with `+<ref>.<spec>`, such as `0.7.0+develop.88cf42a3938f`.
 - `pyneat.version` equals `core.version`, after each `-` and `_` becomes `.`.
 
-If one fails, tell the user, because `sima-cli neat install apps@<ref>` installs the matching
+Run this check on every bundle you use, an installed one too, because the DevKit's Core may
+have changed since the bundle was installed. If one fails, tell the user, because `sima-cli neat install apps@<ref>` installs the matching
 Core, and stop until the user answers. Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
 types the password in their own terminal. The install also puts the whole bundle in
 `prebuilt-apps/`. Use that bundle from then on, in place of the fetched folder.
@@ -104,3 +105,7 @@ example's output to a file stays in its buffer until the program exits, so the s
 that `Expected Result` shows are missing while it runs. Keep the printed process ID. To stop the run, send it `SIGINT` with `kill -INT <pid>`, as
 Ctrl-C does. An example that promises lines at exit, such as `processed=`, prints them then,
 so read the log after it exits.
+
+Python buffers its own output when it writes to a file, and `stdbuf` does not change that.
+Start a Python example in the background with `python3 -u`, or with `PYTHONUNBUFFERED=1` set
+for a launcher script, so that its lines reach the log as it prints them.

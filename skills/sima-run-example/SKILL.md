@@ -7,8 +7,16 @@ description: Run a Neat Apps example on a Modalix DevKit from one request. Use w
 
 Run one Apps example the way its README says, without asking the user anything the README,
 the config, or the environment answers. Work out the whole run first, show it to the user as
-one plan, and after one yes carry it out to a checked result. The example itself always runs on the DevKit. The
-agent may work in the Neat SDK container that is paired with the DevKit, or on the DevKit.
+one plan, and after one yes carry it out to a checked result. The example runs on the DevKit.
+The agent may work in the Neat SDK container that is paired with the DevKit, or on the DevKit.
+
+Two kinds of example do not fit these steps. Tell the user, and follow the example's README
+with them instead:
+
+- an example whose README runs a program on an x86-64 host, such as a PCIe example, whose
+  host program needs the PCIe driver on that host
+- an example whose README says that `get-example.sh` cannot fetch it and that has no
+  `src/common/config.yaml`, such as `parallel-apps`, which packages other examples
 
 ## Steps
 
@@ -22,14 +30,15 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
    It tells where the agent runs, how to reach the DevKit, and where the example's files are.
    If the example is not on disk, fetch only that example with `get-example.sh`, as that page
    says, because it brings only the `assets/datasets/` folders the example names. Done when
-   `APP_DIR` points at the example folder, the commands run from the bundle root, and the
-   DevKit answers.
+   `APP_DIR` points at the example folder, the commands run from the bundle root, the DevKit
+   answers, and the bundle's Core matches the DevKit's, or the mismatch is noted for the plan.
 
 3. **Read the requirements.** Read the example's `README.md` from `Prerequisites` to
    `Troubleshooting`, and its `src/common/config.yaml` with its comments. Write down, as
    [requirements](references/requirements.md) says:
    - each model the config names and the commands that download it
-   - the input kind: RTSP streams, a folder of images, a USB or MIPI camera, or none
+   - the input kind: RTSP streams, a folder of images, a USB or MIPI camera, or none, as
+     [requirements](references/requirements.md#the-input-kind) reads it from the config
    - the input the README names for it, such as a catalog video, its FPS, or an image folder
    - each key the `Configure` section names, and the value it needs
    - the run command, and the lines and files `Expected Result` promises
@@ -40,8 +49,10 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
    Otherwise follow [Insight](references/insight.md) to find where Insight runs: in the SDK,
    on the DevKit, or on another host. Check every place it lists before asking the user. Read
    the catalog, the source slots, and the active channels, and choose the video, the free
-   slots, and the first free channel, but start nothing yet. Done when the Insight API answers
-   and the host, ports, video, slots, and channels the run will use are known.
+   slots, and the first free channel. Start, restart, and install nothing yet: if Insight is
+   installed but stopped, or missing, note that for the plan. Done when the host, ports,
+   video, slots, and channels the run will use are known, or the plan names the Insight start
+   or install that comes first.
 
 5. **Show the plan and wait for the user.** Steps 1 to 4 only read and fetch the example.
    Before anything else downloads, starts, or changes, print the plan and ask the user once
@@ -52,8 +63,9 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
      start, and the channels the output shows on; or the image folder or camera
    - each `config.yaml` key to change, with its current and its new value
    - the run command, whether it runs in the foreground or the background, and how to stop it
-   - anything that needs the user, such as a Core install, and any README and config
-     difference
+   - each service to start, such as a stopped Insight, and anything that needs the user, such
+     as a Core or Insight install
+   - any README and config difference
 
    Stop until the user answers. If the user changes the plan, update it and show it again.
    Done when the user agreed. After that, do not ask again unless a step needs something the
@@ -65,9 +77,11 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
    exists. Done when every file or directory the README's commands make exists. A config that
    holds a `<placeholder>` model path gets the README's path in step 8.
 
-7. **Get the input.** Get only what the README names. For a folder of images, use the folder
+7. **Get the input.** Start Insight first if the plan says so, as
+   [Insight](references/insight.md#find-insight) says. Get only what the README names. For a folder of images, use the folder
    the README names under `assets/datasets/`. For RTSP, import the catalog video the README
-   names, or the plan chose, into Insight, start it on the slots the plan named at the README's FPS, and read its RTSP URL, as
+   names, or the plan chose, into Insight, check again that the plan's slots and channels are
+   still free, start the stream at the README's FPS, and read its RTSP URL, as
    [Insight](references/insight.md#start-the-input-stream) says. For a camera, find it as the
    README's `Configure` section says. If the README tells you to verify a source, such as
    with `ffprobe` from the DevKit, run that check. Done when every input the config needs
