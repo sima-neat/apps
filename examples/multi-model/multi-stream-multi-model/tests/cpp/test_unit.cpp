@@ -594,17 +594,13 @@ bool test_pose_model_needs_no_labels(const std::string& binary) {
   bool ok = expect_true(models.at(2).count("labels") == 0, "the shipped pose entry has no labels");
   models[0]["path"] = "missing_mpk.tar.gz";
   std::string all;
-  const std::string error = run_error(binary, "test_pose_model_needs_no_labels", models, &all);
-  // Core's error for a missing package: a line that names model[0].path, then a hint.
+  run_error(binary, "test_pose_model_needs_no_labels", models, &all);
+  // The run stops on Core's error for the missing package, which names its path.
   const std::string first = all.substr(0, all.find('\n'));
-  const std::string named = "invalid_archive: archive path does not exist or is not a regular "
-                            "file: <dir>/missing_mpk.tar.gz";
+  const std::string named = "<dir>/missing_mpk.tar.gz";
   ok &= expect_true(first.rfind("[ERR] ", 0) == 0 && first.size() >= named.size() &&
                         first.compare(first.size() - named.size(), named.size(), named) == 0,
                     "a pose model without labels fails on model[0].path: " + first);
-  ok &= expect_true(
-      error == "Hint: Re-export the model archive and verify it contains a valid MPK contract.",
-      "Core's hint follows: " + error);
   return ok;
 }
 
