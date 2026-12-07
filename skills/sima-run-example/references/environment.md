@@ -48,10 +48,18 @@ cd <example>
 
 The fetched folder holds the example, the `assets/datasets/` folders it names, `support/`,
 and `deps/`. It installs neither the Neat Library nor Insight. `deps/neat-core.json` names the
-Core the example was built for, as `ref` and `spec`. Compare them with
-`components.core.version` of `neat --json` on the DevKit. For a release tag such as `v0.6.2`,
-the version is the tag without `v`. For a branch, the version ends with `+<ref>.<spec>`, such
-as `0.7.0+develop.88cf42a3938f`. If they differ, tell the user, because `sima-cli neat install apps@<ref>` installs the matching Core.
+Core the example was built for, as `ref` and `spec`. Read `components` of `neat --json` on the
+DevKit. The DevKit runs that Core only when all three of these hold, as the Apps installer
+checks:
+
+- `core.provenance.vulcanRef` equals `ref`. A local Core build keeps the release version but
+  has another or no `vulcanRef`.
+- `core.version` is the release, the tag without `v` such as `0.6.2` for `v0.6.2`, or for a
+  branch ends with `+<ref>.<spec>`, such as `0.7.0+develop.88cf42a3938f`.
+- `pyneat.version` equals `core.version`, after each `-` and `_` becomes `.`.
+
+If one fails, tell the user, because `sima-cli neat install apps@<ref>` installs the matching
+Core.
 Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
 types the password in their own terminal.
 

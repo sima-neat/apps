@@ -90,7 +90,9 @@ for different videos.
 3. **Choose a source slot per stream.** `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
    slots with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
    its own slot with no `file` and the `stopped` state, even when the streams play the same
-   file. Never use a slot that another program set up, whatever its state, and never one that
+   file. If the README or the config says that one URL may repeat in every `input.source`
+   entry, such as a high-density example with 20 or more streams, start one slot and put its
+   URL in every entry. Never use a slot that another program set up, whatever its state, and never one that
    is `external` or `pulled`.
 4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
    none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
@@ -131,8 +133,11 @@ runs. For each channel the example sends to:
 Ask Insight for the viewer link of the channels the example sends to:
 
 ```bash
-curl -k -s "${INSIGHT}/api/viewer-url?src=<first>,<first+1>"
+curl -k -s "${INSIGHT}/api/viewer-url?src=<first>,<first+1>,...,<first+n-1>"
 ```
+
+List every channel the example sends to, one per stream: `n` is the number of
+`input.source` entries.
 
 The `url` field holds the link, on the `videoUI` port. It names the host the API was called
 on. Replace that host with one the user's browser reaches: in the SDK, the host of

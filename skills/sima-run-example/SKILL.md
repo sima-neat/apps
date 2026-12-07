@@ -27,7 +27,7 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
 3. **Read the requirements.** Read the example's `README.md` from `Prerequisites` to
    `Troubleshooting`, and its `src/common/config.yaml` with its comments. Write down, as
    [requirements](references/requirements.md) says:
-   - the model package and the commands that download it
+   - each model the config names and the commands that download it
    - the input kind: RTSP streams, a folder of images, a USB or MIPI camera, or none
    - the input the README names for it, such as a catalog video, its FPS, or an image folder
    - each key the `Configure` section names, and the value it needs
@@ -35,9 +35,11 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
 
    Done when every item has a value or a named source that the next steps supply.
 
-4. **Prepare the model.** Run the commands of `Prepare the Model` from the bundle root, unless
-   the `.tar.gz` file that `model.path` names already exists. Done when `model.path`, read
-   relative to the config file, names a readable `_mpk.tar.gz` file.
+4. **Prepare the models.** Run the commands of `Prepare the Model` from the bundle root for
+   each model the config names: `model.path`, every `path` of a `model:` list, and any other
+   model file or directory the README prepares. Skip a model whose file or directory already
+   exists. Done when every model path the config names, read relative to the config file,
+   exists and is readable.
 
 5. **Find Insight.** Skip this step when the example neither sends to Insight nor reads RTSP.
    Otherwise follow [Insight](references/insight.md) to find where Insight runs: in the SDK,
@@ -57,8 +59,9 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
    path relative to the place the config comment names. Done when every key has its value and
    no `<placeholder>` is left in the keys the run reads.
 
-8. **Run the example.** Run the C++ executable of the README's `Run` section, unless the user
-   asked for Python. Run it on the DevKit as [environment](references/environment.md#run-on-the-devkit)
+8. **Run the example.** Run the command of the README's `Run` section as written, such as a
+   C++ executable, a Python script, or a launcher script. If it offers both C++ and Python, run
+   the C++ executable, unless the user asked for Python. Run it on the DevKit as [environment](references/environment.md#run-on-the-devkit)
    says. Run an example that ends by itself in the foreground. Start an example that runs
    until stopped in the background with its output in a log file, and keep it running for the
    user. Done when the process started and printed its first line.
