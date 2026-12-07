@@ -6,7 +6,6 @@ support/cpp/sima_examples/example_utils.h `nv12_to_bgr` and `nv12_to_rgb` do.
 
 from __future__ import annotations
 
-import cv2
 import numpy as np
 
 
@@ -36,4 +35,6 @@ def nv12_planes(frame) -> tuple[np.ndarray, np.ndarray]:
 
 def nv12_to_rgb(frame) -> np.ndarray:
     """A decoded NV12 `pyneat.Tensor` as an (H, W, 3) uint8 RGB image."""
+    import cv2  # Imported here so reading the planes needs no OpenCV.
+
     return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2RGB_NV12)

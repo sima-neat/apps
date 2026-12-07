@@ -1,7 +1,8 @@
 """Contract tests for support/python/sima_examples/nv12.py, the NV12 plane reader and RGB
 conversion of the examples that crop decoded frames on the host.
 
-The cases need numpy and OpenCV and skip where either is missing, as in the contract job.
+The cases need numpy and skip where it is missing, as in the contract job. The RGB case also
+needs OpenCV.
 """
 
 from __future__ import annotations
@@ -13,7 +14,6 @@ from types import SimpleNamespace
 import pytest
 
 np = pytest.importorskip("numpy")
-pytest.importorskip("cv2")
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
@@ -60,6 +60,7 @@ def test_a_frame_that_is_not_nv12_is_refused():
 def test_a_padded_frame_converts_to_rgb_without_its_padding():
     """A gray NV12 frame is one flat color, so any padding byte read as a pixel shows as a
     different value."""
+    pytest.importorskip("cv2")
     width, height, stride = 64, 32, 96
     data = np.full(stride * height + stride * (height // 2), 0xEE, dtype=np.uint8)
     data[: stride * height].reshape(height, stride)[:, :width] = 128
