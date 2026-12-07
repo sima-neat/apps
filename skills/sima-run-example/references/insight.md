@@ -92,6 +92,13 @@ for different videos.
      -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/import/media-catalog"
    ```
 
+   When the README makes its own video instead, such as a face stream from a script, upload
+   that file. It then shows in `/api/media-files` under its file name:
+
+   ```bash
+   curl -k -s -F "file=@<video file>" "${INSIGHT}/api/upload/media"
+   ```
+
 3. **Choose a source slot per stream.** Read the slots again now, not only when you made the
    plan, because another program may have taken one since. If a slot or channel of the plan
    is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
