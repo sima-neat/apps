@@ -1,7 +1,8 @@
 """Build the object-detection and tracking metadata messages that Insight draws over the video.
 
 Mirrors `sima_examples::detection_egress` in support/cpp/sima_examples/detection_egress.h,
-so the C++ and Python examples send the same JSON values (key order differs).
+so the C++ and Python examples send the same JSON values (key order differs). The optional
+track descriptions are Python only: no C++ example has descriptions to pass.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """A decoded camera frame as RGB, and the crop of one track from it.
 
-NV12 reads through the shared `sima_examples.nv12` helper. NV16 is here because only a 4:2:2
+NV12 converts through the shared `sima_examples.nv12` helper. NV16 is here because only a 4:2:2
 USB camera produces it, and no other example reads one.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 import pyneat
-from sima_examples.nv12 import nv12_planes
+from sima_examples.nv12 import nv12_to_rgb
 
 MIN_CROP_SIDE = 8
 
@@ -19,7 +19,7 @@ def frame_rgb(frame: pyneat.Tensor) -> np.ndarray:
     camera, NV16 from a 4:2:2 one."""
     if frame.image_format() == pyneat.PixelFormat.NV16:
         return cv2.cvtColor(_packed_422(frame), cv2.COLOR_YUV2RGB_YUY2)
-    return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2RGB_NV12)
+    return nv12_to_rgb(frame)
 
 
 def crop(frame: np.ndarray, box, margin: float = 0.08) -> np.ndarray | None:
