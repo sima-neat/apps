@@ -52,17 +52,17 @@ How does a frame move through tracked-object-describer?
    │ (ByteTracker per class)        │                                                     │
    └────────────────────────────────┘                                                     │
               │ boxes with track IDs                                                      │
-              ├──────────────────────────┐ a new track's crop                             │
-              │                          ▼                                                │
-              │               ┌────────────────────┐ crop, prompts ┌──────────────────┐   │
-              │               │ TrackDescriber     │──────────────►│ genai_server.py  │   │
-              │               │ (worker thread)    │◄──────────────│ (own process)    │   │
-              │               └────────────────────┘ description   └──────────────────┘   │
-              ▼                          │ description per track ID                       │
-   ┌────────────────────────────────┐◄───┘                                                ▼
-   │ MetadataSender                 │───────────────────────────────────────────────►┌─────────┐
-   └────────────────────────────────┘   tracks as JSON, label: description           │ Insight │
-                                                                                     └─────────┘
+              ├──────────────┐ a new track's crop                                         │
+              │              ▼                                                            │
+              │    ┌──────────────────────┐ crop, prompts ┌───────────────────────┐       │
+              │    │ TrackDescriber       │──────────────►│ genai_server.py       │       │
+              │    │ (worker thread)      │◄──────────────│ (own process)         │       │
+              │    └──────────────────────┘ description   └───────────────────────┘       │
+              │              │ description per track ID                                   │
+              ▼              ▼                                                            ▼
+   ┌────────────────────────────────┐   tracks as JSON,                              ┌─────────┐
+   │ MetadataSender                 │───────────────────────────────────────────────►│ Insight │
+   └────────────────────────────────┘   label: description                           └─────────┘
 
 With input.type usb, the camera's own JPEG goes to Insight, and the decoded frames feed
 the same Branch, so the model and the host each read them:
