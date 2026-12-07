@@ -33,6 +33,7 @@ struct Config {
 
 static Config load_config(const fs::path& path) {
   const auto raw = sima_examples::Config::load(path);
+  raw.require_set();
   Config cfg;
   cfg.model_path = raw.string_or("model.path", "models/depth_anything_v2_vits_mpk.tar.gz");
   cfg.input_dir = raw.string_or("io.input_dir", "assets/datasets/coco");

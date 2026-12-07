@@ -509,6 +509,7 @@ static std::vector<fs::path> image_paths_in_dir(const fs::path& input_dir) {
 
 static Config load_config(const fs::path& path) {
   const auto raw = sima_examples::Config::load(path);
+  raw.require_set();
   Config cfg;
   cfg.model = raw.string_or("model.path", "models/retinaface_mobilenet25_mod_0_mpk.tar.gz");
   cfg.input_dir = raw.string_or("io.input_dir", "assets/datasets/coco");
