@@ -157,6 +157,13 @@ after an RTSP MJPEG run. Fix: flush each result line when you print it, with
 but does not close it. `SIMA_GST_SUPPRESS_DEVICE_LOGS=0` skips the filter, and
 the device logs then reach the console.
 
+**Text without a newline waits for the end of its line.** The same filter
+forwards whole lines, so a progress line or a transcript printed piece by piece
+with `end=""` appears all at once when its newline comes, even with
+`flush=True`. Fix: print it to a copy of stdout taken before the first run,
+`sys.stdout = open(os.dup(1), "w", buffering=1)` in Python, which the filter
+does not read.
+
 ## Used in
 
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — `Realtime`, `ZeroCopy`, `queue_depth` from config, `overflow_policy` left `Auto`
