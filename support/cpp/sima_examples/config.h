@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace sima_examples {
@@ -58,6 +59,8 @@ public:
   }
   // A non-empty list of mappings, one Config per entry, such as model[1].
   [[nodiscard]] std::vector<Config> mapping_list(const std::string& key) const;
+  // On the loaded file: throws one error that lists each placeholder outside the unread keys.
+  void require_set(const std::vector<std::string>& unread = {}) const;
 
 private:
   friend struct ConfigLoader;
@@ -74,6 +77,8 @@ private:
   std::map<std::string, std::vector<Config>> mapping_lists_;
   // The error mapping_list() throws for a list whose item i is not a mapping.
   std::map<std::string, std::string> non_mapping_items_;
+  // Each value that holds a placeholder, with its key, such as input.source[0], in file order.
+  std::vector<std::pair<std::string, std::string>> unset_;
 };
 
 std::string trim_copy(const std::string& value);

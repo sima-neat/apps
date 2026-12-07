@@ -3,13 +3,18 @@ such as one `model` entry per stream."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, TypeVar
 
 import yaml
 
 T = TypeVar("T")
+
+# A value the user still has to set, such as `<model-path>`, also inside a longer value such as
+# `rtsp://<rtsp-source-ip>:<port>/<stream-name>`.
+_PLACEHOLDER = re.compile(r"<[a-z0-9-]+>")
 
 
 def _flatten(mapping: dict[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -21,6 +26,26 @@ def _flatten(mapping: dict[str, Any], prefix: str = "") -> dict[str, Any]:
         else:
             values[path] = value
     return values
+
+
+def _unset_values(value: Any, key: str = "") -> list[tuple[str, str]]:
+    """Each string value that holds a placeholder, with its key, such as `input.source[0]`, in
+    file order."""
+    if isinstance(value, dict):
+        return [
+            found
+            for child, item in value.items()
+            for found in _unset_values(item, f"{key}.{child}" if key else str(child))
+        ]
+    if isinstance(value, list):
+        return [
+            found
+            for index, item in enumerate(value)
+            for found in _unset_values(item, f"{key}[{index}]")
+        ]
+    if isinstance(value, str) and _PLACEHOLDER.search(value):
+        return [(key, value)]
+    return []
 
 
 def _shown(value: Any) -> str:
@@ -53,10 +78,17 @@ class Config:
     Mirrors `sima_examples::Config` in support/cpp/sima_examples/config.h.
     """
 
-    def __init__(self, path: Path, values: dict[str, Any], prefix: str = "") -> None:
+    def __init__(
+        self,
+        path: Path,
+        values: dict[str, Any],
+        prefix: str = "",
+        unset: list[tuple[str, str]] | None = None,
+    ) -> None:
         self.path = path
         self._values = values
         self._prefix = prefix
+        self._unset = unset or []
 
     @classmethod
     def load(cls, path: Path) -> Config:
@@ -64,7 +96,25 @@ class Config:
             raw = yaml.safe_load(handle) or {}
         if not isinstance(raw, dict):
             raise TypeError(f"{path} must hold a mapping")
-        return cls(path, _flatten(raw))
+        return cls(path, _flatten(raw), unset=_unset_values(raw))
+
+    def require_set(self, unread: Sequence[str] = ()) -> None:
+        """On the loaded file: raise one error that lists each placeholder outside `unread`."""
+        # A bare string would be read as single-letter keys and skip far too much.
+        if isinstance(unread, str):
+            raise TypeError(f"require_set takes a list of keys, not the string {unread!r}")
+        unset = [
+            (key, value)
+            for key, value in self._unset
+            if not any(key == name or key.startswith((f"{name}.", f"{name}[")) for name in unread)
+        ]
+        if unset:
+            # A block scalar's newlines would break the one-line-per-value list.
+            shown = [(key, value.replace("\n", "\\n")) for key, value in unset]
+            lines = "".join(f"  {key} = {value}\n" for key, value in shown)
+            raise ValueError(
+                f"{self.path.name} has unset values:\n{lines}Set them in {self.path}."
+            )
 
     def _value(self, key: str, kind: type, kind_name: str) -> Any:
         key = self._prefix + key

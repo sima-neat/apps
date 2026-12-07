@@ -1,7 +1,7 @@
 // Unit tests for the single-stream object detector: the checks the application leaves to its
 // config. tests/python/test_unit.py runs the same checks against main.py's tables. This example
-// also holds the tests of the shared C++ Config::choice and its type errors, since support/ has
-// no C++ test program.
+// also holds the tests of the shared C++ Config::choice, its type errors, and require_set, since
+// support/ has no C++ test program.
 
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
@@ -112,11 +112,77 @@ bool test_wrong_type_names_the_key_and_the_value() {
   return ok;
 }
 
+// Placeholders in a scalar, a list item, a longer value, and a list-of-mappings field.
+const std::string kUnset =
+    "model:\n  path: <model-path>   # Example: models/<model-pack>.tar.gz\n"
+    "  labels: coco.txt\n"
+    "input:\n  source:\n    - rtsp://cam/1\n    - <rtsp-url-2>\n"
+    "  url: rtsp://<rtsp-source-ip>:<port>/<stream-name>\n"
+    "tracking:\n  - class: person\n  - class: <class-name>\n";
+
+// The message require_set(unread) throws, or "" when it does not throw.
+std::string unset_error(const std::string& text, const fs::path& path,
+                        const std::vector<std::string>& unread = {}) {
+  std::ofstream(path) << text;
+  const auto config = sima_examples::Config::load(path);
+  std::string error;
+  try {
+    config.require_set(unread);
+  } catch (const std::runtime_error& thrown) {
+    error = thrown.what();
+  }
+  fs::remove(path);
+  return error;
+}
+
+// One error lists every value that holds a placeholder, and the file, as in Python. load and the
+// getters keep the value, so tests read a shipped config.
+bool test_require_set_lists_every_unset_value_and_the_file() {
+  const fs::path path = fs::temp_directory_path() / "single-stream-unset-test.yaml";
+  std::ofstream(path) << kUnset;
+  bool ok = expect_true(sima_examples::Config::load(path).string("model.path") == "<model-path>",
+                        "load keeps the placeholder");
+  const std::string error = unset_error(kUnset, path);
+  for (const std::string key : {"model.path", "input.source[1]", "input.url", "tracking[1].class"}) {
+    ok &= expect_true(error.find(key) != std::string::npos, "the error names " + key);
+  }
+  ok &= expect_true(error.find(path.string()) != std::string::npos, "the error names the file");
+  for (const std::string key : {"model.labels", "input.source[0]", "tracking[0].class"}) {
+    ok &= expect_true(error.find(key) == std::string::npos, "a set value is not listed: " + key);
+  }
+  return ok;
+}
+
+// A placeholder only in a comment, or a value with a '<' that is not one, is set.
+bool test_require_set_passes_when_only_comments_hold_placeholders() {
+  const fs::path path = fs::temp_directory_path() / "single-stream-set-test.yaml";
+  const std::string error =
+      unset_error("model:\n  path: m.tar.gz   # Example: models/<model-pack>.tar.gz\n"
+                  "app:\n  rule: a<b and C<D>\n  count: 3\n",
+                  path);
+  return expect_true(error.empty(), "a set config passes: " + error);
+}
+
+// The keys a mode leaves unread do not count, as in Python.
+bool test_require_set_skips_the_keys_a_mode_leaves_unread() {
+  const fs::path path = fs::temp_directory_path() / "single-stream-unread-test.yaml";
+  bool ok = expect_true(unset_error(kUnset, path, {"model", "input", "tracking"}).empty(),
+                        "unread keys pass");
+  const std::string error = unset_error(kUnset, path, {"model", "input.source"});
+  ok &= expect_true(error.find("input.url") != std::string::npos &&
+                        error.find("model.path") == std::string::npos,
+                    "only the read keys are listed: " + error);
+  return ok;
+}
+
 } // namespace
 
 int main() {
   bool ok = test_shipped_config_names_a_supported_input_model_and_labels();
   ok &= test_choice_names_the_key_and_the_value();
   ok &= test_wrong_type_names_the_key_and_the_value();
+  ok &= test_require_set_lists_every_unset_value_and_the_file();
+  ok &= test_require_set_passes_when_only_comments_hold_placeholders();
+  ok &= test_require_set_skips_the_keys_a_mode_leaves_unread();
   return ok ? 0 : 1;
 }

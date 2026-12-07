@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <regex>
 #include <stdexcept>
 #include <vector>
 
@@ -72,6 +73,31 @@ std::string shown(const YAML::Node& node) {
     return "a list";
   }
   return "'" + node.Scalar() + "'";
+}
+
+// A value the user still has to set, such as <model-path>, also inside a longer value such as
+// rtsp://<rtsp-source-ip>:<port>/<stream-name>. Mirrors sima_examples.config in support/python.
+bool holds_placeholder(const std::string& value) {
+  static const std::regex placeholder("<[a-z0-9-]+>");
+  return std::regex_search(value, placeholder);
+}
+
+// Each string value under node that holds a placeholder, with its key, in file order.
+void collect_unset(const YAML::Node& node, const std::string& key,
+                   std::vector<std::pair<std::string, std::string>>& unset) {
+  if (node.IsMap()) {
+    for (const auto& entry : node) {
+      const auto child = entry.first.as<std::string>();
+      collect_unset(entry.second, key.empty() ? child : key + "." + child, unset);
+    }
+  } else if (node.IsSequence()) {
+    std::size_t index = 0;
+    for (const auto& item : node) {
+      collect_unset(item, key + "[" + std::to_string(index++) + "]", unset);
+    }
+  } else if (node.IsScalar() && holds_placeholder(node.Scalar())) {
+    unset.emplace_back(key, node.Scalar());
+  }
 }
 
 } // namespace
@@ -145,8 +171,33 @@ Config Config::load(const std::filesystem::path& path) {
   }
   if (root.IsMap()) {
     ConfigLoader::add(config, "", root);
+    collect_unset(root, "", config.unset_);
   }
   return config;
+}
+
+void Config::require_set(const std::vector<std::string>& unread) const {
+  const auto is_unread = [&unread](const std::string& key) {
+    return std::any_of(unread.begin(), unread.end(), [&key](const std::string& name) {
+      return key == name || key.rfind(name + ".", 0) == 0 || key.rfind(name + "[", 0) == 0;
+    });
+  };
+  std::string lines;
+  for (const auto& [key, value] : unset_) {
+    if (is_unread(key)) {
+      continue;
+    }
+    // A block scalar's newlines would break the one-line-per-value list.
+    std::string shown = value;
+    for (auto at = shown.find('\n'); at != std::string::npos; at = shown.find('\n', at + 2)) {
+      shown.replace(at, 1, "\\n");
+    }
+    lines += "  " + key + " = " + shown + "\n";
+  }
+  if (!lines.empty()) {
+    throw std::runtime_error(path_.filename().string() + " has unset values:\n" + lines +
+                             "Set them in " + path_.string() + ".");
+  }
 }
 
 std::optional<std::string> Config::string_value(const std::string& key) const {

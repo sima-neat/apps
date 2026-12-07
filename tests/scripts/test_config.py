@@ -129,3 +129,45 @@ def test_mapping_list_rejects_what_is_not_a_list_of_mappings(tmp_path, text, exp
     with pytest.raises(ValueError) as error:
         config.mapping_list("model")
     assert str(error.value) == expected.format(config=tmp_path / "config.yaml")
+
+
+UNSET = (
+    "model:\n  path: <model-path>   # Example: models/<model-pack>.tar.gz\n"
+    "  labels: coco.txt\n"
+    "input:\n  source:\n    - rtsp://cam/1\n    - <rtsp-url-2>\n"
+    "  url: rtsp://<rtsp-source-ip>:<port>/<stream-name>\n"
+    "tracking:\n  - class: person\n  - class: <class-name>\n"
+)
+
+
+def test_require_set_lists_every_unset_value_and_the_file(tmp_path):
+    config = config_file(tmp_path, UNSET)
+    # load and the getters keep the value, so tests read a shipped config.
+    assert config.string("model.path") == "<model-path>"
+    with pytest.raises(ValueError) as error:
+        config.require_set()
+    message = str(error.value)
+    for key in ("model.path", "input.source[1]", "input.url", "tracking[1].class"):
+        assert key in message
+    assert str(tmp_path / "config.yaml") in message
+    for key in ("model.labels", "input.source[0]", "tracking[0].class"):
+        assert key not in message
+
+
+def test_require_set_passes_when_only_comments_hold_placeholders(tmp_path):
+    config = config_file(
+        tmp_path,
+        "model:\n  path: m.tar.gz   # Example: models/<model-pack>.tar.gz\n"
+        "app:\n  rule: a<b and C<D>\n  count: 3\n",
+    )
+    config.require_set()
+
+
+def test_require_set_skips_the_keys_a_mode_leaves_unread(tmp_path):
+    config = config_file(tmp_path, UNSET)
+    config.require_set(unread=["model", "input", "tracking"])
+    with pytest.raises(ValueError) as error:
+        config.require_set(unread=["model", "input.source"])
+    assert "input.url" in str(error.value) and "model.path" not in str(error.value)
+    with pytest.raises(TypeError):
+        config.require_set(unread="input")
