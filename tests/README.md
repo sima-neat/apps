@@ -138,9 +138,9 @@ gates remain required. Matrix fail-fast cancellation is disabled.
 ### PCIe host and card
 
 The e2e suite of an example with a `src/host/` program needs an x86-64 Ubuntu
-22.04 or 24.04 host with a Modalix PCIe Card, so it sets
+22.04 or 24.04 host with a Modalix PCIe Card. Such a suite sets
 `requires_pcie_card: true` in its scope. The `Test PCIe Host and Card` job runs
-those suites on a runner with that hardware, from `scripts/ci/pcie/`:
+it on a runner with that hardware, from `scripts/ci/pcie/`:
 
 1. `check_runner_access.py` runs first, on a hosted runner. It fails in
    seconds, naming the cause, when the repository cannot use the PCIe runner
@@ -152,21 +152,21 @@ those suites on a runner with that hardware, from `scripts/ci/pcie/`:
    `config.yaml`, with no B-frames. It installs nothing, because platform
    tooling provisions the host.
 3. `prepare_card.sh` waits for the card's SSH within a time limit. It reboots
-   the card when an Apps card program or a Core PCIe test pipeline is still
-   running, or when `run.sh` left a `card.dirty` marker since the last boot.
+   the card when `run.sh` left a `card.dirty` marker since the last boot, or
+   when an Apps card program or a Core PCIe test pipeline still runs.
    It fails when the card's platform differs from the platform of the Core the
    bundle was built against, and prints both.
 4. `install_pcie_candidate.sh` installs the PCIe host package of that Core on
-   the host, and that Core, the runtime bundle, and the scope's models in a
-   folder for the job on the card. It fails when `neat --json` on the card
-   reports another Core.
+   the host. On the card, it installs that Core, the runtime bundle, and the
+   scope's models in a folder for the job. It fails when `neat --json` on the
+   card reports another Core.
 5. `run_pcie_host_tests.sh` builds `src/host` as the README says and runs its
    `ctest -L unit` and `ctest -L e2e` with `SIMANEAT_APPS_TEST_REQUIRE_E2E=1`
    and `--no-tests=error`. It fails unless every test in both reports ran,
    because ctest counts a skipped test as passed.
 6. `release_card.sh` runs after every job, even a failed or cancelled one. It
-   stops the job's programs on the host and the card, reboots the card when a
-   card program had to be killed, and removes the job's folder on the card.
+   stops the job's programs on the host and the card. It reboots the card when
+   a card program had to be killed, then removes the job's folder there.
 
 Every call to the card has a time limit. The workflow sets the card's address.
 The job writes on the host only in `_pcie-job/` of its checkout and removes it
@@ -433,8 +433,8 @@ only on the H.264 and H.265 streams.
   `./tests/test.sh --all --strict`, and publishes only the runtime candidate after
   every activated test passes.
 - Beside Stage 2, a PCIe host-and-card runner installs the same runtime
-  candidate on its card and runs the suites that need a PCIe card, as "PCIe
-  host and card" says. Publishing waits for it too.
+  candidate on its card. It runs the suites that need a PCIe card, as "PCIe
+  host and card" says, and publishing waits for it too.
 - Alongside both, an Ubuntu job runs the repository contract tests under
   `tests/scripts` against the source checkout, because they read `build.sh`, the
   workflows and the portal sources, which the test bundle does not carry. That
