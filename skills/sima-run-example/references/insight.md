@@ -115,7 +115,7 @@ for different videos.
    already the one the DevKit uses.
 
 The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
-5 once per slot. Keep the list of slots you started, because step 10 of the skill prints how
+5 once per slot. Keep the list of slots you started, because step 11 of the skill prints how
 to stop them:
 
 ```bash

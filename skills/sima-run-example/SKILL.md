@@ -1,12 +1,13 @@
 ---
 name: sima-run-example
-description: Run a Neat Apps example on a Modalix DevKit from one request. Use when the user asks to run, try, or demo an Apps example, such as single-stream-object-detector or yolo26-object-detector, from the Neat SDK or on the DevKit. It gets the model and the input, starts the RTSP stream in Insight, sets config.yaml, runs the example, checks the output, and prints the Insight link or the output folder.
+description: Run a Neat Apps example on a Modalix DevKit from one request. Use when the user asks to run, try, or demo an Apps example, such as single-stream-object-detector or yolo26-object-detector, from the Neat SDK or on the DevKit. It shows one plan and waits for the user's yes, then gets the model and the input, starts the RTSP stream in Insight, sets config.yaml, runs the example, checks the output, and prints the Insight link or the output folder.
 ---
 
 # SiMa Run Example
 
 Run one Apps example the way its README says, without asking the user anything the README,
-the config, or the environment answers. The example itself always runs on the DevKit. The
+the config, or the environment answers. Work out the whole run first, show it to the user as
+one plan, and after one yes carry it out to a checked result. The example itself always runs on the DevKit. The
 agent may work in the Neat SDK container that is paired with the DevKit, or on the DevKit.
 
 ## Steps
@@ -35,49 +36,66 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
 
    Done when every item has a value or a named source that the next steps supply.
 
-4. **Prepare the models.** Run the commands of `Prepare the Model` from the bundle root for
+4. **Find Insight.** Skip this step when the example neither sends to Insight nor reads RTSP.
+   Otherwise follow [Insight](references/insight.md) to find where Insight runs: in the SDK,
+   on the DevKit, or on another host. Check every place it lists before asking the user. Read
+   the catalog, the source slots, and the active channels, and choose the video, the free
+   slots, and the first free channel, but start nothing yet. Done when the Insight API answers
+   and the host, ports, video, slots, and channels the run will use are known.
+
+5. **Show the plan and wait for the user.** Steps 1 to 4 only read and fetch the example.
+   Before anything else downloads, starts, or changes, print the plan and ask the user once
+   whether to go ahead:
+   - the example, the bundle folder, and the C++ or Python entrypoint
+   - each model and dataset to download, and each that is already there
+   - the input: the catalog video with its FPS and why you chose it, the Insight slots to
+     start, and the channels the output shows on; or the image folder or camera
+   - each `config.yaml` key to change, with its current and its new value
+   - the run command, whether it runs in the foreground or the background, and how to stop it
+   - anything that needs the user, such as a Core install, and any README and config
+     difference
+
+   Stop until the user answers. If the user changes the plan, update it and show it again.
+   Done when the user agreed. After that, do not ask again unless a step needs something the
+   plan did not name, such as a password or an install.
+
+6. **Prepare the models.** Run the commands of `Prepare the Model` from the bundle root for
    each model the config names: `model.path`, every `path` of a `model:` list, and any other
    model file or directory the README prepares. Skip a model whose file or directory already
    exists. Done when every file or directory the README's commands make exists. A config that
-   holds a `<placeholder>` model path gets the README's path in step 7.
+   holds a `<placeholder>` model path gets the README's path in step 8.
 
-5. **Find Insight.** Skip this step when the example neither sends to Insight nor reads RTSP.
-   Otherwise follow [Insight](references/insight.md) to find where Insight runs: in the SDK,
-   on the DevKit, or on another host. Check every place it lists before asking the user. Done
-   when the Insight API answers and the host and ports the DevKit must use are known.
-
-6. **Get the input.** Get only what the README names. For a folder of images, use the folder
+7. **Get the input.** Get only what the README names. For a folder of images, use the folder
    the README names under `assets/datasets/`. For RTSP, import the catalog video the README
-   names into Insight, start it as a stream at the README's FPS, and read its RTSP URL, as
+   names, or the plan chose, into Insight, start it on the slots the plan named at the README's FPS, and read its RTSP URL, as
    [Insight](references/insight.md#start-the-input-stream) says. For a camera, find it as the
    README's `Configure` section says. If the README tells you to verify a source, such as
    with `ffprobe` from the DevKit, run that check. Done when every input the config needs
    exists and each RTSP stream's Insight slot is `playing`.
 
-7. **Set config.yaml.** Use the packaged `src/common/config.yaml`, unless the user named
+8. **Set config.yaml.** Use the packaged `src/common/config.yaml`, unless the user named
    another config or profile that the README lists. Copy it to `<name>.orig` next to it once,
-   then change only the keys step 3 listed. Replace each value on its own line and keep the
-   line's comment. Keep a relative
-   path relative to the place the config comment names. If the README's `Run` section sets
+   then change only the keys the plan listed. Replace each value on its own line and keep the
+   line's comment. Keep a relative path relative to the place the config comment names. If the README's `Run` section sets
    shell variables, such as `CONFIG`, set them in the same command as the run, and keep only
    the line that names the chosen config. Done when every key has its value and
    no `<placeholder>` is left in the keys the run reads.
 
-8. **Run the example.** Run the command of the README's `Run` section as written, such as a
+9. **Run the example.** Run the command of the README's `Run` section as written, such as a
    C++ executable, a Python script, or a launcher script. If it offers both C++ and Python, run
    the C++ executable, unless the user asked for Python. Run it on the DevKit as [environment](references/environment.md#run-on-the-devkit)
    says. Run an example that ends by itself in the foreground. Start an example that runs
    until stopped in the background with its output in a log file, and keep it running for the
    user. Done when the process started and printed its first line.
 
-9. **Check the run.** Compare what the run printed and wrote with `Expected Result`, as
+10. **Check the run.** Compare what the run printed and wrote with `Expected Result`, as
    [requirements](references/requirements.md#check-the-run) says. For Insight output, read
    the ingest statistics twice, a few seconds apart, as
    [Insight](references/insight.md#check-the-output) says. If a check fails, read
    `Troubleshooting`, fix the cause, and run again. Done when every promised line, file, or
    rising counter is seen, or the failing check is named with its output.
 
-10. **Show the result.** Print the example name, the command that ran, and the checks that
+11. **Show the result.** Print the example name, the command that ran, and the checks that
     passed. Print the Insight viewer link for Insight output, or the absolute path of the
     output folder and its file count for files. For a run that keeps running, print its process
     ID and how to stop it, the Insight slots you started and how to stop them, and how to
@@ -85,9 +103,10 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
 
 ## Rules
 
-- Ask the user only for the example name, for a value that no file, command, or API gives,
-  such as a password, or before an action the README does not call for, such as installing
-  software.
+- Ask the user for the example name when none was given, once for the plan in step 5, for a
+  value that no file, command, or API gives, such as a password, and before an action the
+  README does not call for, such as installing software. Ask nothing that the README, the
+  config, or the environment answers.
 - Download only the model, the images, and the video the chosen example needs.
 - Never stop or reassign an Insight stream that another program reads, and never take over a
   stream with the `external` or `pulled` state. Use a free source slot.

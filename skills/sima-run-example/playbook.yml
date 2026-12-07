@@ -2,7 +2,7 @@ id: sima-run-example
 name: SiMa Run Example
 version: 0.1.0
 agents: [codex, claude]
-description: Run a Neat Apps example on a Modalix DevKit from one request, with its model, input stream in Insight, config, and a checked result.
+description: Run a Neat Apps example on a Modalix DevKit from one request and one confirmed plan, with its model, input stream in Insight, config, and a checked result.
 compatibility:
   env_types: [sdk, board]
   env_subtypes: [palette, modalix]
