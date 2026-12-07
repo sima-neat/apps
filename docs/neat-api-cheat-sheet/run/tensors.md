@@ -222,6 +222,16 @@ Both examples check `is_contiguous()` first and fall back to a copy otherwise.
 through `__dlpack__()` without `max_version`. Fix: pass a writable array, for
 example a `.copy()` of only the plane you need.
 
+**A tensor list may use at most 16 allocations.** Core sends one list as one
+GStreamer buffer, which holds at most 16 memories, and each separately
+allocated tensor takes one. Tensors that share storage take one together.
+Symptom: `run` fails with `tensor-set envelope exceeds GStreamer's memory-slot
+limit`, as a speech encoder with 74 state inputs did on a DevKit. Fix: make the
+tensors views of one allocation. Python has no view call: assign the
+allocation to a `pyneat.Sample`'s `tensor`, read `sample.tensor` back, and set
+its `dtype`, `shape`, `strides_bytes = []`, and `byte_offset`. A run's own
+outputs, fed back as the next call's inputs, already share a few allocations.
+
 **`int64` numpy arrays are not a device dtype.** `from_list` maps Python int
 lists to `int32` for you, but `from_numpy` on an explicitly `int64` array does
 not. Cast before pushing.
