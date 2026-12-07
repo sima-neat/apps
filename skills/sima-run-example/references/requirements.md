@@ -69,4 +69,5 @@ in the sky, ask the user for a video or an RTSP URL.
 - No line that `Troubleshooting` lists as an error appears.
 
 For a run that keeps running, check its log after 10 seconds, and again after the first
-counters rise. A run that exits early fails the check, even with exit code 0.
+counters rise. A run that exits early fails the check, even with exit code 0. Check the lines
+`Expected Result` shows at exit only after you stop the run.

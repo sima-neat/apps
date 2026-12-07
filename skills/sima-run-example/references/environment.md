@@ -59,9 +59,9 @@ checks:
 - `pyneat.version` equals `core.version`, after each `-` and `_` becomes `.`.
 
 If one fails, tell the user, because `sima-cli neat install apps@<ref>` installs the matching
-Core.
-Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
-types the password in their own terminal.
+Core, and stop until the user answers. Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
+types the password in their own terminal. The install also puts the whole bundle in
+`prebuilt-apps/`. Use that bundle from then on, in place of the fetched folder.
 
 A run that fails with `error while loading shared libraries: libsima_neat.so.<N>` has the same
 cause: the example was built for another Core than the DevKit runs.
@@ -102,4 +102,5 @@ dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL 
 `stdbuf -oL -eL` writes each line to the log when the program prints it. Without it, a C++
 example's output to a file stays in its buffer until the program exits, so the startup lines
 that `Expected Result` shows are missing while it runs. Keep the printed process ID. To stop the run, send it `SIGINT` with `kill -INT <pid>`, as
-Ctrl-C does, so the example prints its final line.
+Ctrl-C does. An example that promises lines at exit, such as `processed=`, prints them then,
+so read the log after it exits.

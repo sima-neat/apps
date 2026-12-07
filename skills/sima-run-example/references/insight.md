@@ -51,7 +51,8 @@ Outside the SDK, the defaults apply. In the SDK, `hostPortStart` of each entry i
 DevKit uses, because the SDK may publish other ports when the defaults are taken.
 
 Choose the first channel that no other program sends to:
-`curl -k -s "${INSIGHT}/api/ingest/stats"` lists the active channels. An example with several
+`curl -k -s "${INSIGHT}/api/ingest/stats"` lists the channels that received data in the last
+3 seconds, so a channel missing from it is idle now, not reserved. An example with several
 streams sends stream `i` to channel `first + i`, so choose a first channel with enough free
 channels after it. Set the two port keys to the base port plus the first channel.
 
@@ -67,7 +68,10 @@ Its `sources` describe each scene, and its `assets` list each scene's encodings,
 - the scene whose `title` and `description` best match what the example detects, as its
   `Concept` says, such as traffic for a vehicle detector or people for a pose estimator
 - the asset in the codec the config's `input.codec` reads, where `hevc` is `h265`
-- the `1080p30` profile, unless the README asks for another size or rate
+- the `1080p30` profile, unless the README asks for another size or rate anywhere, such as in
+  `Prerequisites` or a profile table
+- for an example that runs several tasks on the same streams, a scene that serves all of them,
+  such as a street with people and vehicles
 
 An example with several streams can use one video on every stream, unless its README asks
 for different videos.
@@ -92,7 +96,8 @@ for different videos.
    its own slot with no `file` and the `stopped` state, even when the streams play the same
    file. If the README or the config says that one URL may repeat in every `input.source`
    entry, such as a high-density example with 20 or more streams, start one slot and put its
-   URL in every entry. Never use a slot that another program set up, whatever its state, and never one that
+   URL in every entry. A stopped slot that you set up earlier, for this or another example,
+   counts as free. Never use a slot that another program set up, whatever its state, and never one that
    is `external` or `pulled`.
 4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
    none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
@@ -120,7 +125,8 @@ curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${IN
 ## Check the output
 
 Read `curl -k -s "${INSIGHT}/api/ingest/stats"` twice, 3 to 5 seconds apart, while the example
-runs. For each channel the example sends to:
+runs. The counters add up over Insight's lifetime, including earlier runs on the same channel,
+so judge each one by its rise between the two readings. For each channel the example sends to:
 
 - `rtp.packets_received` rises. If it does not, the video does not reach Insight. Check
   `output.insight.host` and the video port against this page.

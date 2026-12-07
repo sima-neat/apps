@@ -38,8 +38,8 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
 4. **Prepare the models.** Run the commands of `Prepare the Model` from the bundle root for
    each model the config names: `model.path`, every `path` of a `model:` list, and any other
    model file or directory the README prepares. Skip a model whose file or directory already
-   exists. Done when every model path the config names, read relative to the config file,
-   exists and is readable.
+   exists. Done when every file or directory the README's commands make exists. A config that
+   holds a `<placeholder>` model path gets the README's path in step 7.
 
 5. **Find Insight.** Skip this step when the example neither sends to Insight nor reads RTSP.
    Otherwise follow [Insight](references/insight.md) to find where Insight runs: in the SDK,
@@ -50,13 +50,17 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
    the README names under `assets/datasets/`. For RTSP, import the catalog video the README
    names into Insight, start it as a stream at the README's FPS, and read its RTSP URL, as
    [Insight](references/insight.md#start-the-input-stream) says. For a camera, find it as the
-   README's `Configure` section says. Done when every input the config needs exists and
-   each RTSP stream's Insight slot is `playing`.
+   README's `Configure` section says. If the README tells you to verify a source, such as
+   with `ffprobe` from the DevKit, run that check. Done when every input the config needs
+   exists and each RTSP stream's Insight slot is `playing`.
 
-7. **Set config.yaml.** Copy `src/common/config.yaml` to `config.yaml.orig` next to it once,
+7. **Set config.yaml.** Use the packaged `src/common/config.yaml`, unless the user named
+   another config or profile that the README lists. Copy it to `<name>.orig` next to it once,
    then change only the keys step 3 listed. Replace each value on its own line and keep the
    line's comment. Keep a relative
-   path relative to the place the config comment names. Done when every key has its value and
+   path relative to the place the config comment names. If the README's `Run` section sets
+   shell variables, such as `CONFIG`, set them in the same command as the run, and keep only
+   the line that names the chosen config. Done when every key has its value and
    no `<placeholder>` is left in the keys the run reads.
 
 8. **Run the example.** Run the command of the README's `Run` section as written, such as a
