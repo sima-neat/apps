@@ -285,14 +285,15 @@ running.
 
 ## Pitfalls
 
-- **A GenAI handle and a Neat `Model` cannot be built in one process.**
-  Whichever is second fails on the MLA handle: a `Model` after a
-  `VisionLanguageModel` reports `Failed to connect MLA-RT`, and a
-  `VisionLanguageModel` after a `Model` reports `a handle is already open`.
-  The two share the MLA across processes without trouble, so the fix is to
-  run the GenAI side behind `GenAIServer` in its own process and call it over
-  HTTP. Observed on Modalix through `pyneat`
-  ([apps#913](https://github.com/sima-neat/apps/pull/913)).
+- **A GenAI model and a Neat `Model` cannot be built in one process.**
+  Whichever is second fails on the MLA handle. With the GenAI model first,
+  building the `Model`'s graph ends the program after
+  `get_handle:FATAL:cannot respecify argc/argv`, and no `try` block catches
+  it. With the `Model` first, loading the GenAI model raises
+  `RuntimeError: Failed to connect MLA-RT`. The two share the MLA across
+  processes, so run the GenAI side behind `GenAIServer` in its own process
+  and call it over HTTP. Core issue
+  [#1564](https://github.com/sima-neat/core/issues/1564).
 - **`start()` with a busy port ends the program**, and no `try` block catches
   it. Pick a free port in `GenAIServerOptions`. Core issue
   [#1470](https://github.com/sima-neat/core/issues/1470).

@@ -129,10 +129,12 @@ holds the MLA, so a limit that counts only the queue permits one more than it na
 Pace it by how often the application actually needs an answer rather than by how fast it can
 ask. On a Modalix DevKit, a YOLO26 detector alone ran at 30.15 fps against a 30 fps camera. With
 one generation permanently in flight it fell to a median 14.26 fps over eleven runs, spread 9.58
-to 27.19, so the cost is bursty rather than a flat tax. Asking once per new tracked object
-instead, at one request outstanding, cost 1.3%: 29.43 fps against 29.83 with generation off, at
-about 0.95 s per answer
-([apps#805](https://github.com/sima-neat/apps/issues/805#issuecomment-7395394175)).
+to 27.19, so the cost is bursty rather than a flat tax
+([apps#805](https://github.com/sima-neat/apps/issues/805#issuecomment-7395394175)). Asking once
+per new tracked object instead cost 1.3%: 29.43 fps against 29.83 with generation off, at about
+0.95 s per answer ([apps#913](https://github.com/sima-neat/apps/pull/913)). That run's limit of
+one counted only queued requests, so a second could be running; the cost with running work
+counted was not measured.
 
 ## Queues, buffers, and placement
 
