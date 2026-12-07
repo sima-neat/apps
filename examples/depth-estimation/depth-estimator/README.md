@@ -140,7 +140,7 @@ same lines and write the same files.
 ## Troubleshooting
 
 - `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
-- `[misconfig.input_capacity] Run::push: input width <w> exceeds configured capacity 1920`, or the same for the height and 1080: the image is larger than Neat accepts by default. Shrink it, or set `options.preprocess.input_max_width` and `input_max_height` in `model_options()` to your largest image.
+- An error that contains `input width <w> exceeds configured capacity 1920`, or the same for the height and 1080: the image is larger than Neat accepts by default. Shrink it, or set `options.preprocess.input_max_width` and `input_max_height` in `model_options()` to your largest image.
 - `expected depth and depth_conf outputs, got <n> tensors`: `model.path` names another model. Point it at a Depth Anything 3 Small package.
 - If the model fails to load, check that `model.path` points to the extracted `_mpk.tar.gz` file, not the ZIP. A relative path starts at the config file.
 
