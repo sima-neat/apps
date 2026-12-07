@@ -139,7 +139,8 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   skill's tuning reference ("Share the model across streams") says.
 - **Results joined by frame:** before a `graphs::Combine` with `CombinePolicy::ByFrame` or
   `ByPts`, use plain links. A latest-by-stream link drops frames, and the join then waits for
-  frames that never arrive.
+  frames that never arrive. A latest-by-stream link before the `Branch` that feeds every input
+  of the join is safe, because each input then misses the same frames.
 - **Two models in sequence:** connect the first model's graph to the second model's graph.
   Check each model's `input_specs()` so the formats match.
 - **A second model on crops of the detected objects:** the face recognizer shows the pattern.

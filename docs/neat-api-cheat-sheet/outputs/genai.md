@@ -352,7 +352,7 @@ running.
 ## Used in
 
 - [neat-genai-studio](../../../examples/genai/neat-genai-studio/) (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
-- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`GenAIServerOptions` with `host` and `port`, then `GenAIServer` with `add_model`, `start`, `stop`, in `src/python/genai_server.py`; a second process because a GenAI handle and a Neat `Model` cannot be built in one, so the detector application calls the server over HTTP rather than holding a handle; Python)
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`GenAIServerOptions` with `host` and `port`, then `GenAIServer` with `add_model`, `start`, `stop`, in `src/python/genai_server.py`, Python)
 
 No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`,
 `GenerationStream`, or the graph fragments.
