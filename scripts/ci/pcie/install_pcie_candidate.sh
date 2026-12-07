@@ -7,8 +7,8 @@ set -euo pipefail
 # shellcheck source=scripts/ci/pcie/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
-core="$(bundle_core)"
-read -r core_ref core_spec <<<"${core}"
+candidate="$(job_candidate)"
+{ read -r archive; read -r core_ref core_spec; } <<<"${candidate}"
 distro="$(host_distro)"
 host_package="core/pciehost/${distro}/amd64@${core_ref}:${core_spec}"
 echo "Installing ${host_package} on the host."
@@ -18,7 +18,7 @@ install_log="${TMPDIR}/pciehost-install.log"
 SUDO_PASSWORD="${HOST_SUDO_PASSWORD}" \
   SIMAPCIE_SSH_PASSWORD="${CARD_PASSWORD}" \
   SIMAPCIE_SETUP_ARGS="--non-interactive --strict --hosts ${CARD_HOST}" \
-  timeout 900 sima-cli neat install --env "${NEAT_VULCAN_ENV:?}" \
+  timeout 600 sima-cli neat install --env "${NEAT_VULCAN_ENV:?}" \
   --install-dir "${JOB_DIR}/pciehost" "${host_package}" </dev/null 2>&1 | tee "${install_log}"
 # A failed install leaves an earlier package on the host, so check what sima-cli printed.
 sima_cli_installed "${install_log}" || die "sima-cli did not complete the install of ${host_package}"
@@ -47,7 +47,7 @@ else
   if ! card 30 "${card_sima_cli_path}; command -v sima-cli" </dev/null >/dev/null; then
     echo "Installing sima-cli on the card."
     card_upload 60 "${APPS_ROOT}/scripts/ci/install_sima_cli_main.sh" "${card_job}/install_sima_cli_main.sh"
-    card_script 600 "TMPDIR=${card_job}" <<'SIMA_CLI'
+    card_script 300 "TMPDIR=${card_job}" <<'SIMA_CLI'
 bash "${TMPDIR}/install_sima_cli_main.sh" </dev/null
 SIMA_CLI
   fi
@@ -56,10 +56,10 @@ SIMA_CLI
   # sima-cli does not recognize the card's platform, so --force skips its platform check, and
   # Core's installer skips its own. prepare_card.sh's platform check is the only one.
   core_log="${TMPDIR}/card-core-install.log"
-  card_script 1800 "JOB=${card_job}" "TMPDIR=${card_job}" "VULCAN_ENV=${NEAT_VULCAN_ENV}" \
+  card_script 900 "JOB=${card_job}" "TMPDIR=${card_job}" "VULCAN_ENV=${NEAT_VULCAN_ENV}" \
     "CORE=core@${core_ref}:${core_spec}" "SIMA_NEAT_BASE_URL=${SIMA_NEAT_BASE_URL:-}" <<'CORE' 2>&1 |
 export PATH="/data/sima-cli/.venv/bin:${HOME}/.sima-cli/.venv/bin:${PATH}"
-export SIMA_CLI_CHECK_FOR_UPDATE=0 SUDO_PASSWORD="${CARD_PASSWORD}" DEVKIT_PASSWORD="${CARD_PASSWORD}"
+export SIMA_CLI_CHECK_FOR_UPDATE=0 DEVKIT_PASSWORD="${SUDO_PASSWORD}"
 mkdir -p "${JOB}/core"
 cd "${JOB}/core"
 sima-cli install --neat --force --env "${VULCAN_ENV}" "${CORE}" -t minimal </dev/null
@@ -72,11 +72,10 @@ CORE
     die "the card runs Core ${installed:-unknown}, the bundle was built against ${core_ref} ${core_spec}"
 fi
 
-archive="$(runtime_archive)"
 echo "Installing $(basename "${archive}") on the card."
-card_upload 300 "${archive}" "${card_job}/bundle.tar.gz"
+card_upload 180 "${archive}" "${card_job}/bundle.tar.gz"
 card_upload 60 "${APPS_ROOT}/scripts/install-vulcan-apps-package.sh" "${card_job}/install-vulcan-apps-package.sh"
-card_script 600 "JOB=${card_job}" "TMPDIR=${card_job}" <<'BUNDLE'
+card_script 300 "JOB=${card_job}" "TMPDIR=${card_job}" <<'BUNDLE'
 mkdir -p "${JOB}/package"
 tar -xzf "${JOB}/bundle.tar.gz" -C "${JOB}/package"
 cd "${JOB}/package"
@@ -86,10 +85,10 @@ rm -rf "${JOB}/package" "${JOB}/bundle.tar.gz"
 BUNDLE
 
 load_pcie_scope
-MODELS_DIR="${JOB_DIR}/models" TEST_SCOPE_PYTHON_BIN=python3 timeout 900 \
+MODELS_DIR="${JOB_DIR}/models" TEST_SCOPE_PYTHON_BIN=python3 timeout 600 \
   "${APPS_ROOT}/scripts/download_models.sh" --scope-file "${PCIE_SCOPE}" --kind e2e --language cpp
-card 30 "mkdir -p ${CARD_JOB_DIR}/models"
+card 30 "mkdir -p ${CARD_JOB_DIR}/models" </dev/null
 for file in "${PCIE_MODELS[@]}"; do
-  card_upload 300 "${JOB_DIR}/models/${file}" "${card_job}/models/${file}"
+  card_upload 180 "${JOB_DIR}/models/${file}" "${card_job}/models/${file}"
 done
 echo "Installed on the card under ${card_job}."

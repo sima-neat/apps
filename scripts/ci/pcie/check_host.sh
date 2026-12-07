@@ -10,7 +10,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 host_distro >/dev/null
 
 problems=()
-# The PCIe host package brings the GStreamer and JSON development packages the build needs.
+# The example README's host prerequisites, then the tools this job runs. The PCIe host
+# package brings the GStreamer and JSON development packages.
 packages=(cmake g++ libyaml-cpp-dev gstreamer1.0-tools ffmpeg python3-yaml openssh-client)
 missing_packages=()
 for package in "${packages[@]}"; do
@@ -22,7 +23,7 @@ if [[ "${#missing_packages[@]}" -gt 0 ]]; then
   problems+=("missing host packages: ${missing_packages[*]}")
 fi
 
-# The elements the host program links; the PCIe host package adds neatpciehost later.
+# The elements the host program uses that the PCIe host package does not bring.
 missing_elements=()
 for element in rtspsrc rtph264depay h264parse tee queue identity rtph264pay udpsink appsink; do
   if ! gst-inspect-1.0 --exists "${element}" >/dev/null 2>&1; then
@@ -40,14 +41,16 @@ if [[ "${rmem_max}" -lt $((8 << 20)) ]]; then
 fi
 
 url="${SIMANEAT_TEST_RTSP_H264_URL:-}"
+scope_errors="${TMPDIR}/pcie-scope.err"
 if [[ -z "${url}" ]]; then
-  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo media fixture step failed, see its log")
-elif ! examples="$( (load_pcie_scope && printf '%s\n' "${PCIE_EXAMPLES[@]}") 2>&1)"; then
-  problems+=("${examples//$'\n'/ }")
+  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo step exports nothing unless all four stream groups resolve, see its log")
+elif ! examples="$( (load_pcie_scope && printf '%s\n' "${PCIE_EXAMPLES[@]}") 2>"${scope_errors}")"; then
+  problems+=("$(tr '\n' ' ' <"${scope_errors}")")
 elif command -v ffprobe >/dev/null 2>&1; then
   # The e2e tests run each example's config.yaml, so the stream must match its input.
   while IFS= read -r example; do
-    expected="$(python3 - "${APPS_ROOT}/examples/${example}/src/common/config.yaml" <<'PY'
+    config="${APPS_ROOT}/examples/${example}/src/common/config.yaml"
+    expected="$(python3 - "${config}" <<'PY'
 import sys
 
 import yaml
@@ -56,10 +59,13 @@ with open(sys.argv[1], encoding="utf-8") as handle:
     stream = yaml.safe_load(handle)["input"]
 print(f"h264 {stream['width']}x{stream['height']} {stream['fps']} 0")
 PY
-    )"
+    )" || {
+      problems+=("${config} has no input.width, input.height and input.fps")
+      continue
+    }
     # The example's config reads the stream over TCP.
     if ! probe="$(timeout 30 ffprobe -v error -rtsp_transport tcp -select_streams v:0 \
-      -show_entries stream=codec_name,width,height,avg_frame_rate,has_b_frames \
+      -show_entries stream=codec_name,width,height,r_frame_rate,avg_frame_rate,has_b_frames \
       -of default=noprint_wrappers=1 "${url}" 2>&1)"; then
       problems+=("ffprobe cannot read ${url} (30 s limit): ${probe//$'\n'/ }")
       continue
@@ -70,6 +76,8 @@ from fractions import Fraction
 
 fields = dict(line.split("=", 1) for line in sys.argv[1].splitlines() if "=" in line)
 raw_rate = fields.get("avg_frame_rate", "0/0")
+if raw_rate == "0/0":
+    raw_rate = fields.get("r_frame_rate", "0/0")
 rate = Fraction(raw_rate) if raw_rate != "0/0" else Fraction(0)
 fps = str(rate.numerator) if rate.denominator == 1 else f"{float(rate):g}"
 print(f"{fields.get('codec_name')} {fields.get('width')}x{fields.get('height')} {fps} "
@@ -77,7 +85,7 @@ print(f"{fields.get('codec_name')} {fields.get('width')}x{fields.get('height')} 
 PY
     )"
     if [[ "${actual}" != "${expected}" ]]; then
-      problems+=("${url} is '${actual}' (codec, size, FPS, B-frames), ${example} needs '${expected}'")
+      problems+=("${url} is '${actual}' (codec, size, FPS, B-frames), ${example} needs '${expected}', ffprobe: ${probe//$'\n'/ }")
     fi
   done <<<"${examples}"
 fi

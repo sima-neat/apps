@@ -33,8 +33,8 @@ for index in "${!PCIE_EXAMPLES[@]}"; do
   name="${example#*/}"
   build="${JOB_DIR}/build/${name}"
 
-  cmake -S "${APPS_ROOT}/examples/${example}/src/host" -B "${build}" -DCMAKE_BUILD_TYPE=Release
-  cmake --build "${build}" --parallel
+  timeout 120 cmake -S "${APPS_ROOT}/examples/${example}/src/host" -B "${build}" -DCMAKE_BUILD_TYPE=Release
+  timeout 600 cmake --build "${build}" --parallel
 
   ctest --test-dir "${build}" -L unit --no-tests=error --output-on-failure --timeout 300 \
     --output-junit "${JOB_DIR}/logs/${name}-unit.xml"

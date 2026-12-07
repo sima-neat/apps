@@ -4,6 +4,8 @@
 # shellcheck disable=SC2034 # The scripts that source this file read these settings.
 
 APPS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+# shellcheck source=scripts/ci/runtime_candidate.sh
+source "${APPS_ROOT}/scripts/ci/runtime_candidate.sh"
 # The e2e test reads the same variable.
 CARD_HOST="${SIMANEAT_APPS_PCIE_CARD_HOST:?names the SSH address of the card}"
 # The user the e2e test (kCardUser) and run.sh log in as.
@@ -24,6 +26,8 @@ CARD_PROGRAM_PATTERN='[p]rebuilt-apps/examples/.*/src/cpp/pre-built/'
 # The messages sima-cli prints when a package's installer finishes, and when it fails.
 SIMA_CLI_SUCCESS="Installation completed successfully."
 SIMA_CLI_FAILURE="Installation script exited"
+# Reads the sudo password from the first line of a script's stdin.
+SUDO_READ='IFS= read -r SUDO_PASSWORD; export SUDO_PASSWORD'
 
 die() {
   echo "ERROR: $*" >&2
@@ -44,39 +48,46 @@ card() {
   timeout --kill-after=10 "${seconds}" ssh "${options[@]}" "${CARD_USER}@${CARD_HOST}" "$@"
 }
 
-# card_script <seconds> [name=value...] < script: runs a bash script on the card. The card
-# password reaches it on stdin, never in a command line, as CARD_PASSWORD. A sudo first on PATH
-# answers with it, for the script and every installer it runs.
-# Braces make bash read the whole script before it runs, so no command in it reads the script.
+# Wraps the script on stdin so that a sudo first on PATH answers with SUDO_PASSWORD, for the
+# script and every installer it runs. Braces make bash read the whole script before it runs.
+sudo_script() {
+  cat <<'PRELUDE'
+{
+set -euo pipefail
+SUDO_BIN="$(mktemp -d)"
+trap 'rm -rf "${SUDO_BIN}"' EXIT
+cat >"${SUDO_BIN}/sudo" <<'SUDO'
+#!/usr/bin/env bash
+PATH="${PATH//"$(dirname "$0")":/}"
+if sudo -n true 2>/dev/null || [[ -z "${SUDO_PASSWORD:-}" ]]; then
+  exec sudo "$@"
+fi
+printf '%s\n' "${SUDO_PASSWORD}" | sudo -S -p '' "$@"
+SUDO
+chmod 0700 "${SUDO_BIN}/sudo"
+export PATH="${SUDO_BIN}:${PATH}"
+PRELUDE
+  cat
+  printf '\n}\n'
+}
+
+# card_script <seconds> [name=value...] < script: runs a bash script on the card, where sudo
+# answers with the card password. The password travels on stdin, never in a command line.
 card_script() {
   local seconds="$1"
   shift
-  local remote="IFS= read -r CARD_PASSWORD; export CARD_PASSWORD"
-  local assignment
+  local remote="${SUDO_READ}" assignment
   for assignment in "$@"; do
     remote+="; export $(printf '%q' "${assignment}")"
   done
-  {
-    printf '%s\n' "${CARD_PASSWORD}"
-    cat <<'PRELUDE'
-{
-set -euo pipefail
-CARD_BIN="$(mktemp -d)"
-trap 'rm -rf "${CARD_BIN}"' EXIT
-cat >"${CARD_BIN}/sudo" <<'SUDO'
-#!/usr/bin/env bash
-PATH="${PATH//"$(dirname "$0")":/}"
-if sudo -n true 2>/dev/null || [[ -z "${CARD_PASSWORD:-}" ]]; then
-  exec sudo "$@"
-fi
-printf '%s\n' "${CARD_PASSWORD}" | sudo -S -p '' "$@"
-SUDO
-chmod 0700 "${CARD_BIN}/sudo"
-export PATH="${CARD_BIN}:${PATH}"
-PRELUDE
-    cat
-    printf '\n}\n'
-  } | card "${seconds}" "${remote}; exec bash -s"
+  { printf '%s\n' "${CARD_PASSWORD}"; sudo_script; } | card "${seconds}" "${remote}; exec bash -s"
+}
+
+# host_script <seconds> < script: runs a bash script on the host, where sudo answers with the
+# host's sudo password.
+host_script() {
+  { printf '%s\n' "${HOST_SUDO_PASSWORD}"; sudo_script; } |
+    timeout --kill-after=10 "$1" bash -c "${SUDO_READ}; exec bash -s"
 }
 
 card_upload() {
@@ -96,8 +107,7 @@ boot_id() {
   card 30 cat /proc/sys/kernel/random/boot_id
 }
 
-# Reboots the card and waits until it answers with a new boot ID. run.sh's card.dirty markers
-# are stale after that, so they go too.
+# Reboots the card and waits until it answers with a new boot ID.
 reboot_card() {
   local old_boot_id new_boot_id
   old_boot_id="$(boot_id)" || die "card ${CARD_HOST} does not answer SSH"
@@ -111,18 +121,13 @@ REBOOT
       die "card ${CARD_HOST} did not come back from its reboot within ${CARD_READY_TIMEOUT} s"
     sleep 10
   done
-  card 60 "if [ -d tmp ]; then find tmp -maxdepth 2 -name card.dirty -delete; fi" </dev/null
   echo "Card rebooted."
 }
 
-# Stops what an earlier run left on the card, and reboots it only when a program stopped
-# uncleanly in this boot. Apps card programs get SIGINT, then SIGKILL, as run.sh stops them.
-# A forced kill leaves a card.dirty marker, as run.sh does. Core's PCIe test pipelines are
-# stopped as Core's own cleanup stops them, which needs no reboot. Markers from an earlier
-# boot are stale and go.
-clean_card() {
-  local dirty
-  dirty="$(card_script 120 "PATTERN=${CARD_PROGRAM_PATTERN}" "MARKER=${CARD_JOBS_DIR}/card.dirty" <<'CLEAN'
+# Stops Apps card programs as run.sh does and Core's queue pipelines as Core's cleanup does.
+# Prints "DIRTY: <reason>" for each unclean stop in this boot, and removes older markers.
+stop_card_programs() {
+  card_script 120 "PATTERN=${CARD_PROGRAM_PATTERN}" <<'STOP' ||
 boot_id="$(cat /proc/sys/kernel/random/boot_id)"
 if pkill -INT -f "${PATTERN}"; then
   for _ in $(seq 30); do
@@ -130,9 +135,7 @@ if pkill -INT -f "${PATTERN}"; then
     sleep 1
   done
   if pkill -KILL -f "${PATTERN}"; then
-    mkdir -p "$(dirname "${MARKER}")"
-    printf 'an Apps card program did not stop after SIGINT and was killed\nboot_id=%s\n' \
-      "${boot_id}" >"${MARKER}"
+    echo "DIRTY: an Apps card program did not stop after SIGINT and was killed"
   fi
 fi
 queue='[p]cie-pipeline-builder.*--queue'
@@ -144,42 +147,48 @@ rm -f /run/sima-neat/pcie/q*.pid /run/sima-neat/pcie/q*.status /tmp/q*-card.gst.
 if [[ -d tmp ]]; then
   find tmp -maxdepth 2 -name card.dirty | while IFS= read -r marker; do
     if grep -qx "boot_id=${boot_id}" "${marker}"; then
-      echo "${marker}: $(head -n1 "${marker}")"
+      echo "DIRTY: ${marker}: $(head -n1 "${marker}")"
     else
       rm -f "${marker}"
     fi
   done
 fi
-CLEAN
-)" || die "card ${CARD_HOST} does not answer SSH, so the job cannot clean it"
-  if [[ -n "${dirty}" ]]; then
-    echo "A card program stopped uncleanly in this boot:"
-    printf '%s\n' "${dirty}"
+STOP
+    die "card ${CARD_HOST} does not answer SSH, so the job cannot clean it"
+}
+
+# reboot_if_dirty <stop output>: prints its DIRTY lines and reboots the card when it has any.
+reboot_if_dirty() {
+  if grep '^DIRTY:' <<<"$1"; then
     reboot_card
   fi
 }
 
+# Prints a script that waits for the package manager's lock, then finishes an install a
+# cancelled job interrupted. Feed it to card_script or host_script.
+dpkg_repair() {
+  cat <<'DPKG'
+for _ in $(seq 60); do
+  sudo fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock >/dev/null 2>&1 || break
+  sleep 2
+done
+timeout 150 sudo dpkg --configure -a </dev/null
+DPKG
+}
+
 # sima_cli_installed <log>: whether sima-cli finished the install the log records. sima-cli
-# exits 0 when a package's installer fails, so its exit status proves nothing.
+# exits 0 when the installer exits 255 or the metadata has no script.
 sima_cli_installed() {
   grep -Fq "${SIMA_CLI_SUCCESS}" "$1" && ! grep -Fq "${SIMA_CLI_FAILURE}" "$1"
 }
 
-# Prints the job's runtime archive, the bundle the build job made.
-runtime_archive() {
-  local archives
-  mapfile -t archives < <(find "${JOB_DIR}/artifacts" -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-    ! -name 'neat-apps-tests.tar.gz' | sort)
-  [[ "${#archives[@]}" -eq 1 ]] || die "expected one runtime archive in ${JOB_DIR}/artifacts, found ${#archives[@]}"
-  printf '%s\n' "${archives[0]}"
-}
-
-# Prints the Core the bundle was built against as "<ref> <spec>".
-bundle_core() {
-  local archive
-  archive="$(runtime_archive)" || exit 1
-  tar -xOzf "${archive}" prebuilt-apps/deps/neat-core.json |
-    python3 -c 'import json, sys; c = json.load(sys.stdin)["neat-core"]; print(c["ref"], c["spec"])'
+# Prints the bundle's archive on one line and the Core it was built against as "<ref> <spec>"
+# on the next.
+job_candidate() {
+  local archive core
+  archive="$(runtime_archive "${JOB_DIR}/artifacts")" || exit 1
+  core="$(bundle_core "${archive}")" || die "${archive} names no Core in prebuilt-apps/deps/neat-core.json"
+  printf '%s\n%s\n' "${archive}" "${core}"
 }
 
 host_distro() {
@@ -189,12 +198,12 @@ host_distro() {
   case "${id}:${version}" in
     ubuntu:22.04) echo ubuntu22 ;;
     ubuntu:24.04) echo ubuntu24 ;;
-    *) die "the PCIe host runs ${id:-an unknown distribution} ${version}; Core publishes the PCIe host package for Ubuntu 22.04 and 24.04 only" ;;
+    *) die "the PCIe host runs ${id:-an unknown distribution} ${version}, and Core publishes the PCIe host package for Ubuntu 22.04 and 24.04 only" ;;
   esac
 }
 
-# Writes the PCIe job's scope to PCIE_SCOPE, and sets PCIE_EXAMPLES to the examples whose C++
-# e2e suite needs a PCIe card, at least one, and PCIE_MODELS to the model file each runs with.
+# Writes the PCIe job's scope to PCIE_SCOPE. Sets PCIE_EXAMPLES to the examples whose C++ e2e
+# suite needs a PCIe card, at least one, and PCIE_MODELS to the model file each runs with.
 load_pcie_scope() {
   local scope_tool="${APPS_ROOT}/tests/utils/test_scope.py" listed example file
   PCIE_SCOPE="${JOB_DIR}/pcie-scope.yaml"
