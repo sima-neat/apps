@@ -59,8 +59,8 @@ How does a frame move through tracked-object-describer?
    └────────────────────────────────┘   tracks as JSON, label: description           │ Insight │
                                                                                      └─────────┘
 
-With input.type usb, the camera's own JPEG goes to Insight and only the model reads a
-decoded frame:
+With input.type usb, the camera's own JPEG goes to Insight, and the decoded frames feed
+the same Branch, so the model and the host each read them:
 
  ┌────────────────────────────────┐  camera JPEG        ┌──────────────────────┐
  │ UsbCameraInput                 │────────────────────►│ VideoSender          │
@@ -70,12 +70,12 @@ decoded frame:
  ┌────────────────────────────────┐
  │ SimaDecode                     │
  └────────────────────────────────┘
-            │ NV12, or NV16 from a 4:2:2 camera, to the YOLO26 Model
+            │ NV12, or NV16 from a 4:2:2 camera, to the Branch "decoded"
 ```
 
 A MIPI camera delivers raw NV12, which the sender encodes for Insight. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the rest. Either way a Branch sends the frames two ways, to the model and to the host, and a Combine pairs each frame with the detections found in it, so a track is cropped from the frame it was found in. The application pulls those pairs, and one ByteTrack tracker per configured class gives every object of that class an ID that lasts across frames. Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 
-Every confirmed track is described once. The application crops it from its own frame and hands the crop to a worker thread, which asks the GenAI server for a short description of what is visible. The answer is kept against the track ID and follows the label in every later message, so Insight draws `person: dark hoodie with faint logo` on the box. A track that has a description is never asked about again.
+Every confirmed track is described once. The application crops it from its own frame and hands the crop to a worker thread, which asks the GenAI server for a short description of what is visible. The answer is kept against the track ID and follows the label in every later message, so Insight draws `person: dark hoodie with faint logo` on the box. A track is not asked about again while its description is cached. `genai.cache_entries` bounds that cache, so a track whose entry was evicted and that is still in view is described again.
 
 One ByteTrack tracker runs per class under `tracking`, so a detection matches only a track of
 its own class, and a track never changes class. Track IDs count from 1 across the classes. For
@@ -91,7 +91,7 @@ The tracker counts the frames it receives, so a lost track ages by the frames it
 is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses
 another object of its class while both are hidden, or a scene cut gets a new ID.
 
-The vision-language model runs in `genai_server.py`, a second process started before the application. Core allows one MLA handle per process, so a `VisionLanguageModel` cannot be built beside the detector's `Model`; the two talk over HTTP instead. Detection and generation still share the MLA, so a description costs frame rate while it runs: `genai.max_pending_requests` and `genai.interval_seconds` are what bound that cost.
+The vision-language model runs in `genai_server.py`, a second process started before the application. A GenAI model and a Neat `Model` cannot be built in one process (core#1564), so the two talk over HTTP instead. Detection and generation still share the MLA, so a description costs frame rate while it runs: `genai.max_pending_requests` and `genai.interval_seconds` are what bound that cost.
 
 Set `genai.enabled` to `false` to run detection and tracking alone. The application then needs no GenAI server, and every track keeps its plain label.
 
@@ -179,7 +179,7 @@ Skip this section entirely by setting `genai.enabled` to `false`.
 Open `examples/genai/tracked-object-describer/src/common/config.yaml`.
 
 - `input.type`: `mipi` or `usb`.
-- `input.source`: a USB camera ID from `pyneat.usb_camera_ids()`. A MIPI camera reads no source: the model finds its frames by the camera's own buffer name.
+- `input.source`: a USB camera ID from `pyneat.usb_camera_ids()`. With `mipi` the key is not read.
 - `input.width`, `input.height`, `input.fps`: one of the camera's modes. A camera is opened in the mode the config names, so all three are set. With `usb`, Insight receives the camera's own JPEG over RTP/JPEG, which carries 8 to 2040 pixels per side in steps of 8, so a mode outside that is rejected at startup.
 - `model.path`: the unpacked detector package.
 - `output.insight.host`, `output.insight.video_port_base`, `output.insight.metadata_port_base`: from `neat`.

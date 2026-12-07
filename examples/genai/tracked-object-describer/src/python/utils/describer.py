@@ -1,7 +1,7 @@
 """One VLM description per track, fetched from a GenAI server over HTTP.
 
-The server holds the vision-language model in its own process: Core refuses a second MLA
-handle, so a `VisionLanguageModel` cannot be built beside the detector's `Model` (#805).
+The server holds the vision-language model in its own process: a GenAI model cannot be built
+beside the detector's `Model` (core#1564).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import urllib.error
 import urllib.request
 from collections import OrderedDict
 from dataclasses import dataclass
-from queue import Empty, Full, Queue
+from queue import Empty, Queue
 
 import cv2
 import numpy as np
@@ -90,11 +90,7 @@ class TrackDescriber:
                 return
             self._requested.add(track_id)
             self._last_request_at = time.monotonic()
-            try:
-                self._queue.put_nowait((track_id, crop))
-            except Full:
-                # The track is asked for again on a later frame, once the worker has drained one.
-                self._requested.discard(track_id)
+            self._queue.put_nowait((track_id, crop))
 
     def _admits(self, track_id: int) -> bool:
         """Caller holds the lock. A crop the worker has taken off the queue still holds the MLA,

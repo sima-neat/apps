@@ -1,7 +1,7 @@
 """Serve the vision-language model this example describes its tracks with.
 
-Run it before main.py and leave it running. It holds the model in its own process because Core
-refuses a second MLA handle, so the detector and the VLM cannot share one (#805).
+Run it before main.py and leave it running. It holds the model in its own process because a
+GenAI model and a Neat `Model` cannot be built in one process (core#1564).
 """
 
 from __future__ import annotations

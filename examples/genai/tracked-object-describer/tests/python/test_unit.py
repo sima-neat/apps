@@ -79,8 +79,6 @@ def test_the_mipi_path_feeds_the_model_and_the_sender_from_the_camera():
 
     camera = main_module.mipi_camera_options(STREAM)
     assert (camera.width, camera.height, camera.framerate_num) == (1920, 1080, 30)
-    # The camera's own buffer name, not one the config invents.
-    assert camera.buffer_name
 
     # The sender encodes the camera's raw frames at the camera's rate.
     video = main_module.video_options(config, "mipi", STREAM)
