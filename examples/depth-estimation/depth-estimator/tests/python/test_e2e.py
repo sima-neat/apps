@@ -12,6 +12,7 @@ from pathlib import Path
 import cv2
 import pytest
 
+from tests.utils.config_cases import load_example_main
 from tests.utils.output_assertions import assert_saved_frames_are_usable, supported_image_files
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -64,3 +65,29 @@ def test_full_pipeline(
     for image in images:
         view = cv2.imread(str(tmp_output_dir / f"{image.stem}.png"))
         assert view is not None and view.shape == (height, 3 * width, 3), image.name
+
+
+@pytest.mark.e2e
+def test_the_model_preprocesses_images_as_depth_anything_expects(e2e_model_path):
+    """Each image is scaled with antialiased bilinear sampling to cover the model input, its
+    center cut out, and normalized as ImageNet."""
+    import pyneat
+
+    main = load_example_main(EXAMPLE_DIR, "depth_estimator_main")
+    resolved = pyneat.Model(str(e2e_model_path), main.model_options()).resolved_preprocess_plan()
+    plan = resolved.effective
+    # The model's input is the size its package name states, height x width.
+    assert (resolved.mla_contract.height, resolved.mla_contract.width) == DEPTH_MAP_SIZES[
+        e2e_model_path.name
+    ]
+    # The resize runs, at the model's input size.
+    assert plan.resize.enable == pyneat.AutoFlag.On
+    assert (plan.resize.width, plan.resize.height) == (
+        resolved.mla_contract.width,
+        resolved.mla_contract.height,
+    )
+    assert plan.resize.mode == pyneat.ResizeMode.Crop
+    assert plan.resize.scaling_type == "BILINEAR_ANTIALIASED"
+    assert plan.normalize.enable == pyneat.AutoFlag.On
+    assert list(plan.normalize.mean) == pytest.approx([0.485, 0.456, 0.406])
+    assert list(plan.normalize.stddev) == pytest.approx([0.229, 0.224, 0.225])
