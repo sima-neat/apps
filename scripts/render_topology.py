@@ -197,6 +197,14 @@ def text_field(where: str, item: dict, key: str) -> str:
     return value
 
 
+def required_text(where: str, item: dict, key: str) -> str:
+    """A field the image draws or links by: one nonempty string, never a coerced value."""
+    value = text_field(where, item, key)
+    if not value.strip():
+        raise SpecError(f"{where}: {key} must be a nonempty string")
+    return value
+
+
 def load_spec(path: Path) -> Spec:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
@@ -213,12 +221,12 @@ def load_spec(path: Path) -> Spec:
         if kind not in KINDS:
             raise SpecError(f"{where}: kind must be one of {sorted(KINDS)}")
         node = Node(
-            id=str(item["id"]),
-            label=str(item["label"]),
+            id=required_text(where, item, "id"),
+            label=required_text(where, item, "label"),
             kind=kind,
             row=int(item["row"]),
             col=int(item["col"]),
-            count=item.get("count"),
+            count=text_field(where, item, "count") or None,
             detail=text_field(where, item, "detail"),
         )
         if node.detail and node.label not in NAMED_PARTS | {"Model"}:
@@ -236,8 +244,13 @@ def load_spec(path: Path) -> Spec:
 
     edges = []
     for item in raw.get("edges", []):
-        check_keys(f"edge {item.get('from')}->{item.get('to')}", item, EDGE_KEYS)
-        edge = Edge(source=str(item["from"]), target=str(item["to"]), label=str(item.get("label", "")))
+        where = f"edge {item.get('from')}->{item.get('to')}"
+        check_keys(where, item, EDGE_KEYS)
+        edge = Edge(
+            source=required_text(where, item, "from"),
+            target=required_text(where, item, "to"),
+            label=text_field(where, item, "label"),
+        )
         for end in (edge.source, edge.target):
             if end not in nodes:
                 raise SpecError(f"edge {edge.source}->{edge.target}: unknown node {end!r}")

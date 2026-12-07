@@ -279,3 +279,35 @@ def test_renderer_rejects_a_build_outline_around_another_box(tmp_path: Path) -> 
 
     with pytest.raises(RENDER.SpecError, match="would enclose 'app'"):
         RENDER.render(RENDER.load_spec(spec))
+
+
+@pytest.mark.parametrize("label", [None, {"text": "A"}, 3, " "])
+def test_renderer_rejects_a_label_that_is_not_a_nonempty_string(tmp_path: Path, label) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(
+        json.dumps({
+            "title": "How does a frame move through sample?",
+            "nodes": [{"id": "a", "label": label, "kind": "neat", "row": 0, "col": 0}],
+            "edges": [],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(RENDER.SpecError, match="label must be"):
+        RENDER.load_spec(spec)
+
+
+def test_renderer_rejects_an_edge_label_that_is_not_a_string(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    spec.write_text(
+        json.dumps({
+            "title": "How does a frame move through sample?",
+            "nodes": [
+                {"id": "a", "label": "A", "kind": "neat", "row": 0, "col": 0},
+                {"id": "b", "label": "B", "kind": "neat", "row": 1, "col": 0},
+            ],
+            "edges": [{"from": "a", "to": "b", "label": None}],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(RENDER.SpecError, match="label must be one string"):
+        RENDER.load_spec(spec)

@@ -475,3 +475,27 @@ def test_readme_contract_keeps_other_text_blocks_in_concept(tmp_path: Path) -> N
     write_topology(tmp_path)
 
     assert validate_readme(readme) == []
+
+
+def test_readme_contract_keeps_a_code_block_with_arrows_in_concept(tmp_path: Path) -> None:
+    concept = f"{IMAGE_CONCEPT}\n\n```python\ndef parse(line: str) -> str:\n    return line\n```"
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    write_topology(tmp_path)
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_rejects_an_indented_text_flowgraph(tmp_path: Path) -> None:
+    concept = f"{IMAGE_CONCEPT}\n\n    RTSP -> SimaDecode -> Model\n    Model -> Insight"
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    write_topology(tmp_path)
+
+    assert any("not as a text flowgraph" in e for e in validate_readme(readme))
+
+
+def test_readme_contract_keeps_an_indented_list_paragraph_in_concept(tmp_path: Path) -> None:
+    concept = f"{IMAGE_CONCEPT}\n\n- The decoder feeds the model.\n\n    Each frame goes decoder -> model."
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    write_topology(tmp_path)
+
+    assert validate_readme(readme) == []
