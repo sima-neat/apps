@@ -60,6 +60,9 @@ const std::map<std::string, neat::SimaDecodeType> kDecodeTypes = {
 };
 const std::map<std::string, std::string> kInputTypes = {{"rtsp", "rtsp"},
                                                         {"image_dir", "image_dir"}};
+// The config keys each mode leaves unread, so a placeholder there does not stop it.
+const std::map<std::string, std::vector<std::string>> kUnreadKeys = {
+    {"calibrate", {"input", "output"}}, {"image_dir", {"output.insight"}}, {"rtsp", {}}};
 constexpr const char* kBackbone = "wide_resnet50_2";
 constexpr const char* kTorchvisionWeights = "IMAGENET1K_V1";
 constexpr int kEmbedDim = 1536;
@@ -413,6 +416,9 @@ RegionCounts send_regions(neat::Run& run, neat::MetadataSender& metadata_sender,
 
 int run_app(const CliOptions& cli) {
   const auto config = sima_examples::Config::load(cli.config_path);
+  // Calibration leaves `input` unread, so it does not read `input.type` either.
+  const std::string mode = cli.calibrate ? "calibrate" : config.choice("input.type", kInputTypes);
+  config.require_set(kUnreadKeys.at(mode));
   const fs::path model_path =
       fs::absolute(cli.config_path).parent_path() / config.string("model.path");
   if (cli.calibrate) {
@@ -420,7 +426,7 @@ int run_app(const CliOptions& cli) {
     return 0;
   }
   const CalibratedBank calibrated = load_bank(config, model_path);
-  if (config.choice("input.type", kInputTypes) == "image_dir") {
+  if (mode == "image_dir") {
     score_images(config, model_path, calibrated);
     return 0;
   }

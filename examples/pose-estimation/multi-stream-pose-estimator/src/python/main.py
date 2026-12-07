@@ -216,6 +216,7 @@ def send_poses(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
+    config.require_set()
     sources = config.string_list("input.source")
     # Each stream's frame size and rate: the configured values, and a probe's for each 0.
     streams = probe_rtsp_streams(

@@ -364,6 +364,7 @@ void start_camera(const sima_examples::Config& config, int index, const std::str
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
+  config.require_set();
   const auto sources = config.string_list("input.source");
   const sima_examples::RtspStreamInfo configured{
       config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")};

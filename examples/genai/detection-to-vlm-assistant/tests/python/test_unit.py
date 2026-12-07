@@ -62,9 +62,10 @@ def test_unsupported_input_type_is_rejected_by_name():
 def _config_with_input_type(input_type: str, source: str | None = None) -> Path:
     import tempfile
 
+    # The Insight host is set so the run gets past require_set.
     text = (COMMON_DIR / "config.yaml").read_text().replace(
         "  type: mipi", f"  type: {input_type}", 1
-    )
+    ).replace("<insight-host-ip>", "127.0.0.1")
     if source is not None:
         text = re.sub(r"^  source: .*$", f"  source: {source}", text, count=1, flags=re.M)
     path = Path(tempfile.mkdtemp()) / "config.yaml"

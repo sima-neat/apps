@@ -96,6 +96,7 @@ def annotate_images(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
+    config.require_set()
     # Used by both the model and the box decode.
     max_detections = config.integer("inference.max_detections")
     # One label per class ID the model scores, so they also give the class count.

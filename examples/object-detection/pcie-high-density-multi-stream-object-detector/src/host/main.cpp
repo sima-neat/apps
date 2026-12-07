@@ -555,6 +555,7 @@ void stop_pipeline(GstElement* pipeline, Dispatcher& results, const Streams& str
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
+  config.require_set();
   const auto sources = config.string_list("input.source");
   const auto labels = sima_examples::load_labels(config.string("model.labels"));
   // The stream caps the card receives and the box parse use the same frame size and box count.

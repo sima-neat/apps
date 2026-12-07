@@ -39,14 +39,16 @@ constexpr int kFrames = 60;
 const fs::path kDatasetDir = "assets/datasets/patchcore";
 
 // A config whose bank is calibrated into `output_dir` from the shipped nominal set; `input`
-// holds the input section's keys.
+// holds the input section's keys. A mode that sends nothing to Insight keeps the shipped
+// placeholder host, which must not stop it.
 fs::path write_config(const std::string& output_dir, const std::string& model_path,
-                      const std::string& input, int video_port, int metadata_port) {
+                      const std::string& input, const std::string& insight_host, int video_port,
+                      int metadata_port) {
   const fs::path config_path = fs::path(output_dir).parent_path() / "config.yaml";
   std::ofstream(config_path) << "model:\n  path: " << model_path << "\ninput:\n"
                              << input << "inference:\n  frames: " << kFrames
                              << "\n  max_detections: 10\noutput:\n  dir: " << output_dir
-                             << "/outlined\n  insight:\n    host: 127.0.0.1\n"
+                             << "/outlined\n  insight:\n    host: " << insight_host << "\n"
                              << "    video_port_base: " << video_port
                              << "\n    metadata_port_base: " << metadata_port
                              << "\napp:\n  memory_bank_dir: " << output_dir << "/bank"
@@ -81,7 +83,8 @@ int run_image_case(const std::string& binary, const std::string& model_path,
   const fs::path input_dir = fs::absolute(kDatasetDir / folder);
   const fs::path config_path =
       write_config(output_dir, model_path,
-                   "  type: image_dir\n  source: " + input_dir.string() + "\n", 9000, 9100);
+                   "  type: image_dir\n  source: " + input_dir.string() + "\n",
+                   "<insight-host-ip>", 9000, 9100);
   ProcessResult result;
   bool ok = run_ok(binary, {"--config", config_path.string(), "--calibrate"}, label, result) &&
             run_ok(binary, {"--config", config_path.string()}, label, result);
@@ -174,7 +177,7 @@ int run_codec_case(const std::string& binary, const std::string& model_path,
                    "  type: rtsp\n  source: " + url + "\n  codec: " + source_case.codec +
                        "\n  width: 0\n  height: 0\n  fps: 0\n  rtsp:\n    tcp: true\n"
                        "    latency_ms: 100\n",
-                   video_port, metadata_port);
+                   "127.0.0.1", video_port, metadata_port);
   ProcessResult result;
   if (!run_ok(binary, {"--config", config_path.string(), "--calibrate"}, label, result)) {
     remove_dir(output_dir);

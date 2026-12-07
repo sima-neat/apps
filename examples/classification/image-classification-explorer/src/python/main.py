@@ -68,6 +68,7 @@ def classify_images(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
+    config.require_set()
     paths = image_paths(Path(config.string("input.source")))
     entries = config.mapping_list("model")
     if len(entries) < 2:

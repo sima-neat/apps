@@ -262,6 +262,7 @@ std::pair<int, int> send_results(neat::Run& run, const neat::MetadataSender& met
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
+  config.require_set();
   const std::string model_id = config.string("model.id");
   const auto& [decode_type, result_type] = config.choice("model.id", kModelIds);
   const neat::CameraInputOptions camera = camera_options(config);

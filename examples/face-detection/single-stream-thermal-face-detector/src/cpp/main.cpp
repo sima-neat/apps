@@ -175,6 +175,7 @@ int send_faces(neat::Run& run, neat::MetadataSender& metadata_sender,
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
+  config.require_set();
   const sima_examples::RtspStreamInfo configured{
       config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")};
   // The stream's size and rate come from the probe for each value the config leaves at 0.

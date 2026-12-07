@@ -313,9 +313,12 @@ def test_send_results_labels_each_stream_with_its_own_labels(monkeypatch):
 
 def run_main(tmp_path: Path, change, last_line: bool = True) -> str:
     """The last stderr line, or all of it, for the shipped config with `change` applied. The set
-    frame size and rate skip the probe, so no source is needed."""
+    frame size and rate skip the probe, so no source is needed, and the set stream URLs and
+    Insight host pass require_set."""
     config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text())
-    config["input"].update(width=1280, height=720, fps=30)
+    sources = [f"rtsp://127.0.0.1/{i}" for i in range(len(config["input"]["source"]))]
+    config["input"].update(source=sources, width=1280, height=720, fps=30)
+    config["output"]["insight"]["host"] = "127.0.0.1"
     change(config)
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(config))
@@ -325,6 +328,13 @@ def run_main(tmp_path: Path, change, last_line: bool = True) -> str:
     )
     assert result.returncode == 1, result.stdout + result.stderr
     return result.stderr.strip().splitlines()[-1] if last_line else result.stderr.strip()
+
+
+def test_shipped_config_stops_on_its_placeholders(tmp_path):
+    # The config as it ships stops at start and names each unset key.
+    shipped = yaml.safe_load((COMMON_DIR / "config.yaml").read_text())
+    error = run_main(tmp_path, lambda config: config.update(shipped), last_line=False)
+    assert "input.source[0]" in error and "output.insight.host" in error, error
 
 
 def test_model_needs_one_entry_per_stream(tmp_path):
