@@ -20,6 +20,8 @@ import cv2
 import numpy as np
 
 WORKER_POLL_SECONDS = 0.2
+# Requests one track may fail before it is left with its plain label.
+MAX_ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,7 @@ class TrackDescriber:
         self._lock = threading.Lock()
         self._descriptions: OrderedDict[int, str] = OrderedDict()
         self._requested: set[int] = set()
+        self._attempts: OrderedDict[int, int] = OrderedDict()
         self._failures = 0
         self._active = 0
         self._described = 0
@@ -68,6 +71,12 @@ class TrackDescriber:
         `cache_entries` bounds, and a track asked about again after eviction counts again."""
         with self._lock:
             return self._described
+
+    def failed_attempts(self, track_id: int) -> int:
+        """Requests for this track that failed. The pull loop asks about the tracks with the
+        fewest first, so one that keeps failing does not take the turn of the rest."""
+        with self._lock:
+            return self._attempts.get(track_id, 0)
 
     def start(self) -> None:
         self._worker.start()
@@ -117,21 +126,34 @@ class TrackDescriber:
                 text = self._describe(crop)
             except (OSError, urllib.error.URLError, TimeoutError, ValueError, KeyError):
                 # A description is optional: the track keeps its plain label and the run goes on.
-                with self._lock:
-                    self._failures += 1
-                    self._requested.discard(track_id)
-                text = ""
+                self._failed(track_id)
+            else:
+                self._remember(track_id, text)
             finally:
                 with self._lock:
                     self._active -= 1
                 self._queue.task_done()
-            if text:
-                self._remember(track_id, text)
+
+    def _failed(self, track_id: int) -> None:
+        """Free the track for another request until it has failed MAX_ATTEMPTS times. After that
+        it stays reserved, so it is not asked about again while its count is kept."""
+        with self._lock:
+            self._failures += 1
+            attempts = self._attempts.pop(track_id, 0) + 1
+            self._attempts[track_id] = attempts
+            if attempts < MAX_ATTEMPTS:
+                self._requested.discard(track_id)
+            while len(self._attempts) > self._options.cache_entries:
+                forgotten, count = self._attempts.popitem(last=False)
+                # Only a track that gave up holds its reservation for this reason.
+                if count >= MAX_ATTEMPTS:
+                    self._requested.discard(forgotten)
 
     def _remember(self, track_id: int, text: str) -> None:
         with self._lock:
             self._descriptions[track_id] = text
             self._described += 1
+            self._attempts.pop(track_id, None)
             while len(self._descriptions) > self._options.cache_entries:
                 evicted, _ = self._descriptions.popitem(last=False)
                 self._requested.discard(evicted)
@@ -163,4 +185,7 @@ class TrackDescriber:
         )
         with urllib.request.urlopen(request, timeout=self._options.timeout_seconds) as response:
             payload = json.load(response)
-        return str(payload["choices"][0]["message"]["content"]).strip()
+        text = str(payload["choices"][0]["message"]["content"]).strip()
+        if not text:
+            raise ValueError("the server returned an empty description")
+        return text

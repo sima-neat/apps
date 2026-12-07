@@ -246,6 +246,8 @@ def describe_new_tracks(describer: TrackDescriber, sample: pyneat.Sample, tracks
     pending = [track for track in tracks if describer.wants(track.track_id)]
     if not pending:
         return
+    # The limit admits one track per interval, so the tracks that have failed least go first.
+    pending.sort(key=lambda track: describer.failed_attempts(track.track_id))
     rgb = frame_rgb(field_tensors(sample, "frame")[0])
     for track in pending:
         patch = crop(rgb, track)

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import threading
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -394,3 +396,55 @@ def test_the_interval_paces_tracks_that_appear_in_one_frame():
     assert describer._queue.qsize() == 1, "two requests were queued inside one interval"  # noqa: SLF001
     # The second track keeps no reservation, so a later frame can still describe it.
     assert 2 not in describer._requested  # noqa: SLF001
+
+
+def test_an_empty_reply_counts_as_a_failure_and_frees_the_track(monkeypatch):
+    """A reply with no text leaves nothing to draw, so it is reported and the track can be
+    asked about again instead of staying reserved with no description."""
+    reply = json.dumps({"choices": [{"message": {"content": "  "}}]}).encode("utf-8")
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(reply))
+    describer = _describer()
+    describer.start()
+    try:
+        describer.request(1, np.zeros((16, 16, 3), dtype=np.uint8))
+        describer._queue.join()  # noqa: SLF001 - waits for the worker to finish the request
+    finally:
+        describer.close()
+    assert describer.failures == 1
+    assert describer.descriptions() == {}
+    assert describer.wants(1)
+
+
+def test_a_track_that_keeps_failing_is_given_up_after_three_requests():
+    """A track the server cannot describe would otherwise be retried for as long as it is in
+    view, at the cost of every track behind it."""
+    describer = _describer()
+    for attempt in range(1, 4):
+        assert describer.wants(1), f"the track was given up before request {attempt}"
+        describer.request(1, object())
+        describer._queue.get_nowait()  # noqa: SLF001 - stands in for the worker taking the crop
+        describer._failed(1)  # noqa: SLF001
+    assert describer.failures == 3
+    assert not describer.wants(1)
+    assert describer.wants(2)
+
+
+def test_untried_tracks_are_asked_about_before_one_that_failed(monkeypatch):
+    """One request is admitted per interval, so a failed track listed first would take every
+    turn and the tracks behind it would never reach the server."""
+    describer = _describer(interval_seconds=60.0)
+    describer.request(1, object())
+    describer._queue.get_nowait()  # noqa: SLF001 - stands in for the worker taking the crop
+    describer._failed(1)  # noqa: SLF001
+    describer._last_request_at = 0.0  # noqa: SLF001 - the interval has passed
+
+    frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    monkeypatch.setattr(main_module, "field_tensors", lambda _sample, _label: [frame])
+    monkeypatch.setattr(main_module, "frame_rgb", lambda tensor: tensor)
+    tracks = [
+        SimpleNamespace(track_id=track_id, x1=100, y1=100, x2=200, y2=300) for track_id in (1, 2)
+    ]
+    main_module.describe_new_tracks(describer, None, tracks)
+    queued, _crop = describer._queue.get_nowait()  # noqa: SLF001
+    assert queued == 2
+    assert describer._queue.empty()  # noqa: SLF001
