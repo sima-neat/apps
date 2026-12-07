@@ -53,7 +53,7 @@ def image_tensor(bgr: np.ndarray) -> pyneat.Tensor:
 
 
 def output_map(tensor: pyneat.Tensor) -> np.ndarray:
-    return visualize.plane(tensor.to_numpy(copy=True))
+    return visualize.plane(tensor.to_numpy(copy=False))
 
 
 def main(argv: list[str] | None = None) -> int:
