@@ -13,7 +13,12 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tests.utils.test_scope import discover_scope, is_enabled, validate_scope
+from tests.utils.test_scope import (
+    discover_scope,
+    is_enabled,
+    requires_pcie_card,
+    validate_scope,
+)
 
 MAX_SHARDS = 8
 
@@ -104,7 +109,10 @@ def enumerate_suites(scope, weights):
     for example, entry in sorted(scope["examples"].items()):
         for language in ("cpp", "python"):
             for kind in ("unit", "e2e"):
-                if not is_enabled(entry, language, kind):
+                # A PCIe host-and-card suite runs in the PCIe job, never on a DevKit.
+                if not is_enabled(entry, language, kind) or (
+                    kind == "e2e" and requires_pcie_card(entry, language)
+                ):
                     continue
                 identifier = f"{language}:{kind}:{example}"
                 suites.append(

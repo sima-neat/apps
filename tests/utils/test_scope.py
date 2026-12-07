@@ -166,6 +166,13 @@ def is_enabled(entry: dict[str, Any], language: str, kind: str) -> bool:
     return bool(e2e_config(entry, language).get("enabled", False))
 
 
+def requires_pcie_card(entry: dict[str, Any], language: str) -> bool:
+    """True for an e2e suite that runs from a PCIe host build with a card, not on a DevKit."""
+    return is_enabled(entry, language, "e2e") and bool(
+        e2e_config(entry, language).get("requires_pcie_card", False)
+    )
+
+
 def enabled_models(entry: dict[str, Any], language: str) -> list[str]:
     raw = e2e_config(entry, language).get("models", [])
     if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
@@ -263,8 +270,9 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
         selected_registry_models: set[str] = set()
         for language in sorted(VALID_LANGUAGES):
             try:
-                if not isinstance(e2e_config(entry, language).get("requires_rtsp", True), bool):
-                    errors.append(f"{example_key}: e2e.{language}.requires_rtsp must be boolean")
+                for key, default in (("requires_rtsp", True), ("requires_pcie_card", False)):
+                    if not isinstance(e2e_config(entry, language).get(key, default), bool):
+                        errors.append(f"{example_key}: e2e.{language}.{key} must be boolean")
             except ValueError as exc:
                 errors.append(f"{example_key}: {exc}")
             for kind in sorted(VALID_KINDS):

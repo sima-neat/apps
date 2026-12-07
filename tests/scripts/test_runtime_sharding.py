@@ -187,12 +187,13 @@ def test_scope_controls_media_fixture_setup(scope, requires_rtsp, expected):
     assert task["needs_media_fixtures"] is expected
 
 
-def test_reject_non_boolean_rtsp_requirement(scope):
+@pytest.mark.parametrize("key", ["requires_rtsp", "requires_pcie_card"])
+def test_reject_non_boolean_suite_requirement(scope, key):
     scope["examples"]["classification/image-classification-explorer"]["e2e"]["python"][
-        "requires_rtsp"
+        key
     ] = "false"
     assert any(
-        "requires_rtsp must be boolean" in error
+        f"{key} must be boolean" in error
         for error in validate_scope(scope, ROOT)
     )
 
