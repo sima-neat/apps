@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 import urllib.request
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -79,7 +80,7 @@ def _config_with_input_type(input_type: str, source: str | None = None) -> Path:
     return path
 
 
-def test_the_mipi_path_feeds_the_model_and_the_sender_from_the_camera():
+def test_the_mipi_path_opens_the_configured_mode_and_sends_to_insight():
     """No camera in CI, so the options each MIPI stage is opened with are what is checked."""
     config = _shipped_config()
 
@@ -176,6 +177,43 @@ def test_send_tracks_waits_on_a_timeout_and_stops_when_the_joined_output_closes(
             threading.Event(),
         )
     assert run.pulls == 2
+
+
+def test_send_tracks_releases_each_sample_before_it_waits_for_the_next(monkeypatch):
+    """A zero-copy sample holds its camera frame, and a frame held across the next pull slows
+    the camera."""
+    pulled = []
+
+    class _Sample:
+        def __init__(self):
+            tensor = SimpleNamespace(
+                stream_label="detections", kind=main_module.pyneat.SampleKind.Tensor, tensor=None
+            )
+            self.fields = [tensor]
+
+    class _Run:
+        def pull(self, _name, _timeout_ms):
+            assert all(sample() is None for sample in pulled), "the previous sample is still held"
+            sample = _Sample()
+            pulled.append(weakref.ref(sample))
+            return sample
+
+    monkeypatch.setattr(main_module, "decode_boxes", lambda *_args: [])
+    monkeypatch.setattr(main_module.detection_egress, "frame_metadata", lambda *_args: {})
+    monkeypatch.setattr(main_module.detection_egress, "serialize_tracks", lambda *_args: "{}")
+    sender = SimpleNamespace(send_raw_json=lambda _payload: None)
+    processed = main_module.send_tracks(
+        _Run(),
+        main_module.tracker.MultiClassTracker([]),
+        None,
+        sender,
+        [],
+        STREAM,
+        50,
+        3,
+        threading.Event(),
+    )
+    assert processed == 3 and len(pulled) == 3
 
 
 def test_a_usb_mode_rtp_jpeg_cannot_carry_is_rejected_by_name():
@@ -334,7 +372,7 @@ def test_each_track_is_asked_for_once():
 
 
 def test_a_full_queue_leaves_the_track_to_a_later_frame():
-    """The bound is what keeps generation off the MLA; a dropped request is not a lost track."""
+    """The bound keeps generation off the MLA, and a dropped request is not a lost track."""
     describer = _describer(max_pending_descriptions=1)
     describer.request(1, object())
     describer.request(2, object())
@@ -357,7 +395,7 @@ def test_the_oldest_description_is_forgotten_first(monkeypatch):
 
 
 def test_the_described_count_is_not_capped_by_the_cache(monkeypatch):
-    """`described=` reports the generations a run paid for; the cache it reads from is bounded."""
+    """`described=` counts every generation of the run, and its cache is bounded."""
     monkeypatch.setattr(describer_module, "CACHE_ENTRIES", 2)
     describer = _describer()
     for track_id in (1, 2, 3, 4):
@@ -459,10 +497,11 @@ def test_the_interval_paces_tracks_that_appear_in_one_frame():
     assert 2 not in describer._requested  # noqa: SLF001
 
 
-def test_an_empty_reply_counts_as_a_failure_and_frees_the_track(monkeypatch):
+@pytest.mark.parametrize("content", ["  ", None, 7, {"text": "red coat"}])
+def test_a_reply_with_no_text_counts_as_a_failure_and_frees_the_track(monkeypatch, content):
     """A reply with no text leaves nothing to draw, so it is reported and the track can be
-    asked about again instead of staying reserved with no description."""
-    reply = json.dumps({"choices": [{"message": {"content": "  "}}]}).encode("utf-8")
+    asked about again instead of staying reserved, or labeled with `None`."""
+    reply = json.dumps({"choices": [{"message": {"content": content}}]}).encode("utf-8")
     monkeypatch.setattr(urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(reply))
     describer = _describer()
     describer.start()

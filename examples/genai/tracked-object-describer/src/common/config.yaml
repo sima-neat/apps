@@ -37,17 +37,18 @@ app:
   description_interval_seconds: 1.0   # Shortest gap between descriptions, which paces a busy
                                       # scene.
 
-genai:                          # The GenAI server that describes each track. It holds the
-                                # vision-language model in its own process. Start it with
-                                # genai_server.py before this application; see the README.
+genai:                          # The GenAI server that describes each track. Start it with
+                                # genai_server.py before this application, as the README says.
   host: 127.0.0.1               # Machine running the GenAI server.
   port: 9996                    # Its port. GenAI Studio uses 9997, 9998 and 5000.
   model: Qwen3-VL-4B-Instruct-Autoround-a16w4   # Name the server serves the model under.
-  model_dir: <llima-model-dir>  # Unpacked LLiMa model directory, read by genai_server.py.
+  model_dir: <llima-model-dir>  # LLiMa model directory, used as written by genai_server.py.
   max_tokens: 24                # Generated tokens per request, which caps the answer's length.
+  # What the model is told before every request.
   system_prompt: >-
     Describe the visible attributes of the object in the crop. Be factual and concise.
     Do not guess identity or protected attributes.
+  # What each request asks about its crop.
   user_prompt: >-
     Describe this object's visible attributes, such as color, type, and clothing, in at
     most eight words.

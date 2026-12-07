@@ -1,11 +1,11 @@
 """Track objects in a MIPI or USB camera stream with YOLO26, described by a VLM in Insight.
 
-The camera's frames feed the model and a frame tap. Each frame's boxes go to one ByteTrack
-tracker per class under `tracking`, so Insight receives the video and one tracking message per
-frame, carrying only those classes and only the tracks their class's `min_confirmed_hits` has
-confirmed. A first sighting, and any class the config does not track, therefore reach Insight
-as nothing. Each confirmed track is described once by a GenAI server, and the description
-follows its label.
+The camera's frames feed the model and, through a `Branch`, the host. Each frame's boxes go to
+one ByteTrack tracker per class under `tracking`, so Insight receives the video and one tracking
+message per frame, carrying only those classes and only the tracks their class's
+`min_confirmed_hits` has confirmed. A first sighting, and any class the config does not track,
+therefore reach Insight as nothing. Each confirmed track is described once by a GenAI server,
+and the description follows its label.
 """
 
 from __future__ import annotations
@@ -295,6 +295,8 @@ def send_tracks(
         # A nonblocking send drops the message while the socket buffer is full; the drops are
         # counted in the sender's stats and reported when the run ends. Any other failure raises.
         metadata_sender.send_raw_json(payload)
+        # A zero-copy sample holds its camera frame, so release it before the next pull waits.
+        del sample
     return processed
 
 
@@ -351,14 +353,14 @@ def main(argv: list[str] | None = None) -> int:
     host = config.string("output.insight.host")
     # A MIPI camera reads no source, so the banner names one only where the config sets it.
     source = f"source={config.string('input.source')} " if input_type == "usb" else ""
-    vlm = track_describer.url if track_describer is not None else "off"
+    genai = track_describer.url if track_describer is not None else "off"
     print(
         f"{source}type={input_type} "
         f"stream={stream.width}x{stream.height}@{stream.fps} "
         f"classes={','.join(labels[entry.class_id] for entry in tracking)} insight={host} "
         f"video={config.integer('output.insight.video_port_base')} "
         f"metadata={config.integer('output.insight.metadata_port_base')} "
-        f"vlm={vlm}"
+        f"genai={genai}"
     )
     if track_describer is not None:
         track_describer.start()

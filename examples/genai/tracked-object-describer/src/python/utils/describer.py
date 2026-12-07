@@ -42,7 +42,7 @@ class DescriberOptions:
 
 class TrackDescriber:
     """Describes each track once. `wants()` then `request()` from the pull loop, and
-    `descriptions()` for the message; the HTTP request itself runs on the worker thread."""
+    `descriptions()` for the message. The HTTP request itself runs on the worker thread."""
 
     def __init__(self, options: DescriberOptions) -> None:
         self._options = options
@@ -184,7 +184,7 @@ class TrackDescriber:
         )
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             payload = json.load(response)
-        text = str(payload["choices"][0]["message"]["content"]).strip()
-        if not text:
-            raise ValueError("the server returned an empty description")
-        return text
+        text = payload["choices"][0]["message"]["content"]
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("the server returned no description")
+        return text.strip()

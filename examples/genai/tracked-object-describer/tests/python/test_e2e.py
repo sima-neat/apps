@@ -2,7 +2,7 @@
 tracked object reaches it carrying the VLM's description.
 
 One test per README camera mode, plus the description test. None can run in CI, which has no
-camera, so each skips unless what it needs is present; run them by hand on a DevKit. The
+camera, so each skips unless what it needs is present. Run them by hand on a DevKit. The
 description test also needs `genai_server.py` already serving the model, and skips without it.
 
 The camera must see one of the tracked classes, `person` or `car` as the shipped config sets
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -145,6 +146,7 @@ def test_the_camera_reaches_insight_as_video_and_boxes(
 
     assert f"type={input_type}" in output, output
     assert f"frames={FRAMES}" in output, output
+    assert "genai=off" in output and "described=" not in output, output
     assert messages, f"no metadata reached Insight: {output}"
     assert packets, f"no video reached Insight: {output}"
     # RTP's payload type is the low 7 bits of the second byte.
@@ -167,7 +169,7 @@ def test_the_camera_reaches_insight_as_video_and_boxes(
 
 
 def _genai_server(config_path: Path) -> tuple[str, int] | None:
-    """The GenAI server the shipped config names, when it answers; None otherwise."""
+    """The GenAI server the shipped config names when it answers, and None otherwise."""
     import urllib.error
     import urllib.request
 
@@ -190,7 +192,7 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
         source is not None or _mipi_camera_present(), "no USB or MIPI camera attached"
     )
     server = _genai_server(shipped)
-    skip_unless_e2e_ready(server is not None, "no GenAI server; start genai_server.py first")
+    skip_unless_e2e_ready(server is not None, "no GenAI server: start genai_server.py first")
 
     video_port, metadata_port = _ports()
     config = e2e_config_writer(
@@ -210,6 +212,9 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
     messages, _, output = _run_example(config)
 
     assert f"frames={DESCRIBED_FRAMES}" in output, output
+    assert f"genai=http://{server[0]}:{server[1]}/v1/chat/completions" in output, output
+    reported = re.search(r"^described=(\d+)$", output, flags=re.M)
+    assert reported and int(reported.group(1)) >= 1, output
     assert messages, f"no metadata reached Insight: {output}"
     payloads = [json.loads(message.payload) for message in messages]
     labels = set(LABELS.read_text(encoding="utf-8").splitlines())
@@ -223,3 +228,45 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
     for label, description in described:
         assert label in labels, label
         assert description.strip(), "a track was published with an empty description"
+
+
+def test_tracks_keep_their_plain_labels_while_no_genai_server_answers(
+    e2e_config_writer, skip_unless_e2e_ready
+):
+    """What the README promises for a server that is not running: the run tracks as before and
+    reports how many description requests failed."""
+    source = _usb_camera_id()
+    input_type = "usb" if source else "mipi"
+    skip_unless_e2e_ready(
+        source is not None or _mipi_camera_present(), "no USB or MIPI camera attached"
+    )
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        closed_port = unused.getsockname()[1]
+
+    video_port, metadata_port = _ports()
+    config = e2e_config_writer(
+        {
+            "input": {"type": input_type, "source": source or ""},
+            "inference": {"frames": DESCRIBED_FRAMES},
+            "output": {
+                "insight": {
+                    "host": "127.0.0.1",
+                    "video_port_base": video_port,
+                    "metadata_port_base": metadata_port,
+                }
+            },
+            "app": {"describe": True},
+            "genai": {"host": "127.0.0.1", "port": closed_port},
+        }
+    )
+    messages, _, output = _run_example(config)
+
+    assert f"frames={DESCRIBED_FRAMES}" in output, output
+    assert "described=0" in output, output
+    assert re.search(r"^[1-9]\d* description requests failed$", output, flags=re.M), output
+    payloads = [json.loads(message.payload) for message in messages]
+    tracks = [track for payload in payloads for track in payload["data"]["tracks"]]
+    assert tracks, f"every frame published an empty track list: {output}"
+    labels = set(LABELS.read_text(encoding="utf-8").splitlines())
+    assert all(track["label"] in labels for track in tracks), tracks

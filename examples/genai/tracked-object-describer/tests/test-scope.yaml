@@ -16,7 +16,7 @@ e2e:
   python:
     enabled: false
     reason: Needs a MIPI camera module or a USB camera on the Modalix target, and the
-      description test also needs genai_server.py serving the VLM; run them by hand on a
+      description test also needs genai_server.py serving the VLM. Run them by hand on a
       DevKit with one.
     requires_rtsp: false
     models:
