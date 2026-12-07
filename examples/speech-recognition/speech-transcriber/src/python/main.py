@@ -8,6 +8,7 @@ carries state, and decodes in its own way.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -45,6 +46,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Core gap: once a graph runs, Core forwards stdout only line by line. A copy of stdout taken
+    # before then shows each streamed word at once.
+    sys.stdout = open(os.dup(sys.stdout.fileno()), "w", buffering=1)
     args = parse_args(argv)
     config = Config.load(args.config)
     Transcriber = config.choice("model.id", TRANSCRIBERS)  # noqa: N806 - holds a class
