@@ -9,13 +9,15 @@ beside the encoder MPK.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyneat
+
+from utils.audio_source import ReceivedAudio
 
 ENCODER_TIMEOUT_MS = 60000
 # Added to the mel energies before the logarithm, as the upstream feature extractor does.
@@ -48,8 +50,8 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
         self.decoder = RnntGreedyDecoder.from_package(package, self.runtime)
         self.model = pyneat.Model(str(model_path), model_options())
 
-    def transcribe(self, audio: np.ndarray) -> Iterator[str]:
-        """Yield the text so far after each chunk of `audio`, 16 kHz mono float32."""
+    def transcribe(self, blocks: Iterable[np.ndarray]) -> Iterator[str]:
+        """Yield the text so far after each chunk of the audio `blocks` hold."""
         runtime = self.runtime
         input_names = [port["name"] for port in runtime["inputs"]]
         input_shapes = {port["name"]: port["shape"] for port in runtime["inputs"]}
@@ -66,7 +68,7 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
         }
         run = None
         try:
-            for inputs in chunk_inputs(runtime, self.frontend, self.language_index, audio):
+            for inputs in chunk_inputs(runtime, self.frontend, self.language_index, blocks):
                 tensors_by_name = {**states, **{n: bf16_tensor(v) for n, v in inputs.items()}}
                 # One tensor list in the MPK's input order; the run returns the outputs in its
                 # order.
@@ -101,10 +103,10 @@ def audio_window(runtime: dict, frontend: Frontend, index: int) -> tuple[int, in
 
 
 def chunk_inputs(
-    runtime: dict, frontend: Frontend, language_index: int, audio: np.ndarray
+    runtime: dict, frontend: Frontend, language_index: int, blocks: Iterable[np.ndarray]
 ) -> Iterator[dict[str, np.ndarray]]:
-    """The float32 inputs of each chunk's encoder call other than the states, until the audio
-    ends."""
+    """The float32 inputs of each chunk's encoder call other than the states, each as soon as its
+    audio has arrived, until the audio ends."""
     mask, bias, feature_state = (
         runtime["subsampling_mask"],
         runtime["attention_bias"],
@@ -118,14 +120,16 @@ def chunk_inputs(
     language = np.zeros(shapes[runtime["language"]["input"]], np.float32)
     language.reshape(-1)[language_index] = 1
     last_frame = np.zeros(runtime["mel_bins"], np.float32)
+    audio = ReceivedAudio(blocks)
     index = 0
     while True:
         first = index == 0
         start, size = audio_window(runtime, frontend, index)
-        if start >= len(audio):
+        received = audio.read_until(start + size)
+        if start >= received:
             return
-        available = min(size, len(audio) - start)
-        samples = np.pad(audio[start : start + size], (0, size - available))
+        available = min(size, received - start)
+        samples = np.pad(audio.samples(start, start + size), (0, size - available))
         frame_count = runtime["first_mel_frames"] if first else runtime["mel_frames"]
         features = log_mel(samples, frontend, center=first)[:frame_count]
         # Every call takes mel_frames frames, so the shorter first chunk starts with zeros.
@@ -152,6 +156,7 @@ def chunk_inputs(
         index += 1
         if available < size:
             return
+        audio.drop_before(audio_window(runtime, frontend, index)[0])
 
 
 def language_index(prompts: dict[str, int], language: str) -> int:

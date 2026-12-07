@@ -26,10 +26,10 @@ model:
 
 input.type:
   type: string
-  meaning: Input kind the config sets, such as rtsp, http, or usb, for an example that takes several. Only the keys of that kind are read, and the config's comments list the keys of the others.
+  meaning: Input kind the config sets, such as rtsp, http, or usb, or file or microphone for one that reads audio, for an example that takes several. Only the keys of that kind are read, and the config's comments list the keys of the others.
 input.source:
   type: string_list
-  meaning: Input streams, one RTSP URL per stream. The same URL may repeat. With input.type http or usb, an http:// or https:// MJPEG URL or a USB camera ID. For an example that reads image files, the folder that holds them, and for one that reads audio, the WAV file, each read relative to the working directory.
+  meaning: Input streams, one RTSP URL per stream. The same URL may repeat. With input.type http or usb, an http:// or https:// MJPEG URL or a USB camera ID. For an example that reads image files, the folder that holds them, and for one that reads audio, the WAV file, each read relative to the working directory. With input.type microphone, an ALSA capture device such as plughw:CARD=I3000,DEV=0.
 input.codec:
   type: string
   meaning: Encoded video format of every input stream, such as h264, h265, or mjpeg. The example's config lists the formats it decodes.

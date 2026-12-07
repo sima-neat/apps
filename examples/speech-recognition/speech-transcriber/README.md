@@ -14,21 +14,22 @@
 
 ## Concept
 
-Transcribes a 16 kHz mono WAV file with Parakeet TDT, Nemotron ASR Streaming, or Whisper and streams the text onto one line as each step decodes it.
+Transcribes a 16 kHz mono WAV file or a microphone with Parakeet TDT, Nemotron ASR Streaming, or Whisper and streams the text onto one line as each step decodes it.
 
 ```text
 How does audio move through speech-transcriber?
 
    ┌────────────────────────────────┐
-   │ read_wav                       │
+   │ file_blocks or                 │
+   │ microphone_blocks (utils/)     │
    └────────────────────────────────┘
-                    │ 16 kHz samples
+                    │ 100 ms blocks of 16 kHz samples
                     ├─────────────────────────────────────────────┐
                     ▼ parakeet, nemotron                          ▼ whisper
    ┌────────────────────────────────┐            ┌────────────────────────────────┐
-   │ Parakeet windows or            │            │ split_into_clips (utils/)      │
+   │ Parakeet windows or            │            │ speech_clips (utils/)          │
    │ Nemotron chunks                │            └────────────────────────────────┘
-   └────────────────────────────────┘                             │ clips of up to 30 s
+   └────────────────────────────────┘                             │ clips that end at pauses
                     │ inputs as BF16 tensors                      ▼
 ╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮    ┌────────────────────────────────┐
 ┆ RUN               ▼                        ┆    │ pyneat.genai.ASRModel          │
@@ -59,11 +60,12 @@ How does audio move through speech-transcriber?
    └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- `model.id` picks the model's class, and each class holds that model's whole Neat flow: `ParakeetTdt_0_6b_v3` in `utils/parakeet.py`, `Nemotron_3_5_AsrStreaming_0_6b` in `utils/nemotron.py`, and `Whisper` in `utils/whisper.py`. Each model splits the audio, carries state, and decodes in its own way, so `main.py` only reads the config and the WAV file and prints the words each step adds.
+- `model.id` picks the model's class, and each class holds that model's whole Neat flow: `ParakeetTdt_0_6b_v3` in `utils/parakeet.py`, `Nemotron_3_5_AsrStreaming_0_6b` in `utils/nemotron.py`, and `Whisper` in `utils/whisper.py`. Each model splits the audio, carries state, and decodes in its own way, so `main.py` only reads the config, picks the audio source, and prints the words each step adds.
+- `input.type` picks the audio source in `utils/audio_source.py`: `file_blocks` reads the WAV file, and `microphone_blocks` records from the microphone with `arecord`. Both hand the model 100 ms blocks, and each model's class collects them until a chunk, a window, or a clip is complete. A thread reads `arecord`, so the microphone loses no audio while a model loads or decodes.
 - Parakeet and Nemotron run their encoder MPK on the MLA through a `Graph` built from `model.inference()` with `mla_only`. The application converts the inputs to BF16 itself, so the encoder takes them without a cast stage, sends them as one tensor list in the MPK's input order, and reads the encoded rows back as float32 for the decoder.
 - Parakeet reads a 14 s window every 2 s, 10 s before the new audio and 2 s after it, and keeps no state. Nemotron reads the audio in 560 ms chunks, and each call's state outputs go back in as inputs on the next call.
 - The predictor and the joiner of each package decode the encoded rows on the CPU with ONNX Runtime: greedy RNN-T for Nemotron, greedy token-and-duration (TDT) for Parakeet.
-- Whisper runs through `pyneat.genai.ASRModel`, which hears at most 30 s per request. The application cuts longer audio into 30 s clips, so a word across a clip edge can be lost.
+- Whisper runs through `pyneat.genai.ASRModel`, which hears at most 30 s per request. The application ends each clip at the first pause after 5 s, or at 30 s, and sends no request for a clip without speech.
 
 ## Preview
 
@@ -75,6 +77,7 @@ The preview is Parakeet transcribing the shipped WAV file on a Modalix DevKit.
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - Internet access from the DevKit, to install ONNX Runtime and the tokenizer library with `pip`.
+- For live transcription, a USB microphone or headset on the DevKit.
 
 ## Install Apps
 
@@ -129,7 +132,12 @@ Open `${APP_DIR}/src/common/config.yaml`.
 
 - `model.id`: `parakeet`, `nemotron`, or `whisper`.
 - `model.path`: the encoder package for Nemotron or Parakeet, with its runtime files beside it, or the model folder for Whisper. The table above lists each.
-- `input.source`: a 16 kHz mono 16-bit PCM WAV file. The shipped `assets/datasets/speech/sample.wav` is 42 s of English speech.
+- `input.type`: `file` or `microphone`.
+- `input.source`: for `file`, a 16 kHz mono 16-bit PCM WAV file. The shipped `assets/datasets/speech/sample.wav` is 42 s of English speech. For `microphone`, a capture device name such as `plughw:CARD=I3000,DEV=0`. List the names on the DevKit:
+
+  ```bash
+  arecord -L | grep -A1 '^plughw'
+  ```
 - `inference.language`: `auto`, or a locale such as `en-US` or `de-DE`. Nemotron takes the locale as its language prompt, and `processor_config.json` in its package lists the locales. Whisper takes the language part, `en` for `en-US`. Parakeet detects the language itself and ignores the key.
 
 To convert another recording, run `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
@@ -143,21 +151,21 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Stop it with Ctrl-C, or with `SIGTERM`; it stops after the current step and prints `stopped after <seconds> s`.
+With a microphone, the application transcribes until you stop it. Stop it with Ctrl-C, or with `SIGTERM`; it stops after the current step and prints `stopped after <seconds> s`.
 
 ## Expected Result
 
-The application prints the model, the WAV file, and its length, then streams the transcript onto one line as each step adds words, and ends with the time the run took, model loading included:
+The application prints the model and the source, then streams the transcript onto one line as each step adds words, and ends with the time the run took, model loading included:
 
 ```text
-model=parakeet source=assets/datasets/speech/sample.wav audio=41.6 s
+model=parakeet source=assets/datasets/speech/sample.wav
 Severe weather is the generic term for any dangerous weather phenomenon ... relatively simple to mine with primitive tools.
 transcribed in <seconds> s
 ```
 
 The recording says: "Severe weather is the generic term for any dangerous weather phenomenon with the potential to cause damage, serious social disruption, or loss of human life. High winds, hail, excessive precipitation, and wildfires are forms and effects of severe weather, as are thunderstorms, tornadoes, waterspouts, and cyclones. Aristotle, a philosopher, theorised that everything is made up of a mixture of one or more of four elements. They were earth, water, air, and fire. People have known about basic chemical elements such as gold, silver, and copper from antiquity, as these can all be discovered in nature in native form and are relatively simple to mine with primitive tools." Each model writes spelling and punctuation its own way.
 
-Parakeet and Nemotron add words after each encoder call, every 2 s and every 560 ms of audio. Whisper adds each piece of text as it streams it. The first call waits for the encoder to load, which took 17 s for Parakeet on a DevKit.
+Parakeet and Nemotron add words after each encoder call, every 2 s and every 560 ms of audio. Whisper adds each piece of text as it streams it. The first call waits for the encoder to load, which took 17 s for Parakeet on a DevKit. From a microphone, Nemotron's text follows the speech by about 0.6 s, Parakeet's by about 4 s, and Whisper's comes after each pause.
 
 ## Troubleshooting
 
@@ -166,11 +174,13 @@ Parakeet and Nemotron add words after each encoder call, every 2 s and every 560
 - `inference.language: unknown value '<locale>' for nemotron`: use a locale from `processor_config.json` in the Nemotron package, or `auto`.
 - `No such file or directory` for `runtime_config.json` or an ONNX file: keep the encoder package and its runtime files in one folder, as the ZIP file unpacks them.
 - `No module named 'onnxruntime'` or `'tokenizers'`: install `requirements.txt` into the `pyneat` environment.
-- A word missing at 30 s with Whisper: the word fell on a clip edge.
+- `audio open error: Device or resource busy`: another program records from the microphone, such as Insight's Test microphone. Stop it and run again.
+- `audio open error: No such device`: the microphone is unplugged, or `input.source` names another device. List the names with the `arecord -L` command above.
 
 ## Source Files
 
 - Application: `src/python/main.py`
+- The WAV file and microphone blocks: `src/python/utils/audio_source.py`
 - Parakeet's windows, log-mel frontend, encoder run, and TDT decoder: `src/python/utils/parakeet.py`
 - Nemotron's chunks, log-mel frontend, encoder run with state feedback, and RNN-T decoder: `src/python/utils/nemotron.py`
 - Whisper's clips, language, and `ASRModel` requests: `src/python/utils/whisper.py`

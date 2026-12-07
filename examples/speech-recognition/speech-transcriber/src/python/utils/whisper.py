@@ -1,31 +1,35 @@
 """Whisper (SiMa.ai's small or large-v3-turbo a16w8 model folder): pyneat.genai.ASRModel
-transcribes the audio in clips of at most 30 s."""
+transcribes the audio in clips of at most 30 s that end at pauses."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import numpy as np
 import pyneat
 
-SAMPLE_RATE = 16000
-CLIP_SECONDS = 30
+from utils.audio_source import SAMPLE_RATE
+
+CLIP_SAMPLES = 30 * SAMPLE_RATE
+# A clip ends at the first pause after this much audio, so most clips hold whole sentences.
+MIN_CLIP_SAMPLES = 5 * SAMPLE_RATE
+PAUSE_SAMPLES = SAMPLE_RATE * 3 // 10
+# The RMS level below which a block counts as quiet.
+QUIET_LEVEL = 0.005
 
 
 class Whisper:
-    """Transcribes a recording clip by clip, printing the text as Whisper streams it."""
+    """Transcribes the audio clip by clip, printing the text as Whisper streams it."""
 
     def __init__(self, model_path: Path, language: str) -> None:
         self.language = language_code(language)
         self.model = pyneat.genai.ASRModel(str(model_path))
 
-    def transcribe(self, audio: np.ndarray) -> Iterator[str]:
-        """Yield the text so far after each piece Whisper streams and after each clip, so the
-        caller can stop between them even when a clip holds no speech."""
+    def transcribe(self, blocks: Iterable[np.ndarray]) -> Iterator[str]:
+        """Yield the text so far after each piece Whisper streams."""
         earlier_clips = ""
-        # Core gap: ASRModel transcribes only the first 30 s of a request's audio.
-        for clip in split_into_clips(audio):
+        for clip in speech_clips(blocks):
             request = pyneat.GenerationRequest()
             request.audio = audio_tensor(clip)
             request.language = self.language
@@ -35,7 +39,27 @@ class Whisper:
                 clip_text += piece.text
                 yield f"{earlier_clips} {clip_text.strip()}".strip()
             earlier_clips = f"{earlier_clips} {clip_text.strip()}".strip()
-            yield earlier_clips
+
+
+def speech_clips(blocks: Iterable[np.ndarray]) -> Iterator[np.ndarray]:
+    """The audio in clips that end at the first pause after 5 s, or at 30 s, leaving out the clips
+    without speech."""
+    # Core gap: ASRModel transcribes only the first 30 s of a request's audio.
+    clip = np.empty(0, np.float32)
+    quiet_samples = 0
+    heard = False
+    for block in blocks:
+        clip = np.concatenate([clip, block])
+        loud = np.sqrt(np.mean(np.square(block))) >= QUIET_LEVEL
+        heard = heard or loud
+        quiet_samples = 0 if loud else quiet_samples + len(block)
+        paused = len(clip) >= MIN_CLIP_SAMPLES and quiet_samples >= PAUSE_SAMPLES
+        if paused or len(clip) >= CLIP_SAMPLES:
+            if heard:
+                yield clip[:CLIP_SAMPLES]
+            clip, quiet_samples, heard = clip[CLIP_SAMPLES:], 0, False
+    if heard:
+        yield clip
 
 
 def audio_tensor(clip: np.ndarray) -> pyneat.Tensor:
@@ -47,13 +71,6 @@ def audio_tensor(clip: np.ndarray) -> pyneat.Tensor:
     spec.interleaved = True
     tensor.semantic.audio = spec
     return tensor
-
-
-def split_into_clips(audio: np.ndarray, clip_seconds: int = CLIP_SECONDS) -> list[np.ndarray]:
-    """`audio` in consecutive clips of at most `clip_seconds`. A word across a clip edge may be
-    lost."""
-    clip_samples = clip_seconds * SAMPLE_RATE
-    return [audio[start : start + clip_samples] for start in range(0, len(audio), clip_samples)]
 
 
 def language_code(language: str) -> str:
