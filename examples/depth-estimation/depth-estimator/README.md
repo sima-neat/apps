@@ -10,11 +10,42 @@
 | Languages | C++, Python |
 | Status | stable |
 | Binary Name | depth-estimator |
-| Model | depth_anything_v2_vits |
+| Model | depth_anything_3_small_1view_280x504, depth_anything_3_small_1view_378x504 (w8a16) |
 
 ## Concept
 
-Creates visual depth maps for a folder of images with Depth Anything V2.
+Estimates the depth of every image in a folder with Depth Anything 3 Small, and saves each image next to its depth map and the model's confidence in it.
+
+```text
+How does an image move through depth-estimator?
+
+   ┌──────────────────────────────────────────────┐
+   │ Image folder, input.source                   │
+   └──────────────────────────────────────────────┘
+╭┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+┆ RUN   ▼ one BGR image at a time, model.run            ┆
+┆  ┌──────────────────────────────────────────────┐     ┆
+┆  │ Model, model.path                            │     ┆
+┆  │ cover 280 x 504 or 378 x 504, center crop    │     ┆
+┆  │ ImageNet normalize, MLA                      │     ┆
+┆  └──────────────────────────────────────────────┘     ┆
+╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
+        ▼ depth, depth_conf
+   ┌──────────────────────────────────────────────┐
+   │ depth_view (utils/visualize)                 │
+   │ image | depth, Inferno | confidence, gray    │
+   └──────────────────────────────────────────────┘
+        │ one PNG per image
+        ▼
+   ┌──────────────────────────────────────────────┐
+   │ output.dir/<image name>.png                  │
+   └──────────────────────────────────────────────┘
+```
+
+- The application sends each image as read, at any size up to 1920 x 1080, with `model.run`, which sends one image and waits for its outputs.
+- Neat prepares the image as the model expects: its `Crop` resize scales the image with antialiased bilinear sampling until it covers the model input, 280 x 504 or 378 x 504 pixels (height x width), and cuts out the center. It then normalizes the image with the ImageNet mean and standard deviation and runs the model on the MLA.
+- The model returns two maps the size of its input: `depth`, and `depth_conf`, its confidence in each depth value.
+- The application saves three panels side by side: the part of the image the model saw, the depth in the Inferno colormap with nearer points brighter, and the confidence in gray with higher confidence brighter.
 
 ## Preview
 
@@ -40,26 +71,31 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-| Model package | Role | Source |
-| --- | --- | --- |
-| `depth_anything_v2_vits_mpk.tar.gz` | Default | Direct artifact |
+| Model | Variant | Input (height x width) | Role | Source |
+| --- | --- | --- | --- | --- |
+| `depth_anything_3_small_1view_280x504` | `w8a16` | 280 x 504 | Default | Model browser |
+| `depth_anything_3_small_1view_378x504` | `w8a16` | 378 x 504 | Alternative | Model browser |
 
-Model packages come from the Model Zoo release below, which can differ from the installed platform version.
+Download the packages from the model browser with `sima-cli` 2.1.20 or newer
+and extract each one in place:
 
 ```bash
-export MODELZOO_VERSION="3.0.0"
-mkdir -p models
-cd models
-sima-cli download \
-  "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/depth_anything_v2_vits_mpk.tar.gz"
-cd ..
+for id in depth_anything_3_small_1view_280x504 depth_anything_3_small_1view_378x504; do
+  sima-cli models download --id "$id" --variant w8a16
+  unzip -o "models/$id/w8a16/${id}_w8a16_default.zip" -d "models/$id/w8a16"
+done
 ```
 
-Set `model.path` in the config to the downloaded package.
+Each package is then `models/<id>/w8a16/<id>_w8a16_mpk.tar.gz`. The shipped
+config names the 280 x 504 package. Neat cannot load the ZIP itself.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml` and set `model.path`, `io.input_dir`, and `io.output_dir`.
+Open `${APP_DIR}/src/common/config.yaml`. It reads the 280 x 504 package from `models/`. Set:
+
+- `model.path`: the package, relative to the config file. For the 378 x 504 package, write `378x504` for `280x504` in both places of the path. The 378 x 504 input keeps more of the height of a 4:3 image; the 280 x 504 input suits 16:9 images.
+- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/coco` folder holds 21 images.
+- `output.dir`: the folder for the depth PNGs. Keep it apart from `input.source`.
 
 ## Run
 
@@ -81,33 +117,36 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application prints one line per image and a final count. The C++ binary also
-prints `[INFER]` and `[DEPTH]` diagnostic lines between them and quotes the
-filenames; both are normal.
+The application prints one line per image and a final count:
 
 ```text
 [1/21] 000000081061.jpg -> 000000081061.png
 ...
-Done: 21 images processed
+Done: 21 images -> sandbox/depth-estimator
 ```
 
-`io.output_dir` (default `sandbox/depth-estimator`) then holds one PNG depth
-visualization per input image. With the packaged `assets/datasets/coco` folder
-that is 21 files. Each is a side-by-side image: the resized input on the left,
-its depth colormap on the right. The colormap is normalized per image, so
-brightness is relative within one image and not comparable between images.
+`output.dir` then holds one PNG per input image, 21 for the packaged
+`assets/datasets/coco` folder. Each is three panels side by side, each the size
+of the model input: 1512 x 280 pixels with the 280 x 504 package, 1512 x 378 with
+the 378 x 504 package. The panels are the center of the image that the model
+saw, its depth with nearer points brighter, and the model's confidence with
+higher confidence brighter. Both maps are scaled within each image, so a
+brightness is comparable only within one image. Both implementations print the
+same lines and write the same files.
 
 ## Troubleshooting
 
-- Verify `model.path` if startup fails.
-- Confirm `io.input_dir` contains supported images.
-- Confirm `io.output_dir` is writable.
+- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
+- `[misconfig.input_capacity] Run::push: input width <w> exceeds configured capacity 1920`, or the same for the height and 1080: the image is larger than Neat accepts by default. Shrink it, or set `options.preprocess.input_max_width` and `input_max_height` in `model_options()` to your largest image.
+- `expected depth and depth_conf outputs, got <n> tensors`: `model.path` names another model. Point it at a Depth Anything 3 Small package.
+- If the model fails to load, check that `model.path` points to the extracted `_mpk.tar.gz` file, not the ZIP; a relative path starts at the config file.
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
+- C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/visualize.h` for the saved panels
+- Python source: `src/python/main.py`, with the same helper in `src/python/utils/visualize.py`
 - Shared config: `src/common/config.yaml`
+- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
 
