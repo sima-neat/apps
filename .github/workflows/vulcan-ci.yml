@@ -214,6 +214,7 @@ jobs:
     needs:
       - resolve-vulcan-config
       - test-runtime
+      - test-pcie-host
       - contract-tests
     uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
     with:
@@ -565,6 +566,132 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 3
+
+  # The PCIe host-and-card runners are not in the DevKit group. This check fails in seconds
+  # when Apps cannot use them, where the test job would queue for up to 24 hours.
+  resolve-pcie-runner:
+    name: Check PCIe runner access
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PCIE_RUNNER_GROUP: pcie-hosts
+      PCIE_RUNNER_LABELS: '["self-hosted", "Linux", "X64", "pcie", "3.0.0-pcie-test"]'
+    outputs:
+      group: ${{ env.PCIE_RUNNER_GROUP }}
+      labels: ${{ env.PCIE_RUNNER_LABELS }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 -m pip install PyYAML
+      - name: Mint runner discovery token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.NEAT_RELEASES_APP_ID }}
+          private-key: ${{ secrets.NEAT_RELEASES_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-organization-self-hosted-runners: read
+      - name: Require an online PCIe runner Apps may use
+        env:
+          RUNNER_DISCOVERY_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          python3 scripts/ci/pcie/check_runner_access.py \
+            --group "${PCIE_RUNNER_GROUP}" --labels "${PCIE_RUNNER_LABELS}"
+
+  test-pcie-host:
+    name: Test PCIe Host and Card
+    needs: [build, resolve-vulcan-config, resolve-pcie-runner]
+    timeout-minutes: 120
+    runs-on:
+      group: ${{ needs.resolve-pcie-runner.outputs.group }}
+      labels: ${{ fromJSON(needs.resolve-pcie-runner.outputs.labels) }}
+    env:
+      SIMA_CLI_CHECK_FOR_UPDATE: "0"
+      NEAT_VULCAN_ENV: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
+      APPS_PCIE_CARD_HOST: "10.0.0.2"
+      APPS_PCIE_CARD_USER: sima
+      APPS_PCIE_JOB_DIR: ${{ github.workspace }}/_pcie-job
+      APPS_PCIE_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          clean: true
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Everything the PCIe scripts write on the host goes in this folder, removed at the end,
+      # so a cancelled job leaves nothing in /tmp.
+      - name: Create the job folder
+        run: |
+          rm -rf "${APPS_PCIE_JOB_DIR}"
+          mkdir -p "${APPS_PCIE_JOB_DIR}/logs"
+          artifact_base_url="${{ needs.resolve-vulcan-config.outputs.artifact_base_url }}"
+          echo "SIMA_NEAT_BASE_URL=${artifact_base_url%/}" >> "${GITHUB_ENV}"
+
+      - name: Install sima-cli
+        run: |
+          scripts/ci/install_sima_cli_main.sh
+          echo "${HOME}/.sima-cli/.venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Download Apps build artifacts
+        uses: actions/download-artifact@v7
+        with:
+          name: neat-apps-build
+          path: ${{ env.APPS_PCIE_JOB_DIR }}/artifacts
+
+      - name: Set up Colo media fixtures
+        uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355 # .github PR 180
+        with:
+          profile: all
+
+      - name: Check the PCIe host
+        timeout-minutes: 5
+        run: scripts/ci/pcie/check_host.sh
+
+      - name: Prepare the card
+        timeout-minutes: 15
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+        run: scripts/ci/pcie/prepare_card.sh
+
+      - name: Install the candidate on the host and the card
+        timeout-minutes: 40
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+        run: scripts/ci/pcie/install_pcie_candidate.sh
+
+      - name: Run the PCIe host tests
+        timeout-minutes: 35
+        run: scripts/ci/pcie/run_pcie_host_tests.sh
+
+      - name: Release the card
+        if: ${{ always() }}
+        timeout-minutes: 15
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+        run: scripts/ci/pcie/release_card.sh
+
+      - name: Upload PCIe test logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: neat-apps-pcie-results
+          path: ${{ env.APPS_PCIE_JOB_DIR }}/logs/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 7
+
+      - name: Remove the job folder
+        if: ${{ always() }}
+        run: rm -rf "${APPS_PCIE_JOB_DIR}"
 
   promote-latest-tag:
     name: Promote Vulcan latest tag

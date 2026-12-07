@@ -16,6 +16,9 @@ import cache_test_models as cache
 import plan_runtime_shards as planner
 import run_runtime_shard as execution
 
+sys.path.insert(0, str(ROOT / "scripts/ci/pcie"))
+import check_runner_access as pcie_access
+
 from tests.utils.test_scope import discover_scope, validate_scope
 
 
@@ -196,6 +199,24 @@ def test_reject_non_boolean_suite_requirement(scope, key):
         f"{key} must be boolean" in error
         for error in validate_scope(scope, ROOT)
     )
+
+
+@pytest.mark.parametrize("online", [True, False])
+def test_pcie_runner_check_requires_an_online_runner_with_every_label(online):
+    group = {"id": 9, "name": "pcie", "visibility": "all", "allows_public_repositories": True}
+    host = runner("host", status="online" if online else "offline", extra=("pcie",))
+
+    def get(path):
+        if path.startswith("/orgs/sima-neat/actions/runner-groups/9/runners"):
+            return {"runners": [host]}
+        return {"runner_groups": [group]}
+
+    labels = ["self-hosted", "pcie"]
+    if online:
+        assert pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels) == [host]
+    else:
+        with pytest.raises(ValueError, match="no online runner"):
+            pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels)
 
 
 def test_partial_scope_retains_models_and_nightly_variants(scope, plan):
@@ -530,6 +551,7 @@ def test_release_and_portal_still_depend_on_all_shards():
     assert not any(key.startswith("SIMANEAT_TEST_") for key in run["env"])
     assert "test-runtime-shard" in jobs["test-runtime"]["needs"]
     assert "test-runtime" in jobs["publish-vulcan-artifacts"]["needs"]
+    assert "test-pcie-host" in jobs["publish-vulcan-artifacts"]["needs"]
     assert "contract-tests" in jobs["publish-vulcan-artifacts"]["needs"]
     assert "test-runtime" in jobs["build-sysdoc-examples"]["needs"]
     gate = [s.get("name") for s in jobs["test-runtime"]["steps"]]

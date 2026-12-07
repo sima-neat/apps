@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import os
 import re
 import sys
@@ -171,6 +172,17 @@ def requires_pcie_card(entry: dict[str, Any], language: str) -> bool:
     return is_enabled(entry, language, "e2e") and bool(
         e2e_config(entry, language).get("requires_pcie_card", False)
     )
+
+
+def pcie_scope(scope: dict[str, Any]) -> dict[str, Any]:
+    """The scope with only the e2e suites that need a PCIe card enabled: the PCIe job's scope."""
+    selected = copy.deepcopy(scope)
+    for entry in selected["examples"].values():
+        for language in sorted(VALID_LANGUAGES):
+            card = requires_pcie_card(entry, language)
+            entry.setdefault("unit", {})[language] = False
+            entry.setdefault("e2e", {}).setdefault(language, {})["enabled"] = card
+    return selected
 
 
 def enabled_models(entry: dict[str, Any], language: str) -> list[str]:
@@ -435,6 +447,8 @@ def main() -> int:
     regex = sub.add_parser("ctest-regex")
     regex.add_argument("--kind", choices=sorted(VALID_KINDS), required=True)
 
+    sub.add_parser("pcie-scope")
+
     examples = sub.add_parser("enabled-examples")
     examples.add_argument("--kind", choices=sorted(VALID_KINDS), required=True)
     examples.add_argument("--language", choices=sorted(VALID_LANGUAGES), required=True)
@@ -480,6 +494,9 @@ def main() -> int:
         return 0
     if args.command == "ctest-regex":
         print(ctest_regex(scope, args.kind))
+        return 0
+    if args.command == "pcie-scope":
+        print(yaml.safe_dump(pcie_scope(scope), sort_keys=False), end="")
         return 0
     if args.command == "enabled-examples":
         for example_key in enabled_examples(scope, args.language, args.kind):

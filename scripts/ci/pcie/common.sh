@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Settings and helpers the PCIe host-and-card job scripts source. The workflow sets the card's
+# address and user, and the job folders. Every call to the card has a time limit, so no step
+# can hang.
+# shellcheck disable=SC2034 # The scripts that source this file read these settings.
+
+APPS_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+CARD_HOST="${APPS_PCIE_CARD_HOST:?names the SSH address of the card}"
+CARD_USER="${APPS_PCIE_CARD_USER:?names the SSH user on the card}"
+# The key the PCIe host package's installer provisions, which run.sh and the e2e test use.
+CARD_KEY="${HOME}/.ssh/sima_neat_pcie_ed25519"
+JOB_DIR="${APPS_PCIE_JOB_DIR:?names the job folder on the host}"
+export TMPDIR="${JOB_DIR}/tmp"
+mkdir -p "${TMPDIR}"
+# Relative to the card user's home. Every job's folder sits under one parent the job clears.
+CARD_JOBS_DIR="tmp/apps-pcie-ci"
+CARD_JOB_DIR="${CARD_JOBS_DIR}/${APPS_PCIE_JOB_ID:?names this job}"
+CARD_READY_TIMEOUT="${APPS_PCIE_CARD_READY_TIMEOUT:-300}"
+CARD_PASSWORD="${APPS_PCIE_CARD_PASSWORD:-}"
+HOST_SUDO_PASSWORD="${APPS_PCIE_HOST_SUDO_PASSWORD:-}"
+# Any Apps card program, whichever bundle it was started from.
+CARD_PROGRAM_PATTERN='[p]rebuilt-apps/examples/.*/src/cpp/pre-built/'
+
+die() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+ssh_options() {
+  printf '%s\n' -i "${CARD_KEY}" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+    -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=accept-new
+}
+
+# card <seconds> <command>: runs a command on the card, killed after the given time.
+card() {
+  local seconds="$1"
+  shift
+  local options
+  mapfile -t options < <(ssh_options)
+  timeout --kill-after=10 "${seconds}" ssh "${options[@]}" "${CARD_USER}@${CARD_HOST}" "$@"
+}
+
+# card_script <seconds> [name=value...] < script: runs a bash script on the card. The card
+# password reaches it on stdin, never in a command line, as CARD_PASSWORD, and card_sudo uses it.
+# Braces make bash read the whole script before it runs, so no command in it reads the script.
+card_script() {
+  local seconds="$1"
+  shift
+  local remote="IFS= read -r CARD_PASSWORD; export CARD_PASSWORD"
+  local assignment
+  for assignment in "$@"; do
+    remote+="; export $(printf '%q' "${assignment}")"
+  done
+  {
+    printf '%s\n' "${CARD_PASSWORD}"
+    cat <<'PRELUDE'
+{
+set -euo pipefail
+card_sudo() {
+  if sudo -n true 2>/dev/null; then
+    sudo -n "$@"
+  else
+    printf '%s\n' "${CARD_PASSWORD}" | sudo -S -p '' "$@"
+  fi
+}
+PRELUDE
+    cat
+    printf '\n}\n'
+  } | card "${seconds}" "${remote}; exec bash -s"
+}
+
+card_upload() {
+  local seconds="$1" source="$2" destination="$3"
+  local options
+  mapfile -t options < <(ssh_options)
+  timeout --kill-after=10 "${seconds}" scp -q "${options[@]}" "${source}" \
+    "${CARD_USER}@${CARD_HOST}:${destination}"
+}
+
+card_home() {
+  # shellcheck disable=SC2016 # HOME expands on the card.
+  card 30 'printf %s "${HOME}"'
+}
+
+boot_id() {
+  card 30 cat /proc/sys/kernel/random/boot_id
+}
+
+# Reboots the card and waits until it answers with a new boot ID. run.sh's card.dirty markers
+# are stale after that, so they go too.
+reboot_card() {
+  local old_boot_id new_boot_id
+  old_boot_id="$(boot_id)" || die "card ${CARD_HOST} does not answer SSH"
+  echo "Rebooting the card."
+  card_script 30 <<'REBOOT' || true
+card_sudo systemctl reboot
+REBOOT
+  local deadline=$((SECONDS + CARD_READY_TIMEOUT))
+  until new_boot_id="$(boot_id 2>/dev/null)" && [[ "${new_boot_id}" != "${old_boot_id}" ]]; do
+    [[ "${SECONDS}" -lt "${deadline}" ]] ||
+      die "card ${CARD_HOST} did not come back from its reboot within ${CARD_READY_TIMEOUT} s"
+    sleep 10
+  done
+  card 60 "find tmp -maxdepth 2 -name card.dirty -delete" </dev/null
+  echo "Card rebooted."
+}
+
+# Prints the job's runtime archive, the bundle the build job made.
+runtime_archive() {
+  local archives
+  mapfile -t archives < <(find "${JOB_DIR}/artifacts" -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
+    ! -name 'neat-apps-tests.tar.gz' | sort)
+  [[ "${#archives[@]}" -eq 1 ]] || die "expected one runtime archive in ${JOB_DIR}/artifacts, found ${#archives[@]}"
+  printf '%s\n' "${archives[0]}"
+}
+
+# Prints the Core the bundle was built against as "<ref> <spec>".
+bundle_core() {
+  local archive
+  archive="$(runtime_archive)" || exit 1
+  tar -xOzf "${archive}" prebuilt-apps/deps/neat-core.json |
+    python3 -c 'import json, sys; c = json.load(sys.stdin)["neat-core"]; print(c["ref"], c["spec"])'
+}
+
+host_distro() {
+  local id version
+  id="$(. /etc/os-release && printf '%s' "${ID:-}")"
+  version="$(. /etc/os-release && printf '%s' "${VERSION_ID:-}")"
+  case "${id}:${version}" in
+    ubuntu:22.04) echo ubuntu22 ;;
+    ubuntu:24.04) echo ubuntu24 ;;
+    *) die "the PCIe host runs ${id:-an unknown distribution} ${version}; Core publishes the PCIe host package for Ubuntu 22.04 and 24.04 only" ;;
+  esac
+}
+
+# Writes the PCIe job's scope to PCIE_SCOPE, and sets PCIE_EXAMPLES to the examples whose C++
+# e2e suite needs a PCIe card, at least one, and PCIE_MODELS to the model file each runs with.
+load_pcie_scope() {
+  local scope_tool="${APPS_ROOT}/tests/utils/test_scope.py" listed example file
+  PCIE_SCOPE="${JOB_DIR}/pcie-scope.yaml"
+  python3 "${scope_tool}" pcie-scope >"${PCIE_SCOPE}" ||
+    die "tests/utils/test_scope.py cannot write the PCIe scope"
+  listed="$(python3 "${scope_tool}" --scope-file "${PCIE_SCOPE}" model-files --language cpp)" ||
+    die "tests/utils/test_scope.py cannot read the PCIe scope"
+  [[ -n "${listed}" ]] || die "no test-scope.yaml sets e2e.cpp.requires_pcie_card"
+  PCIE_EXAMPLES=()
+  PCIE_MODELS=()
+  while IFS=$'\t' read -r example file; do
+    PCIE_EXAMPLES+=("${example}")
+    PCIE_MODELS+=("${file}")
+  done <<<"${listed}"
+}

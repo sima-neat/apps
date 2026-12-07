@@ -180,14 +180,8 @@ def validate_plan(plan, scope):
             raise ValueError("Shard media fixture setup does not match its assigned suites")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", required=True)
-    parser.add_argument(
-        "--labels", required=True, help="JSON array of required runner labels"
-    )
-    parser.add_argument("--output", type=Path, default=Path("runtime-shard-plan.json"))
-    args = parser.parse_args()
+def github_get():
+    """A GET on the GitHub API with the App token that reads the org's self-hosted runners."""
     token = os.environ.get("RUNNER_DISCOVERY_TOKEN")
     if not token:
         raise ValueError(
@@ -206,6 +200,18 @@ def main():
         with urlopen(request, timeout=30) as response:
             return json.load(response)
 
+    return get
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", required=True)
+    parser.add_argument(
+        "--labels", required=True, help="JSON array of required runner labels"
+    )
+    parser.add_argument("--output", type=Path, default=Path("runtime-shard-plan.json"))
+    args = parser.parse_args()
+    get = github_get()
     scope = discover_scope(ROOT / "examples", ROOT)
     errors = validate_scope(scope, ROOT)
     if errors:
