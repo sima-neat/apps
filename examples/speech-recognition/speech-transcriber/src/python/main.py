@@ -1,5 +1,5 @@
-"""Transcribe a 16 kHz mono WAV file with Parakeet, Nemotron, or Whisper and print the text so far
-after each step.
+"""Transcribe a 16 kHz mono WAV file with Parakeet, Nemotron, or Whisper and stream the text as
+each step decodes it.
 
 Each model's class in utils/ holds its whole Neat flow, because each model splits the audio,
 carries state, and decodes in its own way.
@@ -73,14 +73,15 @@ def main(argv: list[str] | None = None) -> int:
 
     transcriber = Transcriber(model_path, config.string("inference.language"))
     steps = transcriber.transcribe(audio)
-    text = ""
-    for step_text in steps:
-        if step_text != text:
-            text = step_text
-            print(text, flush=True)
+    printed = ""
+    for text in steps:
+        # Print only the words this step adds, so the text streams onto one line.
+        print(text[len(printed) :], end="", flush=True)
+        printed = text
         if stop.is_set():
             break
     steps.close()  # Closes the run.
+    print()
     outcome = "stopped after" if stop.is_set() else "transcribed in"
     print(f"{outcome} {time.monotonic() - start:.1f} s", flush=True)
     return 0

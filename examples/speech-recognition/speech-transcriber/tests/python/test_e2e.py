@@ -31,7 +31,7 @@ MODELS = {
     "whisper-large-v3-turbo": ("whisper", "whisper-large-v3-turbo-a16w8"),
 }
 # Words every model gets right in the sample, away from Whisper's 30 s clip edge.
-EXPECTED_WORDS = ("greenland", "iceland", "wildlife sanctuary", "spotted deer")
+EXPECTED_WORDS = ("severe weather", "thunderstorms", "philosopher", "copper")
 
 pytestmark = pytest.mark.e2e
 
@@ -59,10 +59,9 @@ def test_transcribes_the_sample(
     # The runtime may log after the run ends, so the summary need not be the last line.
     done = [index for index, line in enumerate(lines) if line.startswith("transcribed in ")]
     assert done, result.stdout
-    texts = lines[1 : done[0]]
-    # The text so far grows over the run, one line each time it changes.
-    assert len(texts) >= 5, result.stdout
-    assert len(texts[-1]) > 2 * len(texts[0]), result.stdout
-    transcript = texts[-1].lower()
+    # The text streams onto one line, though the runtime may log in the middle of it.
+    transcript = " ".join(lines[1 : done[0]]).lower()
     missing = [word for word in EXPECTED_WORDS if word not in transcript]
-    assert not missing, f"missing {missing} in: {texts[-1]}"
+    assert not missing, f"missing {missing} in: {transcript}"
+    # Each step prints only the words it adds, so the opening words appear once.
+    assert transcript.count("severe weather is") == 1, transcript
