@@ -190,15 +190,18 @@ def test_scope_controls_media_fixture_setup(scope, requires_rtsp, expected):
     assert task["needs_media_fixtures"] is expected
 
 
-@pytest.mark.parametrize("key", ["requires_rtsp", "requires_pcie_card"])
-def test_reject_non_boolean_suite_requirement(scope, key):
-    scope["examples"]["classification/image-classification-explorer"]["e2e"]["python"][
-        key
-    ] = "false"
-    assert any(
-        f"{key} must be boolean" in error
-        for error in validate_scope(scope, ROOT)
-    )
+@pytest.mark.parametrize(
+    ("language", "key", "value"),
+    [
+        ("python", "requires_rtsp", "false"),
+        ("cpp", "requires_pcie_card", "false"),
+        ("python", "requires_pcie_card", True),
+    ],
+)
+def test_reject_invalid_suite_requirement(scope, language, key, value):
+    entry = scope["examples"]["classification/image-classification-explorer"]
+    entry.setdefault("e2e", {}).setdefault(language, {})[key] = value
+    assert any(key in error for error in validate_scope(scope, ROOT))
 
 
 def test_pcie_card_suites_leave_the_devkit_plan_and_card_unit_tests_stay(scope, plan):
