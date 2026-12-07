@@ -115,8 +115,9 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
 - `title` is the question the graph answers: "How does a frame move through `<example>`?", or
   "How does an image move through `<example>`?" for an example that reads image files.
 - `note` is optional, one short line drawn under the title for what applies to the whole
-  image: the `input.type` drawn when the config selects among several, with the others named
-  in the README, or which program runs which part when the example runs two.
+  image: the config choice drawn when the config selects among several, such as `input.type`
+  or `model.id`, with the others named in the README, or which program runs which part when
+  the example runs two.
 - Each node is one part. `label` is the box's name without the count, `count` is how many of
   it run, and `detail` is one string the box shows under the name: in quotes for a part the
   code names, and as written for a `Model`. Any other box has no `detail`, because its

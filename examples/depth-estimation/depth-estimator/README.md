@@ -16,6 +16,8 @@
 
 Creates visual depth maps for a folder of images with Depth Anything V2.
 
+![depth-estimator graph topology](../../../portal/assets/examples/depth-estimation/depth-estimator/topology.svg)
+
 ## Preview
 
 ![Depth estimator preview](../../../portal/assets/examples/depth-estimation/depth-estimator/image.png)

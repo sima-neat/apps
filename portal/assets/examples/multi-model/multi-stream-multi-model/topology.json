@@ -5,7 +5,7 @@
     {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 2},
     {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0},
     {"id": "frames", "label": "Output", "count": "N", "kind": "neat", "detail": "frames_i", "row": 1, "col": 1},
-    {"id": "stall", "label": "Watch for a stalled model", "kind": "app", "row": 4, "col": 1},
+    {"id": "stall", "label": "Watch for a stalled model", "count": "N", "kind": "app", "row": 4, "col": 1},
     {"id": "model", "label": "Model", "count": "N", "kind": "neat", "detail": "YOLO", "row": 2, "col": 0},
     {"id": "results", "label": "Output", "count": "N", "kind": "neat", "detail": "results_i", "row": 3, "col": 0},
     {"id": "decodeapp", "label": "Results from the tensors", "kind": "app", "row": 4, "col": 0},

@@ -16,6 +16,8 @@
 
 Finds faces in a folder of images with RetinaFace, then saves annotated results with confidence scores and five facial landmarks.
 
+![face-detector graph topology](../../../portal/assets/examples/face-detection/face-detector/topology.svg)
+
 The application decodes the model output, removes weak and duplicate detections, and writes annotated images.
 
 ## Preview
