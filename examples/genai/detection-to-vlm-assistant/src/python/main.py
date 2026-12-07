@@ -64,7 +64,6 @@ def model_options(
     """YOLO26 on the camera's frames: NV12, or NV16 from a 4:2:2 USB camera."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = (
         pyneat.PreprocessColorFormat.NV16
         if frame_format == pyneat.Format.NV16

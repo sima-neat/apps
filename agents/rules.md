@@ -14,7 +14,8 @@ Place each piece of code by the first question it answers yes to:
    the same lines.
 2. Would every example need it around a Neat API call? It is a Core gap: write the smallest
    workaround in the example with a one-line comment naming what Core lacks. The review
-   reports it as a Core candidate, and the maintainer decides which become Core issues.
+   reports it as a Core candidate, and the maintainer decides which become Core issues. An
+   option line answers question 1, so it is never a Core gap.
 3. Do two or more examples need it, counting the examples still in `PENDING_EXAMPLES`? It
    goes in the shared library, `support/`.
 4. Otherwise it is the example's own logic: in its entrypoint, or in its `src/python/utils/`

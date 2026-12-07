@@ -73,7 +73,6 @@ def main() -> int:
     runtime = raw.get("runtime", {})
     input_dir = Path(io_cfg.get("input_dir", "assets/datasets/coco"))
     output_dir = Path(io_cfg.get("output_dir", "sandbox/depth-estimator"))
-    infer_size = int(runtime.get("infer_size", 518))
     max_input_size = int(runtime.get("max_input_size", 1920))
     queue_depth = int(runtime.get("queue_depth", 4))
     if not input_dir.is_dir():
@@ -93,16 +92,14 @@ def main() -> int:
         opt.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.RGB
         opt.preprocess.input_max_width = max_input_size
         opt.preprocess.input_max_height = max_input_size
-        opt.preprocess.input_max_depth = 3
-        # Depth Anything V2 expects bicubic resizing; EV74 resizes to the model input.
-        opt.preprocess.resize.enable = pyneat.AutoFlag.On
+        # Depth Anything V2 expects a bicubic stretch; EV74 resizes to the model's own input size.
         opt.preprocess.resize.mode = pyneat.ResizeMode.Stretch
-        opt.preprocess.resize.width = infer_size
-        opt.preprocess.resize.height = infer_size
-        opt.preprocess.resize.scaling_type = "BICUBIC"
+        opt.preprocess.resize.interpolation = pyneat.ResizeInterpolation.Bicubic
         model = pyneat.Model(model_path, opt)
 
-        dummy = np.zeros((infer_size, infer_size, 3), dtype=np.uint8)
+        # Seed the runner with an image of the model's input size, which Core reads from the package.
+        model_size = model.resolved_preprocess_plan().mla_contract
+        dummy = np.zeros((model_size.height, model_size.width, 3), dtype=np.uint8)
         t_dummy = pyneat.Tensor.from_numpy(dummy, copy=True, image_format=pyneat.PixelFormat.RGB)
         run_opt = pyneat.RunOptions()
         run_opt.queue_depth = queue_depth

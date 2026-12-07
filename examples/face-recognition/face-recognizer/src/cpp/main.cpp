@@ -81,11 +81,12 @@ neat::Model::Options detector_options(const sima_examples::RtspStreamInfo& strea
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;
-  options.preprocess.resize.enable = neat::AutoFlag::On;
-  // This SCRFD package expects [0, 1] input. Pin the centered letterbox with black bars and that
-  // scaling, which scrfd::decode and scrfd::photo_input reproduce on the host.
+  // Black bars (pad 0) on Core's default centered letterbox, which scrfd::decode and
+  // scrfd::photo_input reproduce on the host.
   options.preprocess.resize.pad_value = 0;
-  options.preprocess.normalize.enable = neat::AutoFlag::On;
+  options.preprocess.resize.enable = neat::AutoFlag::On;
+  // The default mean 0 and stddev 1, marked explicit, turn normalization on: pixels / 255.
+  options.preprocess.normalize.has_explicit_stats = true;
   return options;
 }
 

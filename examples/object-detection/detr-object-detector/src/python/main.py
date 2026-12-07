@@ -42,12 +42,10 @@ def model_options(
     """OpenCV BGR images in, boxes out of Core's DETR decoder."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     # Neat rejects images larger than 1920x1080 unless these limits are raised.
     options.preprocess.input_max_width = max_width
     options.preprocess.input_max_height = max_height
     # Core's DETR decoder needs a Stretch resize; Core's default is Letterbox.
-    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
     # The registry calibrates and scores DETR on Pillow bilinear resizes, which average every
     # source pixel when shrinking; plain bilinear samples only the nearest four.

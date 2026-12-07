@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.utils.config_cases import load_example_main
 from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -207,3 +208,16 @@ def test_a_camera_that_never_answers_stops_only_itself(
     assert f"stream 0: frames={FRAMES}" in stdout and "stream 1: frames=0" in stdout, stdout
     assert video_streams == {0}
     assert set(_sent_poses(messages, metadata_port)) == {0}
+
+
+@pytest.mark.e2e
+def test_the_model_preprocesses_crops_as_blazepose_expects(models_dir, skip_unless_e2e_ready):
+    """Each person crop is scaled to [0, 1] (#893)."""
+    skip_unless_e2e_ready((models_dir / BLAZEPOSE).is_file(), f"missing model: {BLAZEPOSE}")
+    import pyneat
+
+    main = load_example_main(EXAMPLE_DIR, "multi_stream_blazepose3d_main")
+    plan = pyneat.Model(str(models_dir / BLAZEPOSE), main.pose_options()).resolved_preprocess_plan()
+    assert plan.effective.normalize.enable == pyneat.AutoFlag.On
+    assert list(plan.effective.normalize.mean) == pytest.approx([0, 0, 0])
+    assert list(plan.effective.normalize.stddev) == pytest.approx([1, 1, 1])

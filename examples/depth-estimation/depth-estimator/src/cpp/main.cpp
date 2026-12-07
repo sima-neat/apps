@@ -27,7 +27,6 @@ struct Config {
   std::string model_path;
   fs::path input_dir;
   fs::path output_dir;
-  int infer_size = 518;
   int max_input_size = 1920;
   int queue_depth = 4;
 };
@@ -38,7 +37,6 @@ static Config load_config(const fs::path& path) {
   cfg.model_path = raw.string_or("model.path", "models/depth_anything_v2_vits_mpk.tar.gz");
   cfg.input_dir = raw.string_or("io.input_dir", "assets/datasets/coco");
   cfg.output_dir = raw.string_or("io.output_dir", "sandbox/depth-estimator");
-  cfg.infer_size = raw.int_or("runtime.infer_size", 518);
   cfg.max_input_size = raw.int_or("runtime.max_input_size", 1920);
   cfg.queue_depth = raw.int_or("runtime.queue_depth", 4);
   return cfg;
@@ -204,25 +202,21 @@ int main(int argc, char** argv) {
   }
   std::cout << "Found " << images.size() << " images\n";
 
-  // Configure model (518x518 input from MPK transform table)
   std::cout << "[BUILD] Loading model...\n";
   simaai::neat::Model::Options model_opt;
   model_opt.preprocess.kind = simaai::neat::InputKind::Image;
   model_opt.preprocess.color_convert.input_format = simaai::neat::PreprocessColorFormat::RGB;
   model_opt.preprocess.input_max_width = cfg.max_input_size;
   model_opt.preprocess.input_max_height = cfg.max_input_size;
-  model_opt.preprocess.input_max_depth = 3;
-  // Depth Anything V2 expects bicubic resizing; EV74 resizes to the model input.
-  model_opt.preprocess.resize.enable = simaai::neat::AutoFlag::On;
+  // Depth Anything V2 expects a bicubic stretch; EV74 resizes to the model's own input size.
   model_opt.preprocess.resize.mode = simaai::neat::ResizeMode::Stretch;
-  model_opt.preprocess.resize.width = cfg.infer_size;
-  model_opt.preprocess.resize.height = cfg.infer_size;
-  model_opt.preprocess.resize.scaling_type = "BICUBIC";
+  model_opt.preprocess.resize.interpolation = simaai::neat::ResizeInterpolation::Bicubic;
   simaai::neat::Model model(cfg.model_path, model_opt);
   std::cout << "[BUILD] Model loaded\n";
 
-  // Seed the runner so the Model planner can validate image shape and caps once.
-  cv::Mat dummy_rgb(cfg.infer_size, cfg.infer_size, CV_8UC3, cv::Scalar(0, 0, 0));
+  // Seed the runner with an image of the model's input size, which Core reads from the package.
+  const auto model_size = model.resolved_preprocess_plan().mla_contract;
+  cv::Mat dummy_rgb(model_size.height, model_size.width, CV_8UC3, cv::Scalar(0, 0, 0));
   simaai::neat::Tensor dummy_input = simaai::neat::Tensor::from_cv_mat(
       dummy_rgb, simaai::neat::ImageSpec::PixelFormat::RGB, simaai::neat::TensorMemory::EV74);
 

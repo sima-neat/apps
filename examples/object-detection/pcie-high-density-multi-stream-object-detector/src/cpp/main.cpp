@@ -57,7 +57,6 @@ neat::Model::Options model_options(const sima_examples::Config& config) {
   neat::Model::Options options;
   options.verbose = neat::VerboseOptions::quiet();
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
   options.decode_type = neat::BoxDecodeType::YoloV26;

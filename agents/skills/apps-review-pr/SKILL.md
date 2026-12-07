@@ -80,7 +80,10 @@ finding against the current diff.
   capability as its own finding labeled `Core candidate`: a helper every example would need,
   a format parsed by hand, a value Core should provide, or a comment describing a runtime
   limitation. Name the Core API that would replace it and the lines it would save. These
-  findings are proposals for the maintainer, not blockers.
+  findings are proposals for the maintainer, not blockers. A Neat option set for its side
+  effect, with a comment explaining Core, is not a Core candidate: setting an option is Neat
+  flow (`agents/rules.md` "Where code goes"), so report it as a blocker under **Code**, as
+  `agents/coding-style.md` "Errors, output, and comments" defines.
 - **Machine-specific values:** report a hardcoded address, hostname, lab name, or user path
   in any changed file or in the description, as `agents/rules.md` "Documentation and
   publication" says.

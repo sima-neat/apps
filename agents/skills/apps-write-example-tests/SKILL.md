@@ -23,7 +23,10 @@ checks of flags and messages.
    `saved_frames_problem` in `support/cpp/sima_examples/testing/test_process.h`, and for a
    saved stream, that it advances, with `assert_streamed_frames_are_usable` and
    `streamed_frames_problem`. Assert values the code can get wrong,
-   not ones the serializer guarantees, such as a box clamped to the frame. Read metadata during
+   not ones the serializer guarantees, such as a box clamped to the frame. Assert nothing that
+   depends on which frames the test receives, such as where boxes fall: the test reads a few
+   seconds of a live stream from wherever it has reached. Check such values in a unit test with
+   a fixed input. Read metadata during
    the run, in a thread that calls `poll_messages` until exit in C++ or `wait_for_messages` in
    Python. After exit, read the rest once with `drain_pending()`. Don't loop on the value
    `poll_messages` returns. Before the success condition, it returns false after one datagram
@@ -36,11 +39,13 @@ checks of flags and messages.
 3. Write unit tests for the example's own logic, with real inputs and exact expected values,
    such as RF-DETR's proposal ranking and mask polygons. Add one test that every shipped config
    loads, because a broken shipped config stops the customer at the first step.
-4. Break each behavior once in a throwaway copy, such as a wrong box scale or an ignored
+4. Break each behavior once in a throwaway copy, such as a wrong label file or an ignored
    `min_score`, and confirm a test fails. Unit tests break on any host that runs them, and
    end-to-end tests on the DevKit run that validates the change. Rewrite or delete a test that
    still passes, and record each break and the failing test in the pull request.
-5. Give the C++ and Python tests the same names, inputs, and assertions.
+5. Give the C++ and Python tests the same names, inputs, and assertions. The check of the
+   Model options an entrypoint builds is the exception: it runs in Python only, as "Where
+   other checks live" says.
 
 The step is done when every README behavior maps to an end-to-end assertion, every function of
 the example's own logic maps to a unit test, and every test was seen failing.
@@ -70,6 +75,11 @@ request records an end-to-end run by hand on a DevKit with the scene in view.
 - Argument parsing, `--help`, and exit codes for a missing file need no test of their own: an
   end-to-end test runs them.
 - Test helpers are exercised by the tests that use them.
+- A check of the Model options an entrypoint builds, such as the preprocessing recipe a
+  model needs, runs in the Python end-to-end test. It loads the example's `main.py` with
+  `load_example_main`, builds the `Model` with the example's option function, and reads
+  `resolved_preprocess_plan()`. A C++ test runs the example binary and cannot call the
+  functions in `main.cpp`, so the pull request compares the C++ plan on a DevKit.
 
 ## C++ pitfalls
 

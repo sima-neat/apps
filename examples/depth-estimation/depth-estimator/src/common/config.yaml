@@ -6,6 +6,5 @@ io:                          # Input and output paths.
   output_dir: sandbox/depth-estimator # Folder for depth visualizations.
 
 runtime:                     # Runtime settings.
-  infer_size: 518            # Square model input size.
   max_input_size: 1920       # Larger images are downscaled to this side first.
   queue_depth: 4             # Runtime queue depth.
