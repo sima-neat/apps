@@ -99,6 +99,11 @@ whole-number rate.
   `model.graph().inputs()` lists those names. When the application supplies every input
   itself, one `Input` node takes a tensor list with one tensor per model input, in the model's
   input order, and `Run::run` returns the outputs in the model's output order.
+  The list may use at most 16 separate allocations, or the run fails with `tensor-set envelope
+  exceeds GStreamer's memory-slot limit`. Give a model with more inputs, such as a streaming
+  encoder's state tensors, views of one allocation. In Python, assign the allocation to a
+  `pyneat.Sample`'s `tensor`, read it back, and set its `dtype`, `shape`, `strides_bytes = []`,
+  and `byte_offset`.
 
 ## Keep every frame or the newest
 
