@@ -55,7 +55,8 @@ finding against the current diff.
   with every `meaning` in `examples/config-keys.yaml`, and report a key that renames or
   restates in another unit a setting a listed key covers, naming the key to use. Report an
   `app.` key that sets a Core option or a setting any example of its kind would have, naming
-  the shared key to register instead.
+  the shared key to register instead. Report an entrypoint that reads its config with `Config`
+  and does not call `config.require_set()` before its first probe or model, in either language.
 - **Shared keys:** report each change to `examples/config-keys.yaml` as its own finding for
   the maintainer, because every example and customer config that uses the key changes with it:
   an added key, a changed `meaning`, and a key renamed in an example the pull request does not

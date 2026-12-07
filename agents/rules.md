@@ -224,7 +224,6 @@ Every pull request feeds what its work taught back into these files:
 - **Merge:** extend or generalize an existing statement before adding a new one, so each fact
   lives in one place within `skills/` and once in the cheat sheet.
 
-Keep routing in `SKILL.md` and detail in `references/`. `version` in `playbook.yml` stays
-unchanged. The pull request description lists each change under
-`Rule, skill, and knowledge updates`, or writes `Rule, skill, and knowledge updates: none` with the
-reason.
+Keep routing in `SKILL.md` and detail in `references/`. The pull request description lists
+each change under `Rule, skill, and knowledge updates`, or writes
+`Rule, skill, and knowledge updates: none` with the reason.

@@ -97,4 +97,7 @@ list of mappings only when the test passes it, as `list_overrides` or `entry_ove
 end-to-end test of an example whose config holds a list of mappings, such as
 `tracking`, passes the shipped entries as `entry_overrides`, read with
 `example_common_config(name).mapping_list(key)`; without them, the example fails with
-`<config> is missing <key>`.
+`<config> is missing <key>`. A test that runs the example sets every value the shipped config
+leaves as a placeholder, such as the stream URLs and the Insight host. This holds for both
+writers and for a unit test that runs `main`. Otherwise `require_set()` stops the run with
+`has unset values`.

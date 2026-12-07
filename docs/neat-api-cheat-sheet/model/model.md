@@ -264,10 +264,14 @@ These calls ask a loaded model about itself. All of them except
 - **A closed runner stays closed.** After `runner.close()`, `bool(runner)` is
   `False` and `runner.run(...)` throws `RuntimeError: [runtime.pull] Run::push:
   stream is closed`. Build a new runner instead.
-- **Path errors appear at load time, not at run time.** A missing file throws
-  `NeatError` `[io.parse] ... archive path does not exist or is not a regular
-  file`, and a file that is not a `.tar.gz` throws `[io.parse] ... failed to
-  decompress archive`.
+- **Path errors appear at load time, not at run time.** In Neat Core 0.6.2, a
+  path that is not an extracted package directory and does not end in `.tar.gz`
+  throws `NeatError` `[io.parse] ... model archive must use .tar.gz: <path>`.
+  Core checks the name before it looks for the file, so an unset path such as
+  `<model-path>` reads as a bad archive. A missing `.tar.gz` throws
+  `[io.parse] ... archive path does not exist or is not a regular file`. A
+  `.tar.gz` that is not gzip throws `[io.parse] ... failed to decompress
+  archive`.
 - **The default timeout waits forever.** `timeout_ms = -1` blocks until a
   result arrives. Pass a timeout, such as the 2000 ms the Core docs use, when a
   stuck pipeline must not hang your application. A runner's `run` then throws

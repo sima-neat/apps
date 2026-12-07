@@ -61,6 +61,10 @@ platform, and ABI versions.
 
 - Classic `Model` paths point at a compiled model archive, and GenAI paths at a deployed LLiMa
   model directory.
+- Some application configs ship placeholder values, such as `model.path: <model-path>`.
+  Check them right after reading the config, before probing a source or creating a `Model`.
+  Stop with one error that lists every unset key and the file. Check values, not comments, and
+  skip only the keys the run's mode leaves unread.
 - The versions `neat` reported in step 1 of the skill come from one installation, and the
   platform version matches the DevKit software. Reinstall Neat as a set rather than mixing
   packages.
