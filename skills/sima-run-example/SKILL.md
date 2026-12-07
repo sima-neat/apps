@@ -37,6 +37,8 @@ with them instead:
    `Troubleshooting`, and its `src/common/config.yaml` with its comments. Write down, as
    [requirements](references/requirements.md) says:
    - each model the config names and the commands that download it
+   - each other `Prepare` section that makes a file or folder the run reads, such as
+     `Prepare the Memory Bank` or `Prepare the Gallery`, and what it makes
    - the input kind: RTSP streams, a folder of images, a USB or MIPI camera, or none, as
      [requirements](references/requirements.md#the-input-kind) reads it from the config
    - the input the README names for it, such as a catalog video, its FPS, or an image folder
@@ -58,7 +60,8 @@ with them instead:
    Before anything else downloads, starts, or changes, print the plan and ask the user once
    whether to go ahead:
    - the example, the bundle folder, and the C++ or Python entrypoint
-   - each model and dataset to download, and each that is already there
+   - each model and dataset to download, each other `Prepare` section to run, and each
+     file or folder that is already there
    - the input: the catalog video with its FPS and why you chose it, the Insight slots to
      start, and the channels the output shows on; or the image folder or camera
    - each `config.yaml` key to change, with its current and its new value
@@ -71,11 +74,16 @@ with them instead:
    Done when the user agreed. After that, do not ask again unless a step needs something the
    plan did not name, such as a password or an install.
 
-6. **Prepare the models.** Run the commands of `Prepare the Model` from the bundle root for
-   each model the config names: `model.path`, every `path` of a `model:` list, and any other
-   model file or directory the README prepares. Skip a model whose file or directory already
-   exists. Done when every file or directory the README's commands make exists. A config that
-   holds a `<placeholder>` model path gets the README's path in step 8.
+6. **Prepare the models and files.** Run the commands of `Prepare the Model` from the bundle
+   root for each model the config names: `model.path`, every `path` of a `model:` list, and
+   any other model file or directory the README prepares. Then run every other `Prepare`
+   section that makes a file or folder the run reads, such as a memory bank or a face gallery,
+   in the README's order. Step 7 does the input sections, such as `Prepare Insight`. Skip a
+   command whose file or folder already exists. Run each command with
+   `SIMA_CLI_CHECK_FOR_UPDATE=0` set, because `sima-cli` otherwise asks whether to update,
+   finds no answer in the agent's shell, and stops. Done when every file or folder the README's
+   commands make exists. A config that holds a `<placeholder>` model path gets the README's
+   path in step 8.
 
 7. **Get the input.** Start Insight first if the plan says so, as
    [Insight](references/insight.md#find-insight) says. Get only what the README names. For a folder of images, use the folder
