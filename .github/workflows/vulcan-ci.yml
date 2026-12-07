@@ -377,37 +377,23 @@ jobs:
         run: |
           set -euo pipefail
           artifact_base_url="${{ needs.resolve-vulcan-config.outputs.artifact_base_url }}"
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
-            echo "Expected exactly one runtime candidate, found ${#runtime_archives[@]}" >&2
-            exit 1
-          fi
-          core_target="$(
-            tar -xOzf "${runtime_archives[0]}" prebuilt-apps/deps/neat-core.json \
-              | python3 -c 'import json, sys; core = json.load(sys.stdin)["neat-core"]; print("{}-{}".format(core["ref"], core["spec"]))'
-          )"
+          source scripts/ci/runtime_candidate.sh
+          runtime_archive="$(runtime_archive _vulcan-test/artifacts)"
+          core="$(bundle_core "${runtime_archive}")"
+          core_target="${core/ /-}"
           SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
             NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
             ./build.sh --only-install-neat-core --neat-core-version "${core_target}"
 
       - name: Install runtime candidate and overlay tests
         run: |
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
-            echo "Expected exactly one runtime candidate, found ${#runtime_archives[@]}" >&2
-            exit 1
-          fi
+          source scripts/ci/runtime_candidate.sh
+          runtime_archive="$(runtime_archive _vulcan-test/artifacts)"
           test_archive="_vulcan-test/artifacts/neat-apps-tests.tar.gz"
           test -f "${test_archive}"
 
           mkdir -p _vulcan-test/package
-          tar -xzf "${runtime_archives[0]}" -C _vulcan-test/package
+          tar -xzf "${runtime_archive}" -C _vulcan-test/package
           (
             cd _vulcan-test/package
             NEAT_APPS_SKIP_DEPENDENCIES=1 \
@@ -530,11 +516,8 @@ jobs:
           rm -rf dist
           mkdir -p dist
 
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          runtime_archive="${runtime_archives[0]}"
+          source scripts/ci/runtime_candidate.sh
+          runtime_archive="$(runtime_archive _vulcan-test/artifacts)"
           runtime_archive_name="$(basename "${runtime_archive}")"
           runtime_extract_dir="${runtime_archive_name%.tar.gz}"
           runtime_install_path="./${runtime_extract_dir}/prebuilt-apps"
