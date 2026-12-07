@@ -114,8 +114,10 @@ for different videos.
    ```
 
 5. **Read the URL.** Read the slot's `urls.rtsp` from `/api/mediasrc`. It names the host the
-   API was called on. Replace that host with the Insight host the DevKit reaches. The port is
-   already the one the DevKit uses.
+   API was called on, and the port Insight listens on. Replace that host with the Insight host
+   the DevKit reaches. On the DevKit, the port is already the one the DevKit uses. In the SDK,
+   the URL carries the container's port, `8554`, so replace it with `hostPortStart` of
+   `rtsp.tcp` in `exposedPorts`, as the [ports table](#ports-the-devkit-uses) says.
 
 The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
 5 once per slot. Keep the list of slots you started, because step 11 of the skill prints how

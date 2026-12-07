@@ -113,7 +113,8 @@ with them instead:
     passed. Print the Insight viewer link for Insight output, or the absolute path of the
     output folder and its file count for files. For a run that keeps running, print its process
     ID and how to stop it, the Insight slots you started and how to stop them, and how to
-    restore `config.yaml` from `config.yaml.orig`.
+    restore the config the run used from its `.orig` copy, such as
+    `cp config-30x720p20fps.yaml.orig config-30x720p20fps.yaml`, in its folder.
 
 ## Rules
 
