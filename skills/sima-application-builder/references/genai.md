@@ -17,6 +17,9 @@ classic `*_mpk.tar.gz` archive. `include/neat/genai.h`, `include/genai/`, and Co
 Direct in-process calls are the simplest path for embedded logic and tests. Choose
 `GenAIServer` only when the boundary is HTTP.
 
+When a model directory fails to load with `key 'log_probe_enabled' not found`, the directory
+is older than the installed Core. Download the model again.
+
 ## GenAIModel
 
 - `task()`, `accepts_text()`, `accepts_image()`, `accepts_audio()`, and `model_id()` describe
