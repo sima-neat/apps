@@ -7,10 +7,10 @@ beside the detector's `Model` (core#1564).
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import threading
 import time
-import urllib.error
 import urllib.request
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -37,7 +37,7 @@ class DescriberOptions:
     user_prompt: str
     max_tokens: int
     max_pending_descriptions: int
-    interval_seconds: float
+    description_interval_seconds: float
 
 
 class TrackDescriber:
@@ -46,7 +46,7 @@ class TrackDescriber:
 
     def __init__(self, options: DescriberOptions) -> None:
         self._options = options
-        self._queue: Queue[tuple[int, np.ndarray]] = Queue(maxsize=options.max_pending_descriptions)
+        self._queue: Queue[tuple[int, np.ndarray]] = Queue()
         self._stop = threading.Event()
         self._lock = threading.Lock()
         self._descriptions: OrderedDict[int, str] = OrderedDict()
@@ -111,7 +111,7 @@ class TrackDescriber:
             return False
         if self._outstanding >= self._options.max_pending_descriptions:
             return False
-        return time.monotonic() - self._last_request_at >= self._options.interval_seconds
+        return time.monotonic() - self._last_request_at >= self._options.description_interval_seconds
 
     def descriptions(self) -> dict[int, str]:
         with self._lock:
@@ -125,7 +125,7 @@ class TrackDescriber:
                 continue
             try:
                 text = self._describe(crop)
-            except (OSError, urllib.error.URLError, TimeoutError, ValueError, KeyError):
+            except (OSError, http.client.HTTPException, ValueError, LookupError, TypeError):
                 # A description is optional: the track keeps its plain label and the run goes on.
                 self._failed(track_id)
             else:
@@ -160,9 +160,7 @@ class TrackDescriber:
                 self._requested.discard(evicted)
 
     def _describe(self, crop: np.ndarray) -> str:
-        encoded, jpeg = cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR))
-        if not encoded:
-            raise ValueError("the track crop did not encode as JPEG")
+        _, jpeg = cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR))
         image = base64.b64encode(jpeg.tobytes()).decode("ascii")
         body = {
             "model": self._options.model,

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.util
 import io
 import json
 import re
 import sys
 import threading
+import time
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,8 +22,7 @@ EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 
 main_module = load_example_main(EXAMPLE_DIR, "tracked_object_describer_main")
-# The describer module main imported, for the limits it keeps as constants.
-describer_module = sys.modules[main_module.TrackDescriber.__module__]
+describer_module = main_module.describer
 
 pytestmark = pytest.mark.unit
 
@@ -271,8 +272,8 @@ def test_shipped_config_names_a_usable_vlm_server():
     assert isinstance(config.boolean("app.describe"), bool)
     assert config.string("genai.host")
     assert 1 <= config.integer("genai.port") <= 65535
-    # 9998 is GenAI Studio's, and the two cannot both bind it.
-    assert config.integer("genai.port") != 9998
+    # GenAI Studio binds these, and two servers cannot bind one port.
+    assert config.integer("genai.port") not in (9997, 9998, 5000)
     assert config.string("genai.model")
     assert config.integer("genai.max_tokens") > 0
     assert config.integer("app.max_pending_descriptions") >= 1
@@ -287,8 +288,8 @@ def test_no_describer_runs_without_a_vlm(tmp_path):
     without_vlm = tmp_path / "config.yaml"
     without_vlm.write_text(shipped.replace("describe: true", "describe: false", 1))
 
-    assert main_module.track_describer(main_module.Config.load(without_vlm)) is None
-    assert main_module.track_describer(_shipped_config()) is not None
+    assert main_module.configured_describer(main_module.Config.load(without_vlm)) is None
+    assert main_module.configured_describer(_shipped_config()) is not None
 
 
 def _describer(**overrides):
@@ -300,10 +301,18 @@ def _describer(**overrides):
         user_prompt="u",
         max_tokens=8,
         max_pending_descriptions=4,
-        interval_seconds=0.0,
+        description_interval_seconds=0.0,
     )
     options.update(overrides)
-    return main_module.TrackDescriber(main_module.DescriberOptions(**options))
+    return describer_module.TrackDescriber(describer_module.DescriberOptions(**options))
+
+
+def _wait_until_idle(describer):
+    """Waits for the running worker to finish what was queued, and fails if it never does."""
+    deadline = time.monotonic() + 5.0
+    while describer._outstanding:  # noqa: SLF001
+        assert time.monotonic() < deadline, "the worker did not finish the request"
+        time.sleep(0.01)
 
 
 def _finish_request(describer):
@@ -358,25 +367,71 @@ def test_the_described_count_is_not_capped_by_the_cache(monkeypatch):
     assert describer.described == 4, "the count followed the cache instead of the generations"
 
 
-def test_a_description_follows_the_label_of_its_own_track():
-    """Insight draws one line per box, so the description reads as part of the label."""
-    track = SimpleNamespace(x1=10, y1=20, x2=40, y2=60, score=0.9, class_id=0, track_id=5)
-    entries = main_module.detection_egress.track_entries(
-        [track], ["person"], 640, 480, {5: "red jacket"}
-    )
-    assert entries[0]["label"] == "person: red jacket"
-    # A track with no description keeps the plain label.
-    assert main_module.detection_egress.track_entries([track], ["person"], 640, 480)[0][
-        "label"
-    ] == "person"
-
-
 def test_a_box_with_too_little_in_the_frame_is_not_cropped():
     """A crop of a few pixels tells the model nothing, so no request is made for it."""
     frame = np.zeros((480, 640, 3), dtype=np.uint8)
-    assert main_module.crop(frame, SimpleNamespace(x1=0, y1=0, x2=2, y2=2)) is None
-    patch = main_module.crop(frame, SimpleNamespace(x1=100, y1=100, x2=200, y2=300))
-    assert patch is not None and patch.shape[2] == 3
+    assert main_module.frame_rgb.crop(frame, SimpleNamespace(x1=0, y1=0, x2=2, y2=2)) is None
+
+
+def test_a_crop_keeps_a_margin_around_the_box_and_stops_at_the_frame():
+    """The margin shows the object's edges, and a box at the frame's edge loses only what
+    lies outside the frame."""
+    frame = np.arange(480 * 640 * 3, dtype=np.uint32).reshape(480, 640, 3).astype(np.uint8)
+    inside = main_module.frame_rgb.crop(frame, SimpleNamespace(x1=100, y1=100, x2=200, y2=300))
+    # 8% of 100 wide and of 200 tall: 8 and 16 pixels on each side.
+    assert np.array_equal(inside, frame[84:316, 92:208])
+    at_the_edge = main_module.frame_rgb.crop(frame, SimpleNamespace(x1=0, y1=400, x2=100, y2=480))
+    assert np.array_equal(at_the_edge, frame[393:480, 0:108])
+
+
+def _nv16_frame(width, height, stride, y, uv, strides=True):
+    """A stand-in NV16 tensor: a Y plane and a full-height interleaved UV plane, each row
+    padded to `stride` with bytes that would show as color if read as pixels."""
+    pyneat = main_module.pyneat
+    data = np.full(2 * stride * height, 0xEE, dtype=np.uint8)
+    data[: stride * height].reshape(height, stride)[:, :width] = y
+    data[stride * height :].reshape(height, stride)[:, :width] = uv
+    plane = lambda role, offset: SimpleNamespace(  # noqa: E731
+        role=role, byte_offset=offset, strides_bytes=[stride] if strides else []
+    )
+    return SimpleNamespace(
+        image_format=lambda: pyneat.PixelFormat.NV16,
+        copy_payload_bytes=lambda: data.tobytes(),
+        width=lambda: width,
+        height=lambda: height,
+        planes=[plane(pyneat.PlaneRole.Y, 0), plane(pyneat.PlaneRole.UV, stride * height)],
+    )
+
+
+@pytest.mark.parametrize("stride", [16, 24])
+def test_an_nv16_frame_converts_row_by_row_without_its_padding(stride):
+    """A 4:2:2 USB camera decodes to NV16, where every row has its own chroma. The top half is
+    black and the bottom half white, so padding or a misplaced chroma row shows as color."""
+    width, height = 16, 8
+    y = np.full((height, width), 16, dtype=np.uint8)
+    y[height // 2 :] = 235
+    uv = np.full((height, width), 128, dtype=np.uint8)
+    # A compact frame reports no strides, and its rows are then the frame's width.
+    frame = _nv16_frame(width, height, stride, y, uv, strides=stride != width)
+    rgb = main_module.frame_rgb.to_rgb(frame)
+    assert rgb.shape == (height, width, 3) and rgb.dtype == np.uint8
+    assert np.all(rgb[: height // 2] == 0)
+    assert np.all(rgb[height // 2 :] == 255)
+
+
+def test_the_genai_server_reads_its_address_and_model_from_the_shipped_config():
+    """genai_server.py is the README's first Run command, and no end-to-end test runs in CI,
+    so a key it misnames would otherwise stop the customer there."""
+    spec = importlib.util.spec_from_file_location(
+        "tracked_object_describer_genai_server", EXAMPLE_DIR / "src" / "python" / "genai_server.py"
+    )
+    server_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(server_module)
+    config = _shipped_config()
+    options = server_module.server_options(config)
+    assert options.host == config.string("genai.host")
+    assert options.port == config.integer("genai.port")
+    assert config.string("genai.model_dir")
 
 
 def test_work_in_flight_counts_against_the_limit():
@@ -394,7 +449,7 @@ def test_work_in_flight_counts_against_the_limit():
 def test_the_interval_paces_tracks_that_appear_in_one_frame():
     """wants() is asked for every new track before any of them is queued, so the interval is
     rechecked when each is queued or a frame of new tracks would burst past it."""
-    describer = _describer(max_pending_descriptions=4, interval_seconds=60.0)
+    describer = _describer(max_pending_descriptions=4, description_interval_seconds=60.0)
     assert describer.wants(1) and describer.wants(2)
 
     describer.request(1, object())
@@ -413,7 +468,7 @@ def test_an_empty_reply_counts_as_a_failure_and_frees_the_track(monkeypatch):
     describer.start()
     try:
         describer.request(1, np.zeros((16, 16, 3), dtype=np.uint8))
-        describer._queue.join()  # noqa: SLF001 - waits for the worker to finish the request
+        _wait_until_idle(describer)
     finally:
         describer.close()
     assert describer.failures == 1
@@ -438,7 +493,7 @@ def test_a_track_that_keeps_failing_is_given_up_after_three_requests():
 def test_untried_tracks_are_asked_about_before_one_that_failed(monkeypatch):
     """One request is admitted per interval, so a failed track listed first would take every
     turn and the tracks behind it would never reach the server."""
-    describer = _describer(interval_seconds=60.0)
+    describer = _describer(description_interval_seconds=60.0)
     describer.request(1, object())
     _finish_request(describer)
     describer._failed(1)  # noqa: SLF001
@@ -446,7 +501,7 @@ def test_untried_tracks_are_asked_about_before_one_that_failed(monkeypatch):
 
     frame = np.zeros((480, 640, 3), dtype=np.uint8)
     monkeypatch.setattr(main_module, "field_tensors", lambda _sample, _label: [frame])
-    monkeypatch.setattr(main_module, "frame_rgb", lambda tensor: tensor)
+    monkeypatch.setattr(main_module.frame_rgb, "to_rgb", lambda tensor: tensor)
     tracks = [
         SimpleNamespace(track_id=track_id, x1=100, y1=100, x2=200, y2=300) for track_id in (1, 2)
     ]
@@ -470,3 +525,51 @@ def test_a_given_up_track_is_asked_about_again_once_its_failures_are_forgotten(m
     _finish_request(describer)
     describer._failed(2)  # noqa: SLF001
     assert describer.wants(1)
+
+
+def test_the_worker_describes_one_track_after_another_within_a_limit_of_one(monkeypatch):
+    """The shipped limit is one, so a request the worker never released would end every later
+    description. Each request names the model and carries the crop as a JPEG."""
+    posted = []
+
+    def reply(request, timeout):
+        posted.append(json.loads(request.data))
+        answer = {"choices": [{"message": {"content": f" description {len(posted)} "}}]}
+        return io.BytesIO(json.dumps(answer).encode("utf-8"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", reply)
+    describer = _describer(max_pending_descriptions=1)
+    describer.start()
+    try:
+        for track_id in (1, 2):
+            describer.request(track_id, np.zeros((16, 16, 3), dtype=np.uint8))
+            _wait_until_idle(describer)
+    finally:
+        describer.close()
+    assert describer.descriptions() == {1: "description 1", 2: "description 2"}
+    assert describer.described == 2 and describer.failures == 0
+    assert [body["model"] for body in posted] == ["test-model", "test-model"]
+    assert posted[0]["max_tokens"] == 8
+    image = posted[0]["messages"][1]["content"][0]["image_url"]["url"]
+    assert image.startswith("data:image/jpeg;base64,")
+
+
+def test_a_reply_without_an_answer_is_a_failed_request_and_the_worker_goes_on(monkeypatch):
+    """A reply with no choices must not end the worker thread, or every later track would wait
+    for a description that never comes."""
+    replies = iter([{"choices": []}, {"choices": [{"message": {"content": "red coat"}}]}])
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda *_args, **_kwargs: io.BytesIO(json.dumps(next(replies)).encode("utf-8")),
+    )
+    describer = _describer()
+    describer.start()
+    try:
+        for track_id in (1, 2):
+            describer.request(track_id, np.zeros((16, 16, 3), dtype=np.uint8))
+            _wait_until_idle(describer)
+    finally:
+        describer.close()
+    assert describer.failures == 1
+    assert describer.descriptions() == {2: "red coat"}

@@ -30,9 +30,7 @@ from sima_examples.config import Config
 from sima_examples.labels import load_labels
 from sima_examples.rtsp_probe import RtspStreamInfo
 from sima_examples.stop_signals import stop_on_signals
-from utils import tracker
-from utils.describer import DescriberOptions, TrackDescriber
-from utils.frame_rgb import crop, frame_rgb
+from utils import describer, frame_rgb, tracker
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
@@ -219,13 +217,13 @@ def decode_boxes(bbox: pyneat.Tensor, stream: RtspStreamInfo, max_detections: in
     return result.boxes
 
 
-def track_describer(config: Config) -> TrackDescriber | None:
+def configured_describer(config: Config) -> describer.TrackDescriber | None:
     """The describer the config asks for, or None where app.describe is false: without a
     GenAI server the application still tracks, and every track keeps its plain label."""
     if not config.boolean("app.describe"):
         return None
-    return TrackDescriber(
-        DescriberOptions(
+    return describer.TrackDescriber(
+        describer.DescriberOptions(
             host=config.string("genai.host"),
             port=config.integer("genai.port"),
             model=config.string("genai.model"),
@@ -233,30 +231,32 @@ def track_describer(config: Config) -> TrackDescriber | None:
             user_prompt=config.string("genai.user_prompt"),
             max_tokens=config.integer("genai.max_tokens"),
             max_pending_descriptions=config.integer("app.max_pending_descriptions"),
-            interval_seconds=config.number("app.description_interval_seconds"),
+            description_interval_seconds=config.number("app.description_interval_seconds"),
         )
     )
 
 
-def describe_new_tracks(describer: TrackDescriber, sample: pyneat.Sample, tracks: list) -> None:
+def describe_new_tracks(
+    track_describer: describer.TrackDescriber, sample: pyneat.Sample, tracks: list
+) -> None:
     """Ask for a description of every track that has none. The frame is converted once, and
     only for a frame that brought a new track."""
-    pending = [track for track in tracks if describer.wants(track.track_id)]
+    pending = [track for track in tracks if track_describer.wants(track.track_id)]
     if not pending:
         return
     # The limit admits one track per interval, so the tracks that have failed least go first.
-    pending.sort(key=lambda track: describer.failed_attempts(track.track_id))
-    rgb = frame_rgb(field_tensors(sample, "frame")[0])
+    pending.sort(key=lambda track: track_describer.failed_attempts(track.track_id))
+    rgb = frame_rgb.to_rgb(field_tensors(sample, "frame")[0])
     for track in pending:
-        patch = crop(rgb, track)
+        patch = frame_rgb.crop(rgb, track)
         if patch is not None:
-            describer.request(track.track_id, patch)
+            track_describer.request(track.track_id, patch)
 
 
 def send_tracks(
     run: pyneat.Run,
     multi_tracker: tracker.MultiClassTracker,
-    describer: TrackDescriber | None,
+    track_describer: describer.TrackDescriber | None,
     metadata_sender: pyneat.MetadataSender,
     labels: list[str],
     stream: RtspStreamInfo,
@@ -282,15 +282,15 @@ def send_tracks(
         # The tracker counts frames, so a lost track ages by the frames it misses.
         tracks = multi_tracker.update(boxes, processed)
         processed += 1
-        if describer is not None and tracks:
-            describe_new_tracks(describer, sample, tracks)
+        if track_describer is not None and tracks:
+            describe_new_tracks(track_describer, sample, tracks)
         payload = detection_egress.serialize_tracks(
             tracks,
             labels,
             stream.width,
             stream.height,
             detection_egress.frame_metadata(sample, 0),
-            describer.descriptions() if describer is not None else None,
+            track_describer.descriptions() if track_describer is not None else None,
         )
         # A nonblocking send drops the message while the socket buffer is full; the drops are
         # counted in the sender's stats and reported when the run ends. Any other failure raises.
@@ -344,14 +344,14 @@ def main(argv: list[str] | None = None) -> int:
     graph.connect(decoded, joined)
     graph.connect(detections, joined)
 
-    describer = track_describer(config)
+    track_describer = configured_describer(config)
     metadata_sender = pyneat.MetadataSender(metadata_options(config))
     stop = stop_on_signals()
     run = graph.build(run_options())
     host = config.string("output.insight.host")
     # A MIPI camera reads no source, so the banner names one only where the config sets it.
     source = f"source={config.string('input.source')} " if input_type == "usb" else ""
-    vlm = describer.url if describer is not None else "off"
+    vlm = track_describer.url if track_describer is not None else "off"
     print(
         f"{source}type={input_type} "
         f"stream={stream.width}x{stream.height}@{stream.fps} "
@@ -360,13 +360,13 @@ def main(argv: list[str] | None = None) -> int:
         f"metadata={config.integer('output.insight.metadata_port_base')} "
         f"vlm={vlm}"
     )
-    if describer is not None:
-        describer.start()
+    if track_describer is not None:
+        track_describer.start()
     try:
         processed = send_tracks(
             run,
             tracker.MultiClassTracker(tracking),
-            describer,
+            track_describer,
             metadata_sender,
             labels,
             stream,
@@ -376,14 +376,14 @@ def main(argv: list[str] | None = None) -> int:
         )
     finally:
         run.close()
-        if describer is not None:
-            describer.close()
+        if track_describer is not None:
+            track_describer.close()
 
     print(f"frames={processed}", flush=True)
-    if describer is not None:
-        print(f"described={describer.described}", flush=True)
-        if describer.failures:
-            print(f"{describer.failures} description requests failed", flush=True)
+    if track_describer is not None:
+        print(f"described={track_describer.described}", flush=True)
+        if track_describer.failures:
+            print(f"{track_describer.failures} description requests failed", flush=True)
     if metadata_sender.stats().send_failures:
         print(f"{metadata_sender.stats().send_failures} metadata messages dropped", flush=True)
     return 0

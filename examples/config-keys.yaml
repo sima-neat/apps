@@ -148,13 +148,13 @@ genai.host:
   meaning: Address of the machine running the GenAI server.
 genai.port:
   type: integer
-  meaning: Port the GenAI server listens on. 9998 is GenAI Studio's, so an example that ships its own server defaults elsewhere.
+  meaning: Port the GenAI server listens on.
 genai.model:
   type: string
   meaning: Name the GenAI server serves the model under, and the name a request asks for.
 genai.model_dir:
   type: string
-  meaning: Unpacked LLiMa model directory the GenAI server loads. Read by the server, not by the application that calls it.
+  meaning: Unpacked LLiMa model directory the GenAI server loads, used as written. Read by the server, not by the application that calls it.
 genai.max_tokens:
   type: integer
   meaning: Generated tokens per request, which caps how long the answer is.

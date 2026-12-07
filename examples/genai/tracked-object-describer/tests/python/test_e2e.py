@@ -30,8 +30,8 @@ APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 LABELS = APPS_ROOT / "support" / "labels" / "coco80.txt"
 FRAMES = 30
-# A description takes about a second, and detection runs slower while one is in flight, so the
-# described run watches longer than FRAMES (#805, comment 7395394175).
+# A description arrives well after its track does, so the described run watches longer than
+# FRAMES (#805).
 DESCRIBED_FRAMES = 90
 # A camera at the shipped 30 fps delivers FRAMES in a second; allow for model load and startup.
 TIMEOUT_S = 180.0
@@ -196,7 +196,6 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
     config = e2e_config_writer(
         {
             "input": {"type": input_type, "source": source or ""},
-            # Long enough for a description, which #805 measured at about one second.
             "inference": {"frames": DESCRIBED_FRAMES},
             "output": {
                 "insight": {
