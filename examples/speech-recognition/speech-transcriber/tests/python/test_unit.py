@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import wave
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -228,6 +229,26 @@ def test_whisper_clips_are_30_s_and_keep_every_sample():
 @pytest.mark.parametrize(("locale", "code"), [("en-US", "en"), ("de-DE", "de"), ("auto", "auto")])
 def test_whisper_takes_the_language_part_of_a_locale(locale, code):
     assert whisper.language_code(locale) == code
+
+
+class _SilentAsr:
+    """An ASRModel stand-in whose every stream is one piece without text, as for silence."""
+
+    def __init__(self):
+        self.requests = 0
+
+    def stream(self, request):
+        self.requests += 1
+        return iter([SimpleNamespace(text="")])
+
+
+def test_whisper_yields_on_silent_clips_so_the_caller_can_stop():
+    transcriber = object.__new__(whisper.Whisper)
+    transcriber.language, transcriber.model = "en", _SilentAsr()
+    steps = transcriber.transcribe(_noise(65.0))
+    assert next(steps) == ""
+    steps.close()
+    assert transcriber.model.requests == 1
 
 
 class _Predictor:

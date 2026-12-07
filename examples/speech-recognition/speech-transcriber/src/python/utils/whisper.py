@@ -21,7 +21,8 @@ class Whisper:
         self.model = pyneat.genai.ASRModel(str(model_path))
 
     def transcribe(self, audio: np.ndarray) -> Iterator[str]:
-        """Yield the text so far after each text piece Whisper streams."""
+        """Yield the text so far after each piece Whisper streams and after each clip, so the
+        caller can stop between them even when a clip holds no speech."""
         earlier_clips = ""
         # Core gap: ASRModel transcribes only the first 30 s of a request's audio.
         for clip in split_into_clips(audio):
@@ -29,11 +30,12 @@ class Whisper:
             request.audio = audio_tensor(clip)
             request.language = self.language
             clip_text = ""
+            # Closing this generator drops the stream, which cancels the request.
             for piece in self.model.stream(request):
-                if piece.text:
-                    clip_text += piece.text
-                    yield f"{earlier_clips} {clip_text.strip()}".strip()
+                clip_text += piece.text
+                yield f"{earlier_clips} {clip_text.strip()}".strip()
             earlier_clips = f"{earlier_clips} {clip_text.strip()}".strip()
+            yield earlier_clips
 
 
 def audio_tensor(clip: np.ndarray) -> pyneat.Tensor:
