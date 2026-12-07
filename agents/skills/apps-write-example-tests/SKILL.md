@@ -32,11 +32,11 @@ checks of flags and messages.
    `poll_messages` returns. Before the success condition, it returns false after one datagram
    per port, so a message spread over several datagrams can expire. After it, it returns true
    after one datagram from the lowest port, so the other ports starve.
-   A PCIe example's host tests run from its `src/host/` build: register them there with the
-   `unit` and `e2e` labels and set `requires_pcie_card: true` in `tests/test-scope.yaml`, so the
-   PCIe job in Vulcan CI runs them. An end-to-end test that needs hardware Apps CI lacks, such
-   as a MIPI camera, makes the same assertions against an input whose results it can check.
-   Register it in the build that runs it, keep it off in `tests/test-scope.yaml` with that
+   A PCIe example's host tests run from its `src/host/` build. Register them there with the
+   `unit` and `e2e` labels. Set `e2e.cpp.requires_pcie_card: true` in `tests/test-scope.yaml`,
+   so the PCIe job in Vulcan CI runs them. An end-to-end test that needs other hardware Apps CI
+   lacks, such as a MIPI camera, makes the same assertions against an input it can check.
+   Register it in the build that runs it. Keep it off in `tests/test-scope.yaml` with that
    reason, and record its manual run, commands and results, in the pull request.
 3. Write unit tests for the example's own logic, with real inputs and exact expected values,
    such as RF-DETR's proposal ranking and mask polygons. Add one test that every shipped config

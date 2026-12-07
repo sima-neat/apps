@@ -100,11 +100,11 @@ do not count as available capacity. GitHub assigns each job to a matching runner
 so availability can change after planning.
 
 Every enabled example/language/unit-or-e2e suite is assigned exactly once, and
-the harness self-tests run once. E2E suites with `requires_pcie_card: true` are
-left out, because the PCIe job runs them (see "PCIe host and card"). The
+the harness self-tests run once. C++ E2E suites with `requires_pcie_card: true`
+are left out, because the PCIe job runs them (see "PCIe host and card"). The
 `requires_rtsp` setting in each E2E scope controls whether its shard needs live
-media fixtures. CI assumes live fixtures
-are required when this setting is absent. Each shard that needs them runs the
+media fixtures. CI assumes live fixtures are required when this setting is
+absent. Each shard that needs them runs the
 shared Colo setup action with the `all` profile. The action reads
 `/etc/colo-services.json` on its DevKit and exports the test environment
 variables from the media catalog. Runner discovery and assignment use the same
@@ -137,41 +137,49 @@ gates remain required. Matrix fail-fast cancellation is disabled.
 
 ### PCIe host and card
 
-The e2e suite of an example with a `src/host/` program needs an x86-64 Ubuntu
-22.04 or 24.04 host with a Modalix PCIe Card. Such a suite sets
-`requires_pcie_card: true` in its scope. The `Test PCIe Host and Card` job runs
-it on a runner with that hardware, from `scripts/ci/pcie/`:
+The C++ e2e suite of an example with a `src/host/` program needs an x86-64
+Ubuntu 22.04 or 24.04 host with a Modalix PCIe Card. Such a suite sets
+`e2e.cpp.requires_pcie_card: true` in its scope, and no other language accepts
+the key. The `Test PCIe Host and Card` job runs it on a runner with that
+hardware, from `scripts/ci/pcie/`:
 
 1. `check_runner_access.py` runs first, on a hosted runner. It fails in
    seconds, naming the cause, when the repository cannot use the PCIe runner
    group or no online runner has the job's labels. Without it, the job would
-   queue for up to 24 hours.
+   queue for up to 24 hours. The same job fails when the repository does not
+   get the PCIe job's secrets.
 2. `check_host.sh` names every missing host package, GStreamer element, and a
    `net.core.rmem_max` below 8 MiB. It also probes the Colo H.264 stream with
    `ffprobe`: its codec, size, and whole frame rate must match the example's
-   `config.yaml`, with no B-frames. It installs nothing, because platform
+   `config.yaml`, with no B-frames. When the Colo step found no stream, this
+   check reports it with the rest. It installs nothing, because platform
    tooling provisions the host.
-3. `prepare_card.sh` waits for the card's SSH within a time limit. It reboots
-   the card when `run.sh` left a `card.dirty` marker since the last boot, or
-   when an Apps card program or a Core PCIe test pipeline still runs.
-   It fails when the card's platform differs from the platform of the Core the
-   bundle was built against, and prints both.
+3. `prepare_card.sh` waits for the card's SSH within a time limit. It stops
+   each program an earlier run left on the card. It reboots the card only when
+   a program stopped uncleanly in this boot, as a `card.dirty` marker records.
+   It finishes a package install a cancelled run interrupted. It fails when the
+   card's platform differs from the platform of the Core the bundle was built
+   against, and prints both.
 4. `install_pcie_candidate.sh` installs the PCIe host package of that Core on
-   the host. On the card, it installs that Core, the runtime bundle, and the
-   scope's models in a folder for the job. It fails when `neat --json` on the
-   card reports another Core.
-5. `run_pcie_host_tests.sh` builds `src/host` as the README says and runs its
-   `ctest -L unit` and `ctest -L e2e` with `SIMANEAT_APPS_TEST_REQUIRE_E2E=1`
-   and `--no-tests=error`. It fails unless every test in both reports ran,
-   because ctest counts a skipped test as passed.
+   the host, and that Core on the card, both system-wide. It puts the runtime
+   bundle and the scope's models in a folder for the job on the card. It fails
+   when `neat --json` on the card reports another Core.
+5. `run_pcie_host_tests.sh` builds `src/host` as the example's README says. It
+   runs its `ctest -L unit` and `ctest -L e2e` with
+   `SIMANEAT_APPS_TEST_REQUIRE_E2E=1` and `--no-tests=error`. It fails unless
+   every test in both reports ran, because ctest counts a skipped test as
+   passed.
 6. `release_card.sh` runs after every job, even a failed or cancelled one. It
-   stops the job's programs on the host and the card. It reboots the card when
-   a card program had to be killed, then removes the job's folder there.
+   copies the logs of this job's card programs, and stops its programs on the
+   host and the card. It reboots the card when a card program had to be
+   killed, then removes the job's folder there.
 
 Every call to the card has a time limit. The workflow sets the card's address.
-The job writes on the host only in `_pcie-job/` of its checkout and removes it
-at the end. Publication waits for this job as it waits for the DevKit shards,
-so a commit publishes only after its PCIe suites pass.
+The job's downloads, build, and logs on the host stay in `_pcie-job/` of its
+checkout, which it removes at the end. The PCIe host package, sima-cli, and the
+card's SSH key stay installed on the host. Vulcan artifact publication waits
+for this job as it waits for the DevKit shards, so a commit publishes only
+after its PCIe suites pass.
 
 CI caches URL-based model archives under
 `/media/nvme/kerrigan/neat-apps-model-cache/v1`, outside the cleaned checkout. NVMe must
@@ -434,7 +442,7 @@ only on the H.264 and H.265 streams.
   every activated test passes.
 - Beside Stage 2, a PCIe host-and-card runner installs the same runtime
   candidate on its card. It runs the suites that need a PCIe card, as "PCIe
-  host and card" says, and publishing waits for it too.
+  host and card" says.
 - Alongside both, an Ubuntu job runs the repository contract tests under
   `tests/scripts` against the source checkout, because they read `build.sh`, the
   workflows and the portal sources, which the test bundle does not carry. That

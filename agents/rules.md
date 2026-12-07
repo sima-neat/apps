@@ -142,11 +142,11 @@ Place each piece of code by the first question it answers yes to:
   fail to load on another Core's `libsima_neat`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
-  An end-to-end test that runs from a `src/host/` build with a PCIe card sets
-  `requires_pcie_card: true` in `test-scope.yaml`, and the PCIe job in Vulcan CI runs it. One that
-  needs other hardware Apps CI lacks, such as a MIPI camera, is registered in the build that runs
-  it, is disabled in `test-scope.yaml` with that reason, and its manual run is recorded in the
-  pull request. Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
+  A C++ end-to-end test that runs from a `src/host/` build with a PCIe card sets
+  `e2e.cpp.requires_pcie_card: true` in `test-scope.yaml`. The PCIe job in Vulcan CI runs it.
+  A test that needs other hardware Apps CI lacks, such as a MIPI camera, is registered in the
+  build that runs it. It is disabled in `test-scope.yaml` with that reason, and the pull
+  request records its manual run. Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
   name no individual test, so one registration serves local runs and CI.
 - `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
   test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,
