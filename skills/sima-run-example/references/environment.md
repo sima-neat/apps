@@ -11,8 +11,9 @@ Run `neat --json` and read `environment.mode`:
 | `elxr-sdk` | in the Neat SDK container | on the paired DevKit, through `dk` |
 | `modalix-board` | on the DevKit | in the same shell |
 
-If `neat` is missing, the agent is on neither. Ask the user for the DevKit address and run
-every later command over `ssh sima@<devkit>`.
+If `neat` is missing, the agent runs on another computer. Ask the user for the DevKit address,
+run `neat --json` over `ssh sima@<devkit>`, and follow the `modalix-board` row from then on,
+with every command on the DevKit sent over `ssh sima@<devkit>` in place of `dk shell`.
 
 In the SDK, `dk` is a shell function that `~/.devkit-sync.rc` defines, and only interactive
 shells load that file. In an agent's shell, start each command that uses `dk` with
@@ -46,9 +47,11 @@ cd <example>
 `<ref>` is `main` unless the user named a branch or tag.
 
 The fetched folder holds the example, the `assets/datasets/` folders it names, `support/`,
-and `deps/`. It installs neither the Neat Library nor Insight. Compare the Core version in
-`deps/neat-core.json` with `components.core.version` of `neat --json` on the DevKit. If they
-differ, tell the user, because `sima-cli neat install apps@<ref>` installs the matching Core.
+and `deps/`. It installs neither the Neat Library nor Insight. `deps/neat-core.json` names the
+Core the example was built for, as `ref` and `spec`. Compare them with
+`components.core.version` of `neat --json` on the DevKit. For a release tag such as `v0.6.2`,
+the version is the tag without `v`. For a branch, the version ends with `+<ref>.<spec>`, such
+as `0.7.0+develop.88cf42a3938f`. If they differ, tell the user, because `sima-cli neat install apps@<ref>` installs the matching Core.
 Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
 types the password in their own terminal.
 

@@ -21,7 +21,8 @@ reads.
 
 An example that takes several input types sets one in the packaged config. Run that type
 unless the user asked for another. An `input.source` list with several entries asks for one
-stream per entry. Supply as many streams as the list holds.
+stream per entry. Supply as many streams as the packaged list holds, even when the README
+allows fewer, unless the user named a number.
 
 ## The input the README names
 
@@ -42,14 +43,17 @@ in the sky, ask the user for a video or an RTSP URL.
 
 `Configure` names each key the user edits, one bullet each. Set those keys and no others:
 
-- An RTSP `input.source` gets the URL of the Insight stream, as the DevKit reaches it.
+- An RTSP `input.source` gets the URL of the Insight stream, as the DevKit reaches it. When
+  Insight runs on the DevKit, that host is `127.0.0.1`. A README's advice against `localhost`
+  is for an Insight on another machine.
 - `input.codec` gets the codec of the stream: `h264`, `h265`, or `mjpeg`. Insight's
   `hevc` is `h265`.
 - `input.width`, `input.height`, and `input.fps` stay at `0` when the README says that 0 reads
   the value from the stream. Otherwise they get the stream's values.
 - `output.insight.host` gets the Insight host as the DevKit reaches it.
   `output.insight.video_port_base` and `output.insight.metadata_port_base` get the ports the
-  DevKit must send to, plus the first free channel.
+  DevKit must send to, plus the first free channel. Stream `i` then shows on channel
+  `first + i`, not on channel `i` as the config comments say. Report the channels you used.
 - `output.dir` keeps its packaged value unless the folder is not writable.
 
 ## Check the run

@@ -11,9 +11,10 @@ reaches it, and build the link the user opens. Insight serves an HTTPS API on it
 Check these places in order, and use the first Insight that answers
 `curl -k -s "${INSIGHT}/api/envinfo"`:
 
-1. **In the SDK.** When the agent runs in the SDK, read `neat --json`. Insight runs there when
-   `insight.serviceState` is `Running`. If it is `Stopped`, start it with
-   `insight-admin restart`. The agent reaches it at `https://127.0.0.1:9900`. The DevKit
+1. **In the SDK.** When the agent runs in the SDK, call `https://127.0.0.1:9900/api/envinfo`.
+   If it does not answer, start Insight with `insight-admin restart`. Trust the answer, not
+   `insight.serviceState` of `neat --json`, because that field can read `Stopped` while
+   Insight answers. The agent reaches it at `https://127.0.0.1:9900`. The DevKit
    reaches it at the SDK host's address, which `curl -k -s "${INSIGHT}/api/server-ip"`
    returns, and at the host ports of `exposedPorts` in `neat --json`.
 2. **On the DevKit.** Call `https://127.0.0.1:9900/api/envinfo` on the DevKit, through
@@ -23,10 +24,11 @@ Check these places in order, and use the first Insight that answers
    in the background with
    `cd ~ || exit 1; setsid nohup ~/.simaai/neat-insight/venv/bin/neat-insight --port 9900 > /tmp/neat-insight.log 2>&1 < /dev/null &`,
    or with `neat-insight` from `PATH` when that file is missing. It answers after about 20
-   seconds. Insight streams files with FFmpeg. If `ffprobe -version` fails on the DevKit, ask
-   the user to run `sudo apt-get install -y ffmpeg` and to restart Insight, because without it
-   every source fails to start with `Unable to detect the media codec`. A restart clears a slot that was
-   assigned while FFmpeg was missing, so assign it again.
+   seconds. Insight streams files with FFmpeg. If `start` or `prepare` fails with
+   `Unable to detect the media codec`, the Insight process finds no `ffprobe`. Ask the user to
+   run `sudo apt-get install -y ffmpeg` on the DevKit, restart Insight, and assign the slot
+   again, because the restart clears it. Do not check `ffprobe` in the agent's own shell,
+   because Insight's `PATH` can differ from it.
 3. **In an SDK paired with the DevKit, seen from the DevKit.** When the agent runs on the
    DevKit, `~/.insight-config/neat-port-map.json` there means that an SDK copied its port map
    to it. Insight then runs in that SDK, and the user knows the SDK host's address.
@@ -42,7 +44,8 @@ DevKit, and ask before installing it.
 | `rtsp.tcp` | TCP `8554` | the RTSP URL of a source slot, `rtsp://<host>:<port>/src<N>` |
 | `videoUDP` | UDP `9000` | `output.insight.video_port_base`. Channel `N` uses this port plus `N`. |
 | `metadataUDP` | UDP `9100` | `output.insight.metadata_port_base`. Channel `N` uses this port plus `N`. |
-| `mainUI` | TCP `9900` | the API and the page the user opens |
+| `mainUI` | TCP `9900` | the API and the main page the user opens |
+| `videoUI` | TCP `8081` | the viewer page the user opens |
 
 Outside the SDK, the defaults apply. In the SDK, `hostPortStart` of each entry is the port the
 DevKit uses, because the SDK may publish other ports when the defaults are taken.
@@ -84,13 +87,13 @@ for different videos.
      -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/import/media-catalog"
    ```
 
-3. **Choose a source slot.** `curl -k -s "${INSIGHT}/api/mediasrc"` lists the slots with
-   `index`, `file`, `state`, `fps`, and `urls.rtsp`. A slot that plays the same file at the
-   same FPS can be shared, because RTSP serves many readers. Otherwise use a slot with no
-   `file` and the `stopped` state. Never use a slot that is `playing` another file, or that is
-   `external` or `pulled`.
-4. **Assign, prepare, and start.** Set `fps` to the FPS the README names, or to `null` for the
-   file's own rate. `prepare` creates the FPS rendition and prints progress that ends with
+3. **Choose a source slot per stream.** `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
+   slots with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
+   its own slot with no `file` and the `stopped` state, even when the streams play the same
+   file. Never use a slot that another program set up, whatever its state, and never one that
+   is `external` or `pulled`.
+4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
+   none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
    `Rendition ready:`, `Reusing rendition:`, `Source frame rate matches`, or `Error:`:
 
    ```bash
@@ -104,8 +107,13 @@ for different videos.
    API was called on. Replace that host with the Insight host the DevKit reaches. The port is
    already the one the DevKit uses.
 
-The slot's `state` must be `playing`. For an example with several streams, repeat steps 3 to
-5 once per stream.
+The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
+5 once per slot. Keep the list of slots you started, because step 10 of the skill prints how
+to stop them:
+
+```bash
+curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/stop"
+```
 
 ## Check the output
 
@@ -126,7 +134,9 @@ Ask Insight for the viewer link of the channels the example sends to:
 curl -k -s "${INSIGHT}/api/viewer-url?src=<first>,<first+1>"
 ```
 
-The `url` field holds the link. It names the host the API was called on. Replace that host
-with one the user's browser reaches: in the SDK, the host of `insight.webUiUrl` from
-`neat --json`, and on the DevKit, the DevKit's address. Also print the main page,
+The `url` field holds the link, on the `videoUI` port. It names the host the API was called
+on. Replace that host with one the user's browser reaches: in the SDK, the host of
+`insight.webUiUrl` from `neat --json`. On the DevKit, use the address the user or `dk status`
+gave for it, because the user's computer reached the DevKit there. If you have no such
+address, print the link once per address that `hostname -I` lists. Also print the main page,
 `https://<host>:<mainUI port>`, where the user can open the same channels.

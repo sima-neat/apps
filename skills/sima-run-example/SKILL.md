@@ -48,11 +48,12 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
    the README names under `assets/datasets/`. For RTSP, import the catalog video the README
    names into Insight, start it as a stream at the README's FPS, and read its RTSP URL, as
    [Insight](references/insight.md#start-the-input-stream) says. For a camera, find it as the
-   README's `Configure` section says. Done when every input the config needs exists and an
-   RTSP URL plays.
+   README's `Configure` section says. Done when every input the config needs exists and
+   each RTSP stream's Insight slot is `playing`.
 
 7. **Set config.yaml.** Copy `src/common/config.yaml` to `config.yaml.orig` next to it once,
-   then change only the keys step 3 listed, in place, so the comments stay. Keep a relative
+   then change only the keys step 3 listed. Replace each value on its own line and keep the
+   line's comment. Keep a relative
    path relative to the place the config comment names. Done when every key has its value and
    no `<placeholder>` is left in the keys the run reads.
 
@@ -71,8 +72,9 @@ agent may work in the Neat SDK container that is paired with the DevKit, or on t
 
 10. **Show the result.** Print the example name, the command that ran, and the checks that
     passed. Print the Insight viewer link for Insight output, or the absolute path of the
-    output folder and its file count for files. For a run that keeps running, print how to stop
-    it and how to restore `config.yaml` from `config.yaml.orig`.
+    output folder and its file count for files. For a run that keeps running, print its process
+    ID and how to stop it, the Insight slots you started and how to stop them, and how to
+    restore `config.yaml` from `config.yaml.orig`.
 
 ## Rules
 
