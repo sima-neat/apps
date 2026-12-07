@@ -75,7 +75,7 @@ the same Branch, so the model and the host each read them:
 
 A MIPI camera delivers raw NV12, which the sender encodes for Insight. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the rest. Either way a Branch sends the frames two ways, to the model and to the host, and a Combine pairs each frame with the detections found in it, so a track is cropped from the frame it was found in. The application pulls those pairs, and one ByteTrack tracker per configured class gives every object of that class an ID that lasts across frames. Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 
-Every confirmed track is described once. The application crops it from its own frame and hands the crop to a worker thread, which asks the GenAI server for a short description of what is visible. The answer is kept against the track ID and follows the label in every later message, so Insight draws `person: dark hoodie with faint logo` on the box. A track is not asked about again while its description is cached. `genai.cache_entries` bounds that cache, so a track whose entry was evicted and that is still in view is described again.
+Every confirmed track is described once. The application crops it from its own frame and hands the crop to a worker thread, which asks the GenAI server for a short description of what is visible. The answer is kept against the track ID and follows the label in every later message, so Insight draws `person: dark hoodie with faint logo` on the box. A track is not asked about again while its description is kept. The application keeps the newest 256 descriptions, so a track whose description was forgotten and that is still in view is described again.
 
 One ByteTrack tracker runs per class under `tracking`, so a detection matches only a track of
 its own class, and a track never changes class. Track IDs count from 1 across the classes. For
@@ -91,9 +91,9 @@ The tracker counts the frames it receives, so a lost track ages by the frames it
 is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses
 another object of its class while both are hidden, or a scene cut gets a new ID.
 
-The vision-language model runs in `genai_server.py`, a second process started before the application. A GenAI model and a Neat `Model` cannot be built in one process (core#1564), so the two talk over HTTP instead. Detection and generation still share the MLA, so a description costs frame rate while it runs: `genai.max_pending_requests` and `genai.interval_seconds` are what bound that cost.
+The vision-language model runs in `genai_server.py`, a second process started before the application. A GenAI model and a Neat `Model` cannot be built in one process (core#1564), so the two talk over HTTP instead. Detection and generation still share the MLA, so a description costs frame rate while it runs: `app.max_pending_descriptions` and `app.description_interval_seconds` are what bound that cost.
 
-Set `genai.enabled` to `false` to run detection and tracking alone. The application then needs no GenAI server, and every track keeps its plain label.
+Set `app.describe` to `false` to run detection and tracking alone. The application then needs no GenAI server, and every track keeps its plain label.
 
 ## Preview
 
@@ -106,7 +106,7 @@ The preview is an earlier version of this example on a Modalix DevKit with a USB
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - A MIPI camera module fitted to the DevKit, or a USB camera attached to it.
 - An [Insight](https://developer.sima.ai/software/tools/insight/) host reachable from the target.
-- A LLiMa vision-language model on the DevKit, for the descriptions. Not needed with `genai.enabled` set to `false`.
+- A LLiMa vision-language model on the DevKit, for the descriptions. Not needed with `app.describe` set to `false`.
 
 ## Install Apps
 
@@ -168,7 +168,7 @@ On `huggingface_hub` older than 0.34, that command is `huggingface-cli download`
 
 Point `genai.model_dir` at that directory and `genai.model` at the name the server should serve it under. Any LLiMa model that accepts an image works; a larger one describes better and holds the MLA longer, which costs detection frame rate.
 
-Skip this section entirely by setting `genai.enabled` to `false`.
+Skip this section entirely by setting `app.describe` to `false`.
 
 ## Prepare Insight
 
@@ -184,17 +184,16 @@ Open `examples/genai/tracked-object-describer/src/common/config.yaml`.
 - `model.path`: the unpacked detector package.
 - `output.insight.host`, `output.insight.video_port_base`, `output.insight.metadata_port_base`: from `neat`.
 - `tracking`: one entry per tracked class, each a label from `model.labels` with its own tracker settings. The shipped config tracks `person` and `car`, and only the classes listed here reach Insight.
-- `genai.enabled`: `false` tracks without descriptions and needs no GenAI server.
+- `app.describe`: `false` tracks without descriptions and needs no GenAI server.
+- `app.max_pending_descriptions`, `app.description_interval_seconds`: how much generation may contend with detection for the MLA.
 - `genai.host`, `genai.port`: where `genai_server.py` listens. The default is `9997`, not `9998`, which GenAI Studio binds.
 - `genai.model`, `genai.model_dir`: the name the server serves the model under, and the directory it reads it from.
 - `genai.max_tokens`: generated tokens per description, which caps how long it is.
-- `genai.max_pending_requests`, `genai.interval_seconds`: how much generation may contend with detection for the MLA.
-- `genai.cache_entries`: descriptions kept before the oldest track is forgotten, and separately the failed tracks remembered.
 - `genai.system_prompt`, `genai.user_prompt`: what the model is asked. The shipped prompts ask for visible attributes and forbid guessing identity.
 
 Keep `inference.min_score` at or below every class's `low_score_threshold`, or the model drops the weak detections that keep tracks alive.
 
-Raising `genai.max_pending_requests` above 1 costs detection frame rate: detection and generation share the MLA.
+Raising `app.max_pending_descriptions` above 1 costs detection frame rate: detection and generation share the MLA.
 
 ## Run
 
@@ -217,7 +216,7 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Stop either with Ctrl-C, or with `SIGTERM`; the application closes the run and reports the descriptions it collected and any dropped metadata messages. With `genai.enabled` set to `false`, run only the second command.
+Stop either with Ctrl-C, or with `SIGTERM`; the application closes the run and reports the descriptions it collected and any dropped metadata messages. With `app.describe` set to `false`, run only the second command.
 
 ## Expected Result
 
@@ -229,7 +228,7 @@ frames=<frames>
 described=<descriptions>
 ```
 
-`vlm=` names the server, or reads `off` with `genai.enabled` set to `false`, in which case no `described=` line is printed. `described=` counts the descriptions the server returned, not the descriptions still cached: `genai.cache_entries` bounds the cache, and a track asked about again after its entry was evicted counts again. A run also reports how many requests failed, because the server could not be reached or returned no text, and keeps tracking. A track whose request failed is asked about again after the tracks not yet tried, and is left with its plain label after three failed requests. `genai.cache_entries` bounds how many failed tracks are remembered as well, so one that is forgotten while still in view is asked about again.
+`vlm=` names the server, or reads `off` with `app.describe` set to `false`, in which case no `described=` line is printed. `described=` counts the descriptions the server returned, not the descriptions still kept: a track asked about again after its description was forgotten counts again. A run also reports how many requests failed, because the server could not be reached or returned no text, and keeps tracking. A track whose request failed is asked about again after the tracks not yet tried, and is left with its plain label after three failed requests. The application remembers the newest 256 failed tracks, so one that is forgotten while still in view is asked about again.
 
 The shipped config runs until Ctrl-C, and the `frames=` line prints when you stop it. For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
 
@@ -246,8 +245,8 @@ Insight shows the camera's video with a box and an ID on every confirmed track, 
 - Verify `model.path` points to the detector package, not the ZIP file.
 - Boxes but no descriptions, and `description requests failed` at the end: `genai_server.py` is not running, or `genai.host` and `genai.port` do not match where it listens.
 - `genai.model_dir is not a directory`: the LLiMa model was not downloaded to that path.
-- A description that never arrives for one track: a crop smaller than eight pixels a side is skipped, and a track dropped by `genai.max_pending_requests` is asked about again on a later frame.
-- Detection frame rate falls while descriptions appear: detection and generation share the MLA. Lower `genai.max_pending_requests`, or raise `genai.interval_seconds`.
+- A description that never arrives for one track: a crop smaller than eight pixels a side is skipped, and a track dropped by `app.max_pending_descriptions` is asked about again on a later frame.
+- Detection frame rate falls while descriptions appear: detection and generation share the MLA. Lower `app.max_pending_descriptions`, or raise `app.description_interval_seconds`.
 
 ## Source Files
 

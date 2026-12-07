@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import sys
 import threading
 import urllib.request
 from pathlib import Path
@@ -19,6 +20,8 @@ EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 
 main_module = load_example_main(EXAMPLE_DIR, "tracked_object_describer_main")
+# The describer module main imported, for the limits it keeps as constants.
+describer_module = sys.modules[main_module.TrackDescriber.__module__]
 
 pytestmark = pytest.mark.unit
 
@@ -265,26 +268,24 @@ def test_shipped_config_names_a_usable_vlm_server():
     """The VLM settings the application leaves to its config, including the pacing the shared
     MLA needs: more than one description in flight costs detection frame rate (#805)."""
     config = _shipped_config()
-    assert isinstance(config.boolean("genai.enabled"), bool)
+    assert isinstance(config.boolean("app.describe"), bool)
     assert config.string("genai.host")
     assert 1 <= config.integer("genai.port") <= 65535
     # 9998 is GenAI Studio's, and the two cannot both bind it.
     assert config.integer("genai.port") != 9998
     assert config.string("genai.model")
     assert config.integer("genai.max_tokens") > 0
-    assert config.number("genai.timeout_seconds") > 0
-    assert config.integer("genai.max_pending_requests") >= 1
-    assert config.number("genai.interval_seconds") >= 0
-    assert config.integer("genai.cache_entries") > 0
+    assert config.integer("app.max_pending_descriptions") >= 1
+    assert config.number("app.description_interval_seconds") >= 0
     for key in ("genai.system_prompt", "genai.user_prompt"):
         assert config.string(key).strip()
 
 
 def test_no_describer_runs_without_a_vlm(tmp_path):
-    """genai.enabled false tracks with plain labels and asks for no server."""
+    """app.describe false tracks with plain labels and asks for no server."""
     shipped = (COMMON_DIR / "config.yaml").read_text()
     without_vlm = tmp_path / "config.yaml"
-    without_vlm.write_text(shipped.replace("enabled: true", "enabled: false", 1))
+    without_vlm.write_text(shipped.replace("describe: true", "describe: false", 1))
 
     assert main_module.track_describer(main_module.Config.load(without_vlm)) is None
     assert main_module.track_describer(_shipped_config()) is not None
@@ -298,10 +299,8 @@ def _describer(**overrides):
         system_prompt="s",
         user_prompt="u",
         max_tokens=8,
-        timeout_seconds=1.0,
-        max_pending_requests=4,
+        max_pending_descriptions=4,
         interval_seconds=0.0,
-        cache_entries=2,
     )
     options.update(overrides)
     return main_module.TrackDescriber(main_module.DescriberOptions(**options))
@@ -327,7 +326,7 @@ def test_each_track_is_asked_for_once():
 
 def test_a_full_queue_leaves_the_track_to_a_later_frame():
     """The bound is what keeps generation off the MLA; a dropped request is not a lost track."""
-    describer = _describer(max_pending_requests=1)
+    describer = _describer(max_pending_descriptions=1)
     describer.request(1, object())
     describer.request(2, object())
 
@@ -338,22 +337,24 @@ def test_a_full_queue_leaves_the_track_to_a_later_frame():
     assert describer.wants(2), "a track dropped by the bound is asked for again"
 
 
-def test_the_oldest_description_is_forgotten_first():
-    """cache_entries bounds a run that never ends, and the forgotten track may be asked again."""
-    describer = _describer(cache_entries=2)
+def test_the_oldest_description_is_forgotten_first(monkeypatch):
+    """The cache bounds a run that never ends, and the forgotten track may be asked again."""
+    monkeypatch.setattr(describer_module, "CACHE_ENTRIES", 2)
+    describer = _describer()
     for track_id in (1, 2, 3):
         describer._remember(track_id, f"description {track_id}")  # noqa: SLF001
     assert sorted(describer.descriptions()) == [2, 3]
     assert describer.wants(1)
 
 
-def test_the_described_count_is_not_capped_by_the_cache():
+def test_the_described_count_is_not_capped_by_the_cache(monkeypatch):
     """`described=` reports the generations a run paid for; the cache it reads from is bounded."""
-    describer = _describer(cache_entries=2)
+    monkeypatch.setattr(describer_module, "CACHE_ENTRIES", 2)
+    describer = _describer()
     for track_id in (1, 2, 3, 4):
         describer._remember(track_id, f"description {track_id}")  # noqa: SLF001
 
-    assert len(describer.descriptions()) == 2, "cache_entries stopped bounding the cache"
+    assert len(describer.descriptions()) == 2, "CACHE_ENTRIES stopped bounding the cache"
     assert describer.described == 4, "the count followed the cache instead of the generations"
 
 
@@ -380,8 +381,8 @@ def test_a_box_with_too_little_in_the_frame_is_not_cropped():
 
 def test_work_in_flight_counts_against_the_limit():
     """A crop the worker has taken off the queue still holds the MLA, so counting only the
-    queue would allow one more request than max_pending_requests names."""
-    describer = _describer(max_pending_requests=1)
+    queue would allow one more request than app.max_pending_descriptions names."""
+    describer = _describer(max_pending_descriptions=1)
     describer.request(1, object())
     # The worker takes it: the queue empties while the request is still running.
     describer._queue.get_nowait()  # noqa: SLF001 - the worker is not running here
@@ -393,7 +394,7 @@ def test_work_in_flight_counts_against_the_limit():
 def test_the_interval_paces_tracks_that_appear_in_one_frame():
     """wants() is asked for every new track before any of them is queued, so the interval is
     rechecked when each is queued or a frame of new tracks would burst past it."""
-    describer = _describer(max_pending_requests=4, interval_seconds=60.0)
+    describer = _describer(max_pending_descriptions=4, interval_seconds=60.0)
     assert describer.wants(1) and describer.wants(2)
 
     describer.request(1, object())
@@ -455,10 +456,11 @@ def test_untried_tracks_are_asked_about_before_one_that_failed(monkeypatch):
     assert describer._queue.empty()  # noqa: SLF001
 
 
-def test_a_given_up_track_is_asked_about_again_once_its_failures_are_forgotten():
-    """cache_entries bounds the failed tracks remembered, as it bounds the descriptions, so a
-    long run with a server that keeps failing holds a fixed amount of state."""
-    describer = _describer(cache_entries=1)
+def test_a_given_up_track_is_asked_about_again_once_its_failures_are_forgotten(monkeypatch):
+    """The failed tracks remembered are bounded as the descriptions are, so a long run with a
+    server that keeps failing holds a fixed amount of state."""
+    monkeypatch.setattr(describer_module, "CACHE_ENTRIES", 1)
+    describer = _describer()
     for _ in range(3):
         describer.request(1, object())
         _finish_request(describer)

@@ -143,9 +143,6 @@ output.insight.metadata_port_base:
   type: integer
   meaning: UDP port of stream 0's metadata. Stream i uses this port + i.
 
-genai.enabled:
-  type: boolean
-  meaning: Whether the example asks a GenAI server for generated text. False runs the rest of the application and needs no server.
 genai.host:
   type: string
   meaning: Address of the machine running the GenAI server.
@@ -161,18 +158,6 @@ genai.model_dir:
 genai.max_tokens:
   type: integer
   meaning: Generated tokens per request, which caps how long the answer is.
-genai.timeout_seconds:
-  type: number
-  meaning: Longest an application waits for one generated answer before giving up on it.
-genai.max_pending_requests:
-  type: integer
-  meaning: Generation requests queued or in flight at once. Generation shares the MLA with inference, so a higher limit costs inference throughput.
-genai.interval_seconds:
-  type: number
-  meaning: Shortest gap between generation requests, which paces how often generation contends with inference.
-genai.cache_entries:
-  type: integer
-  meaning: Generated answers an application keeps before it forgets the oldest, which bounds a run that never ends.
 genai.system_prompt:
   type: string
   meaning: System prompt sent with every generation request.

@@ -220,9 +220,9 @@ def decode_boxes(bbox: pyneat.Tensor, stream: RtspStreamInfo, max_detections: in
 
 
 def track_describer(config: Config) -> TrackDescriber | None:
-    """The describer the config asks for, or None where genai.enabled is false: without a
+    """The describer the config asks for, or None where app.describe is false: without a
     GenAI server the application still tracks, and every track keeps its plain label."""
-    if not config.boolean("genai.enabled"):
+    if not config.boolean("app.describe"):
         return None
     return TrackDescriber(
         DescriberOptions(
@@ -232,10 +232,8 @@ def track_describer(config: Config) -> TrackDescriber | None:
             system_prompt=config.string("genai.system_prompt"),
             user_prompt=config.string("genai.user_prompt"),
             max_tokens=config.integer("genai.max_tokens"),
-            timeout_seconds=config.number("genai.timeout_seconds"),
-            max_pending_requests=config.integer("genai.max_pending_requests"),
-            interval_seconds=config.number("genai.interval_seconds"),
-            cache_entries=config.integer("genai.cache_entries"),
+            max_pending_descriptions=config.integer("app.max_pending_descriptions"),
+            interval_seconds=config.number("app.description_interval_seconds"),
         )
     )
 

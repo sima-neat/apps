@@ -20,6 +20,10 @@ import cv2
 import numpy as np
 
 WORKER_POLL_SECONDS = 0.2
+# Longest wait for one description.
+REQUEST_TIMEOUT_SECONDS = 30.0
+# Descriptions kept, and failed tracks remembered, which bounds a run that never ends.
+CACHE_ENTRIES = 256
 # Requests one track may fail before it is left with its plain label.
 MAX_ATTEMPTS = 3
 
@@ -32,10 +36,8 @@ class DescriberOptions:
     system_prompt: str
     user_prompt: str
     max_tokens: int
-    timeout_seconds: float
-    max_pending_requests: int
+    max_pending_descriptions: int
     interval_seconds: float
-    cache_entries: int
 
 
 class TrackDescriber:
@@ -44,7 +46,7 @@ class TrackDescriber:
 
     def __init__(self, options: DescriberOptions) -> None:
         self._options = options
-        self._queue: Queue[tuple[int, np.ndarray]] = Queue(maxsize=options.max_pending_requests)
+        self._queue: Queue[tuple[int, np.ndarray]] = Queue(maxsize=options.max_pending_descriptions)
         self._stop = threading.Event()
         self._lock = threading.Lock()
         self._descriptions: OrderedDict[int, str] = OrderedDict()
@@ -68,7 +70,7 @@ class TrackDescriber:
     @property
     def described(self) -> int:
         """Descriptions the server returned. Counted here rather than from the cache, which
-        `cache_entries` bounds, and a track asked about again after eviction counts again."""
+        CACHE_ENTRIES bounds, and a track asked about again after eviction counts again."""
         with self._lock:
             return self._described
 
@@ -83,7 +85,7 @@ class TrackDescriber:
 
     def close(self) -> None:
         self._stop.set()
-        self._worker.join(timeout=self._options.timeout_seconds + WORKER_POLL_SECONDS)
+        self._worker.join(timeout=REQUEST_TIMEOUT_SECONDS + WORKER_POLL_SECONDS)
 
     def wants(self, track_id: int) -> bool:
         """Whether this track still needs a description, and whether the limit and the interval
@@ -107,7 +109,7 @@ class TrackDescriber:
         until the worker has finished it, since a crop taken off the queue still holds the MLA."""
         if track_id in self._requested:
             return False
-        if self._outstanding >= self._options.max_pending_requests:
+        if self._outstanding >= self._options.max_pending_descriptions:
             return False
         return time.monotonic() - self._last_request_at >= self._options.interval_seconds
 
@@ -135,14 +137,14 @@ class TrackDescriber:
 
     def _failed(self, track_id: int) -> None:
         """Free the track for another request until it has failed MAX_ATTEMPTS times. After that
-        it stays reserved until `cache_entries` failed tracks newer than it push its count out."""
+        it stays reserved until CACHE_ENTRIES failed tracks newer than it push its count out."""
         with self._lock:
             self._failures += 1
             attempts = self._attempts.pop(track_id, 0) + 1
             self._attempts[track_id] = attempts
             if attempts < MAX_ATTEMPTS:
                 self._requested.discard(track_id)
-            while len(self._attempts) > self._options.cache_entries:
+            while len(self._attempts) > CACHE_ENTRIES:
                 forgotten, count = self._attempts.popitem(last=False)
                 # Only a track that gave up holds its reservation for this reason.
                 if count >= MAX_ATTEMPTS:
@@ -153,7 +155,7 @@ class TrackDescriber:
             self._descriptions[track_id] = text
             self._described += 1
             self._attempts.pop(track_id, None)
-            while len(self._descriptions) > self._options.cache_entries:
+            while len(self._descriptions) > CACHE_ENTRIES:
                 evicted, _ = self._descriptions.popitem(last=False)
                 self._requested.discard(evicted)
 
@@ -182,7 +184,7 @@ class TrackDescriber:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=self._options.timeout_seconds) as response:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
             payload = json.load(response)
         text = str(payload["choices"][0]["message"]["content"]).strip()
         if not text:

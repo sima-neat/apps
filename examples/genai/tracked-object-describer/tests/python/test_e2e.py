@@ -138,7 +138,7 @@ def test_the_camera_reaches_insight_as_video_and_boxes(
                 }
             },
             # Video and tracking do not need the VLM, so this test needs no GenAI server.
-            "genai": {"enabled": False},
+            "app": {"describe": False},
         }
     )
     messages, packets, output = _run_example(config)
@@ -205,7 +205,7 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
                     "metadata_port_base": metadata_port,
                 }
             },
-            "genai": {"enabled": True},
+            "app": {"describe": True},
         }
     )
     messages, _, output = _run_example(config)
