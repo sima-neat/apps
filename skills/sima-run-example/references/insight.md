@@ -21,8 +21,11 @@ Check these places in order, and use the first Insight that answers
    at `127.0.0.1` and the default ports. If `neat --json` on the DevKit lists
    `components.insight.version` but nothing answers, Insight is installed and stopped. Start it
    in the background with
-   `setsid nohup ~/.simaai/neat-insight/venv/bin/neat-insight --port 9900 > /tmp/neat-insight.log 2>&1 &`,
-   or with `neat-insight` from `PATH` when that file is missing.
+   `cd ~ || exit 1; setsid nohup ~/.simaai/neat-insight/venv/bin/neat-insight --port 9900 > /tmp/neat-insight.log 2>&1 < /dev/null &`,
+   or with `neat-insight` from `PATH` when that file is missing. It answers after about 20
+   seconds. Insight streams files with FFmpeg. If `ffprobe -version` fails on the DevKit, ask
+   the user to run `sudo apt-get install -y ffmpeg` and to restart Insight, because without it
+   every source fails to start with `Unable to detect the media codec`.
 3. **In an SDK paired with the DevKit, seen from the DevKit.** When the agent runs on the
    DevKit, `~/.insight-config/neat-port-map.json` there means that an SDK copied its port map
    to it. Insight then runs in that SDK, and the user knows the SDK host's address.
@@ -60,8 +63,7 @@ Its `sources` describe each scene, and its `assets` list each scene's encodings,
 - the scene whose `title` and `description` best match what the example detects, as its
   `Concept` says, such as traffic for a vehicle detector or people for a pose estimator
 - the asset in the codec the config's `input.codec` reads, where `hevc` is `h265`
-- the highest resolution at 30 FPS that the README allows, because the example scales the
-  frames down
+- the `1080p30` profile, unless the README asks for another size or rate
 
 An example with several streams can use one video on every stream, unless its README asks
 for different videos.
@@ -69,9 +71,10 @@ for different videos.
 ## Start the input stream
 
 1. **Find the file.** `curl -k -s "${INSIGHT}/api/media-files"` lists the media library.
-   Insight saves a catalog asset as `<source_id>_<profile>_<fps>fps_<codec>.<container>`, such
-   as `parking_garage_cars_1080p30_30fps_h264.mp4`. If that file exists, use it and skip the
-   import.
+   Insight saves a catalog asset as
+   `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<container>`, such as
+   `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`. If that file exists, use it
+   and skip the import.
 2. **Import the asset.** The call prints its progress and ends with
    `Saved catalog asset to <file>`, or with a line that starts `Catalog import failed:`:
 

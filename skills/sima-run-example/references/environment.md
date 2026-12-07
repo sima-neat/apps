@@ -35,18 +35,25 @@ The example folder is `examples/<category>/<example>`. Set
 `APP_DIR=examples/<category>/<example>` and run every command from the bundle root, as the
 README does.
 
-If no bundle holds the example, fetch only that example. In the SDK, run it under `/workspace`:
+If no bundle holds the example, fetch only that example. In the SDK, run it under `/workspace`.
+Take the script from the same ref as the bundle, because an older script has no `--ref`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- <example>
+curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/<ref>/scripts/get-example.sh | bash -s -- --ref <ref> <example>
 cd <example>
 ```
+
+`<ref>` is `main` unless the user named a branch or tag.
 
 The fetched folder holds the example, the `assets/datasets/` folders it names, `support/`,
 and `deps/`. It installs neither the Neat Library nor Insight. Compare the Core version in
 `deps/neat-core.json` with `components.core.version` of `neat --json` on the DevKit. If they
-differ, tell the user, because `sima-cli neat install apps` installs the matching Core. Do not
-install it without the user's consent.
+differ, tell the user, because `sima-cli neat install apps@<ref>` installs the matching Core.
+Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
+types the password in their own terminal.
+
+A run that fails with `error while loading shared libraries: libsima_neat.so.<N>` has the same
+cause: the example was built for another Core than the DevKit runs.
 
 ## Run on the DevKit
 
@@ -72,10 +79,13 @@ dk ${APP_DIR}/src/python/main.py --config ${APP_DIR}/src/common/config.yaml
 DevKit's path for `/workspace`.
 
 For a run that does not end by itself, start it in the background on the DevKit, so that it
-survives a closed terminal, and write its output to a log file:
+survives a closed terminal, and write its output to a log file. Put only the program after
+`setsid nohup`, with its input, output, and errors redirected, and end the `cd` with `||` and
+`;`, not `&&`. If `&` follows an `&&` list, the shell keeps the whole list in a child that holds
+the SSH session's output, and the SSH command does not return:
 
 ```bash
-dk shell "cd <bundle root on the DevKit> && setsid nohup ./${APP_DIR}/src/cpp/pre-built/<binary> --config ${APP_DIR}/src/common/config.yaml > /tmp/<example>.log 2>&1 & echo \$!"
+dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup ./${APP_DIR}/src/cpp/pre-built/<binary> --config ${APP_DIR}/src/common/config.yaml > /tmp/<example>.log 2>&1 < /dev/null & echo \$!"
 ```
 
 Keep the printed process ID. To stop the run, send it `SIGINT` with `kill -INT <pid>`, as
