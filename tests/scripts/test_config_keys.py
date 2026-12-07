@@ -30,15 +30,8 @@ TYPE_CHECKS = {
 # Examples that still use their own key names. Remove an example from this list in the pull
 # request that converts it (#770).
 PENDING_EXAMPLES = {
-    "detection-to-vlm-assistant",
     "face-detector",
-    "face-recognizer",
-    "mipi-multi-model",
-    "multi-stream-object-detector",
-    "multi-stream-pose-estimator",
     "neat-genai-studio",
-    "pcie-high-density-multi-stream-object-detector",
-    "single-stream-instance-segmenter",
 }
 
 

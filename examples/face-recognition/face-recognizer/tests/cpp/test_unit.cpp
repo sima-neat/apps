@@ -1,339 +1,323 @@
-// Unit test for face-recognizer: CLI handling, the configuration rules --validate-config-only
-// can reach without a model or a source, SCRFD decoding, face alignment, matching and the
-// gallery file. The Python unit test decodes the same tensors and reads the same
-// tests/fixtures/gallery.bin, so both implementations agree on the faces and the file.
-#define main face_recognizer_application_main
-#include "../../src/cpp/main.cpp"
-#undef main
+// Copyright 2026 SiMa Technologies, Inc.
+// SPDX-License-Identifier: Apache-2.0
 
+// Unit tests of the face recognizer's own logic. tests/python/test_unit.py runs the same cases in
+// Python.
+
+#include "../../src/cpp/utils/recognition.h"
+#include "../../src/cpp/utils/scrfd.h"
+#include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
-#include "sima_examples/testing/test_process.h"
 
-#include <opencv2/imgproc.hpp>
+#include <opencv2/core.hpp>
+#include <opencv2/imgcodecs.hpp>
 
+#include <stdlib.h>
+
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
-#include <fstream>
+#include <functional>
 #include <iostream>
+#include <map>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
-using sima_examples::testing::expect_contains;
+namespace fs = std::filesystem;
+
 using sima_examples::testing::expect_true;
-using sima_examples::testing::spawn_and_wait;
-using sima_examples::testing::validate_config_body;
 
 namespace {
 
-constexpr const char* kExampleName = "face-recognizer";
-const fs::path kGalleryFixture =
-    "examples/face-recognition/face-recognizer/tests/fixtures/gallery.bin";
-
-const std::string kRtsp = "  type: rtsp\n"
-                          "  rtsp:\n"
-                          "    url: rtsp://127.0.0.1:8554/src1\n";
-const std::string kInsight = "output:\n"
-                             "  insight:\n"
-                             "    host: 127.0.0.1\n";
-
-std::string config_body(const std::string& source, const std::string& extra = kInsight) {
-  return "model:\n"
-         "  scrfd: models/scrfd.tar.gz\n"
-         "  arcface: models/arcface.tar.gz\n"
-         "gallery:\n"
-         "  path: gallery.bin\n"
-         "source:\n" +
-         source + extra;
+bool near(double actual, double expected, double tolerance = 1e-4) {
+  return std::abs(actual - expected) <= tolerance;
 }
 
-bool close_to(float actual, float expected, float tolerance = 1e-3f) {
-  return std::fabs(actual - expected) <= tolerance;
+double sigmoid(double logit) {
+  return 1.0 / (1.0 + std::exp(-logit));
 }
 
-bool test_help_runs(const std::string& binary) {
-  const auto r = spawn_and_wait(binary, {"--help"}, 20000);
-  return expect_true(r.exit_code == 0, "help exits with code 0") &&
-         expect_contains(r.stdout_text, "--enroll", "help lists --enroll");
-}
-
-bool test_unknown_flag_fails(const std::string& binary) {
-  const auto r = spawn_and_wait(binary, {"--bogus"}, 20000);
-  return expect_true(r.exit_code != 0, "unknown flag exits non-zero");
-}
-
-bool test_missing_config_file_exits_with_code_2(const std::string& binary) {
-  const auto r = spawn_and_wait(binary, {"--config", "/nonexistent_config.yaml"}, 20000);
-  return expect_true(r.exit_code == 2, "missing config exits with code 2") &&
-         expect_contains(r.stderr_text, "config file not found", "missing config is named");
-}
-
-bool test_validate_config_only_reports_the_mode(const std::string& binary) {
-  const auto r = validate_config_body(kExampleName, binary, "rtsp", config_body(kRtsp));
-  const auto file = validate_config_body(kExampleName, binary, "video_file",
-                                         config_body("  type: video_file\n"
-                                                     "  video_file:\n"
-                                                     "    path: clip.mp4\n",
-                                                     ""));
-  return expect_true(r.exit_code == 0, "an RTSP source validates") &&
-         expect_contains(r.stdout_text, "mode=recognize", "the mode is reported") &&
-         expect_true(file.exit_code == 0, "a video file validates without an Insight host");
-}
-
-bool test_configuration_rules_are_enforced(const std::string& binary) {
-  struct Case {
-    const char* name;
-    std::string body;
-    const char* message;
-  };
-  const std::vector<Case> cases = {
-      {"bad_source_type", config_body("  type: http\n"),
-       "source.type must be rtsp, usb or video_file"},
-      {"no_rtsp_url", config_body("  type: rtsp\n"),
-       "source.rtsp.url must be set when source.type=rtsp"},
-      {"no_usb_camera", config_body("  type: usb\n"),
-       "source.usb.camera must be set when source.type=usb"},
-      {"odd_usb_width", config_body("  type: usb\n  usb:\n    camera: camera\n    width: 1281\n"),
-       "source.usb.width and height must be multiples of 8 and at most 2040"},
-      {"no_video_path", config_body("  type: video_file\n"),
-       "source.video_file.path must be set when source.type=video_file"},
-      {"no_insight_host", config_body(kRtsp, ""),
-       "output.insight.host must be set for source.type=rtsp/usb"},
-      {"min_score_of_one", config_body(kRtsp, kInsight + "inference:\n  min_score: 1.0\n"),
-       "inference.min_score must be greater than 0 and less than 1"},
-      {"zero_max_faces", config_body(kRtsp, kInsight + "inference:\n  max_faces: 0\n"),
-       "inference.max_faces must be > 0"},
-      {"negative_frames", config_body(kRtsp, kInsight + "inference:\n  frames: -1\n"),
-       "inference.frames must be >= 0"},
-      {"margin_above_one", config_body(kRtsp, kInsight + "match:\n  margin: 1.5\n"),
-       "match.margin must be between 0 and 1"},
-  };
+// The checks the application leaves to its config: the values it reads are usable.
+bool test_shipped_config_is_usable() {
+  const fs::path common_dir = "examples/face-recognition/face-recognizer/src/common";
+  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  // The packaged paths reach prebuilt-apps/models from the config file.
   bool ok = true;
-  for (const auto& c : cases) {
-    const auto r =
-        validate_config_body(kExampleName, binary, std::string("rule_") + c.name, c.body);
-    ok &= expect_true(r.exit_code != 0, std::string(c.name) + " is rejected") &&
-          expect_contains(r.stderr_text, c.message, std::string(c.name) + " names its key");
+  std::map<std::string, fs::path> paths;
+  for (const auto& entry : config.mapping_list("model")) {
+    paths[entry.string("id")] = fs::absolute(common_dir / entry.string("path")).lexically_normal();
   }
+  const std::map<std::string, fs::path> expected = {
+      {"detector", fs::absolute("models/scrfd_2.5g_bnkps.mla_mpk.tar.gz")},
+      {"embedding", fs::absolute("models/w600k_r50.surgery_mpk.tar.gz")}};
+  ok &= expect_true(paths == expected,
+                    "the detector and embedding models reach models/ from the config file");
+  const std::string codec = config.string("input.codec");
+  ok &= expect_true(codec == "h264" || codec == "h265", "input.codec is h264 or h265");
+  for (const char* key :
+       {"input.width", "input.height", "input.fps", "input.rtsp.latency_ms", "inference.frames",
+        "output.insight.video_port_base", "output.insight.metadata_port_base"}) {
+    ok &= expect_true(config.integer(key) >= 0, std::string(key) + " is not negative");
+  }
+  // The decode compares logits with log(t / (1 - t)), which needs 0 < t < 1.
+  const double min_score = config.number("inference.min_score");
+  ok &= expect_true(min_score > 0.0 && min_score < 1.0, "inference.min_score is in (0, 1)");
+  // Cosine similarities of unit embeddings lie in [-1, 1].
+  for (const char* key : {"app.match_threshold", "app.match_margin"}) {
+    ok &= expect_true(config.number(key) >= 0.0 && config.number(key) <= 1.0,
+                      std::string(key) + " is in [0, 1]");
+  }
+  ok &= expect_true(!config.string("app.gallery_dir").empty(), "app.gallery_dir is set");
+  ok &= expect_true(!config.string("output.insight.host").empty(), "output.insight.host is set");
   return ok;
 }
 
-// --enroll reads the enrollment section instead of the source.
-bool test_enrollment_rules_are_enforced() {
-  const auto problem = [](const AppConfig& cfg) -> std::string {
-    try {
-      validate_config(cfg, true);
-    } catch (const std::exception& e) {
-      return e.what();
-    }
-    return "";
-  };
-  AppConfig cfg;
-  cfg.scrfd_model = "models/scrfd.tar.gz";
-  cfg.arcface_model = "models/arcface.tar.gz";
-  cfg.gallery_path = "gallery.bin";
+// SCRFD outputs with every anchor below any score: logits, boxes, landmarks per stride.
+std::vector<std::vector<float>> scrfd_outputs() {
+  std::vector<std::vector<float>> outputs(9);
+  for (std::size_t s = 0; s < 3; ++s) {
+    const int side = scrfd::kInputSize / scrfd::kStrides[s];
+    const auto anchors = static_cast<std::size_t>(side * side * scrfd::kAnchorsPerCell);
+    outputs[s].assign(anchors, -10.0f);
+    outputs[3 + s].assign(anchors * 4, 0.0f);
+    outputs[6 + s].assign(anchors * 10, 0.0f);
+  }
+  return outputs;
+}
+
+void put_face(std::vector<std::vector<float>>& outputs, std::size_t stride_index, int row,
+              int column, int anchor, float logit, const std::vector<float>& sides,
+              const std::vector<float>& points) {
+  const int cells = scrfd::kInputSize / scrfd::kStrides[stride_index];
+  const auto index =
+      static_cast<std::size_t>((row * cells + column) * scrfd::kAnchorsPerCell + anchor);
+  outputs[stride_index][index] = logit;
+  std::copy(sides.begin(), sides.end(), outputs[3 + stride_index].begin() + index * 4);
+  std::copy(points.begin(), points.end(), outputs[6 + stride_index].begin() + index * 10);
+}
+
+bool test_decode_maps_faces_to_frame_pixels_and_keeps_the_best() {
+  auto outputs = scrfd_outputs();
+  // Stride 16, cell row 20, column 30: the anchor center is (480, 320) in the model input.
+  put_face(outputs, 1, 20, 30, 1, 3.0f, {2, 3, 4, 5}, {1, 1, -1, 1, 0, 0, 1, -1, -1, -1});
+  // A weaker detection of the same face at stride 8, removed by NMS.
+  put_face(outputs, 0, 40, 60, 0, 2.0f, {4, 6, 8, 10}, std::vector<float>(10, 0.0f));
+  // A face below min_score (sigmoid(0) = 0.5).
+  put_face(outputs, 2, 5, 5, 0, 0.0f, {1, 1, 1, 1}, std::vector<float>(10, 0.0f));
+  // A 1280x720 frame fits the 640x640 input at half size, with 140 rows of bars on top.
+  const auto fit = scrfd::letterbox(1280, 720);
   bool ok =
-      expect_contains(problem(cfg), "enrollment.images_dir or enrollment.video_path must be set",
-                      "enrollment needs images or a video");
-  cfg.enroll_video_path = "person.mp4";
-  ok &= expect_contains(problem(cfg), "enrollment.name must be set with enrollment.video_path",
-                        "a video needs the person's name");
-  cfg.enroll_name = "PersonA";
-  ok &= expect_true(problem(cfg).empty(), "a named video validates without a source");
-  cfg.enroll_sample_every = 0;
-  ok &= expect_contains(problem(cfg), "enrollment.sample_every must be > 0",
-                        "sample_every is checked");
-  return ok;
-}
+      expect_true(fit.width == 640 && fit.height == 360 && fit.pad_left == 0 && fit.pad_top == 140,
+                  "1280x720 fits at half size with 140 rows on top");
 
-// SCRFD output for a 640x640 input with every anchor silent: scores, boxes and landmarks
-// at strides 8, 16 and 32, two anchors per cell.
-std::vector<std::vector<float>> silent_scrfd_output() {
-  std::vector<std::vector<float>> output(9);
-  const int strides[3] = {8, 16, 32};
-  for (int s = 0; s < 3; ++s) {
-    const std::size_t anchors = static_cast<std::size_t>(640 / strides[s]) * (640 / strides[s]) * 2;
-    output[s].assign(anchors, -20.0f);
-    output[3 + s].assign(anchors * 4, 0.0f);
-    output[6 + s].assign(anchors * 10, 0.0f);
-  }
-  return output;
-}
+  const auto faces = scrfd::decode(outputs, fit, 0.6f, 10);
 
-std::vector<simaai::neat::Tensor> as_tensors(const std::vector<std::vector<float>>& output) {
-  std::vector<simaai::neat::Tensor> tensors;
-  for (const auto& values : output) {
-    tensors.push_back(simaai::neat::Tensor::from_vector(
-        values, {static_cast<int64_t>(values.size())}, simaai::neat::TensorMemory::CPU));
-  }
-  return tensors;
-}
-
-bool test_scrfd_output_decodes_to_source_pixels() {
-  auto output = silent_scrfd_output();
-  // Stride 16, cell (column 10, row 12): both anchors fire on the same box.
-  const std::size_t strong = (12 * 40 + 10) * 2;
-  output[1][strong] = 3.0f;
-  output[1][strong + 1] = 2.0f;
-  for (const std::size_t anchor : {strong, strong + 1}) {
-    const float box[4] = {1.0f, 2.0f, 3.0f, 4.0f};
-    std::copy(box, box + 4, output[4].begin() + anchor * 4);
-    for (int k = 0; k < 5; ++k) {
-      output[7][anchor * 10 + k * 2] = 0.5f * k;
-      output[7][anchor * 10 + k * 2 + 1] = 1.0f;
-    }
-  }
-  // Stride 32, cell (column 2, row 15): a weaker face elsewhere.
-  const std::size_t weak = (15 * 20 + 2) * 2;
-  output[2][weak] = 1.0f;
-  std::fill_n(output[5].begin() + weak * 4, 4, 1.0f);
-
-  // A 1280x720 frame is halved and padded by 140 rows above and below.
-  const auto letterbox = face_recog::letterbox_for(1280, 720);
-  face_recog::ScrfdConfig cfg;
-  const auto faces = face_recog::decode_scrfd(as_tensors(output), cfg, letterbox);
-  bool ok = expect_true(faces.size() == 2, "overlapping anchors yield one face each");
-  if (!ok) {
+  ok &= expect_true(faces.size() == 1U, "NMS and min_score leave one face");
+  if (faces.size() != 1U) {
     return false;
   }
   const auto& face = faces.front();
-  ok &= expect_true(close_to(face.score, 0.9526f), "the stronger face comes first");
-  ok &= expect_true(close_to(face.x1, 288.0f) && close_to(face.y1, 40.0f) &&
-                        close_to(face.x2, 416.0f) && close_to(face.y2, 232.0f),
-                    "the box is in source-frame pixels");
-  ok &= expect_true(close_to(face.landmarks[0], 320.0f) && close_to(face.landmarks[1], 136.0f) &&
-                        close_to(face.landmarks[8], 384.0f) && close_to(face.landmarks[9], 136.0f),
-                    "the landmarks are in source-frame pixels");
-  ok &= expect_true(close_to(faces[1].x1, 64.0f) && close_to(faces[1].y1, 616.0f),
-                    "the weaker face keeps its own box");
-
-  cfg.max_faces = 1;
-  ok &= expect_true(face_recog::decode_scrfd(as_tensors(output), cfg, letterbox).size() == 1,
-                    "max_faces limits the result");
-  cfg.max_faces = 100;
-  cfg.min_score = 0.8f;
-  ok &= expect_true(face_recog::decode_scrfd(as_tensors(output), cfg, letterbox).size() == 1,
-                    "min_score drops the weaker face");
+  ok &= expect_true(near(face.score, sigmoid(3.0)), "the score is the logit's sigmoid");
+  // x: (480 -/+ side * 16) / 0.5, y: (320 -/+ side * 16 - 140) / 0.5.
+  ok &= expect_true(near(face.x1, 896) && near(face.y1, 264) && near(face.x2, 1088) &&
+                        near(face.y2, 520),
+                    "the box is in frame pixels");
+  ok &= expect_true(near(face.landmarks[0].x, 992) && near(face.landmarks[0].y, 392) &&
+                        near(face.landmarks[4].x, 928) && near(face.landmarks[4].y, 328),
+                    "the landmarks are in frame pixels");
+  ok &= expect_true(face.class_id == -1, "a decoded face names nobody yet");
   return ok;
 }
 
-bool test_alignment_moves_the_landmarks_onto_the_template() {
-  // The ArcFace template doubled in size and shifted, marked with white dots.
-  const float tmpl[5][2] = {{38.2946f, 51.6963f},
-                            {73.5318f, 51.5014f},
-                            {56.0252f, 71.7366f},
-                            {41.5493f, 92.3655f},
-                            {70.7299f, 92.2041f}};
-  cv::Mat frame(360, 400, CV_8UC3, cv::Scalar(0, 0, 0));
-  face_recog::Landmarks landmarks{};
-  for (int i = 0; i < 5; ++i) {
-    landmarks[i * 2] = tmpl[i][0] * 2.0f + 50.0f;
-    landmarks[i * 2 + 1] = tmpl[i][1] * 2.0f + 30.0f;
-    cv::circle(frame, cv::Point2f(landmarks[i * 2], landmarks[i * 2 + 1]), 4,
-               cv::Scalar(255, 255, 255), cv::FILLED);
-  }
-  const cv::Mat crop = face_recog::align_face(frame, landmarks);
-  bool ok = expect_true(crop.cols == 112 && crop.rows == 112, "the crop is 112x112");
-  for (int i = 0; i < 5; ++i) {
-    const auto pixel = crop.at<cv::Vec3b>(static_cast<int>(tmpl[i][1] + 0.5f),
-                                          static_cast<int>(tmpl[i][0] + 0.5f));
-    ok &= expect_true(pixel[0] > 200, "landmark " + std::to_string(i) + " lands on the template");
-  }
+bool test_decode_returns_at_most_max_faces_best_first() {
+  auto outputs = scrfd_outputs();
+  put_face(outputs, 2, 2, 2, 0, 1.0f, {1, 1, 1, 1}, std::vector<float>(10, 0.0f));
+  put_face(outputs, 2, 15, 15, 0, 2.0f, {1, 1, 1, 1}, std::vector<float>(10, 0.0f));
+  const auto fit = scrfd::letterbox(640, 640);
+
+  const auto faces = scrfd::decode(outputs, fit, 0.6f, 10);
+  bool ok = expect_true(faces.size() == 2U && near(faces[0].score, sigmoid(2.0)) &&
+                            near(faces[1].score, sigmoid(1.0)),
+                        "two faces, best first");
+  ok &= expect_true(scrfd::decode(outputs, fit, 0.6f, 1).size() == 1U, "max_faces caps the faces");
   return ok;
 }
 
-face_recog::Embedding unit_embedding(int axis, float along_next = 0.0f) {
-  face_recog::Embedding embedding(face_recog::kEmbeddingDim, 0.0f);
-  embedding[axis] = 1.0f;
-  embedding[axis + 1] = along_next;
-  face_recog::l2_normalize(embedding);
-  return embedding;
+// Neat Core 0.6.2 rounds the scaled short side up, so a 1000x563 frame fills 361 rows and its
+// boxes start 139 rows down, not 140.
+bool test_letterbox_rounds_the_short_side_up_as_core_does() {
+  const auto wide = scrfd::letterbox(1000, 563);
+  const auto tall = scrfd::letterbox(563, 1000);
+  bool ok = expect_true(wide.width == 640 && wide.height == 361 && wide.pad_left == 0 &&
+                            wide.pad_top == 139,
+                        "1000x563 fills 361 rows from row 139");
+  ok &= expect_true(tall.width == 361 && tall.height == 640 && tall.pad_left == 139 &&
+                        tall.pad_top == 0,
+                    "563x1000 fills 361 columns from column 139");
+  return ok;
 }
 
-bool test_matching_names_only_a_clear_winner() {
-  face_recog::Gallery gallery;
-  gallery.add("PersonA", unit_embedding(0));
-  gallery.add("PersonB", unit_embedding(1));
-  const face_recog::MatchConfig cfg;
+// A photo goes through the preprocessing the EV74 gives the frames, so a person's photo and the
+// same person in the stream give comparable embeddings.
+bool test_photo_input_matches_the_graph_preprocessing() {
+  const cv::Mat red(100, 200, CV_8UC3, cv::Scalar(255, 0, 0));
 
-  const auto known = face_recog::match_embedding(unit_embedding(0, 0.2f), gallery, cfg);
-  const auto distant = face_recog::match_embedding(unit_embedding(2), gallery, cfg);
-  const auto between = face_recog::match_embedding(unit_embedding(0, 0.9f), gallery, cfg);
-  const auto nobody = face_recog::match_embedding(unit_embedding(0), face_recog::Gallery{}, cfg);
-  return expect_true(known.name == "PersonA" && close_to(known.similarity, 0.9806f),
-                     "a close embedding is named") &&
-         expect_true(distant.name == "Unknown", "a similarity below the threshold is unknown") &&
-         expect_true(between.name == "Unknown" && between.similarity > cfg.threshold,
-                     "a lead smaller than the margin is unknown") &&
-         expect_true(nobody.name == "Unknown", "an empty gallery names nobody");
+  const auto [pixels, fit] = scrfd::photo_input(red);
+
+  bool ok = expect_true(pixels.rows == 640 && pixels.cols == 640 && pixels.type() == CV_32FC3,
+                        "the input is 640x640 float32 RGB");
+  ok &=
+      expect_true(fit.width == 640 && fit.height == 320 && fit.pad_left == 0 && fit.pad_top == 160,
+                  "the photo fills 320 rows from row 160");
+  // Black bars above and below, and the RGB photo scaled to [0, 1] with its channels kept.
+  ok &= expect_true(cv::countNonZero(pixels.rowRange(0, 160).reshape(1)) == 0 &&
+                        cv::countNonZero(pixels.rowRange(480, 640).reshape(1)) == 0,
+                    "the bars are black");
+  const auto center = pixels.at<cv::Vec3f>(320, 320);
+  ok &= expect_true(near(center[0], 1.0) && near(center[1], 0.0) && near(center[2], 0.0),
+                    "the photo keeps its RGB channels in [0, 1]");
+  return ok;
 }
 
-bool test_gallery_file_round_trips() {
-  const auto fixture = face_recog::load_gallery(kGalleryFixture);
-  bool ok = expect_true(fixture.people.size() == 2 && fixture.people[0].name == "PersonA" &&
-                            fixture.people[0].samples == 3 && fixture.people[1].name == "PersonB" &&
-                            fixture.people[1].samples == 1,
-                        "the shared fixture lists PersonA and PersonB") &&
-            expect_true(close_to(fixture.people[0].mean[256], 0.5f) &&
-                            close_to(fixture.people[1].mean[256], 0.5f) &&
-                            close_to(fixture.people[1].mean[0], 1.0f),
-                        "the shared fixture holds their embeddings");
-
-  face_recog::Gallery gallery;
-  gallery.add("PersonA", unit_embedding(0));
-  gallery.add("PersonA", unit_embedding(1));
-  ok &= expect_true(gallery.people.size() == 1 && gallery.people[0].samples == 2 &&
-                        close_to(gallery.people[0].mean[0], 0.5f) &&
-                        close_to(gallery.people[0].mean[1], 0.5f),
-                    "a second sample is averaged into the same person");
-
-  const fs::path path = fs::temp_directory_path() / "face_recognizer_unit_gallery.bin";
-  face_recog::save_gallery(gallery, path);
-  const auto saved = face_recog::load_gallery(path);
-  ok &= expect_true(saved.people.size() == 1 && saved.people[0].name == "PersonA" &&
-                        saved.people[0].samples == 2 && close_to(saved.people[0].mean[1], 0.5f),
-                    "a saved gallery loads back");
-
-  // A save that fails must leave the previous gallery in place.
-  face_recog::Gallery unsavable = gallery;
-  unsavable.add(std::string(70000, 'x'), unit_embedding(2));
-  bool failed = false;
-  try {
-    face_recog::save_gallery(unsavable, path);
-  } catch (const std::exception&) {
-    failed = true;
+bool test_alignment_moves_the_landmarks_onto_the_arcface_template() {
+  const double angle = 25.0 * CV_PI / 180.0;
+  std::array<cv::Point2f, 5> landmarks{};
+  for (std::size_t i = 0; i < landmarks.size(); ++i) {
+    const auto& p = recognition::kArcFaceTemplate[i];
+    landmarks[i] = cv::Point2f(
+        static_cast<float>((p.x * std::cos(angle) - p.y * std::sin(angle)) * 1.7 + 400.0),
+        static_cast<float>((p.x * std::sin(angle) + p.y * std::cos(angle)) * 1.7 + 400.0));
   }
-  ok &= expect_true(failed && face_recog::load_gallery(path).people.size() == 1,
-                    "a failed save keeps the previous gallery");
 
-  std::ofstream(path, std::ios::binary | std::ios::trunc) << "not a gallery";
-  failed = false;
-  try {
-    face_recog::load_gallery(path);
-  } catch (const std::exception&) {
-    failed = true;
+  const cv::Mat matrix = recognition::similarity_transform(landmarks);
+
+  bool ok = true;
+  for (std::size_t i = 0; i < landmarks.size(); ++i) {
+    const double x = matrix.at<double>(0, 0) * landmarks[i].x +
+                     matrix.at<double>(0, 1) * landmarks[i].y + matrix.at<double>(0, 2);
+    const double y = matrix.at<double>(1, 0) * landmarks[i].x +
+                     matrix.at<double>(1, 1) * landmarks[i].y + matrix.at<double>(1, 2);
+    ok &= expect_true(near(x, recognition::kArcFaceTemplate[i].x, 1e-3) &&
+                          near(y, recognition::kArcFaceTemplate[i].y, 1e-3),
+                      "landmark " + std::to_string(i) + " lands on the template");
   }
-  fs::remove(path);
-  return ok && expect_true(failed, "a file that is not a gallery is rejected");
+  const cv::Mat crop =
+      recognition::aligned_face(cv::Mat(1000, 1000, CV_8UC3, cv::Scalar::all(255)), landmarks);
+  double low = 0.0, high = 0.0;
+  cv::minMaxLoc(crop.reshape(1), &low, &high);
+  ok &= expect_true(crop.rows == 112 && crop.cols == 112 && crop.type() == CV_32FC3,
+                    "the crop is 112x112 float32");
+  ok &= expect_true(near(low, 1.0) && near(high, 1.0), "white maps to 1 in [-1, 1]");
+  return ok;
+}
+
+recognition::Gallery gallery(const std::vector<recognition::Embedding>& rows) {
+  recognition::Gallery people;
+  for (std::size_t i = 0; i < rows.size(); ++i) {
+    people.names.push_back("person" + std::to_string(i));
+    people.embeddings.push_back(recognition::unit(rows[i]));
+  }
+  return people;
+}
+
+bool test_match_names_a_person_only_above_the_threshold_and_with_a_margin() {
+  const auto people = gallery({{1, 0, 0}, {0, 1, 0}});
+  bool ok = expect_true(recognition::match({0.9f, 0.1f, 0.0f}, people, 0.55, 0.12) == 0,
+                        "a clear match names person 0");
+  ok &= expect_true(recognition::match({0.1f, 0.9f, 0.0f}, people, 0.55, 0.12) == 1,
+                    "a clear match names person 1");
+  // Below the threshold: similarity 0.45 to person 0.
+  ok &= expect_true(recognition::match({0.45f, 0.0f, 0.89f}, people, 0.55, 0.12) == -1,
+                    "a match below the threshold names nobody");
+  // A near tie: 0.74 and 0.67, less than the margin apart.
+  ok &= expect_true(recognition::match({0.74f, 0.67f, 0.0f}, people, 0.55, 0.12) == -1,
+                    "a near tie names nobody");
+  // One person has no runner-up to tie with.
+  ok &= expect_true(recognition::match({1.0f, 0.0f, 0.0f}, gallery({{1, 0, 0}}), 0.55, 0.12) == 0,
+                    "a gallery of one names its person");
+  return ok;
+}
+
+// A new empty folder under the system temp folder, unique to this run.
+fs::path empty_dir(const std::string& name) {
+  std::string pattern =
+      (fs::temp_directory_path() / ("face-recognizer-" + name + "-XXXXXX")).string();
+  if (::mkdtemp(pattern.data()) == nullptr) {
+    throw std::runtime_error("cannot create a temp folder: " + pattern);
+  }
+  return pattern;
+}
+
+void write_photo(const fs::path& path, int value) {
+  fs::create_directories(path.parent_path());
+  cv::imwrite(path.string(), cv::Mat(8, 8, CV_8UC3, cv::Scalar::all(value)));
+}
+
+bool test_gallery_averages_each_persons_photos_and_skips_photos_without_a_face() {
+  const fs::path dir = empty_dir("gallery");
+  write_photo(dir / "Ann" / "front.png", 10);
+  write_photo(dir / "Ann" / "side.png", 30);
+  write_photo(dir / "Bob" / "front.png", 20);
+  write_photo(dir / "Bob" / "blank.png", 0);
+  write_photo(dir / "Eve" / "blank.png", 0);
+  const std::map<int, recognition::Embedding> embeddings = {
+      {10, {1.0f, 0.0f}}, {30, {0.0f, 1.0f}}, {20, {3.0f, 4.0f}}};
+  const auto embed_photo = [&](const cv::Mat& bgr) -> std::optional<recognition::Embedding> {
+    const auto found = embeddings.find(bgr.at<cv::Vec3b>(0, 0)[0]);
+    if (found == embeddings.end()) {
+      return std::nullopt;
+    }
+    return found->second;
+  };
+  const auto people = recognition::load_gallery(dir, embed_photo);
+
+  bool ok = expect_true(people.names == std::vector<std::string>{"Ann", "Bob"},
+                        "Ann and Bob are known, Eve has no face");
+  ok &= expect_true(near(people.embeddings[0][0], 0.7071068) &&
+                        near(people.embeddings[0][1], 0.7071068) &&
+                        near(people.embeddings[1][0], 0.6) && near(people.embeddings[1][1], 0.8),
+                    "each person is the unit mean of their photos");
+  fs::remove_all(dir);
+  return ok;
+}
+
+bool throws(const std::function<void()>& call) {
+  try {
+    call();
+  } catch (const std::runtime_error&) {
+    return true;
+  }
+  return false;
+}
+
+bool test_gallery_without_a_face_stops_the_application() {
+  const fs::path dir = empty_dir("no-face");
+  write_photo(dir / "Eve" / "blank.png", 0);
+  const auto no_face = [](const cv::Mat&) -> std::optional<recognition::Embedding> {
+    return std::nullopt;
+  };
+  bool ok = expect_true(throws([&] { recognition::load_gallery(dir, no_face); }),
+                        "a gallery without a face fails");
+  ok &= expect_true(throws([&] { recognition::load_gallery(dir / "missing", no_face); }),
+                    "a missing gallery folder fails");
+  fs::remove_all(dir);
+  return ok;
 }
 
 } // namespace
 
-int main(int argc, char** argv) {
-  if (argc < 2) {
-    std::cerr << "[ERR] usage: " << argv[0] << " <example-binary>\n";
-    return 2;
-  }
-  const std::string binary = argv[1];
-
-  bool ok = test_scrfd_output_decodes_to_source_pixels();
-  ok &= test_alignment_moves_the_landmarks_onto_the_template();
-  ok &= test_matching_names_only_a_clear_winner();
-  ok &= test_gallery_file_round_trips();
-  ok &= test_enrollment_rules_are_enforced();
-  ok &= test_help_runs(binary);
-  ok &= test_unknown_flag_fails(binary);
-  ok &= test_missing_config_file_exits_with_code_2(binary);
-  ok &= test_validate_config_only_reports_the_mode(binary);
-  ok &= test_configuration_rules_are_enforced(binary);
+int main() {
+  bool ok = test_shipped_config_is_usable();
+  ok &= test_decode_maps_faces_to_frame_pixels_and_keeps_the_best();
+  ok &= test_decode_returns_at_most_max_faces_best_first();
+  ok &= test_letterbox_rounds_the_short_side_up_as_core_does();
+  ok &= test_photo_input_matches_the_graph_preprocessing();
+  ok &= test_alignment_moves_the_landmarks_onto_the_arcface_template();
+  ok &= test_match_names_a_person_only_above_the_threshold_and_with_a_margin();
+  ok &= test_gallery_averages_each_persons_photos_and_skips_photos_without_a_face();
+  ok &= test_gallery_without_a_face_stops_the_application();
   return ok ? 0 : 1;
 }

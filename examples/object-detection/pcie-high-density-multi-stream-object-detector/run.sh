@@ -21,16 +21,16 @@ APPS_ROOT="$(cd "${EXAMPLE_DIR}/../../.." && pwd)"
 APP_NAME="pcie-high-density-multi-stream-object-detector"
 
 CONFIG_PATH=""
-CARD_HOST="${PCIE_CARD_HOST:-10.0.0.2}"
-CARD_USER="${PCIE_CARD_USER:-sima}"
-CARD_PORT="${PCIE_CARD_SSH_PORT:-22}"
-SSH_IDENTITY="${PCIE_CARD_SSH_KEY:-${HOME}/.ssh/sima_neat_pcie_ed25519}"
-CARD_BINARY="${PCIE_CARD_BINARY:-}"
-HOST_BINARY="${PCIE_HOST_BINARY:-${APPS_ROOT}/build-host-pcie/${APP_NAME}-host}"
-REMOTE_DIR="${PCIE_REMOTE_RUN_DIR:-}"
-READINESS_TIMEOUT="${PCIE_CARD_READINESS_TIMEOUT:-120}"
-SHUTDOWN_TIMEOUT="${PCIE_SHUTDOWN_TIMEOUT:-30}"
-ALLOW_DIRTY_CARD="${PCIE_ALLOW_DIRTY_CARD:-0}"
+CARD_HOST="10.0.0.2"
+CARD_USER="sima"
+CARD_PORT="22"
+SSH_IDENTITY="${HOME}/.ssh/sima_neat_pcie_ed25519"
+CARD_BINARY=""
+HOST_BINARY="${APPS_ROOT}/build-host-pcie/${APP_NAME}-host"
+REMOTE_DIR=""
+READINESS_TIMEOUT="120"
+SHUTDOWN_TIMEOUT="30"
+ALLOW_DIRTY_CARD="0"
 
 HOST_PID=""
 CARD_STARTED=0
@@ -58,11 +58,6 @@ Options:
   --allow-dirty-card          Start even if the previous card application had
                                to be killed and the card was not rebooted since
   -h, --help                  Show this help
-
-Environment variables with equivalent defaults:
-  PCIE_CARD_HOST, PCIE_CARD_USER, PCIE_CARD_SSH_PORT, PCIE_CARD_SSH_KEY,
-  PCIE_CARD_BINARY, PCIE_HOST_BINARY, PCIE_REMOTE_RUN_DIR,
-  PCIE_CARD_READINESS_TIMEOUT, PCIE_SHUTDOWN_TIMEOUT, PCIE_ALLOW_DIRTY_CARD
 
 A card application that ignores SIGINT is killed with SIGTERM/SIGKILL. That can
 leave PCIe endpoint queue state behind on the card, and later sessions may then
@@ -315,9 +310,6 @@ trap on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-echo "Validating host configuration..."
-"${HOST_BINARY}" --config "${CONFIG_PATH}" --validate-config-only
-
 echo "Checking ${CARD_TARGET}..."
 remote_exec "
 set -eu
@@ -363,9 +355,6 @@ fi
 echo "Uploading configuration to ${CARD_TARGET}:${REMOTE_CONFIG}..."
 scp "${SCP_OPTIONS[@]}" "${CONFIG_PATH}" "${CARD_TARGET}:${REMOTE_CONFIG}"
 CARD_STARTED=1
-
-echo "Validating card configuration..."
-remote_exec "${CARD_BINARY_Q} --config ${REMOTE_CONFIG_Q} --validate-config-only"
 
 echo "Starting card application..."
 remote_exec "

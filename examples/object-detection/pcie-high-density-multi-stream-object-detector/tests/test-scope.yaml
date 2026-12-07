@@ -15,4 +15,4 @@ e2e:
     reason: This application is C++ only.
   cpp:
     enabled: false
-    reason: Requires a PCIe host/card pair, 20, 30, or 60 live RTSP sources, and Insight.
+    reason: Runs from the PCIe host build with a card; Apps CI has no PCIe host and card pair.

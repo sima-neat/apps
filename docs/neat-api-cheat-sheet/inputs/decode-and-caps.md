@@ -33,36 +33,30 @@ the decoder cannot output. Use `VideoRate` to lower the frame rate.
 
 ## Minimal example
 
-Decode H.264 to NV12 and fix the caps for the model input.
+Decode H.265 to NV12, the default output format, and fix the caps for the model input.
 
 C++
 
 ```cpp
-simaai::neat::SimaDecodeOptions opt;
-opt.type = simaai::neat::SimaDecodeType::H264;
-opt.out_format = "NV12";
-opt.decoder_name = "decoder";
-opt.dec_width = stream.frame_w;
-opt.dec_height = stream.frame_h;
-opt.dec_fps = stream.source_fps;
-decoder.add(simaai::neat::nodes::SimaDecode(opt));
-decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.frame_w, stream.frame_h,
-                                         stream.source_fps, simaai::neat::CapsMemory::Any));
+simaai::neat::SimaDecodeOptions decode;
+decode.type = simaai::neat::SimaDecodeType::H265;
+decode.decoder_name = "decoder";
+decode.dec_width = stream.width;
+decode.dec_height = stream.height;
+decoder.add(simaai::neat::nodes::SimaDecode(std::move(decode)));
+decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.width, stream.height));
 ```
 
 Python
 
 ```python
-opt = pyneat.SimaDecodeOptions()
-opt.type = pyneat.SimaDecodeType.H264
-opt.out_format = pyneat.Format.NV12
-opt.decoder_name = "decoder"
-opt.dec_width = stream.frame_w
-opt.dec_height = stream.frame_h
-opt.dec_fps = stream.source_fps
-decoder.add(pyneat.nodes.sima_decode(opt))
-decoder.add(pyneat.nodes.caps_raw("NV12", stream.frame_w, stream.frame_h,
-                                  stream.source_fps, pyneat.CapsMemory.Any))
+decode = pyneat.SimaDecodeOptions()
+decode.type = pyneat.SimaDecodeType.H265
+decode.decoder_name = "decoder"
+decode.dec_width = stream.width
+decode.dec_height = stream.height
+decoder.add(pyneat.nodes.sima_decode(decode))
+decoder.add(pyneat.nodes.caps_raw("NV12", stream.width, stream.height))
 ```
 
 Complete flow: [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/)
@@ -94,7 +88,7 @@ processor, the board's general-purpose CPU.
 | Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `CVU` or `APU` | `high-density-multi-stream-object-detector` sets `CVU` for decoded frames that go to the model |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
-| Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | The examples set the stream frame rate they probed |
+| Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |
 | Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `rfdetr-detection-segmentation` sets `32` for MJPEG "while inference and preview retain frames" |
 | Input buffers | `input_buffers` | `input_buffers` | `-1` | How many encoded frames the decoder can queue. `-1` keeps the decoder default | `high-density-multi-stream-object-detector` sets `2` from its config |
 | Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset. The high-density example accepts `auto`, `default`, `low-memory` and `throughput-low-latency` | Many streams on one board. `high-density-multi-stream-object-detector` sets `throughput-low-latency` in its config |
@@ -105,9 +99,9 @@ processor, the board's general-purpose CPU.
 | Parameter | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Format | `format` | `format` | Required | Pixel format, for example `"NV12"` or `"RGB"`. Empty leaves the format open | Set the format the next node needs |
-| Width | `width` | `width` | `-1` | Width in pixels. `-1` leaves it open | The next node needs a fixed size, for example a model input |
-| Height | `height` | `height` | `-1` | Height in pixels. `-1` leaves it open | Same as width |
-| FPS | `fps` | `fps` | `-1` | Whole frames per second, written as `fps/1`. `-1` leaves it open | A later node needs a frame rate, or `VideoRate` needs a target |
+| Width | `width` | `width` | `-1` | Width in pixels. `0` or `-1` leaves it open: Core writes only a value above 0 | The next node needs a fixed size, for example a model input |
+| Height | `height` | `height` | `-1` | Height in pixels. `0` or `-1` leaves it open | Same as width |
+| FPS | `fps` | `fps` | `-1` | Whole frames per second, written as `fps/1`. `0` or `-1` leaves it open, so a config's `0` for "the stream's rate" can be passed as is | A later node needs a frame rate, or `VideoRate` needs a target |
 | Memory | `memory` | `memory` | `CapsMemory::Any` | Memory the caps announce. See the `CapsMemory` table | Not changed in any shipped example; keep the default |
 
 `CapsRaw` has two shortcuts: `CapsNV12SysMem(w, h, fps)` is `CapsRaw("NV12", w, h, fps, CapsMemory::SystemMemory)`, and `CapsI420(w, h, fps, memory)` is `CapsRaw("I420", ...)`.
@@ -116,7 +110,7 @@ processor, the board's general-purpose CPU.
 
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
-| Any | `CapsMemory::Any` | `pyneat.CapsMemory.Any` | Leaves the memory open | Default. The examples set `Any` |
+| Any | `CapsMemory::Any` | `pyneat.CapsMemory.Any` | Leaves the memory open | Default. Leave it unset |
 | System memory | `CapsMemory::SystemMemory` | `pyneat.CapsMemory.SystemMemory` | The caps require system memory. Nothing is copied, so the node before it must already output system memory, for example `VideoConvert` | Not changed in any shipped example; keep the default |
 
 `VideoConvert()`, `VideoScale()`, `VideoRate()`
@@ -161,8 +155,18 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   DevKit with `input.meta: GstSimaMeta needs nonnegative frame-id and
   timestamp`. Fix: convert on the host and push the image to a
   `Model::Runner`.
-- **A fractional frame rate in `CapsRaw`.** `fps` is a whole number written
-  as `fps/1`, so a rate such as `30000/1001` cannot be set.
+- **A fractional frame rate in `CapsRaw` or `dec_fps`.** Both are whole
+  numbers, so a rate such as `30000/1001` cannot be set, and a probed `30` is
+  another rate. Measured on Neat Core 0.6.2 with one H.264 stream at
+  `30000/1001` and no `source_fps`: `dec_fps = 30` failed `build()` at the
+  decoder with `[misconfig.media_caps] ... incompatible media caps` in 2 of 16
+  runs. With no rate in `dec_fps`, `CapsRaw`, and `source_fps`, 11 runs passed.
+  On a Modalix PCIe Card, a stream at 29.97 FPS behind `CapsRaw` at 30 stopped
+  the graph with `not-negotiated`, and so does any stream whose size or rate
+  differs from the caps. On H.265, the failing option was `source_fps`, see the
+  [RTSP pitfalls](rtsp.md#pitfalls). Fix: leave the rates unset for a stream
+  that announces its rate, or require streams at exactly the configured size
+  and whole-number rate, as the pcie example's README does.
 - **The decoded format does not match the model.** A model's preprocessing is
   prepared for one input format. When frames arrive in another format, or larger than the prepared size, the
   preprocessing rejects them at run time with

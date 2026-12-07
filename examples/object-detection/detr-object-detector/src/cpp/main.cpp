@@ -56,12 +56,10 @@ neat::Model::Options model_options(const sima_examples::Config& config, const cv
                                    int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   // Neat rejects images larger than 1920x1080 unless these limits are raised.
   options.preprocess.input_max_width = max_size.width;
   options.preprocess.input_max_height = max_size.height;
   // Core's DETR decoder needs a Stretch resize; Core's default is Letterbox.
-  options.preprocess.resize.enable = neat::AutoFlag::On;
   options.preprocess.resize.mode = neat::ResizeMode::Stretch;
   // The registry calibrates and scores DETR on Pillow bilinear resizes, which average every source
   // pixel when shrinking; plain bilinear samples only the nearest four.

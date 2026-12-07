@@ -49,7 +49,6 @@ def model_options(
     """YOLO26 on the decoded NV12 frames of every stream, which all have the size of `stream`."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     # Lets streams above Core's 1920x1080 default in.
     options.preprocess.input_max_width = stream.width
@@ -150,10 +149,10 @@ def run_options() -> pyneat.RunOptions:
 
 def tracker_settings(config: Config) -> tracker.TrackerSettings:
     return tracker.TrackerSettings(
-        high_score_threshold=config.number("app.tracking.high_score_threshold"),
-        new_track_threshold=config.number("app.tracking.new_track_threshold"),
-        max_missing_frames=config.integer("app.tracking.max_missing_frames"),
-        min_confirmed_hits=config.integer("app.tracking.min_confirmed_hits"),
+        high_score_threshold=config.number("tracking.high_score_threshold"),
+        new_track_threshold=config.number("tracking.new_track_threshold"),
+        max_missing_frames=config.integer("tracking.max_missing_frames"),
+        min_confirmed_hits=config.integer("tracking.min_confirmed_hits"),
     )
 
 

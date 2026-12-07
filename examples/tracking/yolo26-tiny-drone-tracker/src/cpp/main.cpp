@@ -76,7 +76,6 @@ neat::Model::Options model_options(const sima_examples::Config& config,
                                    int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   // Lets streams above Core's 1920x1080 default in.
   options.preprocess.input_max_width = stream.width;
@@ -177,10 +176,10 @@ neat::RunOptions run_options() {
 
 drone_tracker::TrackerSettings tracker_settings(const sima_examples::Config& config) {
   drone_tracker::TrackerSettings settings;
-  settings.high_score_threshold = config.number("app.tracking.high_score_threshold");
-  settings.new_track_threshold = config.number("app.tracking.new_track_threshold");
-  settings.max_missing_frames = config.integer("app.tracking.max_missing_frames");
-  settings.min_confirmed_hits = config.integer("app.tracking.min_confirmed_hits");
+  settings.high_score_threshold = config.number("tracking.high_score_threshold");
+  settings.new_track_threshold = config.number("tracking.new_track_threshold");
+  settings.max_missing_frames = config.integer("tracking.max_missing_frames");
+  settings.min_confirmed_hits = config.integer("tracking.min_confirmed_hits");
   return settings;
 }
 

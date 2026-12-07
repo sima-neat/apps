@@ -6,7 +6,7 @@
 | --- | --- |
 | Category | genai |
 | Difficulty | Advanced |
-| Tags | object-detection, genai, yolo26, rtsp, insight, vlm |
+| Tags | object-detection, yolo26, mipi, usb, insight, multi-object-tracking, bytetrack |
 | Languages | Python |
 | Status | stable |
 | Binary Name | detection-to-vlm-assistant |
@@ -14,23 +14,86 @@
 
 ## Concept
 
-Detects people in a live RTSP stream with YOLO26 and sends video to Insight. It can also crop the highest-confidence person and ask a configured vision-language model about them.
+Detects and tracks objects in one MIPI or USB camera stream with YOLO26 and ByteTrack, and sends the video and each frame's tracks to Insight.
 
-The decoded frame branches inside a single graph to the detector, to the H.264 sender, and back to the application for the GenAI crop. Video and metadata therefore carry timestamps from the same frame, which is what lets Insight draw each detection on the frame it came from.
+```text
+How does a frame move through detection-to-vlm-assistant?
+
+╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+┆ RUN, input.type mipi                                                              ┆
+┆  ┌────────────────────────────────┐                                               ┆
+┆  │ CameraInput                    │  NV12 frames,       ┌──────────────────────┐  ┆
+┆  │                                │────────────────────►│ VideoSender          │──┼─────┐
+┆  └────────────────────────────────┘  encoded            └──────────────────────┘  ┆     │
+┆             │ NV12 frames, latest                                                 ┆     │ video
+┆             ▼                                                                     ┆     │
+┆  ┌────────────────────────────────┐                                               ┆     │
+┆  │ YOLO26 Model                   │                                               ┆     │
+┆  └────────────────────────────────┘                                               ┆     │
+┆             │ BBOX tensor                                                         ┆     │
+┆             ▼                                                                     ┆     │
+┆  ┌────────────────────────────────┐                                               ┆     │
+┆  │ Output "detections"            │                                               ┆     │
+┆  └────────────────────────────────┘                                               ┆     │
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
+              ▼ pull, decode_bbox_tensor                                                  │
+   ┌────────────────────────────────┐                                                     │
+   │ MultiClassTracker              │                                                     │
+   │ (ByteTracker per class)        │                                                     │
+   └────────────────────────────────┘                                                     │
+              │ boxes with track IDs                                                      │
+              ▼                                                                           ▼
+   ┌────────────────────────────────┐                                                ┌─────────┐
+   │ MetadataSender                 │───────────────────────────────────────────────►│ Insight │
+   └────────────────────────────────┘   tracks as JSON                               └─────────┘
+
+With input.type usb, the camera's own JPEG goes to Insight and only the model reads a
+decoded frame:
+
+ ┌────────────────────────────────┐  camera JPEG        ┌──────────────────────┐
+ │ UsbCameraInput                 │────────────────────►│ VideoSender          │
+ └────────────────────────────────┘                     └──────────────────────┘
+            │ camera JPEG
+            ▼
+ ┌────────────────────────────────┐
+ │ SimaDecode                     │
+ └────────────────────────────────┘
+            │ NV12, or NV16 from a 4:2:2 camera, to the YOLO26 Model
+```
+
+A MIPI camera delivers raw NV12 to the model and to the sender directly: the model's first stage reads the camera's buffer by name, and the sender encodes the same frames for Insight. A USB camera carries MJPEG, which goes to Insight as received while the decoder feeds the model. The application pulls each frame's boxes, and one ByteTrack tracker per configured class gives every object of that class an ID that lasts across frames. Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
+
+One ByteTrack tracker runs per class under `tracking`, so a detection matches only a track of
+its own class, and a track never changes class. Track IDs count from 1 across the classes. For
+each frame, a class's tracker:
+
+1. Predicts each track's box with a constant-velocity Kalman filter, using the class's `position_noise` and `velocity_noise`.
+2. Matches detections at or above `high_score_threshold` to tracks by optimal (Hungarian) assignment on the overlap with the predicted box, at least `match_iou_threshold`. Lost tracks take part, so a track survives a short occlusion.
+3. Lets detections between `low_score_threshold` and `high_score_threshold` continue only tracks that are still active, at an overlap of at least `low_match_iou_threshold`.
+4. Starts a track from an unmatched detection at or above `new_track_threshold`, and publishes it once `min_confirmed_hits` detections matched it.
+5. Ends a track that missed more than `max_missing_frames` frames.
+
+The tracker counts the frames it receives, so a lost track ages by the frames it misses. There
+is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses
+another object of its class while both are hidden, or a scene cut gets a new ID.
+
+No vision-language model runs in this application. It detects, tracks and sends video and tracks to Insight, and nothing else: the name, the `genai` category and the preview image describe the per-track VLM description that a later change adds.
 
 ## Preview
 
 ![Detection-to-VLM assistant preview](../../../portal/assets/examples/genai/detection-to-vlm-assistant/image.png)
 
+The preview is an earlier version of this example on a Modalix DevKit with a USB camera: Insight drawing a box and a label on each detected object, without the track IDs this version adds and with no VLM text.
+
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- An RTSP source and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
-- The [LLiMa model manager](https://developer.sima.ai/software/genai-llima/runtime) available on the target when GenAI is enabled.
+- A MIPI camera module fitted to the DevKit, or a USB camera attached to it.
+- An [Insight](https://developer.sima.ai/software/tools/insight/) host reachable from the target.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Run the `llima` commands and the example itself on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Run the example itself on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -48,6 +111,9 @@ The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection 
 
 ```bash
 sima-cli models download --id yolo26m --variant w16a16
+```
+
+```bash
 unzip -o models/yolo26m/w16a16/yolo26m_w16a16_default.zip -d models/yolo26m/w16a16
 ```
 
@@ -65,100 +131,61 @@ To use another detector, replace `yolo26m` and `w16a16` in both commands and in 
 
 Set `model.path` to the unpacked `.tar.gz` package, not to the ZIP file.
 
-The default VLM is `Qwen3-VL-4B-Instruct-Autoround-a16w4`.
-
-Search the supported models:
-
-```bash
-llima search
-```
-
-Install the default model:
-
-```bash
-llima pull Qwen3-VL-4B-Instruct-Autoround-a16w4
-```
-
-LLiMa stores models under `/media/nvme/llima/models/` by default. Set `LLIMA_MODELS_PATH` before `llima pull` to use another model directory, then update `genai_server.model.path` accordingly.
-
 ## Prepare Insight
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video and detection metadata. Install videos directly from the Insight catalog or through Insight's YouTube support.
-
-In the Insight Web UI, start the required stream and copy its RTSP URL. Use the host and UDP port ranges reported by `neat` for the output settings. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the resolved source and its dimensions on startup.
+[Insight](https://developer.sima.ai/software/tools/insight/) renders the video and the tracking metadata. Use the host and UDP port ranges reported by `neat` for the output settings, and a host the target can reach, not `localhost`. The application prints the resolved source and its mode on startup.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set the RTSP URL, detector model path, and Insight host and ports.
+Open `examples/genai/detection-to-vlm-assistant/src/common/config.yaml`.
 
-The packaged config sets `genai.enabled` to `true`. Check the server model name and path and update the prompts before using the VLM. Set it to `false` to run only detection and Insight output.
+- `input.type`: `mipi` or `usb`.
+- `input.source`: a USB camera ID from `pyneat.usb_camera_ids()`. A MIPI camera reads no source: the model finds its frames by the camera's own buffer name.
+- `input.width`, `input.height`, `input.fps`: one of the camera's modes. A camera is opened in the mode the config names, so all three are set. With `usb`, Insight receives the camera's own JPEG over RTP/JPEG, which carries 8 to 2040 pixels per side in steps of 8, so a mode outside that is rejected at startup.
+- `model.path`: the unpacked detector package.
+- `output.insight.host`, `output.insight.video_port_base`, `output.insight.metadata_port_base`: from `neat`.
+- `tracking`: one entry per tracked class, each a label from `model.labels` with its own tracker settings. The shipped config tracks `person` and `car`, and only the classes listed here reach Insight.
+
+Keep `inference.min_score` at or below every class's `low_score_threshold`, or the model drops the weak detections that keep tracks alive.
 
 ## Run
-
-Install the Python dependencies:
 
 ```bash
 source ~/pyneat/bin/activate
 pip install -r ${APP_DIR}/src/python/requirements.txt
-```
-
-When GenAI is enabled, start the server in one terminal. The server uses port
-`9998` and loads the VLM on the accelerator, as GenAI Studio does. If GenAI
-Studio is running, for example after you set it up from Insight's GenAI tab,
-stop it first with `run.sh stop` in its folder
-(`~/prebuilt-apps/examples/genai/neat-genai-studio` when Insight installed it).
-
-```bash
-APP_DIR=examples/genai/detection-to-vlm-assistant
-source ~/pyneat/bin/activate
-python3 ${APP_DIR}/src/python/genai_server.py \
+python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Start the detection pipeline in another terminal:
-
-```bash
-APP_DIR=examples/genai/detection-to-vlm-assistant
-source ~/pyneat/bin/activate
-python3 ${APP_DIR}/src/python/detector_app.py \
-  --config ${APP_DIR}/src/common/config.yaml
-```
-
-The GenAI path checks `/v1/models`, waits at least `genai.interval_seconds` between requests, and bounds queued and in-flight work with `genai.max_pending_requests`.
+Stop it with Ctrl-C, or with `SIGTERM`; it closes the run and reports any dropped metadata messages.
 
 ## Expected Result
 
-Both lines below come from the **detector** terminal, not the server's. The
-detector's startup banner reports the GenAI endpoint it will call, and it prints
-each vision-language response as that response arrives:
+The startup banner names the camera, the tracked classes and the Insight destination, and the run reports the frames it processed. With `input.type` `usb` the banner also prints `source=` with the camera ID:
 
 ```text
-[genai-server] enabled model=Qwen3-VL-4B-Instruct-Autoround-a16w4 url=http://127.0.0.1:9998 interval=5s
-[response #001] The person is seated and holding an object with both hands, appearing to rest or interact with it.
+type=mipi stream=1920x1080@30 classes=person,car insight=<insight-host-ip> video=9000 metadata=9100
+frames=<frames>
 ```
 
-The server terminal prints its own lines instead, `added model: ...` followed by
-`serving GenAI API on http://0.0.0.0:9998`; check there if the detector reports
-the endpoint as unreachable.
+The shipped config runs until Ctrl-C, and the `frames=` line prints when you stop it. For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
 
-Responses are deliberately infrequent. `genai.interval_seconds` sets the minimum
-gap between requests, so at the default of `5` a short run produces only a
-handful, and a response appears only when the detector has a person to crop. Few
-responses is not a fault; none at all, on a source containing people, is.
+Insight shows the camera's video with a box, a label and an ID on every confirmed track, drawn on the frame it came from, and colors each track by its ID.
 
 ## Troubleshooting
 
-- Verify the RTSP URL and Insight ports before investigating inference.
-- Verify `model.path` points to the detector package.
-- Verify the VLM server lists `genai_server.model.name` under `/v1/models`.
-- If the GenAI server cannot start on port `9998`, another server already uses
-  it, usually GenAI Studio. Stop GenAI Studio as described in [Run](#run).
-- Disable GenAI to isolate the detector and Insight path.
+- `camera input is not forwarding DMA-BUFs`: the MIPI camera stage is copying frames. Check the libcamera package and the camera bridge on the target.
+- `input.type must be one of mipi, usb`: the config names another input kind.
+- No cameras listed by `cam -l`, or an empty `pyneat.usb_camera_ids()`: no camera is attached, or its driver did not bind.
+- Video but no boxes in Insight: check `output.insight.metadata_port_base` against the ports `neat` reports.
+- A detected object Insight never draws: only the classes under `tracking` are sent, and a track appears once its class's `min_confirmed_hits` detections matched it.
+- An object that changes ID: it was hidden for more than its class's `max_missing_frames`, or it crossed another object of its class while both were hidden. There is no appearance model.
+- Verify `model.path` points to the detector package, not the ZIP file.
 
 ## Source Files
 
-- Detector application: `src/python/detector_app.py`
-- GenAI server: `src/python/genai_server.py`
+- Application: `src/python/main.py`
+- Tracker: `src/python/utils/tracker.py`
 - Shared runtime files: `src/common/`
 
 ## Development From Source

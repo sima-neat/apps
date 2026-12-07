@@ -53,8 +53,16 @@ finding against the current diff.
   real-time visualization, and measured performance changes.
 - **Config:** keys follow `agents/rules.md` "Config keys". Compare each key the change adds
   with every `meaning` in `examples/config-keys.yaml`, and report a key that renames or
-  restates in another unit a setting a listed key covers, naming the key to use. A key that
-  another example already has under `app.` moves to `examples/config-keys.yaml`.
+  restates in another unit a setting a listed key covers, naming the key to use. Report an
+  `app.` key that sets a Core option or a setting any example of its kind would have, naming
+  the shared key to register instead.
+- **Shared keys:** report each change to `examples/config-keys.yaml` as its own finding for
+  the maintainer, because every example and customer config that uses the key changes with it:
+  an added key, a changed `meaning`, and a key renamed in an example the pull request does not
+  convert. For each, check that the key's group names what it configures, such as `input.`
+  for the source and its decoding, and that its `meaning` names one setting that works the
+  same in every example that reads it. Report a meaning widened to cover another mechanism,
+  such as a link limit that now also sizes a host queue, and name a separate key for it.
 - **Demonstration:** every prerequisite meets `agents/rules.md` "Documentation and
   publication". A fixture a test creates does not count.
 - **Outputs:** what the customer sees is true. Inspect printed results, saved files, overlays,
@@ -71,13 +79,20 @@ finding against the current diff.
   capability as its own finding labeled `Core candidate`: a helper every example would need,
   a format parsed by hand, a value Core should provide, or a comment describing a runtime
   limitation. Name the Core API that would replace it and the lines it would save. These
-  findings are proposals for the maintainer, not blockers.
+  findings are proposals for the maintainer, not blockers. A Neat option set for its side
+  effect, with a comment explaining Core, is not a Core candidate: setting an option is Neat
+  flow (`agents/rules.md` "Where code goes"), so report it as a blocker under **Code**, as
+  `agents/coding-style.md` "Errors, output, and comments" defines.
 - **Machine-specific values:** report a hardcoded address, hostname, lab name, or user path
   in any changed file or in the description, as `agents/rules.md` "Documentation and
   publication" says.
 - **Code owners:** flag changes to dependency pins, `build.sh`, `scripts/install-neat-core.sh`,
-  `scripts/artifact-refs.sh`, `scripts/ci/package-apps.sh`, `scripts/ci/sync-sdk-sysroot.sh`,
-  or `.github/workflows/vulcan-ci.yml` for code owner review.
+  `scripts/artifact-refs.sh`, `cmake/Packaging.cmake`, `scripts/ci/package-apps.sh`,
+  `scripts/ci/sync-sdk-sysroot.sh`, or any file under `.github/workflows/` for code owner
+  review. Report a workflow change that the pull request's purpose does not need, and a
+  workflow that names a feature branch, as a `Fix:` that reverts it. A long-lived branch
+  merges into `develop` and `main`, so a workflow change made for that branch reaches every
+  pull request after it.
   When `deps/manifest.json` changes, name each changed entry with its value before and after,
   and state that the pull request needs code owner approval before it merges. Report a
   description whose Risk section does not open with that change.

@@ -80,7 +80,7 @@ Complete flow, with the realtime link on each stream's decoded frames and a plai
 | Policy | `policy` | `policy` | `GraphLinkPolicy::Default` | Chooses how the link behaves when the receiver is slow. See the next table | Set `RealtimeLatestByStream` on live video branches that feed a model. Keep `Default` on the link to a `VideoSender` |
 | Stream ID | `stream_id` | `stream_id` | `""` | Stable stream identity stamped on samples before realtime scheduling. Empty derives the identity from the source link. With one source, the pulled sample carries the decoder name instead (see Pitfalls) | Several cameras share a model and you need to tell their results apart, count drops per camera, or keep IDs stable across restarts |
 | Inflight per stream | `max_inflight_per_stream` | `max_inflight_per_stream` | `-1` (the framework default, 4) | Maximum decoded frames one stream may have in the graph at once. Applies only to realtime links that carry raw decoder frames. When a decoder feeds its own model graph, the limit may not hold; see Pitfalls | A stream must keep more frames in flight to reach its frame rate, or fewer to leave decoder buffers for others |
-| Inflight total | `max_inflight_total` | `max_inflight_total` | `-1` (the per-stream limits added up, at most 8) | Maximum decoded frames all streams together may have in the graph. Applies only to realtime links that carry raw decoder frames | More than two streams share one model: the default total of 8 caps them below their per-stream limits. The pose estimator sets 16 for four streams. The total counts the streams on one link (`src/pipeline/runtime/EdgeRouter.cpp`) |
+| Inflight total | `max_inflight_total` | `max_inflight_total` | `-1` (the per-stream limits added up, at most 8) | Maximum decoded frames all streams together may have in the graph. Applies only to realtime links that carry raw decoder frames | A stream stays below its frame rate while the shared model has spare throughput: the default total of 8 can cap more than two streams below their per-stream limits. Streams that keep up with their source show no need (see Pitfalls). The total counts the streams on one link (`src/pipeline/runtime/EdgeRouter.cpp`) |
 
 `GraphLinkOptions` also has `queue_depth`, which is kept so that older code
 still compiles. It has no effect, see Pitfalls.
@@ -162,7 +162,11 @@ None. Python has every field and both policy values.
     `camera_input(..., capture_buffer_count=...)`. Platform 3.0's
     `libcamerasrc` has no such property, so there is no capture-buffer lever
     (see [cameras](../inputs/cameras.md)). There, set a small
-    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. This case was
+    `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. At the
+    `Realtime` default, a 1920 × 1080 camera-fed sender kept 30 fps beside a
+    model that kept up with the camera. Beside a route whose preprocessing took
+    about 0.6 s per frame, behind a `RealtimeLatestByStream` link, the sender's
+    video fell to 1.9 fps; the cause was not established. A lagging network was
     not measured.
 
   Symptom: the model's rate drops when Insight or the network lags. Fix: check
@@ -180,7 +184,14 @@ None. Python has every field and both policy values.
   `nodes::Queue` for buffering, see [queues and overflow](queues-and-overflow.md).
 - **The total limit is lower than it looks.** With the default total of 8, eight
   streams at 4 frames each still share 8 frames in flight. Raise
-  `max_inflight_total` together with the stream count.
+  `max_inflight_total` when a stream stays below its frame rate while the model
+  has spare throughput, and measure the rate again. Measured on Neat Core 0.6.2
+  with the total unset: four and eight streams of one 720p H.264 URL at
+  30000/1001 sharing `yolo26m` w8a8 each kept the source rate, and a total of
+  `4 × streams` changed nothing. Four H.264 streams at 25 and 30 fps sharing
+  `yolo26m_pose` w8a8 also kept their source rates with both limits unset, the same
+  as with 4 per stream and 16 in total. More streams, a slower model, or a faster
+  source were not measured.
 - **A model fed by one decoder can hold more frames than the limit.** Measured on Neat Core
   0.6.2, with each stream's decoder feeding its own model graph through its own
   `RealtimeLatestByStream` link: with the model as the decoder output's only consumer, the link
@@ -192,7 +203,8 @@ None. Python has every field and both policy values.
 
 ## Used in
 
-- [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/) (`stream_id`, `max_inflight_per_stream`, `max_inflight_total`)
+- [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`stream_id`)
+- [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/) (`stream_id`)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one realtime link into each stream's model)
 - [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`stream_id`, `max_inflight_total`)
 

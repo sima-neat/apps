@@ -74,8 +74,12 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
     buffers") says, so there is no capture-buffer lever. There, set a small
     `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
-  - This case was not measured. Re-encode decoded video only when the source codec is one
-    Insight cannot play.
+  - On a DevKit with Platform 3.0, a 1920 × 1080 camera-fed `FromRaw` sender at the
+    `Realtime` default kept 30 fps beside a model that kept up with the camera. Beside a route
+    whose preprocessing took about 0.6 s per frame, behind a `RealtimeLatestByStream` link, the
+    sender's video fell to 1.9 fps, with `Branch` and `Input` and with direct connects alike;
+    the cause was not established. A lagging network was not measured.
+  - Re-encode decoded video only when the source codec is one Insight cannot play.
 
 ## Metadata to Insight
 
@@ -135,6 +139,17 @@ is the track ID, such as `"7"`. Insight colors a track by its `id`, separately o
 and draws its trail. Entries without an `id` draw in one color. `timestamp` and `frame_id` work
 as for boxes. See "Metadata colors" in
 [Insight: the video viewer](https://github.com/sima-neat/insight/blob/main/docs/user-interface.md).
+
+### Pose overlay payload
+
+For poses, send `type` `pose-estimation` with the entries in `data.poses`. Each entry has the
+box entry's fields and `keypoints`, a list of `name`, `x`, `y`, and `confidence`; Insight joins
+the skeleton by the 17 COCO keypoint names. Insight colors a pose by its `id`, separately on
+each channel, and draws poses without an `id` in one neutral color. Send an `id` only when the
+application follows the person across frames: an index within the frame, such as `pose_1`,
+gives a person a new color whenever the order of the poses changes. A message holds at most
+65507 bytes, and with four-digit coordinates one pose takes about 1.1 KB, so cap the poses per
+frame at about 50.
 
 ## Oriented boxes
 

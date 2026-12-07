@@ -64,7 +64,6 @@ neat::Model::Options model_options(const sima_examples::Config& config,
                                    int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::BGR;
   options.preprocess.input_max_width = max_size.first;
   options.preprocess.input_max_height = max_size.second;
@@ -160,8 +159,8 @@ int run_app(const fs::path& config_path) {
   // Used by both the model and the box decode.
   const int max_detections = config.integer("inference.max_detections");
   // Used by the model, the build seed, and the size check of each image.
-  const pcb::ImageSize max_size{config.integer("app.input_max_width"),
-                                config.integer("app.input_max_height")};
+  const pcb::ImageSize max_size{config.integer("inference.input_max_width"),
+                                config.integer("inference.input_max_height")};
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
   neat::Model model(model_path.string(), model_options(config, labels, max_size, max_detections));
   // The seed fixes the route's input caps, so it is an image of the largest accepted size.

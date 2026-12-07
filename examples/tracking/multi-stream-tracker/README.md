@@ -60,7 +60,7 @@ A video sender that falls behind can hold back its stream's decoder and slow tha
 The application pulls each frame's boxes, and the stream's tracker gives every object of a configured class an ID that lasts across frames.
 Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 
-Each stream runs one ByteTrack tracker per class under `app.tracking.classes`, so a detection matches only a track of its own class, and a track never changes class.
+Each stream runs one ByteTrack tracker per class under `tracking`, so a detection matches only a track of its own class, and a track never changes class.
 Track IDs count from 1 in each stream, across its classes.
 For each frame, a class's tracker:
 
@@ -130,7 +130,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - `input.source`: one to four RTSP URLs, one per line. Stream `i` goes to Insight channel `i`.
 - `input.codec`: `h264` or `h265`, for every stream.
 - `output.insight.host`, and the Insight ports of stream 0, `output.insight.video_port_base` and `output.insight.metadata_port_base`. Stream `i` uses each port plus `i`.
-- `app.tracking.classes`: one to five classes, each a label from `model.labels`, with its tracker settings.
+- `tracking`: one to five classes, each a label from `model.labels`, with its tracker settings.
 
 Leave `input.width`, `input.height`, and `input.fps` at 0 to read them from each stream.
 Every stream needs the same frame size, because the streams share one model.
@@ -185,7 +185,7 @@ Insight shows each stream on its own channel, with a box, a label, an ID, and a 
   Verify the URL from the board. For a reachable stream, set the keys the message names.
 - `[ERR] every input.source stream needs the same frame size, because the streams share one model: ...`: the streams differ in size.
   Use streams of one size, or run one application per size.
-- `[ERR] app.tracking.classes[<i>].class: unknown value '<value>' (expected ...)`: the class is not a label of `model.labels`. Use a label from the list.
+- `[ERR] tracking[<i>].class: unknown value '<value>' (expected ...)`: the class is not a label of `model.labels`. Use a label from the list.
 - `[ERR] detections output closed unexpectedly: <reason>`: the run stopped, for example because a stream ended or dropped.
   The reason names the cause. Verify the streams from the board and run again.
 - `[ERR] <config> is missing <key>` or `[ERR] <key> must be <type>`: the config lacks a key or has a value of the wrong type. Every class entry needs all its keys. Compare it with the packaged config.

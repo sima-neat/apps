@@ -117,7 +117,10 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application prints one line per image and a final count:
+At startup, both languages print `[WARN] Model preprocess planner produced N
+advisory messages`. Among them are Core's notes that it took the resize size
+from the model, which is expected. The application then prints one line per
+image and a final count:
 
 ```text
 [1/21] 000000081061.jpg -> 000000081061.png

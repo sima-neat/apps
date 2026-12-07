@@ -310,7 +310,9 @@ These calls ask a loaded model about itself. All of them except
 - One-shot `run`:
   [Image Classification Explorer](../../../examples/classification/image-classification-explorer/),
   [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/)
-  (calibration and `image_dir`)
+  (calibration and `image_dir`),
+  [Face Recognizer](../../../examples/face-recognition/face-recognizer/) (SCRFD on the
+  gallery photos, and ArcFace once per face)
 - `build` and a runner:
   [Depth Estimator](../../../examples/depth-estimation/depth-estimator/),
   [YOLO26 Object Detector](../../../examples/object-detection/yolo26-object-detector/),

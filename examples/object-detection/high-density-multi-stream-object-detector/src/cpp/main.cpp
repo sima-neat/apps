@@ -71,7 +71,6 @@ neat::Model::Options model_options(const sima_examples::Config& config, int max_
   neat::Model::Options options;
   options.verbose = neat::VerboseOptions::quiet();
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
   options.decode_type = neat::BoxDecodeType::YoloV26;
@@ -88,7 +87,7 @@ neat::Graph detector_graph(neat::Model& model, const sima_examples::Config& conf
 
   neat::Graph detections;
   detections.add(neat::nodes::Output(
-      "detections", neat::OutputOptions::EveryFrame(config.integer("app.queue_depth"))));
+      "detections", neat::OutputOptions::EveryFrame(config.integer("inference.queue_depth"))));
 
   neat::Graph model_graph = model.graph();
   neat::Graph graph;
@@ -125,7 +124,7 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
   decode.dec_fps = stream.fps;
-  decode.num_buffers = config.integer("app.decoder_buffers");
+  decode.num_buffers = config.integer("input.decoder_buffers");
   decode.input_buffers = 2;
   decode.decoder_tuning = "throughput-low-latency";
   decode.memory_opt = true;
@@ -169,14 +168,15 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 
 neat::GraphOptions graph_options(const sima_examples::Config& config) {
   neat::GraphOptions options;
-  options.advanced_execution.internal_queue_depth = config.integer("app.internal_queue_depth");
+  options.advanced_execution.internal_queue_depth =
+      config.integer("inference.internal_queue_depth");
   return options;
 }
 
 neat::RunOptions run_options(const sima_examples::Config& config) {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  options.queue_depth = config.integer("app.queue_depth");
+  options.queue_depth = config.integer("inference.queue_depth");
   options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }

@@ -163,7 +163,7 @@ is built: `prepared_runner` with any field changed from its default (a mode of
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/)
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`advanced_execution.internal_queue_depth`)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/)
-- [mipi-multi-model](../../../examples/benchmarking/mipi-multi-model/) (`describe_backend`)
+- [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`describe_backend`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/)
 
 Most other live examples build a `Graph` as well.

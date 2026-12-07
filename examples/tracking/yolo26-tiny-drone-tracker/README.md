@@ -60,10 +60,10 @@ The application pulls each frame's boxes, and the stream's `ObjectTracker` gives
 Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from.
 Insight colors each track by its ID and draws its trail.
 
-The tracker matches boxes in two passes. First, a box at or above `app.tracking.high_score_threshold` can continue any track.
+The tracker matches boxes in two passes. First, a box at or above `tracking.high_score_threshold` can continue any track.
 Then a box with a lower score can continue only a confirmed track.
 An unmatched box at or above both thresholds starts a new track.
-A track is confirmed at its `app.tracking.min_confirmed_hits`-th detection, counting the one that started it.
+A track is confirmed at its `tracking.min_confirmed_hits`-th detection, counting the one that started it.
 Only confirmed tracks go to Insight.
 A tiny box rarely overlaps its previous position, so the tracker matches by the distance to the position its velocity predicts.
 It counts frames by their timestamps, so frames the model's link dropped still age a track.
@@ -130,8 +130,8 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 
 Leave `input.width`, `input.height`, and `input.fps` at 0 to read them from each stream.
 Keep `inference.frames` at `0` to run until you stop the application.
-The `app.tracking` keys tune the tracker, as Concept describes.
-`app.tracking.max_missing_frames` counts frames at `input.fps`, or at the probed rate when `input.fps` is 0.
+The `tracking` keys tune the tracker, as Concept describes.
+`tracking.max_missing_frames` counts frames at `input.fps`, or at the probed rate when `input.fps` is 0.
 A wrong rate changes how fast tracks age.
 
 ## Run

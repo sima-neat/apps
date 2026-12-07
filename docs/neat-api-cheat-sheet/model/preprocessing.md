@@ -6,8 +6,8 @@
 Neat should turn it into the tensor the model expects. A model here is a
 compiled model package (an MPK, `*_mpk.tar.gz`) loaded with
 `simaai::neat::Model`; see [model.md](model.md). Preprocessing covers resize,
-color conversion, layout change, normalization (subtract a mean, divide by a
-standard deviation), quantization (convert to the model's INT8 input) and
+color conversion, normalization (subtract a mean, divide by a standard
+deviation), quantization (convert to the model's INT8 input) and
 tessellation (rearrange the tensor into the tile layout of the MLA, the
 board's machine-learning accelerator).
 
@@ -37,13 +37,12 @@ image is on [decoding.md](decoding.md).
 
 C++, from
 [`yolo26-object-detector/src/cpp/main.cpp`](../../../examples/object-detection/yolo26-object-detector/src/cpp/main.cpp)
-(lines 55–59 of `model_options` and line 103 of `run_app`, de-indented; `neat`
+(lines 55–58 of `model_options` and line 102 of `run_app`, de-indented; `neat`
 is `simaai::neat`):
 
 ```cpp
 neat::Model::Options options;
 options.preprocess.kind = neat::InputKind::Image;
-options.preprocess.enable = neat::AutoFlag::On;
 options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::BGR;
 options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
 neat::Model model(model_path.string(), model_options(config, max_detections));
@@ -51,12 +50,11 @@ neat::Model model(model_path.string(), model_options(config, max_detections));
 
 Python, from
 [`yolo26-object-detector/src/python/main.py`](../../../examples/object-detection/yolo26-object-detector/src/python/main.py)
-(lines 40–44 of `model_options` and line 93 of `main`, de-indented):
+(lines 40–43 of `model_options` and line 92 of `main`, de-indented):
 
 ```python
 options = pyneat.ModelOptions()
 options.preprocess.kind = pyneat.InputKind.Image
-options.preprocess.enable = pyneat.AutoFlag.On
 options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.BGR
 options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
 model = pyneat.Model(str(model_path), model_options(config, max_detections))
@@ -72,22 +70,22 @@ Complete flow: [YOLO26 Object Detector](../../../examples/object-detection/yolo2
 
 Fields of `PreprocessOptions` (Python `pyneat.PreprocessOptions`). The tables
 under it explain the step structures (`ResizeSpec` and the rest) and the enums.
-In Python, an unset optional field is `None`.
+In Python, an unset optional field is `None`. An image route is set with the
+`resize`, `color_convert` and `normalize` fields; a tensor input is sent in the
+layout the model declares, which `model.input_specs()` reports.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Input kind | `kind` | `kind` | `InputKind::Auto` | Says whether you send images or ready model tensors. `Auto` lets the planner decide: an image route if you set any image step, otherwise the package's own route, which on YOLO26n and ResNet-50 takes a float32 tensor. | Set `Image` whenever you send pixels. Set `Tensor` only to state explicitly that you send model-shaped tensors. |
-| Preprocessing switch (legacy) | `enable` | `enable` | `AutoFlag::Auto` | `On` forces the preprocessing stage on. `Off` turns off the image steps, but keeps the adapters the package requires (such as quantize) and does not make the route MLA-only. A non-empty `transforms` list overrides `Off`. | The image examples set `On` next to `kind = Image`; copy that. Do not use `Off` to skip preprocessing: send a model tensor with default options instead. |
+| Preprocessing switch (legacy, core#1283) | `enable` | `enable` | `AutoFlag::Auto` | `Auto` turns the preprocessing stage on when any step is on: an `input_format`, a preset, explicit statistics or a resize request. `On` forces the stage on. `Off` turns off the image steps, but keeps the adapters the package requires (such as quantize) and does not make the route MLA-only. | Leave it. The steps you set turn the stage on. Do not use `Off` to skip preprocessing: send a model tensor with default options instead. |
 | Maximum input width | `input_max_width` | `input_max_width` | `0`: 1920 px | The widest image the route accepts. It is a capacity, not a resize target. | Your source is wider than 1920 px, such as a 4K camera, or you want to declare the exact camera size, as the anomaly examples do. A wider frame is rejected; see Pitfalls. |
 | Maximum input height | `input_max_height` | `input_max_height` | `0`: 1080 px | The tallest image the route accepts. | Same cases as `input_max_width`, for a source taller than 1080 px. |
 | Maximum input channels | `input_max_depth` | `input_max_depth` | `0`: taken from the image format (3 for RGB or BGR) | Channel capacity of the input. | Some examples set `3` explicitly next to the width and height. Leave it otherwise. |
 | Resize | `resize` | `resize` | `ResizeSpec{}`: `Auto`, mode `Letterbox`, `pad_value` 114 | How the image is fitted to the model's input size. See [`ResizeSpec`](#resize-resizespec). | Set it when the model was trained with a specific fit: letterbox for YOLO, stretch for some depth models, center crop for ImageNet classifiers. |
 | Color conversion | `color_convert` | `color_convert` | `ColorConvertSpec{}`: `Auto` | The pixel format you send. See [`ColorConvertSpec`](#color-colorconvertspec). | Always set `input_format` on an image route: `BGR` for OpenCV frames, `RGB` for PIL or converted frames, `NV12` for decoded video or a camera. A gray-input model, such as SuperPoint, takes `GRAY8`, not `NV12`; see Pitfalls. |
-| Layout change | `layout_convert` | `layout_convert` | `LayoutConvertSpec{}`: `Auto`, empty `perm` | Reorders tensor axes, for example height-width-channel to channel-height-width. See [`LayoutConvertSpec`](#layout-layoutconvertspec). | Rarely. No shipped example sets it. |
 | Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 − mean) / stddev` on the EV74. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
 | Quantization | `quantize` | `quantize` | `QuantizeSpec{}`: `Auto` | Conversion to the model's INT8 input. The package's scale and zero point replace any values you set. | Leave it. Setting `enable` selects a tensor route, and image-only options then fail. |
 | Tessellation | `tessellate` | `tessellate` | `TessellateSpec{}`: `Auto`, empty `slice_shape` | Rearranges the tensor into the MLA's tile layout. The package's tile shape replaces yours. | Leave it, for the same reason as `quantize`. |
-| Ordered steps | `transforms` | `transforms` | Empty (`[]`) | A list of `Transform` entries, each with a `type` (`TransformType`) and the matching step structure. When the list is not empty, it replaces the step fields above, and the plan warns if both were set. | Rarely. Use the step fields instead. Crop and antialiased resize are rejected in this list. |
 | Normalization preset | `preset` | `preset` | `NormalizePreset::None` | Fills normalization (and, for `COCO_YOLO`, the resize) with a known setup. See the [`NormalizePreset` values](#normalizepreset-values). | `ImageNet` for classifiers trained on ImageNet, such as ResNet-50. `COCO_YOLO` for YOLO detectors. |
 | Source multiplier | `rescale_factor` | `rescale_factor` | Not set (`None`) | Multiplies source pixels before the resize. Setting it selects fixed source arithmetic: `normalize` then subtracts and divides after the resize, with no implied `/ 255`. | You must match a training pipeline exactly, for example a BF16 model whose reference preprocessing is `pixel * (1/255)` followed by mean and stddev. Image route only. |
 | Quantization step | `quantization_step` | `quantization_step` | Not set (`None`) | The model's original INT8 step (a positive float). Core checks it against the package's quantizer and fails if they disagree. | With fixed source arithmetic on an INT8 model. Leave it unset otherwise. |
@@ -97,11 +95,23 @@ In Python, an unset optional field is `None`.
 The last four rows are fixed source arithmetic (see Core's
 [Fixed source arithmetic](https://developer.sima.ai/software/reference/nodes/preproc#fixed-source-arithmetic)).
 Any of them, a typed `resize.interpolation`, `Crop` or `shorter_side` needs an
-image route with preprocessing on, no `transforms` list, and `quantize` and
-`tessellate` left at `Auto`; otherwise the `Model` constructor throws. With
+image route with preprocessing on, and `quantize` and `tessellate` left at
+`Auto`; otherwise the `Model` constructor throws. With
 fixed source arithmetic, normalization also needs `rescale_factor` (`1` for
 unscaled pixels), and an INT8 model also needs `quantization_step`; the
 constructor throws when either is missing.
+
+Core still declares two more fields, which are legacy options. Do not use them
+in new code:
+
+- `layout_convert` (`LayoutConvertSpec`) records an axis order as plan
+  metadata; it does not transpose the tensor. Send a tensor in the layout
+  `model.input_specs()` reports.
+- `transforms` (a list of `Transform` entries) replaces the step fields when it
+  is not empty, keeps only the last entry of each step type, and overrides
+  `enable = Off`. Set `resize`, `color_convert` and `normalize` instead. With a
+  non-empty list, fixed source arithmetic, a typed interpolation, `Crop` or
+  `shorter_side` makes the `Model` constructor throw.
 
 ### Resize: `ResizeSpec`
 
@@ -109,12 +119,12 @@ Python `pyneat.ResizeSpec`.
 
 | Field | Default | What it controls | When to set it |
 |---|---|---|---|
-| `enable` | `Auto` | `On` forces the resize. `Auto` turns it on when you set a size, `Crop`, a typed interpolation or the `COCO_YOLO` preset. | Set `On` together with `mode`, so the mode is applied; see Pitfalls. |
-| `width`, `height` | `0`: taken from the model input | The size the image is resized to. | Leave `0` so the planner uses the model's input size. The example that sets it (MIPI multi-model) sets the model's own size. |
+| `enable` (legacy, core#1283) | `Auto` | `On` forces the resize. `Auto` turns it on when you set a size, `Crop` or `shorter_side`, a typed interpolation, `scaling_type = "BILINEAR_ANTIALIASED"` or the `COCO_YOLO` preset. | Set `On` when you set `mode` or `pad_value`, which do not turn the resize on (core#1721). Otherwise leave it. |
+| `width`, `height` | `0`: taken from the model input | The size the image is resized to. With the resize on, the loaded `Model` fills each one left at `0` from the package's input size, which `resolved_preprocess_plan().mla_contract` reports on any route. A size filled from the model adds two advisory planner warnings. `[WARN] Model preprocess planner produced N advisory messages` counts them with any other planner warnings. They are expected. | Leave both at `0` for a compiled model, which fixes its input size. |
 | `mode` | `ResizeMode::Letterbox` | How the image fits the model input: see the [`ResizeMode` values](#resizemode-values). | Match the training pipeline: `Letterbox` for YOLO, `Stretch` for TensorFlow SSD models (MIPI multi-model example), `Crop` with `shorter_side` for the ImageNet "resize 256, crop 224" recipe, `Crop` alone to cover the model input and cut out its center (depth estimator). |
 | `pad_value` | `114` | Fill value of letterbox padding (114 is mid-gray, the YOLO convention). | A model trained with another pad, such as `0` (black). |
-| `scaling_type` | `"BILINEAR"` | Legacy string for the sampler: `BILINEAR`, `NEAREST_NEIGHBOUR`, `BICUBIC`, `INTERAREA`, `NO_SCALING`. | Prefer `interpolation` in new code. |
-| `interpolation` | Not set (`None`): `scaling_type` applies | Typed sampler: `ResizeInterpolation::Nearest`, `Bilinear`, `Bicubic`, `BoxAverage`, `BilinearAntialiased`. A value that conflicts with a non-default `scaling_type` is rejected. | A classifier whose reference preprocessing resizes with Pillow or torchvision, which antialias. |
+| `scaling_type` (legacy, core#1283) | `"BILINEAR"` | Legacy string for the sampler: `BILINEAR`, `NEAREST_NEIGHBOUR`, `BICUBIC`, `INTERAREA`, `NO_SCALING`, `BILINEAR_ANTIALIASED`. `BILINEAR_ANTIALIASED` turns the resize on. | Leave it. Set `interpolation` instead. |
+| `interpolation` | Not set (`None`): `scaling_type` applies | Typed sampler: `ResizeInterpolation::Nearest`, `Bilinear`, `Bicubic`, `BoxAverage`, `BilinearAntialiased`. Setting it turns the resize on. A value that conflicts with a non-default `scaling_type` is rejected. | `BilinearAntialiased` for a model whose reference preprocessing resizes with Pillow or torchvision, which antialias. `Bicubic` for a model trained on bicubic resizes. |
 | `shorter_side` | Not set (`None`) | With `Crop` only: resize the shorter side to this many pixels (1–4096) before the center crop. | The classic ImageNet "resize 256, crop 224" pipeline. |
 | `placement` | `LetterboxPlacement::Center` | Where a letterbox puts the image: see the [`LetterboxPlacement` values](#letterboxplacement-values). | Segment Anything models need `TopLeft`. |
 
@@ -124,17 +134,9 @@ Python `pyneat.ColorConvertSpec`.
 
 | Field | Default | What it controls | When to set it |
 |---|---|---|---|
-| `enable` | `Auto` | Turns color conversion on. `Auto` turns it on when you set a format. | Leave it. |
+| `enable` (legacy, core#1283) | `Auto` | Turns color conversion on. `Auto` turns it on when you set a format. | Leave it. |
 | `input_format` | `PreprocessColorFormat::Auto`: RGB | The pixel format you send. It must match the format the input tensor is tagged with, or `run` fails with `Tensor image format mismatch`. | Every image route: `BGR` for OpenCV, `NV12` for video and cameras, `GRAY8` for a gray model. |
-| `output_format` | `Auto`: what the model takes | The format handed to the model. | The MIPI multi-model example sets `RGB` explicitly after NV12 input. Usually leave it. |
-
-### Layout: `LayoutConvertSpec`
-
-Python `pyneat.LayoutConvertSpec`. `perm` lists the source axis for each output
-axis, for example `{2, 0, 1}` turns height-width-channel into
-channel-height-width. Setting `perm` turns the step on; `enable = On` with an
-empty `perm`, a negative index or a repeated index throws. No shipped example
-sets it.
+| `output_format` | `Auto`: what the model takes | The format handed to the model. | The MIPI multi-model example sets `RGB` explicitly after NV12 input for SSD. Usually leave it. |
 
 ### Normalize: `NormalizeSpec`
 
@@ -142,7 +144,7 @@ Python `pyneat.NormalizeSpec`.
 
 | Field | Default | What it controls | When to set it |
 |---|---|---|---|
-| `enable` | `Auto` | `Auto` turns normalization on only when `has_explicit_stats` is true or a preset is set. | Leave it, or set `On`. |
+| `enable` (legacy, core#1283) | `Auto` | `Auto` turns normalization on only when `has_explicit_stats` is true or a preset is set. | Leave it. For pixels / 255 alone, set `has_explicit_stats = true` and keep the default mean and stddev. |
 | `mean` | `{0, 0, 0}` | Per-channel value subtracted after scaling pixels to 0–1. Python takes a list of three floats. | Your model's training statistics. |
 | `stddev` | `{1, 1, 1}` | Per-channel divisor. Must be greater than 0. | Your model's training statistics. |
 | `has_explicit_stats` | `false` | Marks `mean` and `stddev` as yours. Without it, `Auto` leaves normalization off and a preset overwrites `mean` and `stddev`. | Set it to `true` whenever you set `mean` or `stddev`; see Pitfalls. |
@@ -163,8 +165,8 @@ the model wants a float32 tensor that you resized and normalized yourself:
 `[1, 640, 640, 3]` for YOLO26n and `[1, 224, 224, 3]` for ResNet-50. The plan
 reports `graph_family = Disabled`, and `info().pre_kernels` lists `quantize`.
 
-With `kind = Image` and at least one image step on, through `enable = On` or
-an image setting such as `input_format`, `resize` or a preset, Neat adds an
+With `kind = Image` and at least one image step on, through an image setting
+such as `input_format`, a resize request or a preset, Neat adds an
 EV74 image stage (`graph_family = Preproc`). `kind = Image` alone adds no
 image stage. Then:
 
@@ -249,7 +251,6 @@ use `input_specs()` to know what to send.
 | `ResizeInterpolation` | `Nearest`, `Bilinear`, `Bicubic`, `BoxAverage`, `BilinearAntialiased` | `resize.interpolation` |
 | `PreprocColorConversionPlacement` | `AfterResize`, `BeforeResize` | `color_conversion_placement` |
 | `PreprocFloatingConversion` | `Legacy` (BF16 truncation), `NearestEven` | `floating_conversion` |
-| `TransformType` | `Resize`, `ColorConvert`, `LayoutConvert`, `Normalize`, `Quantize`, `Tessellate` | `Transform::type` in `transforms` |
 
 ## Language differences
 
@@ -275,9 +276,11 @@ use `input_specs()` to know what to send.
   with `preset = ImageNet` and otherwise the same options). SuperPoint without
   statistics kept only 20 % to 50 % of its keypoints. Fix: set a
   preset or explicit statistics, and check
-  `preprocess_plan().effective.normalize.enable` is `On`. Since core#1081,
-  `resolved_preprocess_plan().warnings` then holds
-  `preprocess.normalize=Auto resolved Off: ...` for an image route.
+  `preprocess_plan().effective.normalize.enable` is `On`. On Core builds
+  after Neat Core 0.6.2 (core#1081), `resolved_preprocess_plan().warnings`
+  then holds `preprocess.normalize=Auto resolved Off: ...` for an image route.
+  Its advice to set `normalize.enable=On` is the legacy spelling:
+  `has_explicit_stats = true` replaces it.
 - **Mean and stddev alone do not turn normalization on.** With
   `normalize.enable` at `Auto`, the planner turns normalization on only when
   `normalize.has_explicit_stats` is true or a preset is set. Setting only
@@ -299,25 +302,30 @@ use `input_specs()` to know what to send.
   capacity 1920`. Other sizes within the capacity work: a
   700 × 577 and a 1280 × 720 frame ran on the same ResNet-50 model. Fix: set
   `input_max_width` and `input_max_height` to your largest source.
-- **An unset resize letterboxes with black padding.** With `kind = Image` and
-  `resize` left at `Auto`, the image is still fitted to the model, but with
-  pad `0`, not the `pad_value` default of 114. On ResNet-50 the scores matched
-  an explicit `Letterbox` with `pad_value = 0` exactly, and differed from
-  `Stretch` and from `Letterbox` with pad 114. Setting only `mode = Stretch`
-  does not apply it, though the plan's `effective.resize.mode` shows it. `Crop`,
-  a target size or an `interpolation` turns resize on by itself. Fix: set
-  `resize.enable = On` with the `mode` and `pad_value` your model was trained
-  with.
+- **An unset resize letterboxes with black padding.** On Neat Core 0.6.2,
+  with `kind = Image` and the resize left off, the image is still fitted to
+  the model, but with pad `0`, not the `pad_value` default of 114. On ResNet-50
+  the scores matched an explicit `Letterbox` with `pad_value = 0` exactly, and
+  differed from `Stretch` and from `Letterbox` with pad 114. `mode` and
+  `pad_value` do not turn the resize on, so a `mode = Stretch` alone is not
+  applied, though the plan's `effective.resize.mode` shows it (core#1721).
+  Fix: also set `resize.enable = On`. `Crop`, a target size and the
+  `COCO_YOLO` preset turn the resize on too.
+- **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Core
+  0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
+  `[misconfig.kernel_request] The kernel request violates its operation
+  contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
+  the same frames. Fix: letterbox or stretch NV12 frames.
 - **A gray model does not take NV12.** On a DevKit, the run failed to start
   with `Gray output requires Gray/RGB/BGR input; no implicit YUV conversion`. Fix: send
   the frames' Y plane as a `GRAY8` tensor and set `input_format = GRAY8`.
 - **`COCO_YOLO` overrides your resize mode.** The preset sets `Letterbox` and
   pad 114 even if you set `resize.mode = Stretch`; the plan shows `Letterbox`
   and gives no warning. Fix: for another resize mode, leave `preset` at
-  `None`, set `resize.enable = On` and `resize.mode`, and set the statistics
+  `None`, set `resize.mode` and `resize.enable = On`, and set the statistics
   yourself (mean 0 and stddev 1 with `has_explicit_stats = true` is what
   `COCO_YOLO` uses). This fix does not work together with YOLO box decoding.
-  On a DevKit with Core 0.6.2, a `Stretch` resize with `decode_type =
+  On a DevKit with Neat Core 0.6.2, a `Stretch` resize with `decode_type =
   YoloV26` failed when the pipeline was built, with `contract compilation
   failed … BoxDecode kernel recipe: resize: explicit resize does not match
   profile geometry`, also with `boxdecode_resize_mode = Stretch`. Without a
@@ -331,6 +339,14 @@ use `input_specs()` to know what to send.
   scale, zero point and tile shape overwrite them on load. Setting their
   `enable` selects a tensor route, and fixed image options then throw
   `fixed image preprocessing requires the Preproc image route`.
+- **A centered letterbox rounds the other axis up.** When the host maps boxes
+  back to the frame, or letterboxes images itself for the same model, it must
+  place the image as Neat does. On Neat Core 0.6.2, the axis with the smaller
+  scale fills the input, which is the long side for a square input. The other
+  axis rounds up, computed in float32. The left or top padding is half the free
+  space, rounded down, and the right or bottom padding takes the rest. A
+  1000x563 frame in a 640x640 input fills 361 rows, with 139 rows above and 140
+  below.
 
 ## Used in
 
@@ -338,23 +354,25 @@ use `input_specs()` to know what to send.
 - [Single-Stream Object Detector](../../../examples/object-detection/single-stream-object-detector/): NV12 or NV16 video frames, input capacity set to the frame size
 - [YOLO26 Tiny Drone Tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/): NV12 video frames from up to four streams, input capacity set to the stream size, `COCO_YOLO`
 - [Depth Estimator](../../../examples/depth-estimation/depth-estimator/): BGR images of any size within the default capacity, `Crop` without `shorter_side` and `BilinearAntialiased` to cover the Depth Anything 3 Small input and cut out its center, `ImageNet` preset
-- [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset on RGB images resized on the host and on NV12 frames with a `Stretch` resize
-- [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` resize
+- [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset on RGB images resized on the host and on NV12 frames with `Stretch` and `resize.enable = On`
+- [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` with `resize.enable = On`
 - [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
-- [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python): NV12 camera input; `Letterbox` for YOLO26, `Stretch` with mean and stddev 0.5 for SSD
-- [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch`, and the default statistics marked explicit
+- [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with `resize.enable = On` and mean and stddev 0.5 for SSD
+- [Face Recognizer](../../../examples/face-recognition/face-recognizer/): NV12 video frames, `Letterbox` with `pad_value = 0` and `resize.enable = On`, and the default statistics marked explicit for SCRFD
+- [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch` with `resize.enable = On`, and the default statistics marked explicit
+- [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/): NV12 frames to RGB, `Stretch` with `resize.enable = On`, `ImageNet` preset
+- [SSD-MobileNet Object Detector](../../../examples/object-detection/ssd-mobilenet-object-detector/): BGR images to RGB, `Stretch` with `resize.enable = On`, mean and stddev 0.5
 - Other detection, pose, segmentation and tracking examples set `preprocess` too; list them with `git grep -n "preprocess\." -- examples`.
 
 ## Source
 
 - C++ header: `include/model/PreprocessPlan.h`, `PreprocessOptions`,
-  `ResizeSpec`, `ColorConvertSpec`, `LayoutConvertSpec`, `NormalizeSpec`,
-  `QuantizeSpec`, `TessellateSpec`, `Transform` and their enums;
+  `ResizeSpec`, `ColorConvertSpec`, `NormalizeSpec`, `QuantizeSpec`,
+  `TessellateSpec` and their enums;
   `include/nodes/sima/PreprocMath.h`, `ResizeMode`, `ResizeInterpolation`,
   `PreprocColorConversionPlacement`, `PreprocFloatingConversion`
 - Python binding: `python/src/module.cpp`, `PreprocessOptions`, `ResizeSpec`,
-  `ColorConvertSpec`, `LayoutConvertSpec`, `NormalizeSpec`, `QuantizeSpec`,
-  `TessellateSpec`, `Transform` and the enums `AutoFlag`, `InputKind`,
-  `ResizeMode`, `LetterboxPlacement`, `PreprocessColorFormat`,
-  `NormalizePreset`, `TransformType`, `ResizeInterpolation`,
+  `ColorConvertSpec`, `NormalizeSpec`, `QuantizeSpec`, `TessellateSpec` and
+  the enums `AutoFlag`, `InputKind`, `ResizeMode`, `LetterboxPlacement`,
+  `PreprocessColorFormat`, `NormalizePreset`, `ResizeInterpolation`,
   `PreprocColorConversionPlacement`, `PreprocFloatingConversion`
