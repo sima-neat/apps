@@ -25,7 +25,8 @@ Check these places in order, and use the first Insight that answers
    or with `neat-insight` from `PATH` when that file is missing. It answers after about 20
    seconds. Insight streams files with FFmpeg. If `ffprobe -version` fails on the DevKit, ask
    the user to run `sudo apt-get install -y ffmpeg` and to restart Insight, because without it
-   every source fails to start with `Unable to detect the media codec`.
+   every source fails to start with `Unable to detect the media codec`. A restart clears a slot that was
+   assigned while FFmpeg was missing, so assign it again.
 3. **In an SDK paired with the DevKit, seen from the DevKit.** When the agent runs on the
    DevKit, `~/.insight-config/neat-port-map.json` there means that an SDK copied its port map
    to it. Insight then runs in that SDK, and the user knows the SDK host's address.

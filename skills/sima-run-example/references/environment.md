@@ -85,8 +85,10 @@ survives a closed terminal, and write its output to a log file. Put only the pro
 the SSH session's output, and the SSH command does not return:
 
 ```bash
-dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup ./${APP_DIR}/src/cpp/pre-built/<binary> --config ${APP_DIR}/src/common/config.yaml > /tmp/<example>.log 2>&1 < /dev/null & echo \$!"
+dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL ./${APP_DIR}/src/cpp/pre-built/<binary> --config ${APP_DIR}/src/common/config.yaml > /tmp/<example>.log 2>&1 < /dev/null & echo \$!"
 ```
 
-Keep the printed process ID. To stop the run, send it `SIGINT` with `kill -INT <pid>`, as
+`stdbuf -oL -eL` writes each line to the log when the program prints it. Without it, a C++
+example's output to a file stays in its buffer until the program exits, so the startup lines
+that `Expected Result` shows are missing while it runs. Keep the printed process ID. To stop the run, send it `SIGINT` with `kill -INT <pid>`, as
 Ctrl-C does, so the example prints its final line.
