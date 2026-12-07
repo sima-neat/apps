@@ -8,20 +8,21 @@ import json
 import os
 import sys
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from plan_runtime_shards import discover_runners, github_get, label_set
 
 
-def check_access(get, repository, private, group, labels):
+def check_access(get, repository, private, group, labels, workflow=None):
     """Returns the online runners Apps can use, or raises ValueError naming what is missing."""
     required = {label.casefold() for label in labels}
     try:
-        runners = discover_runners(get, repository, group, private)
+        runners = discover_runners(get, repository, group, private, workflow)
         online = [r for r in runners if r["status"] == "online" and required <= label_set(r)]
         if not online:
             raise ValueError("no online runner has all the labels")
-    except ValueError as error:
+    except (ValueError, HTTPError, URLError) as error:
         raise ValueError(
             f"{repository} cannot run on PCIe runner group {group} "
             f"with labels {labels}: {error}"
@@ -42,6 +43,8 @@ def main():
             os.environ.get("REPOSITORY_PRIVATE", "true") == "true",
             args.group,
             labels,
+            # "<owner>/<repo>/.github/workflows/<file>@<ref>", as a restricted group lists it.
+            os.environ.get("GITHUB_WORKFLOW_REF", "").split("@", 1)[0] or None,
         )
     except ValueError as error:
         raise SystemExit(f"ERROR: {error}") from error

@@ -10,8 +10,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 host_distro >/dev/null
 
 problems=()
-packages=(cmake g++ pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-  libyaml-cpp-dev nlohmann-json3-dev ffmpeg python3-yaml openssh-client)
+# The PCIe host package brings the GStreamer and JSON development packages the build needs.
+packages=(cmake g++ libyaml-cpp-dev gstreamer1.0-tools ffmpeg python3-yaml openssh-client)
 missing_packages=()
 for package in "${packages[@]}"; do
   if ! dpkg-query -W -f='${Status}' "${package}" 2>/dev/null | grep -q 'ok installed'; then
@@ -25,7 +25,7 @@ fi
 # The elements the host program links; the PCIe host package adds neatpciehost later.
 missing_elements=()
 for element in rtspsrc rtph264depay h264parse tee queue identity rtph264pay udpsink appsink; do
-  if ! gst-inspect-1.0 --exists "${element}" 2>/dev/null; then
+  if ! gst-inspect-1.0 --exists "${element}" >/dev/null 2>&1; then
     missing_elements+=("${element}")
   fi
 done
@@ -41,7 +41,7 @@ fi
 
 url="${SIMANEAT_TEST_RTSP_H264_URL:-}"
 if [[ -z "${url}" ]]; then
-  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo media fixture step exports it")
+  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo media fixture step failed, see its log")
 elif ! examples="$( (load_pcie_scope && printf '%s\n' "${PCIE_EXAMPLES[@]}") 2>&1)"; then
   problems+=("${examples//$'\n'/ }")
 elif command -v ffprobe >/dev/null 2>&1; then
@@ -57,7 +57,8 @@ with open(sys.argv[1], encoding="utf-8") as handle:
 print(f"h264 {stream['width']}x{stream['height']} {stream['fps']} 0")
 PY
     )"
-    if ! probe="$(timeout 30 ffprobe -v error -select_streams v:0 \
+    # The example's config reads the stream over TCP.
+    if ! probe="$(timeout 30 ffprobe -v error -rtsp_transport tcp -select_streams v:0 \
       -show_entries stream=codec_name,width,height,avg_frame_rate,has_b_frames \
       -of default=noprint_wrappers=1 "${url}" 2>&1)"; then
       problems+=("ffprobe cannot read ${url} (30 s limit): ${probe//$'\n'/ }")

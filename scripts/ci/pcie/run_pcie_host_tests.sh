@@ -42,7 +42,6 @@ for index in "${!PCIE_EXAMPLES[@]}"; do
 
   SIMANEAT_APPS_TEST_REQUIRE_E2E=1 \
     SIMANEAT_APPS_TEST_OUTPUT_DIR="${JOB_DIR}/logs/test-output" \
-    SIMANEAT_APPS_PCIE_CARD_HOST="${CARD_HOST}" \
     SIMANEAT_APPS_PCIE_CARD_MODEL="${card_home}/${CARD_JOB_DIR}/models/${PCIE_MODELS[${index}]}" \
     SIMANEAT_APPS_PCIE_CARD_BINARY="${card_apps}/examples/${example}/src/cpp/pre-built/${name}" \
     ctest --test-dir "${build}" -L e2e --no-tests=error --output-on-failure --timeout 1500 \

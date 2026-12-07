@@ -573,6 +573,8 @@ jobs:
     name: Check PCIe runner access
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     env:
       PCIE_RUNNER_GROUP: pcie-hosts
       PCIE_RUNNER_LABELS: '["self-hosted", "Linux", "X64", "pcie", "3.0.0-pcie-test"]'
@@ -602,19 +604,34 @@ jobs:
         run: |
           python3 scripts/ci/pcie/check_runner_access.py \
             --group "${PCIE_RUNNER_GROUP}" --labels "${PCIE_RUNNER_LABELS}"
+      # Runs after a failed access check too, so one run names every missing grant.
+      - name: Require the PCIe job's secrets
+        if: ${{ !cancelled() }}
+        env:
+          DEVKIT_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          PCIEHOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+        run: |
+          missing=()
+          [[ -n "${DEVKIT_PASSWORD}" ]] || missing+=(DEVKIT_PASSWORD)
+          [[ -n "${PCIEHOST_SUDO_PASSWORD}" ]] || missing+=(PCIEHOST_SUDO_PASSWORD)
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            echo "::error::The PCIe job needs these secrets, which this repository does not get: ${missing[*]}"
+            exit 1
+          fi
 
   test-pcie-host:
     name: Test PCIe Host and Card
     needs: [build, resolve-vulcan-config, resolve-pcie-runner]
     timeout-minutes: 120
+    permissions:
+      contents: read
     runs-on:
       group: ${{ needs.resolve-pcie-runner.outputs.group }}
       labels: ${{ fromJSON(needs.resolve-pcie-runner.outputs.labels) }}
     env:
       SIMA_CLI_CHECK_FOR_UPDATE: "0"
       NEAT_VULCAN_ENV: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
-      APPS_PCIE_CARD_HOST: "10.0.0.2"
-      APPS_PCIE_CARD_USER: sima
+      SIMANEAT_APPS_PCIE_CARD_HOST: "10.0.0.2"
       APPS_PCIE_JOB_DIR: ${{ github.workspace }}/_pcie-job
       APPS_PCIE_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
 
@@ -646,7 +663,9 @@ jobs:
           name: neat-apps-build
           path: ${{ env.APPS_PCIE_JOB_DIR }}/artifacts
 
+      # Without the stream URL this step exports, the host check reports it with every other gap.
       - name: Set up Colo media fixtures
+        continue-on-error: true
         uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355 # .github PR 180
         with:
           profile: all

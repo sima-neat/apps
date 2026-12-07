@@ -35,7 +35,8 @@ def collect(get, path, key):
     raise ValueError("GitHub inventory pagination exceeded limit")
 
 
-def discover_runners(get, repository, group_name, private):
+def discover_runners(get, repository, group_name, private, workflow=None):
+    """The group's runners. A workflow-restricted group must list the given workflow."""
     base = f"/orgs/{quote(repository.split('/')[0], safe='')}/actions/runner-groups"
     groups = [g for g in collect(get, base, "runner_groups") if g["name"] == group_name]
     if len(groups) != 1:
@@ -47,7 +48,14 @@ def discover_runners(get, repository, group_name, private):
         repos = collect(get, f"{base}/{group['id']}/repositories", "repositories")
         if not any(r["full_name"].casefold() == repository.casefold() for r in repos):
             raise ValueError("Repository has no access to the runner group")
-    if group.get("restricted_to_workflows"):
+    # selected_workflows comes from GitHub's REST schema; no live response showed it yet.
+    if group.get("restricted_to_workflows") and not (
+        workflow
+        and any(
+            entry.startswith(f"{workflow}@")
+            for entry in group.get("selected_workflows", [])
+        )
+    ):
         raise ValueError(
             "Workflow-restricted runner groups require explicit workflow admission"
         )

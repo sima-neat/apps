@@ -213,22 +213,48 @@ def test_pcie_card_suites_leave_the_devkit_plan_and_card_unit_tests_stay(scope, 
     assert f"cpp:e2e:{example}" in {s["id"] for s in planner.enumerate_suites(scope, {})}
 
 
-@pytest.mark.parametrize("online", [True, False])
-def test_pcie_runner_check_requires_an_online_runner_with_every_label(online):
+def test_pcie_runner_check_requires_an_online_runner_with_every_label():
     group = {"id": 9, "name": "pcie", "visibility": "all", "allows_public_repositories": True}
-    host = runner("host", status="online" if online else "offline", extra=("pcie",))
+    usable = runner("usable", extra=("pcie",))
+    runners = [runner("offline", status="offline", extra=("pcie",)), runner("other"), usable]
+
+    def get(path):
+        if path.startswith("/orgs/sima-neat/actions/runner-groups/9/runners"):
+            return {"runners": runners}
+        return {"runner_groups": [group]}
+
+    labels = ["self-hosted", "pcie"]
+    assert pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels) == [usable]
+    runners.remove(usable)
+    with pytest.raises(ValueError):
+        pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels)
+
+
+@pytest.mark.parametrize("listed", [True, False])
+def test_pcie_runner_check_admits_a_restricted_group_only_for_this_workflow(listed):
+    workflow = "sima-neat/apps/.github/workflows/vulcan-ci.yml"
+    group = {
+        "id": 9,
+        "name": "pcie",
+        "visibility": "all",
+        "allows_public_repositories": True,
+        "restricted_to_workflows": True,
+        "selected_workflows": [
+            f"{workflow if listed else 'sima-neat/core/.github/workflows/vulcan-ci.yml'}@refs/heads/develop"
+        ],
+    }
+    host = runner("host", extra=("pcie",))
 
     def get(path):
         if path.startswith("/orgs/sima-neat/actions/runner-groups/9/runners"):
             return {"runners": [host]}
         return {"runner_groups": [group]}
 
-    labels = ["self-hosted", "pcie"]
-    if online:
-        assert pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels) == [host]
+    if listed:
+        assert pcie_access.check_access(get, "sima-neat/apps", False, "pcie", ["pcie"], workflow)
     else:
-        with pytest.raises(ValueError, match="no online runner"):
-            pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels)
+        with pytest.raises(ValueError):
+            pcie_access.check_access(get, "sima-neat/apps", False, "pcie", ["pcie"], workflow)
 
 
 def test_partial_scope_retains_models_and_nightly_variants(scope, plan):
