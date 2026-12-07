@@ -24,6 +24,8 @@ ENCODER_TIMEOUT_MS = 60000
 LOG_GUARD = np.float32(2**-24)
 # ONNX Runtime threads of one predictor or joiner call; both run once per token or row.
 CPU_THREADS = 2
+# Each zero state starts on its own page of the one allocation the zero states share.
+STATE_ALIGNMENT_BYTES = 4096
 
 
 @dataclass(frozen=True)
@@ -62,10 +64,9 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
         graph.add(pyneat.nodes.output("encoded"))
 
         # A recording starts from zero states.
-        states = {
-            name: bf16_tensor(np.zeros(input_shapes[name], np.float32))
-            for name in runtime["state_feedback"].values()
-        }
+        states = zero_states(
+            {name: input_shapes[name] for name in runtime["state_feedback"].values()}
+        )
         run = None
         try:
             for inputs in chunk_inputs(runtime, self.frontend, self.language_index, blocks):
@@ -82,6 +83,30 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
         finally:
             if run is not None:
                 run.close()
+
+
+def zero_states(shapes: dict[str, list[int]]) -> dict[str, pyneat.Tensor]:
+    """A zero BF16 tensor of each shape, all views of one allocation."""
+    # Core gap: the tensors of one run may use at most 16 allocations, and the encoder has 74
+    # states.
+    sizes = [
+        -(-2 * int(np.prod(shape)) // STATE_ALIGNMENT_BYTES) * STATE_ALIGNMENT_BYTES
+        for shape in shapes.values()
+    ]
+    allocation = pyneat.Tensor.from_numpy(np.zeros(sum(sizes), np.uint8), copy=True)
+    states, offset = {}, 0
+    for (name, shape), size in zip(shapes.items(), sizes, strict=True):
+        # Core gap: Python has no tensor view; a Sample's tensor is one that shares the storage.
+        holder = pyneat.Sample()
+        holder.tensor = allocation
+        state = holder.tensor
+        state.dtype = pyneat.TensorDType.BFloat16
+        state.shape = shape
+        state.strides_bytes = []
+        state.byte_offset = offset
+        states[name] = state
+        offset += size
+    return states
 
 
 def next_states(outputs: dict[str, Any], state_feedback: dict[str, str]) -> dict[str, Any]:
