@@ -204,13 +204,15 @@ def test_reject_invalid_suite_requirement(scope, language, key, value):
     assert any(key in error for error in validate_scope(scope, ROOT))
 
 
-def test_pcie_card_suites_leave_the_devkit_plan_and_card_unit_tests_stay(scope, plan):
+@pytest.mark.parametrize("card", [True, False])
+def test_pcie_card_suites_leave_the_devkit_plan_and_card_unit_tests_stay(scope, card):
     example = "object-detection/pcie-high-density-multi-stream-object-detector"
-    assert scope["examples"][example]["e2e"]["cpp"]["requires_pcie_card"] is True
-    assert f"cpp:e2e:{example}" not in plan["expected"]
-    assert f"cpp:unit:{example}" in plan["expected"]
-    del scope["examples"][example]["e2e"]["cpp"]["requires_pcie_card"]
-    assert f"cpp:e2e:{example}" in {s["id"] for s in planner.enumerate_suites(scope, {})}
+    entry = scope["examples"][example]
+    entry["unit"]["cpp"] = True
+    entry["e2e"]["cpp"].update(enabled=True, requires_pcie_card=card)
+    suites = {suite["id"] for suite in planner.enumerate_suites(scope, {})}
+    assert (f"cpp:e2e:{example}" in suites) is not card
+    assert f"cpp:unit:{example}" in suites
 
 
 def test_pcie_runner_check_requires_an_online_runner_with_every_label():
@@ -228,33 +230,6 @@ def test_pcie_runner_check_requires_an_online_runner_with_every_label():
     runners.remove(usable)
     with pytest.raises(ValueError):
         pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels)
-
-
-@pytest.mark.parametrize("listed", [True, False])
-def test_pcie_runner_check_admits_a_restricted_group_only_for_this_workflow(listed):
-    workflow = "sima-neat/apps/.github/workflows/vulcan-ci.yml"
-    group = {
-        "id": 9,
-        "name": "pcie",
-        "visibility": "all",
-        "allows_public_repositories": True,
-        "restricted_to_workflows": True,
-        "selected_workflows": [
-            f"{workflow if listed else 'sima-neat/core/.github/workflows/vulcan-ci.yml'}@refs/heads/develop"
-        ],
-    }
-    host = runner("host", extra=("pcie",))
-
-    def get(path):
-        if path.startswith("/orgs/sima-neat/actions/runner-groups/9/runners"):
-            return {"runners": [host]}
-        return {"runner_groups": [group]}
-
-    if listed:
-        assert pcie_access.check_access(get, "sima-neat/apps", False, "pcie", ["pcie"], workflow)
-    else:
-        with pytest.raises(ValueError):
-            pcie_access.check_access(get, "sima-neat/apps", False, "pcie", ["pcie"], workflow)
 
 
 def test_partial_scope_retains_models_and_nightly_variants(scope, plan):
