@@ -198,6 +198,11 @@ The first entry under `models` is the model the suite runs with; every entry is
 downloaded. `variants` are exercised only when `SIMANEAT_APPS_TEST_MODEL_VARIANTS=1`,
 which the nightly workflow sets, so a pull request run stays at one model per suite.
 
+An e2e suite that runs from a `src/host/` build with a Modalix PCIe Card sets
+`requires_pcie_card: true` under its language. DevKits leave it out, and the
+PCIe job in Vulcan CI runs it, as `tests/README.md` "PCIe host and card" says.
+The example's unit tests still run on DevKits.
+
 Disable unsupported coverage in `test-scope.yaml` and include a short reason
 for disabled e2e paths. Enabled coverage must have the matching test file:
 
