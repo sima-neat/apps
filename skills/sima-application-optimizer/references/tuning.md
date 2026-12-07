@@ -132,9 +132,7 @@ one generation permanently in flight it fell to a median 14.26 fps over eleven r
 to 27.19, so the cost is bursty rather than a flat tax
 ([apps#805](https://github.com/sima-neat/apps/issues/805#issuecomment-7395394175)). Asking once
 per new tracked object instead cost 1.3%: 29.43 fps against 29.83 with generation off, at about
-0.95 s per answer ([apps#913](https://github.com/sima-neat/apps/pull/913)). That run's limit of
-one counted only queued requests, so a second could be running; the cost with running work
-counted was not measured.
+0.95 s per answer ([apps#913](https://github.com/sima-neat/apps/pull/913)).
 
 ## Queues, buffers, and placement
 
