@@ -1,10 +1,12 @@
 {
   "neat-core": {
-    "ref": "v0.6.2"
+    "ref": "3.1.0-prep:latest"
   },
   "sdk": {
     "channel": "develop"
   },
-  "platform-version": "3.0.1",
-  "modelzoo-version": "3.0.0"
+  "platform-version": "3.1.0",
+  "modelzoo-version": "3.0.0",
+  "package-version": "1.0.0",
+  "elxr_version": "3.1.0_develop_B3120"
 }

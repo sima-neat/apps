@@ -254,6 +254,9 @@ to compile source or run the Apps test suite.
 
 ## Dependency Selection
 
+`package-version` in `deps/manifest.json` sets the Apps CMake project release
+version. Branch artifacts retain their source-commit identity.
+
 `deps/manifest.json` selects Core and records the SDK channel, the platform
 version, and the Model Zoo version used for model downloads. Development uses
 the `snap` policy, while a release-preparation branch can select an exact Core

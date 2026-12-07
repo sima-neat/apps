@@ -1,5 +1,15 @@
 cmake_minimum_required(VERSION 3.16)
-project(SimaNeatApps LANGUAGES CXX)
+execute_process(
+  COMMAND python3 -c "import json; print(json.load(open('deps/manifest.json'))['package-version'])"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}"
+  RESULT_VARIABLE SIMA_APPS_MANIFEST_RESULT
+  OUTPUT_VARIABLE SIMA_APPS_PACKAGE_VERSION
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+)
+if (NOT SIMA_APPS_MANIFEST_RESULT EQUAL 0)
+  message(FATAL_ERROR "Failed to read package-version from deps/manifest.json")
+endif()
+project(SimaNeatApps VERSION "${SIMA_APPS_PACKAGE_VERSION}" LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

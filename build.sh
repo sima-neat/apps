@@ -1020,7 +1020,10 @@ from pathlib import Path
 
 policy = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 sysroot_version = policy["sysroot-version"]
-consumer_base = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))["platform-version"]
+consumer_manifest = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+consumer_base = consumer_manifest["platform-version"]
+if consumer_manifest.get("elxr_version") is not None and consumer_manifest["elxr_version"] != policy.get("elxr_version"):
+    raise SystemExit("Scheduler firmware differs from the Apps firmware declaration")
 if not isinstance(sysroot_version, str) or not re.fullmatch(
     r"[0-9]+(?:[.][0-9]+){2}(?:~(?:pre[0-9]+|git[0-9]{12}[.][0-9a-f]{7,40}-[0-9]+))?", sysroot_version
 ):

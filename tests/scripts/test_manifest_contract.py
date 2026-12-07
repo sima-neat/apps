@@ -523,12 +523,17 @@ def _run_build(
     *,
     neat_core: object = "",
     platform_version: str = "2.0.0",
+    firmware: str | None = None,
     args: list[str] | None = None,
     env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     deps_dir = tmp_path / "deps"
     manifest_path = deps_dir / "manifest.json"
     _write_manifest(manifest_path, neat_core, platform_version)
+    if firmware is not None:
+        manifest = json.loads(manifest_path.read_text())
+        manifest["elxr_version"] = firmware
+        manifest_path.write_text(json.dumps(manifest))
 
     bin_dir, log_path = _write_fake_curl(tmp_path)
     git_path = bin_dir / "git"
@@ -2663,3 +2668,21 @@ def test_vulcan_installer_restores_runtime_when_promotion_fails(tmp_path):
     assert not install_dir.exists()
     assert (legacy_dir / "runtime-marker").read_text(encoding="utf-8") == "old\n"
     assert (models_dir / "user-model.mpk").read_text(encoding="utf-8") == "model\n"
+
+
+@pytest.mark.parametrize("build", [3120, 3121])
+def test_explicit_b3120_firmware_is_checked_before_sysroot_update(tmp_path, build):
+    receipt = f"3.1.0~git202612020244.3e3b68e-{build}"
+    proc = _run_build(
+        tmp_path, platform_version="3.1.0", firmware="3.1.0_develop_B3120",
+        args=["--only-install-neat-core"],
+        env=_sysroot_sync_env(tmp_path, manifest_text=json.dumps({
+            "sysroot-version": receipt, "elxr_version": f"3.1.0_develop_B{build}"})),
+    )
+    if build == 3120:
+        assert proc.returncode == 0, proc.stderr + proc.stdout
+        assert f"sysroot:update {receipt}" in (tmp_path / "events.log").read_text()
+    else:
+        assert proc.returncode != 0
+        assert "Scheduler firmware differs from the Apps firmware declaration" in proc.stderr
+        assert "sysroot:update" not in (tmp_path / "events.log").read_text()
