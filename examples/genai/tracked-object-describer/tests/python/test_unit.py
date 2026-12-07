@@ -307,6 +307,12 @@ def _describer(**overrides):
     return main_module.TrackDescriber(main_module.DescriberOptions(**options))
 
 
+def _finish_request(describer):
+    """Stands in for the worker, which is not running in these tests, finishing a request."""
+    describer._queue.get_nowait()  # noqa: SLF001
+    describer._outstanding -= 1  # noqa: SLF001
+
+
 def test_each_track_is_asked_for_once():
     """A description costs MLA time, so a track that already has one is never asked again."""
     describer = _describer()
@@ -328,7 +334,7 @@ def test_a_full_queue_leaves_the_track_to_a_later_frame():
     assert describer._queue.qsize() == 1  # noqa: SLF001 - the worker is not running here
     assert not describer.wants(2), "the bound admitted a second request while it was full"
 
-    describer._queue.get_nowait()  # noqa: SLF001 - stands in for the worker taking the crop
+    _finish_request(describer)
     assert describer.wants(2), "a track dropped by the bound is asked for again"
 
 
@@ -379,9 +385,8 @@ def test_work_in_flight_counts_against_the_limit():
     describer.request(1, object())
     # The worker takes it: the queue empties while the request is still running.
     describer._queue.get_nowait()  # noqa: SLF001 - the worker is not running here
-    describer._active = 1  # noqa: SLF001
     assert not describer.wants(2), "a second track was admitted while one was in flight"
-    describer._active = 0  # noqa: SLF001
+    describer._outstanding -= 1  # noqa: SLF001 - the worker finished it
     assert describer.wants(2)
 
 
@@ -422,7 +427,7 @@ def test_a_track_that_keeps_failing_is_given_up_after_three_requests():
     for attempt in range(1, 4):
         assert describer.wants(1), f"the track was given up before request {attempt}"
         describer.request(1, object())
-        describer._queue.get_nowait()  # noqa: SLF001 - stands in for the worker taking the crop
+        _finish_request(describer)
         describer._failed(1)  # noqa: SLF001
     assert describer.failures == 3
     assert not describer.wants(1)
@@ -434,7 +439,7 @@ def test_untried_tracks_are_asked_about_before_one_that_failed(monkeypatch):
     turn and the tracks behind it would never reach the server."""
     describer = _describer(interval_seconds=60.0)
     describer.request(1, object())
-    describer._queue.get_nowait()  # noqa: SLF001 - stands in for the worker taking the crop
+    _finish_request(describer)
     describer._failed(1)  # noqa: SLF001
     describer._last_request_at = 0.0  # noqa: SLF001 - the interval has passed
 
@@ -448,3 +453,18 @@ def test_untried_tracks_are_asked_about_before_one_that_failed(monkeypatch):
     queued, _crop = describer._queue.get_nowait()  # noqa: SLF001
     assert queued == 2
     assert describer._queue.empty()  # noqa: SLF001
+
+
+def test_a_given_up_track_is_asked_about_again_once_its_failures_are_forgotten():
+    """cache_entries bounds the failed tracks remembered, as it bounds the descriptions, so a
+    long run with a server that keeps failing holds a fixed amount of state."""
+    describer = _describer(cache_entries=1)
+    for _ in range(3):
+        describer.request(1, object())
+        _finish_request(describer)
+        describer._failed(1)  # noqa: SLF001
+    assert not describer.wants(1)
+    describer.request(2, object())
+    _finish_request(describer)
+    describer._failed(2)  # noqa: SLF001
+    assert describer.wants(1)

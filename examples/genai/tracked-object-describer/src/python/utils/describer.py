@@ -51,7 +51,7 @@ class TrackDescriber:
         self._requested: set[int] = set()
         self._attempts: OrderedDict[int, int] = OrderedDict()
         self._failures = 0
-        self._active = 0
+        self._outstanding = 0
         self._described = 0
         self._last_request_at = 0.0
         self._worker = threading.Thread(target=self._run, name="track-describer", daemon=True)
@@ -99,14 +99,15 @@ class TrackDescriber:
                 return
             self._requested.add(track_id)
             self._last_request_at = time.monotonic()
+            self._outstanding += 1
             self._queue.put_nowait((track_id, crop))
 
     def _admits(self, track_id: int) -> bool:
-        """Caller holds the lock. A crop the worker has taken off the queue still holds the MLA,
-        so in-flight work counts against the limit as queued work does."""
+        """Caller holds the lock. A request counts against the limit from the moment it is queued
+        until the worker has finished it, since a crop taken off the queue still holds the MLA."""
         if track_id in self._requested:
             return False
-        if self._queue.qsize() + self._active >= self._options.max_pending_requests:
+        if self._outstanding >= self._options.max_pending_requests:
             return False
         return time.monotonic() - self._last_request_at >= self._options.interval_seconds
 
@@ -120,8 +121,6 @@ class TrackDescriber:
                 track_id, crop = self._queue.get(timeout=WORKER_POLL_SECONDS)
             except Empty:
                 continue
-            with self._lock:
-                self._active += 1
             try:
                 text = self._describe(crop)
             except (OSError, urllib.error.URLError, TimeoutError, ValueError, KeyError):
@@ -131,12 +130,12 @@ class TrackDescriber:
                 self._remember(track_id, text)
             finally:
                 with self._lock:
-                    self._active -= 1
+                    self._outstanding -= 1
                 self._queue.task_done()
 
     def _failed(self, track_id: int) -> None:
         """Free the track for another request until it has failed MAX_ATTEMPTS times. After that
-        it stays reserved, so it is not asked about again while its count is kept."""
+        it stays reserved until `cache_entries` failed tracks newer than it push its count out."""
         with self._lock:
             self._failures += 1
             attempts = self._attempts.pop(track_id, 0) + 1

@@ -189,7 +189,7 @@ Open `examples/genai/tracked-object-describer/src/common/config.yaml`.
 - `genai.model`, `genai.model_dir`: the name the server serves the model under, and the directory it reads it from.
 - `genai.max_tokens`: generated tokens per description, which caps how long it is.
 - `genai.max_pending_requests`, `genai.interval_seconds`: how much generation may contend with detection for the MLA.
-- `genai.cache_entries`: descriptions kept before the oldest track is forgotten.
+- `genai.cache_entries`: descriptions kept before the oldest track is forgotten, and separately the failed tracks remembered.
 - `genai.system_prompt`, `genai.user_prompt`: what the model is asked. The shipped prompts ask for visible attributes and forbid guessing identity.
 
 Keep `inference.min_score` at or below every class's `low_score_threshold`, or the model drops the weak detections that keep tracks alive.
@@ -229,7 +229,7 @@ frames=<frames>
 described=<descriptions>
 ```
 
-`vlm=` names the server, or reads `off` with `genai.enabled` set to `false`, in which case no `described=` line is printed. `described=` counts the descriptions the server returned, not the descriptions still cached: `genai.cache_entries` bounds the cache, and a track asked about again after its entry was evicted counts again. A run also reports how many requests failed, because the server could not be reached or returned no text, and keeps tracking. A track whose request failed is asked about again after the tracks not yet tried, and is left with its plain label after three failed requests.
+`vlm=` names the server, or reads `off` with `genai.enabled` set to `false`, in which case no `described=` line is printed. `described=` counts the descriptions the server returned, not the descriptions still cached: `genai.cache_entries` bounds the cache, and a track asked about again after its entry was evicted counts again. A run also reports how many requests failed, because the server could not be reached or returned no text, and keeps tracking. A track whose request failed is asked about again after the tracks not yet tried, and is left with its plain label after three failed requests. `genai.cache_entries` bounds how many failed tracks are remembered as well, so one that is forgotten while still in view is asked about again.
 
 The shipped config runs until Ctrl-C, and the `frames=` line prints when you stop it. For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
 
