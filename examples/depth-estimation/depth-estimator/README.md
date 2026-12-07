@@ -93,7 +93,7 @@ config names the 280 x 504 package. Neat cannot load the ZIP itself.
 
 Open `${APP_DIR}/src/common/config.yaml`. It reads the 280 x 504 package from `models/`. Set:
 
-- `model.path`: the package, relative to the config file. For the 378 x 504 package, write `378x504` for `280x504` in both places of the path. The 378 x 504 input keeps more of the height of a 4:3 image; the 280 x 504 input suits 16:9 images.
+- `model.path`: the package, relative to the config file. For the 378 x 504 package, write `378x504` for `280x504` in both places of the path. The 378 x 504 input keeps more of the height of a 4:3 image, and the 280 x 504 input suits 16:9 images.
 - `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/coco` folder holds 21 images.
 - `output.dir`: the folder for the depth PNGs. Keep it apart from `input.source`.
 
@@ -142,7 +142,7 @@ same lines and write the same files.
 - `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
 - `[misconfig.input_capacity] Run::push: input width <w> exceeds configured capacity 1920`, or the same for the height and 1080: the image is larger than Neat accepts by default. Shrink it, or set `options.preprocess.input_max_width` and `input_max_height` in `model_options()` to your largest image.
 - `expected depth and depth_conf outputs, got <n> tensors`: `model.path` names another model. Point it at a Depth Anything 3 Small package.
-- If the model fails to load, check that `model.path` points to the extracted `_mpk.tar.gz` file, not the ZIP; a relative path starts at the config file.
+- If the model fails to load, check that `model.path` points to the extracted `_mpk.tar.gz` file, not the ZIP. A relative path starts at the config file.
 
 ## Source Files
 
