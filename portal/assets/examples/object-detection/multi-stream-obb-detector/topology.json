@@ -1,5 +1,6 @@
 {
   "title": "How does a frame move through multi-stream-obb-detector?",
+  "note": "Drawn for model.id yolo26, the default",
   "nodes": [
     {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "row": 0, "col": 0},
     {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 1},

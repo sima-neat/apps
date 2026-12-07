@@ -71,8 +71,8 @@
 <text x="614.6" y="802.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">photos</text>
 <rect x="710.8" y="829.5" width="164.1" height="16.5" fill="#ffffff" opacity="0.9"/>
 <text x="792.9" y="842" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, letterboxed photo</text>
-<rect x="744.4" y="874" width="116" height="16.5" fill="#ffffff" opacity="0.9"/>
-<text x="802.4" y="886.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, box tensor</text>
+<rect x="741" y="874" width="122.9" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="802.4" y="886.5" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, box tensors</text>
 <rect x="302.8" y="829.5" width="129.8" height="16.5" fill="#ffffff" opacity="0.9"/>
 <text x="367.7" y="842" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, aligned face</text>
 <rect x="313.1" y="874" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>

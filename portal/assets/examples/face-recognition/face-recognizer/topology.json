@@ -32,7 +32,7 @@
     {"from": "arcface", "to": "name", "label": "pull, embedding"},
     {"from": "photos", "to": "gallery", "label": "photos"},
     {"from": "gallery", "to": "photo_scrfd", "label": "push, letterboxed photo"},
-    {"from": "photo_scrfd", "to": "gallery", "label": "pull, box tensor"},
+    {"from": "photo_scrfd", "to": "gallery", "label": "pull, box tensors"},
     {"from": "gallery", "to": "arcface", "label": "push, aligned face"},
     {"from": "arcface", "to": "gallery", "label": "pull, embedding"},
     {"from": "gallery", "to": "name", "label": "known people"},

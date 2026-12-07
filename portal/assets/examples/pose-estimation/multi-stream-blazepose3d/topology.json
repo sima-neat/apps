@@ -5,7 +5,7 @@
     {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 2},
     {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0},
     {"id": "output", "label": "Output", "count": "N", "kind": "neat", "detail": "frames", "row": 2, "col": 0},
-    {"id": "track", "label": "Track people", "kind": "app", "row": 3, "col": 0},
+    {"id": "track", "label": "Track people", "count": "N", "kind": "app", "row": 3, "col": 0},
     {"id": "yolo", "label": "Model", "kind": "neat", "detail": "YOLO26", "row": 3, "col": 1},
     {"id": "crop", "label": "Crop each person", "kind": "app", "row": 4, "col": 0},
     {"id": "blaze", "label": "Model", "kind": "neat", "detail": "BlazePose Heavy", "row": 5, "col": 0},
