@@ -442,6 +442,15 @@ def test_readme_contract_rejects_topology_image_without_spec(tmp_path: Path) -> 
     assert any("Topology spec does not exist" in e for e in validate_readme(readme))
 
 
+def test_readme_contract_rejects_an_orphan_topology_image(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
+    write_topology(tmp_path, spec=False)
+
+    errors = validate_readme(readme)
+    assert any("Topology spec does not exist" in e for e in errors)
+    assert any("Concept must show the graph topology image" in e for e in errors)
+
+
 def test_readme_contract_rejects_missing_topology_image(tmp_path: Path) -> None:
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=IMAGE_CONCEPT)
     write_topology(tmp_path, svg=False)

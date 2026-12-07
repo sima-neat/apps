@@ -322,7 +322,7 @@ def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path)
     The spec, topology.json, is the source of the graph topology.
     agents/skills/apps-draw-topology-image writes it, and scripts/render_topology.py draws
     topology.svg from it. An example needs the image once it has a spec, a reference to the
-    image, or a text flowgraph.
+    image, a topology.svg, or a text flowgraph, so an image left without its spec still fails.
     """
     expected = f"portal/assets/examples/{asset_dir.parent.name}/{asset_dir.name}/topology.svg"
     errors = []
@@ -335,13 +335,13 @@ def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path)
         )
     visible = HTML_COMMENT_RE.sub("", visible)
     spec = asset_dir / "topology.json"
-    if not (errors or spec.is_file() or TOPOLOGY_IMAGE_RE.search(visible)):
+    svg = (asset_dir / "topology.svg").resolve()
+    if not (errors or spec.is_file() or svg.is_file() or TOPOLOGY_IMAGE_RE.search(visible)):
         return []
     images = [
         (readme_path.parent / raw.strip().strip("<>")).resolve()
         for raw in PREVIEW_IMAGE_RE.findall(visible)
     ]
-    svg = (asset_dir / "topology.svg").resolve()
     if svg not in images:
         errors.append(f"Concept must show the graph topology image: ![...]({expected})")
     if not svg.is_file():
