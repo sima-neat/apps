@@ -333,8 +333,9 @@ running.
   `ChatMessage`. Fix: set `images` or `use_cached_images` on the message.
 - **Whisper hears only the first 30 s.** A request whose `audio` is longer
   returns the text of its first 30 s and drops the rest without an error.
-  Fix: send longer audio as consecutive clips of at most 30 s. A word across
-  a clip edge may be lost.
+  Fix: send longer audio as clips of at most 30 s that end at pauses, so no
+  word falls on a clip edge. Skip clips without speech: Whisper writes text
+  such as "you" for silence, and a 2 s request takes as long as a 30 s one.
 - **A model directory older than Core fails to load** with `key
   'log_probe_enabled' not found` from its config. Fix: download the model
   again.
