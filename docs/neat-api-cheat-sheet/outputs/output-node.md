@@ -126,6 +126,7 @@ close but not right.
 
 - [single-stream-thermal-face-detector](../../../examples/face-detection/single-stream-thermal-face-detector/): one named output, default `OutputOptions`
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/): the `detections` output joined with a `Branch` output by `graphs::Combine`
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/): the `detections` output joined with a `Branch` output by `graphs::Combine`, Python
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/): one named output per stream, and `Latest()` on an output of decoded frames
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `Latest()` on decoded frames the application pulls
 - [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `Latest()` on RTSP model features the host scores
