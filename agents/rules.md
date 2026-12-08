@@ -120,6 +120,7 @@ Place each piece of code by the first question it answers yes to:
   An example therefore runs with only the files the runtime bundle ships, and a test reads
   only files the two bundles ship. Contract tests that read `build.sh`, workflows, or portal
   sources live in `tests/scripts/` and run on the source checkout.
+  Tests for `skills/*/scripts/` live in `tests/scripts/` and run on the source checkout too.
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
   validation for a pull request description, resolve the Core the branch uses. A detached
