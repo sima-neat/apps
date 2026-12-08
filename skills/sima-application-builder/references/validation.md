@@ -140,10 +140,12 @@ These are the goals and the rules, in no fixed order.
   ```
 
   If it is still running, read `run.log` for the reason before you send `SIGKILL` to that PID.
+  A stop command you hand to the customer carries the same PID check, never a bare
+  `kill "$(cat run.pid)"`.
 
 - **Clean up when the work ends.** Stop every process you started on the DevKit, and remove
-  files you copied there only for a test. Tell the customer the application's folder and how
-  to start and stop it.
+  files you copied there only for a test. Tell the customer the application's folder, how to
+  start it, and the stop command above.
 
 ## Run on the DevKit
 

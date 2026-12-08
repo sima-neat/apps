@@ -9,6 +9,8 @@ application. The customer confirms it before anything is built.
   the plan.
 - The plan states the margin it keeps below the Model Browser numbers and why. The
   measurement on the DevKit decides whether the KPI is met.
+- Recommend a model that keeps the margin. If you offer one that does not, name the shortfall
+  and say that it needs measuring on the DevKit.
 - When the customer sets no target, the plan names the measure to maximize, such as the
   stream count at the input's frame rate. Results record the highest value measured.
 

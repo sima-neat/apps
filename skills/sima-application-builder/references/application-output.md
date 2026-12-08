@@ -10,11 +10,13 @@ setup belongs to the Insight documentation or the installed Insight skill.
 ## Insight
 
 - **Where it runs:** Insight usually runs in the Palette SDK on the host PC. The application
-  on the DevKit sends to the host's address.
-  - In the Palette SDK, `NFS_SERVER_HOST_IP` holds the host's address. `CONTAINER_HOST_IP` in
+  on the DevKit sends to the host's address. Find that address yourself:
+  - In the Palette SDK, start with `NFS_SERVER_HOST_IP`. `CONTAINER_HOST_IP` in
     `~/.devkit-sync.rc` is a copy.
-  - Otherwise, `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which
-    the DevKit sees your SSH connection.
+  - Without it, use the host address that the DevKit can reach, and check it from the DevKit.
+    `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which the DevKit
+    sees your SSH connection.
+  - Ask the customer only when neither works.
 - **Ports:** sima-cli 2.1.22 and newer publish Insight's ports on the host when they create the
   Palette SDK. They take other host ports when the defaults are in use, so read them in the
   Palette SDK from `~/.insight-config/neat-port-map.json`. DevKit Sync also copies the port
