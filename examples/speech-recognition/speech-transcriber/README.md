@@ -14,7 +14,7 @@
 
 ## Concept
 
-Transcribes a 16 kHz mono WAV file or a microphone with Parakeet TDT, Nemotron ASR Streaming, or Whisper, or translates it into English with Whisper, and streams the text onto one line as each step decodes it.
+Transcribes a 16 kHz mono WAV file or a microphone with Parakeet TDT, Nemotron ASR Streaming, or Whisper, which can also translate into English, and streams the text onto one line.
 
 ```text
 How does audio move through speech-transcriber?
