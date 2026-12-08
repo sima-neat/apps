@@ -1,16 +1,19 @@
 ---
 name: sima-application-optimizer
-description: Review a Neat application's design before it is built, and measure a running one against its KPIs and make it faster. Use when someone asks whether a design can reach a frame rate, stream count, or latency, wants a plan or pipeline reviewed, asks why an application is slow or drops frames, or wants more FPS, more streams, lower latency, or lower power from a C++ or Python Neat application.
+description: Review a written plan or design for a Neat application, and measure a running one against its KPIs and make it faster. Use when someone wants a plan, design, or pipeline reviewed before it is built, asks why a running application is slow or drops frames, or wants more FPS, more streams, lower latency, or lower power from a C++ or Python Neat application.
 ---
 
 # SiMa Application Optimizer
 
 This skill has two uses: review a design, and check measurements. When the application has a
-`neat-plan.md`, which the `sima-application-builder` skill writes, read its KPIs from it and
-return your result to the agent that writes the plan. A faster run with wrong boxes, labels,
-video, or metadata is a regression. Building or fixing the application belongs to the
-`sima-application-builder` skill. Speeding up a model graph itself belongs to the
-`sima-model-optimization` skill.
+`neat-plan.md`, which the `sima-application-builder` skill writes, read its KPIs from it.
+Return your result to the lead agent that writes the plan. Without a plan, ask the customer
+for the KPIs, or measure the frame rate per stream and in total.
+
+A faster run with wrong boxes, labels, video, or metadata is a regression. Building or fixing
+the application belongs to the `sima-application-builder` skill. Speeding up a model graph
+itself belongs to the `sima-model-optimization` skill when it is installed, otherwise to the
+Model Compiler documentation.
 
 ## Review a design
 
@@ -19,31 +22,36 @@ model, or the KPIs. Check each point, and give each finding with the plan line i
 and a fix:
 
 - **The rate fits.** For each model, the required rate is the stream count times the frames
-  per second per stream. Compare it with the model's rate from the builder's
-  `scripts/model_numbers.py`, inside the margin the plan states. One model has one set of
-  hardware lanes. More model graphs or more processes add queues, not capacity.
-- **Core does the work.** Decoded frames reach the model as NV12 with the model's
-  preprocessing, the route decodes the boxes, and no host conversion sits between stages.
-- **Copies.** Count the frame copies before the model, and remove each one that
+  per second per stream. Compare it with the model's rate from the `sima-application-builder`
+  skill's `scripts/model_numbers.py`, inside the margin the plan states. One model has one
+  set of hardware lanes. More model graphs or more processes add queues, not capacity.
+  - A model that runs on each detection, such as a classifier after a detector, runs once per
+    detection. Its required rate is the detections per frame times the frame rate.
+  - An LLM or VLM has no frame rate in the Model Browser. Compare its time to first token and
+    decode rate with the KPIs instead.
+- **Core does the work.** When a Neat decoder feeds an image model, its frames reach the
+  model as NV12 with the model's preprocessing. The exceptions are the ones the builder's
+  model reference ("Construct and configure") names, such as a model with one gray input
+  channel. The route decodes the boxes.
+- **Copies.** Count the frame copies before the model. Remove each one that
   [tuning](references/tuning.md) ("Remove copies") avoids.
-- **Streams share models.** Streams that run the same model share it in one graph, as the
-  builder's graph topologies reference ("Many streams, one model") shows.
+- **Streams share models.** Streams that run the same model share it in one graph. The
+  builder's graph topologies reference ("Many streams, one model") shows how.
 - **Costs are stated.** Each choice that drops frames, adds latency, or makes the pipeline
-  harder to change is in the plan's costs.
+  harder to change is in the plan's Costs.
 
 Done when every point is checked and each finding is given, or you state that there is none.
 
 ## Check measurements
 
 1. **Record the baseline** on the DevKit. First check that no other Neat application runs on
-   it, as [measurement](references/measurement.md) ("A free DevKit") says, because two runs
-   share the MLA and both read low. Read the MLA clock:
-   `cat /sys/class/devfreq/5000000.mla/cur_freq`. Throughput depends on it and on the SOM, so
-   compare runs only at the same clock on the same SOM (`MemTotal` in `/proc/meminfo`). Measure
-   each KPI the plan names, after a warm-up, over a fixed window, as
+   it, as [measurement](references/measurement.md#a-free-devkit) says. Read the MLA clock:
+   `cat /sys/class/devfreq/5000000.mla/cur_freq`. Throughput depends on it and on the SOM.
+   Compare runs only at the same clock on the same SOM (`MemTotal` in `/proc/meminfo`).
+   Measure each KPI the plan names after a warm-up, over a fixed window, as
    [measurement](references/measurement.md) describes for frame rate, latency, power, and
    accuracy. Done when the baseline names the stream count, each KPI's value, the warm-up and
-   window, the MLA clock, the SOM, and that the board ran nothing else.
+   window, the MLA clock, and the SOM. It also says that the DevKit ran nothing else.
 
 2. **Find the limit.** Done when you can name the stage or resource that limits the run and
    the measurement that shows it.
@@ -58,10 +66,10 @@ Done when every point is checked and each finding is given, or you state that th
    - Keeping up with the source is not a capacity measurement. To find capacity, feed more than
      the application can process and count what arrives. The same URL repeated does not prove
      capacity for that many distinct streams, so state which one you measured.
-   - Divide the measured total rate by the stream count to size the application, and split
-     streams across boards when the total is too low.
-   - Count results where they arrive. A count of results the application sent overstates the
-     rate when a nonblocking `MetadataSender` drops messages.
+   - Divide the measured total rate by the stream count to size the application. Split the
+     streams across DevKits when the total is too low.
+   - Count inference results where they arrive. A count of the results the application sent
+     overstates the rate when a nonblocking `MetadataSender` drops messages.
    - `Model::execution_plan(...)` takes the same arguments as `build(...)` and builds on the
      device. Its `to_json()` lists each node with the processor it runs on (A65, EV74, or MLA),
      its kernel, the resolved Preproc and SimaBoxDecode settings, and the tensors between
@@ -82,9 +90,10 @@ Done when every point is checked and each finding is given, or you state that th
    change has its before and after measurement and its correctness comparison, and every other
    change is undone.
 
-5. **Report.** Give each KPI for the plan's Results: its target, the measured value, the MLA
-   clock, the SOM, the Core version, the input, and whether the board ran nothing else. If a
-   KPI is still missed and the model is the limit, list the options with their numbers from
-   `scripts/model_numbers.py`: a smaller model, a lower-precision variant of the same model, a
-   model graph changed with the `sima-model-optimization` skill, or more boards. Each one
-   changes the confirmed plan, so the customer chooses. Done when every KPI has its values.
+5. **Report.** Give each KPI for the plan's Results, with its target and measured value.
+   Add the MLA clock, the SOM, the Core version, the input, and whether the DevKit ran
+   nothing else. If a KPI is still missed and the model is the limit, list the options with
+   their numbers from the `sima-application-builder` skill's `scripts/model_numbers.py`. The
+   options are a smaller model, a lower-precision variant of the same model, a model graph
+   changed with the `sima-model-optimization` skill, or more DevKits. Each one changes the
+   confirmed plan, so the customer chooses. Done when every KPI has its values.
