@@ -10,13 +10,15 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pyneat
+
+from utils.audio_source import ReceivedAudio
 
 ENCODER_TIMEOUT_MS = 60000
 # Added to the mel energies before the logarithm, as the upstream feature extractor does.
@@ -58,8 +60,8 @@ class ParakeetTdt_0_6b_v3:  # noqa: N801 - named for the model
         self.decoder = TdtGreedyDecoder.from_package(package, self.runtime)
         self.model = pyneat.Model(str(model_path), model_options())
 
-    def transcribe(self, audio: np.ndarray) -> Iterator[str]:
-        """Yield the text so far after each window of `audio`, 16 kHz mono float32."""
+    def transcribe(self, blocks: Iterable[np.ndarray]) -> Iterator[str]:
+        """Yield the text so far after each window of the audio `blocks` hold."""
         runtime = self.runtime
         input_names = [port["name"] for port in runtime["inputs"]]
         output_names = [port["name"] for port in runtime["outputs"]]
@@ -70,7 +72,7 @@ class ParakeetTdt_0_6b_v3:  # noqa: N801 - named for the model
 
         run = None
         try:
-            for call in encoder_calls(runtime, self.frontend, audio):
+            for call in encoder_calls(runtime, self.frontend, blocks):
                 # One tensor list in the MPK's input order; the run returns the outputs in its
                 # order.
                 tensors = [bf16_tensor(call.inputs[name]) for name in input_names]
@@ -93,20 +95,32 @@ def window_bounds(runtime: dict, index: int, total_samples: int) -> tuple[int, i
     return start, target, end
 
 
-def encoder_calls(runtime: dict, frontend: Frontend, audio: np.ndarray) -> Iterator[EncoderCall]:
-    """One EncoderCall per window of `audio`."""
+def encoder_calls(
+    runtime: dict, frontend: Frontend, blocks: Iterable[np.ndarray]
+) -> Iterator[EncoderCall]:
+    """One EncoderCall per window of the audio `blocks` hold, each as soon as its audio and the
+    audio after it have arrived."""
     samples_per_row = runtime["hop_length"] * runtime["subsampling_factor"]
     chunk_samples = runtime["chunk_seconds"] * runtime["sample_rate"]
-    for index in range(math.ceil(len(audio) / chunk_samples)):
-        start, target, end = window_bounds(runtime, index, len(audio))
+    audio = ReceivedAudio(blocks)
+    index = 0
+    while True:
+        received = audio.read_until(window_bounds(runtime, index, math.inf)[2])
+        start, target, end = window_bounds(runtime, index, received)
+        if target >= received:
+            return
         # A short last window still needs two frames to normalize.
-        window = np.pad(audio[start:end], (0, max(0, 2 * runtime["hop_length"] - (end - start))))
+        window = np.pad(
+            audio.samples(start, end), (0, max(0, 2 * runtime["hop_length"] - (end - start)))
+        )
         features = normalized(log_mel(window, frontend))
         first = (target - start) // samples_per_row
         # Rows past the window's last feature frame are padding the encoder leaves undefined.
         valid_rows = math.ceil(len(features) / runtime["subsampling_factor"])
         rows = min(chunk_samples // samples_per_row, valid_rows - first)
         yield EncoderCall(encoder_inputs(runtime, features), slice(first, first + rows))
+        index += 1
+        audio.drop_before(window_bounds(runtime, index, received)[0])
 
 
 def encoder_inputs(runtime: dict, features: np.ndarray) -> dict[str, np.ndarray]:

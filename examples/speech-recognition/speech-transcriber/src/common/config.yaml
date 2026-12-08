@@ -1,4 +1,4 @@
-# Speech transcription of one WAV file with Whisper, Parakeet, or Nemotron.
+# Speech transcription of a WAV file or a microphone with Whisper, Parakeet, or Nemotron.
 model:
   id: parakeet                  # whisper, parakeet, or nemotron.
   # Nemotron's or Parakeet's encoder package, with the runtime files beside it, or Whisper's
@@ -6,6 +6,9 @@ model:
   path: ../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz
 
 input:
+  # file or microphone. For microphone, set source to a capture device that `arecord -L` lists,
+  # such as plughw:CARD=I3000,DEV=0.
+  type: file
   # 16 kHz mono 16-bit PCM WAV file; a relative path starts at the working directory.
   source: assets/datasets/speech/sample.wav
 

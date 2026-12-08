@@ -1,10 +1,12 @@
-"""Unit tests for the speech transcriber: the shipped config and WAV file, and the parts of each
-model's class that run without a model: windows and chunks, encoder inputs, Nemotron's state
-feedback, Whisper's clips and language, and the greedy decoders."""
+"""Unit tests for the speech transcriber: the shipped config and WAV file, the audio sources, and
+the parts of each model's class that run without a model: windows and chunks, encoder inputs,
+Nemotron's state feedback, Whisper's clips and language, and the greedy decoders."""
 
 from __future__ import annotations
 
 import os
+import stat
+import threading
 import wave
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,11 +23,11 @@ COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 main_module = load_example_main(EXAMPLE_DIR, "speech_transcriber_main")
 
 # load_example_main put the example's src/python, and with it utils, on the path.
-from utils import nemotron, parakeet, whisper
+from utils import audio_source, nemotron, parakeet, whisper
 
 pytestmark = pytest.mark.unit
 
-RATE = main_module.SAMPLE_RATE
+RATE = audio_source.SAMPLE_RATE
 FRONTEND_SETTINGS = {
     "n_fft": 512,
     "hop_length": 160,
@@ -99,14 +101,15 @@ def _noise(seconds: float) -> np.ndarray:
 def test_shipped_config_names_a_supported_model_and_a_readable_wav():
     config = main_module.Config.load(COMMON_DIR / "config.yaml")
     assert config.string("model.id") in main_module.TRANSCRIBERS
+    assert config.string("input.type") == "file"
     model_path = COMMON_DIR / config.string("model.path")
     assert model_path.name == "parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz"
     # The packaged path reaches prebuilt-apps/models from the config file.
     # normpath keeps a models folder that is a symbolic link.
     assert Path(os.path.normpath(model_path)).is_relative_to(APPS_ROOT / "models")
-    audio = main_module.read_wav(APPS_ROOT / config.string("input.source"))
-    # Longer than one 30 s Whisper clip, so the clip split runs.
-    assert len(audio) / RATE > whisper.CLIP_SECONDS
+    audio = audio_source.read_wav(APPS_ROOT / config.string("input.source"))
+    # Longer than one 30 s Whisper clip.
+    assert len(audio) > whisper.CLIP_SAMPLES
     assert 0.1 < np.abs(audio).max() <= 1
     language = config.string("inference.language")
     assert language == "auto" or language.split("-")[0].isalpha()
@@ -123,7 +126,7 @@ def test_read_wav_rejects_audio_that_is_not_16_khz_mono_pcm(tmp_path):
     not_wav.write_bytes(b"ID3" + b"\0" * 100)
     for path in (stereo, not_wav):
         with pytest.raises(ValueError, match=r"input.source: .* 16 kHz mono 16-bit PCM"):
-            main_module.read_wav(path)
+            audio_source.read_wav(path)
 
 
 @pytest.mark.parametrize("model_module", [nemotron, parakeet])
@@ -152,7 +155,7 @@ def test_nemotron_reads_560_ms_chunks_that_overlap_by_the_transform():
     assert window(1) == (49 * 160 - 256, 56 * 160 + 400)
     assert window(2) == (105 * 160 - 256, 56 * 160 + 400)
     # 2 s of audio: the first chunk, then chunks until one reads past the end.
-    calls = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, 0, _noise(2.0)))
+    calls = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, 0, [_noise(2.0)]))
     assert len(calls) == 4
     assert {name: list(value.shape) for name, value in calls[0].items()} == {
         port["name"]: port["shape"] for port in NEMOTRON["inputs"] if port["name"] != "b00/keys"
@@ -161,7 +164,7 @@ def test_nemotron_reads_560_ms_chunks_that_overlap_by_the_transform():
 
 def test_nemotron_masks_the_first_chunk_and_the_unfilled_history():
     language = nemotron.language_index(PROMPTS, "de-DE")
-    calls = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, language, _noise(5.0)))
+    calls = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, language, [_noise(5.0)]))
     first_mask = calls[0]["subsampling_mask"].reshape(-1)
     assert np.flatnonzero(first_mask == 0).tolist() == [0, 1, 2, 32]
     assert calls[1]["subsampling_mask"].all()
@@ -197,7 +200,7 @@ def test_parakeet_reads_14_s_windows_every_2_s_and_decodes_their_new_rows():
     assert parakeet.window_bounds(PARAKEET, 0, total) == (0, 0, 4 * RATE)
     assert parakeet.window_bounds(PARAKEET, 6, total) == (2 * RATE, 12 * RATE, 16 * RATE)
     assert parakeet.window_bounds(PARAKEET, 9, total) == (8 * RATE, 18 * RATE, 20 * RATE)
-    calls = list(parakeet.encoder_calls(PARAKEET, PARAKEET_FRONTEND, _noise(20.0)))
+    calls = list(parakeet.encoder_calls(PARAKEET, PARAKEET_FRONTEND, [_noise(20.0)]))
     assert len(calls) == 10
     # Each 2 s of new audio is 25 rows of 80 ms, after the window's 10 s of history.
     assert calls[0].new_rows == slice(0, 25)
@@ -207,7 +210,7 @@ def test_parakeet_reads_14_s_windows_every_2_s_and_decodes_their_new_rows():
 
 
 def test_parakeet_marks_the_padding_of_a_short_window():
-    call = next(parakeet.encoder_calls(PARAKEET, PARAKEET_FRONTEND, _noise(1.0)))
+    call = next(parakeet.encoder_calls(PARAKEET, PARAKEET_FRONTEND, [_noise(1.0)]))
     features = call.inputs["features"][0, :, :, 0]
     assert features[:100].any() and not features[100:].any()
     masks = call.inputs["padding_masks"].reshape(-1)
@@ -219,11 +222,51 @@ def test_parakeet_marks_the_padding_of_a_short_window():
     assert call.new_rows == slice(0, 13)
 
 
-def test_whisper_clips_are_30_s_and_keep_every_sample():
-    audio = _noise(65.0)
-    clips = whisper.split_into_clips(audio)
+def _blocks(audio: np.ndarray, size: int) -> list[np.ndarray]:
+    return [audio[start : start + size] for start in range(0, len(audio), size)]
+
+
+# Block sizes that split chunks and windows at every offset, and one block larger than a window.
+@pytest.mark.parametrize("size", [1234, audio_source.BLOCK_SAMPLES, 20 * RATE])
+def test_chunks_and_windows_do_not_depend_on_the_block_size(size):
+    for seconds in (0.0, 2.0, 2.0 + 1 / RATE, 13.0):
+        audio = _noise(seconds)
+        whole = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, 0, [audio]))
+        split = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, 0, _blocks(audio, size)))
+        assert len(split) == len(whole)
+        for got, expected in zip(split, whole, strict=True):
+            for name in expected:
+                np.testing.assert_array_equal(got[name], expected[name])
+        whole = list(parakeet.encoder_calls(PARAKEET, PARAKEET_FRONTEND, [audio]))
+        split = list(parakeet.encoder_calls(PARAKEET, PARAKEET_FRONTEND, _blocks(audio, size)))
+        assert [call.new_rows for call in split] == [call.new_rows for call in whole]
+        for got, expected in zip(split, whole, strict=True):
+            np.testing.assert_array_equal(got.inputs["features"], expected.inputs["features"])
+
+
+def test_parakeet_waits_for_the_audio_after_the_new_audio():
+    read = []
+
+    def blocks():
+        for block in _blocks(_noise(10.0), RATE):
+            read.append(len(block))
+            yield block
+
+    calls = parakeet.encoder_calls(PARAKEET, PARAKEET_FRONTEND, blocks())
+    next(calls)
+    # The first window holds 2 s of new audio and the 2 s after it.
+    assert sum(read) == 4 * RATE
+
+
+def test_whisper_clips_end_at_a_pause_after_5_s_or_at_30_s():
+    speech = _noise(65.0)
+    clips = list(whisper.speech_clips(_blocks(speech, audio_source.BLOCK_SAMPLES)))
     assert [len(clip) / RATE for clip in clips] == [30.0, 30.0, 5.0]
-    np.testing.assert_array_equal(np.concatenate(clips), audio)
+    np.testing.assert_array_equal(np.concatenate(clips), speech)
+    paused = np.concatenate([_noise(6.0), np.zeros(RATE, np.float32), _noise(3.0)])
+    clips = list(whisper.speech_clips(_blocks(paused, audio_source.BLOCK_SAMPLES)))
+    # The clip ends after 0.3 s of quiet; the rest of the pause goes with the next clip.
+    assert [len(clip) / RATE for clip in clips] == [6.3, 3.7]
 
 
 @pytest.mark.parametrize(("locale", "code"), [("en-US", "en"), ("de-DE", "de"), ("auto", "auto")])
@@ -231,8 +274,8 @@ def test_whisper_takes_the_language_part_of_a_locale(locale, code):
     assert whisper.language_code(locale) == code
 
 
-class _SilentAsr:
-    """An ASRModel stand-in whose every stream is one piece without text, as for silence."""
+class _CountingAsr:
+    """An ASRModel stand-in that counts the requests it streams."""
 
     def __init__(self):
         self.requests = 0
@@ -242,13 +285,69 @@ class _SilentAsr:
         return iter([SimpleNamespace(text="")])
 
 
-def test_whisper_yields_on_silent_clips_so_the_caller_can_stop():
+def test_whisper_sends_no_request_for_silence():
     transcriber = object.__new__(whisper.Whisper)
-    transcriber.language, transcriber.model = "en", _SilentAsr()
-    steps = transcriber.transcribe(_noise(65.0))
-    assert next(steps) == ""
-    steps.close()
-    assert transcriber.model.requests == 1
+    transcriber.language, transcriber.model = "en", _CountingAsr()
+    silence = np.zeros(65 * RATE, np.float32)
+    assert list(transcriber.transcribe(_blocks(silence, audio_source.BLOCK_SAMPLES))) == []
+    assert transcriber.model.requests == 0
+
+
+def test_file_blocks_are_100_ms_and_end_when_stop_is_set(tmp_path):
+    path = tmp_path / "speech.wav"
+    audio = _noise(1.05)
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        file.writeframes((audio * 32767).astype("<i2").tobytes())
+    stop = threading.Event()
+    blocks = list(audio_source.file_blocks(str(path), stop))
+    assert [len(block) for block in blocks] == [1600] * 10 + [800]
+    np.testing.assert_array_equal(np.concatenate(blocks), audio_source.read_wav(path))
+    stop.set()
+    assert list(audio_source.file_blocks(str(path), stop)) == []
+
+
+def _fake_arecord(tmp_path, monkeypatch, script: str) -> None:
+    """Put an arecord on PATH that runs `script` in sh."""
+    arecord = tmp_path / "arecord"
+    arecord.write_text(f"#!/bin/sh\n{script}\n")
+    arecord.chmod(arecord.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_microphone_blocks_record_until_stop_is_set(tmp_path, monkeypatch):
+    # 100 ms of 16-bit samples of value 257 every 100 ms, like a microphone.
+    _fake_arecord(
+        tmp_path,
+        monkeypatch,
+        "while :; do head -c 3200 /dev/zero | tr '\\0' '\\1'; sleep 0.1; done",
+    )
+    stop = threading.Event()
+    blocks = audio_source.microphone_blocks("plughw:CARD=Test,DEV=0", stop)
+    first, second = next(blocks), next(blocks)
+    assert len(first) == len(second) == audio_source.BLOCK_SAMPLES
+    assert np.allclose(first, 257 / 32768)
+    stop.set()
+    assert list(blocks) == []
+
+
+def test_microphone_blocks_name_the_device_when_arecord_stops(tmp_path, monkeypatch):
+    _fake_arecord(
+        tmp_path, monkeypatch, "echo 'audio open error: Device or resource busy' >&2; exit 1"
+    )
+    blocks = audio_source.microphone_blocks("plughw:CARD=Test,DEV=0", threading.Event())
+    with pytest.raises(
+        RuntimeError, match=r"input.source: arecord stopped recording from plughw:CARD=Test,DEV=0"
+    ):
+        next(blocks)
+
+
+def test_microphone_blocks_report_a_missing_arecord(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(RuntimeError, match=r"input.source: arecord not found"):
+        next(audio_source.microphone_blocks("plughw:CARD=Test,DEV=0", threading.Event()))
 
 
 class _Predictor:

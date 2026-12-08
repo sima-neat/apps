@@ -1,4 +1,5 @@
-"""End-to-end tests: each model transcribes the shipped WAV file, printing growing text.
+"""End-to-end tests: each model transcribes the shipped WAV file, printing growing text, and the
+default model reads the microphone SIMANEAT_TEST_MICROPHONE names until it is stopped.
 
 The packages sit under the models folder as the README unpacks them. tests/test-scope.yaml keeps
 these tests off in CI, which stages one file per model and lacks onnxruntime and tokenizers;
@@ -7,8 +8,11 @@ run them by hand on a DevKit.
 
 from __future__ import annotations
 
+import os
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -30,7 +34,7 @@ MODELS = {
     "whisper-small": ("whisper", "whisper-small-a16w8"),
     "whisper-large-v3-turbo": ("whisper", "whisper-large-v3-turbo-a16w8"),
 }
-# Words every model gets right in the sample, away from Whisper's 30 s clip edge.
+# Words every model gets right in the sample.
 EXPECTED_WORDS = ("severe weather", "thunderstorms", "philosopher", "copper")
 
 pytestmark = pytest.mark.e2e
@@ -65,3 +69,36 @@ def test_transcribes_the_sample(
     assert not missing, f"missing {missing} in: {transcript}"
     # Each step prints only the words it adds, so the opening words appear once.
     assert transcript.count("severe weather is") == 1, transcript
+
+
+def test_transcribes_the_microphone_until_stopped(
+    models_dir, skip_unless_e2e_ready, e2e_config_writer
+):
+    device = os.environ.get("SIMANEAT_TEST_MICROPHONE", "").strip()
+    skip_unless_e2e_ready(bool(device), "set SIMANEAT_TEST_MICROPHONE to a device arecord -L lists")
+    model_id, relative_path = MODELS["parakeet"]
+    model_path = models_dir / relative_path
+    skip_unless_e2e_ready(model_path.exists(), f"parakeet not found: {model_path}")
+    config = e2e_config_writer(
+        {
+            "model": {"id": model_id, "path": str(model_path)},
+            "input": {"type": "microphone", "source": device},
+        }
+    )
+
+    process = subprocess.Popen(
+        [sys.executable, str(MAIN_PY), "--config", str(config)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=str(APPS_ROOT),
+    )
+    # Past the encoder's first load, so the run has read the microphone and decoded windows.
+    time.sleep(40)
+    process.send_signal(signal.SIGINT)
+    stdout, stderr = process.communicate(timeout=60)
+
+    # Nobody need speak, so only a clean start and stop are checked.
+    assert process.returncode == 0, f"stdout:\n{stdout}\nstderr:\n{stderr}"
+    assert stdout.startswith(f"model={model_id} source={device}"), stdout
+    assert "stopped after " in stdout, stdout

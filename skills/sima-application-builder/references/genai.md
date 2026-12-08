@@ -50,9 +50,14 @@ is older than the installed Core. Download the model again.
   to an `AudioSpec` with `sample_rate = 16000`, `channels = 1`, and `interleaved = True`. A new
   `AudioSpec` has `sample_rate` and `channels` at `0`, and the request fails with
   `GenerationRequest::audio requires mono PCM`.
-- When the audio runs longer than 30 s, send it to Whisper as consecutive clips of at most 30 s,
-  because a request transcribes only its first 30 s and drops the rest without an error. A word
-  across a clip edge may be lost.
+- When the audio runs longer than 30 s, send it to Whisper as clips of at most 30 s, because a
+  request transcribes only its first 30 s and drops the rest without an error. End each clip at a
+  pause, so no word falls on a clip edge. Skip clips without speech: Whisper writes text such as
+  "you" for silence, and a 2 s request takes as long as a 30 s one.
+- Core has no audio input node. To transcribe a microphone, run `arecord -D <device> -f S16_LE
+  -r 16000 -c 1 -t raw -` and read its output. `arecord -L` lists the device names, and a
+  `plughw:` device converts the rate and channels. Read the pipe in a thread: it holds about 2 s,
+  and audio is lost while a model loads or decodes. One program records from a device at a time.
 - Set `enable_thinking` only for a model that supports reasoning. Read
   `GenerationResult.reasoning` or `TokenSample.reasoning` separately from the answer text.
   `reasoning_effort` (`low` by default, `medium`, or `high`) sets how much the model reasons,
