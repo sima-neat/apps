@@ -1,5 +1,6 @@
 """Whisper (SiMa.ai's small or large-v3-turbo a16w8 model folder): pyneat.genai.ASRModel
-transcribes the audio in clips of at most 30 s that end at pauses."""
+transcribes the audio, or translates it into English, in clips of at most 30 s that end at
+pauses."""
 
 from __future__ import annotations
 
@@ -20,10 +21,11 @@ QUIET_LEVEL = 0.005
 
 
 class Whisper:
-    """Transcribes the audio clip by clip, printing the text as Whisper streams it."""
+    """Transcribes or translates the audio clip by clip, printing the text as Whisper streams it."""
 
-    def __init__(self, model_path: Path, language: str) -> None:
+    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
         self.language = language_code(language)
+        self.task = task
         self.model = pyneat.genai.ASRModel(str(model_path))
 
     def transcribe(self, blocks: Iterable[np.ndarray]) -> Iterator[str]:
@@ -33,6 +35,7 @@ class Whisper:
             request = pyneat.GenerationRequest()
             request.audio = audio_tensor(clip)
             request.language = self.language
+            request.asr_task = self.task
             clip_text = ""
             # Closing this generator drops the stream, which cancels the request.
             for piece in self.model.stream(request):

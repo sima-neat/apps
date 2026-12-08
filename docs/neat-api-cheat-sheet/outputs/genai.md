@@ -366,7 +366,7 @@ running.
 ## Used in
 
 - [neat-genai-studio](../../../examples/genai/neat-genai-studio/) (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
-- [speech-transcriber](../../../examples/speech-recognition/speech-transcriber/) (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in 30 s clips; Python)
+- [speech-transcriber](../../../examples/speech-recognition/speech-transcriber/) (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in 30 s clips, and whose `asr_task` is `Transcribe` or `Translate`; Python)
 - [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`GenAIServerOptions` with `host` and `port`, then `GenAIServer` with `add_model`, `start`, `stop`, in `src/python/genai_server.py`, Python)
 
 No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`, or the

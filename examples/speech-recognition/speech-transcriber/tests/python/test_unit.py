@@ -1,6 +1,6 @@
 """Unit tests for the speech transcriber: the shipped config and WAV file, the audio sources, and
 the parts of each model's class that run without a model: windows and chunks, encoder inputs,
-Nemotron's state feedback, Whisper's clips and language, and the greedy decoders."""
+Nemotron's state feedback, Whisper's clips, language, and task, and the greedy decoders."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pyneat
 import pytest
 
 from tests.utils.config_cases import load_example_main
@@ -113,6 +114,7 @@ def test_shipped_config_names_a_supported_model_and_a_readable_wav():
     assert 0.1 < np.abs(audio).max() <= 1
     language = config.string("inference.language")
     assert language == "auto" or language.split("-")[0].isalpha()
+    assert config.choice("inference.task", main_module.TASKS) == pyneat.ASRTask.Transcribe
 
 
 def test_read_wav_rejects_audio_that_is_not_16_khz_mono_pcm(tmp_path):
@@ -275,13 +277,15 @@ def test_whisper_takes_the_language_part_of_a_locale(locale, code):
 
 
 class _CountingAsr:
-    """An ASRModel stand-in that counts the requests it streams."""
+    """An ASRModel stand-in that counts the requests it streams and keeps their tasks."""
 
     def __init__(self):
         self.requests = 0
+        self.tasks = []
 
     def stream(self, request):
         self.requests += 1
+        self.tasks.append(request.asr_task)
         return iter([SimpleNamespace(text="")])
 
 
@@ -291,6 +295,26 @@ def test_whisper_sends_no_request_for_silence():
     silence = np.zeros(65 * RATE, np.float32)
     assert list(transcriber.transcribe(_blocks(silence, audio_source.BLOCK_SAMPLES))) == []
     assert transcriber.model.requests == 0
+
+
+@pytest.mark.parametrize("task", [pyneat.ASRTask.Transcribe, pyneat.ASRTask.Translate])
+def test_whisper_requests_carry_the_task(task):
+    transcriber = object.__new__(whisper.Whisper)
+    transcriber.language, transcriber.task, transcriber.model = "de", task, _CountingAsr()
+    list(transcriber.transcribe(_blocks(_noise(40.0), audio_source.BLOCK_SAMPLES)))
+    assert transcriber.model.tasks == [task, task]
+
+
+@pytest.mark.parametrize(
+    ("transcriber", "name"),
+    [
+        (parakeet.ParakeetTdt_0_6b_v3, "parakeet"),
+        (nemotron.Nemotron_3_5_AsrStreaming_0_6b, "nemotron"),
+    ],
+)
+def test_only_whisper_translates(transcriber, name):
+    with pytest.raises(ValueError, match=rf"inference.task: {name} only transcribes"):
+        transcriber(Path("unused.tar.gz"), "en-US", pyneat.ASRTask.Translate)
 
 
 def test_file_blocks_are_100_ms_and_end_when_stop_is_set(tmp_path):

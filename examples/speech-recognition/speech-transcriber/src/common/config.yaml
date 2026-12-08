@@ -15,3 +15,5 @@ input:
 inference:
   # Spoken language: auto, or a locale such as en-US. Parakeet detects the language itself.
   language: en-US
+  # transcribe, or translate into English; only Whisper translates.
+  task: transcribe
