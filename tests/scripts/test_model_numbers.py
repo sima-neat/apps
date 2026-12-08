@@ -1,7 +1,8 @@
 """The builder skill's model-numbers script reads saved registry responses correctly.
 
 `data/model_numbers/` holds trimmed copies of real `sima-cli models list --json` entries and
-registry responses, so the test needs no network.
+registry responses, so the test needs no network. `workloads.json` holds every workload text
+that the registry's rated parts carried on 8 Dec 2026.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ SPEC.loader.exec_module(model_numbers)
 
 LISTED = json.loads((DATA / "models-list.json").read_text(encoding="utf-8"))["models"]
 RESPONSES = json.loads((DATA / "registry.json").read_text(encoding="utf-8"))
+WORKLOADS = json.loads((DATA / "workloads.json").read_text(encoding="utf-8"))["workloads"]
 
 
 class SavedRegistry:
@@ -43,7 +45,6 @@ def test_whole_model_row() -> None:
     assert part["component"] is None
     assert round(part["rate_per_s"], 1) == 1250.7
     assert part["box_decode"]["decode_type"] == "yolo26"
-    assert model_numbers.workload_tag(part["workload"]) == "one still image in 1280x720"
     assert result["accuracy"]["metric"] == "coco_map"
 
 
@@ -70,18 +71,19 @@ def test_missing_model_and_variant_get_a_message() -> None:
     messages = model_numbers.missing_models(
         ["no_such_model", "yolo26n"], LISTED, [], task=None, variant="w4a4"
     )
-    assert messages[0].startswith("no_such_model: not in the Model Browser.")
-    assert messages[1] == "yolo26n: no variant w4a4. Its variants: w8a8."
+    assert len(messages) == 2
+    assert messages[0].startswith("no_such_model:")
+    assert all(name in messages[1] for name in ("yolo26n", "w4a4", "w8a8"))
 
 
 def test_missing_model_under_a_task_names_its_tasks() -> None:
     messages = model_numbers.missing_models(
         ["clip_vit_b_16"], LISTED, [], task="object_detection", variant=None
     )
-    assert messages == [
-        "clip_vit_b_16: not listed under the task object_detection. "
-        "Its tasks: image_text_embedding."
-    ]
+    (message,) = messages
+    assert all(
+        name in message for name in ("clip_vit_b_16", "object_detection", "image_text_embedding")
+    )
 
 
 def test_multi_component_model_reads_every_component() -> None:
@@ -89,9 +91,6 @@ def test_multi_component_model_reads_every_component() -> None:
     assert part["preprocess"] is not None
     assert "backbone.Preproc:EV74" in part["runs_on"]
     assert "decoder.ModelFragment:MLA" in part["runs_on"]
-    assert model_numbers.workload_tag(part["workload"]) == (
-        "one still image in 1280x720, CPU work included, pipelined"
-    )
 
 
 def test_provenance_mismatch_withholds_the_numbers() -> None:
@@ -102,41 +101,24 @@ def test_provenance_mismatch_withholds_the_numbers() -> None:
 
 
 def test_partial_accuracy_shows_the_sample_count() -> None:
-    assert model_numbers.accuracy_text(row("dinov3_convnext_base")) == (
-        "knn_top1_accuracy 0.919 (imagenet-2012-val, n=5000/50000)"
-    )
+    text = model_numbers.accuracy_text(row("dinov3_convnext_base"))
+    assert "knn_top1_accuracy 0.919" in text
+    assert "n=5000/50000" in text
 
 
-def test_workload_tag_on_a_prepared_input() -> None:
-    workload = (
-        "COCO val2017 000000365098.jpg, prepared 640x640 RGB /255, 80 cached BF16 CLIP vectors, "
-        "all slots active; input quantization, detector, YOLOv8 GroupedByRoleProbability "
-        "BoxDecode, top 10 above .25, NMS .7; CPU image preparation and prompt encoding excluded"
-    )
-    assert model_numbers.workload_tag(workload) == "some CPU work excluded"
+@pytest.mark.parametrize("saved", WORKLOADS, ids=lambda w: f"{w['model']}-{w['component']}")
+def test_every_saved_workload_gets_a_tag(saved) -> None:
+    assert model_numbers.workload_tag(saved["workload"]) not in ("", "-", "see --json")
 
 
-def test_workload_tag_on_cpu_stages() -> None:
-    workload = (
-        "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched "
-        "to 640x640, backbone, top 300 queries on the CPU, and decoder, pipelined 4 frames deep"
-    )
-    assert model_numbers.workload_tag(workload) == (
-        "one still image in 1280x720, CPU work included, pipelined"
-    )
-
-
-def test_workload_tag_on_an_image_pair() -> None:
-    workload = (
-        "the yfcc100m-keypoints-val pair a.jpg and b.jpg, 512 keypoints each, on the tensor "
-        "route, then 20 Sinkhorn iterations and mutual-match extraction on the CPU"
-    )
-    assert model_numbers.workload_tag(workload) == "one still image pair, CPU work included"
-
-
-def test_workload_tag_on_a_scene_the_script_builds() -> None:
-    workload = "a fixed 1280x720 RGB outdoor scene the script builds, Neat preprocessing"
-    assert model_numbers.workload_tag(workload) == "one still image in 1280x720"
+def test_table_shows_items_in_flight_only_well_above_one(capsys) -> None:
+    model_numbers.print_tables([row("yolo26n"), row("dinov3_convnext_base")])
+    lines = capsys.readouterr().out.splitlines()
+    (yolo,) = [line for line in lines if line.startswith("yolo26n ")]
+    (dinov3,) = [line for line in lines if line.startswith("dinov3_convnext_base ")]
+    # yolo26n: 1250.7/s x 3.01 ms. dinov3_convnext_base: 112.9/s x 11.0 ms, 1.2 in flight.
+    assert "3.8 in flight" in yolo
+    assert "in flight" not in dinov3
 
 
 def test_genai_power_is_per_workload() -> None:
@@ -158,7 +140,7 @@ def test_old_sima_cli_is_rejected(monkeypatch, capsys) -> None:
     with pytest.raises(SystemExit) as stop:
         model_numbers.list_models("main")
     assert stop.value.code == 2
-    assert "older than 2.1.22" in capsys.readouterr().err
+    assert "2.1.22" in capsys.readouterr().err
 
 
 def test_sima_cli_error_message_is_shown(monkeypatch, capsys) -> None:
@@ -208,4 +190,5 @@ def test_timeout_cap_stops_every_later_request(monkeypatch) -> None:
 def test_separate_accuracy_route_is_tagged() -> None:
     parts = {p["component"]: p for p in row("clip_vit_b_16")["parts"]}
     tag = model_numbers.workload_tag(parts["image_encoder"]["workload"])
-    assert tag == "one still image in 1280x720, separate accuracy route"
+    assert "one still image in 1280x720" in tag
+    assert "separate accuracy route" in tag

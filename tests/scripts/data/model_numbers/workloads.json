@@ -1,0 +1,208 @@
+{
+ "workloads": [
+  {
+   "model": "clip_vit_b_16",
+   "variant": "w16a16",
+   "component": "image_encoder",
+   "workload": "imagenet-2012-val ILSVRC2012_val_00025248.JPEG letterboxed into 1280x720 RGB; Neat stretches the full padded frame to 224x224, CLIP normalization, image encoder returning its embedding and tensor conversions; accuracy uses a separate resize/crop route"
+  },
+  {
+   "model": "clip_vit_b_16",
+   "variant": "w16a16",
+   "component": "text_encoder",
+   "workload": "One prompt padded to 77 tokens; prepared FP32 token embeddings, text encoder with per-token projected outputs and tensor conversions; tokenization and CPU embedding lookup excluded"
+  },
+  {
+   "model": "densenet_121",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "imagenet-2012-val val2012/ILSVRC2012_val_00025248.JPEG in a 1280x720 RGB frame, Neat preprocessing stretched to the model input"
+  },
+  {
+   "model": "depth_anything_3_small_1view_280x504",
+   "variant": "w8a16",
+   "component": null,
+   "workload": "nyu-depth-v2-default cal/rgb_00932.jpg in a 1280x720 RGB frame, Neat letterbox resize to the model input"
+  },
+  {
+   "model": "depth_anything_v2_small",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "nyu-depth-v2-val test/rgb_00932.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to the 518x686 model input"
+  },
+  {
+   "model": "detr_resnet_101",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing, DETR box decoder, top 10 above 0.25, boxdecode post-processing"
+  },
+  {
+   "model": "dfine_n",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 640x640, backbone, top 300 queries on the CPU, and decoder, pipelined 4 frames deep"
+  },
+  {
+   "model": "dinov3_vit_h_plus_16",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "a fixed 1280x720 RGB outdoor scene the script builds, Neat preprocessing stretched to the model input"
+  },
+  {
+   "model": "edgetam",
+   "variant": "w16a16_w8a16_w16a16_w8a8",
+   "component": null,
+   "workload": "tracked frames after one click on an annotated object, on davis-2017-val scooter-black/00000.jpg letterboxed to 1280x720 RGB: Neat preprocessing stretched to 1024x1024, image encoder, memory attention over 7 memories and 16 object pointers, mask decoder, mask choice and upsampling on the CPU, and memory encoder; latency one frame at a time, throughput with the image encoder up to 2 frames ahead"
+  },
+  {
+   "model": "lightglue_superpoint",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "yfcc100m-keypoints-val pair sacre_coeur/57417409_1401404166.jpg and sacre_coeur/13402995_4460408839.jpg, 512 SuperPoint keypoints per image: keypoint encoding on the CPU, the matcher on the tensor route, then mutual-match extraction on the CPU; latency one pair at a time, throughput with the runner's async push and pull and 16 CPU extraction threads"
+  },
+  {
+   "model": "lightstereo_l",
+   "variant": "w8a8_mixed",
+   "component": null,
+   "workload": "scene-flow-val pair FlyingThings3D/frames_finalpass/TEST/B/0147/left/0015.png and its right view, side by side in a 1920x540 RGB frame, Neat preprocessing stretched to the model input"
+  },
+  {
+   "model": "netvlad",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "pitts30k-val 004/004100_pitch1_yaw5.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to the model input"
+  },
+  {
+   "model": "rf_detr_large",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 704x704, backbone, top 300 proposals on the CPU, and decoder, pipelined 4 frames deep"
+  },
+  {
+   "model": "rf_detr_medium",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 576x576, backbone, top 300 proposals on the CPU, and decoder, pipelined 4 frames deep"
+  },
+  {
+   "model": "rf_detr_nano",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 384x384, backbone, top 300 proposals on the CPU, and decoder, pipelined 4 frames deep"
+  },
+  {
+   "model": "rf_detr_seg_medium",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 432x432, backbone, top 200 proposals on the CPU, and decoder up to its mask logits (not resized to the image), pipelined 4 frames deep"
+  },
+  {
+   "model": "rf_detr_seg_nano",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 312x312, backbone, top 100 proposals on the CPU, and decoder up to its mask logits (not resized to the image), pipelined 4 frames deep"
+  },
+  {
+   "model": "rf_detr_seg_small",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 384x384, backbone, top 100 proposals on the CPU, and decoder up to its mask logits (not resized to the image), pipelined 4 frames deep"
+  },
+  {
+   "model": "rf_detr_small",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 512x512, backbone, top 300 proposals on the CPU, and decoder, pipelined 4 frames deep"
+  },
+  {
+   "model": "segformer_b0_ade_512",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "ade20k-val ADE_val_00001730.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 512x512, resize_argmax post-processing to a 1280x720 class map"
+  },
+  {
+   "model": "siglip2_vit_b_16",
+   "variant": "w16a16",
+   "component": "image_encoder",
+   "workload": "imagenet-2012-val ILSVRC2012_val_00025248.JPEG letterboxed into 1280x720 RGB; Neat stretches the full padded frame to 224x224, SigLIP 2 normalization, image encoder returning its embedding and tensor conversions; accuracy uses a separate resize/crop route"
+  },
+  {
+   "model": "siglip2_vit_b_16",
+   "variant": "w16a16",
+   "component": "text_encoder",
+   "workload": "One prompt padded to 64 tokens; prepared FP32 token embeddings, text encoder with a pooled 768-value output and tensor conversions; tokenization and CPU embedding lookup excluded"
+  },
+  {
+   "model": "superglue_outdoor",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "the yfcc100m-keypoints-val pair sacre_coeur/81147304_5790709520.jpg and sacre_coeur/62721852_537101715.jpg, 512 keypoints each, on the tensor route, then 20 Sinkhorn iterations and mutual-match extraction on the CPU; latency one pair at a time, throughput with the runner's async push and pull and 16 CPU matching threads"
+  },
+  {
+   "model": "superpoint",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "hpatches-val v_bricks/5.ppm in a 1280x720 RGB frame, Neat preprocessing stretched to 640x480 and kept the red channel as grayscale, SuperPoint decoder (MagicLeapDemoV1, top 1000), boxdecode post-processing"
+  },
+  {
+   "model": "supertonic_3",
+   "variant": "w8a16_w16a16",
+   "component": null,
+   "workload": "A 192-frame sentence: the duration predictor and text encoder on the CPU, 8 vector-estimator steps of one batch-2 call each with guidance and the Euler update on the CPU, then the vocoder. Latency is one sentence at a time; throughput, in sentences per second, keeps up to 4 sentences in flight with one thread per stage"
+  },
+  {
+   "model": "yolo11l",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloV8 box decoder, top 10 above 0.25, NMS IoU 0.7, boxdecode post-processing"
+  },
+  {
+   "model": "yolo11l_obb",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "dota-v1-0-val P2645.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloV8Obb box decoder, top 10 above 0.25, NMS IoU 0.7, boxdecode post-processing"
+  },
+  {
+   "model": "yolo26l",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloV26 box decoder, top 10 above 0.25, boxdecode post-processing"
+  },
+  {
+   "model": "yolo26l_obb",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "dota-v1-0-val P2645.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloV26Obb box decoder, top 10 above 0.25, boxdecode post-processing"
+  },
+  {
+   "model": "yolo26l_pose",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000392722.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloV26Pose box decoder, top 10 above 0.25, boxdecode post-processing"
+  },
+  {
+   "model": "yolo26l_seg",
+   "variant": "w16a16",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloV26Seg decoder, top 10 above 0.25, 160x160 masks, boxdecode post-processing"
+  },
+  {
+   "model": "yolo_world_l",
+   "variant": "w16a16_w8a8_mixed",
+   "component": "detector",
+   "workload": "COCO val2017 000000365098.jpg, prepared 640x640 RGB /255, 80 cached BF16 CLIP vectors, all slots active; input quantization, detector, YOLOv8 GroupedByRoleProbability BoxDecode, top 10 above .25, NMS .7; CPU image preparation and prompt encoding excluded"
+  },
+  {
+   "model": "yolo_world_l",
+   "variant": "w16a16_w8a8_mixed",
+   "component": "text_encoder",
+   "workload": "One prepared prompt, 77-token context; BF16 transformer, EOS pooling, projection and L2 normalization; FP32-to-BF16 input cast included; CPU tokenization and lookup excluded"
+  },
+  {
+   "model": "yolox_l",
+   "variant": "w8a8",
+   "component": null,
+   "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloX box decoder, top 10 above 0.25, NMS IoU 0.65, boxdecode post-processing"
+  }
+ ]
+}

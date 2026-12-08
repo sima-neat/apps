@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Print the Model Browser numbers for compiled models.
 
-It prints each variant's rate, latency, estimated SoM power, accuracy, and license, and for an
-LLM or VLM its time to first token and token rates. With --json it adds each workload's full
-text, the route's preprocessing and box decoding settings, and the processor of each stage.
+It prints each variant's rate, latency, estimated SoM power, accuracy, and license. For an LLM
+or VLM, it prints the time to first token and the token rates. With --json it adds each
+workload's full text, the route's preprocessing and box decoding settings, and the processor
+of each stage.
 The Model Browser shows the public models registry, https://models-registry.neat.sima.ai, and
 this script reads the same registry. It needs the network, sima-cli 2.1.22 or newer, and
 Python's standard library.
@@ -57,11 +58,14 @@ MAIN_METRIC = {
 # Metrics where a lower value is better. They are never shown as accuracy.
 LOWER_IS_BETTER = ("epe", "d1_all", "abs_rel")
 
+# The table shows the items in flight (rate x latency / 1000) only above this count.
+IN_FLIGHT_SHOWN_ABOVE = 1.5
+
 WITHHELD = "numbers withheld: the benchmark measured other builds than the listed ones"
 
 NOTE = (
     "Each rate and latency comes from the registry's benchmark workload for that row. The "
-    "workload column names it, and --json gives its full text. Power is the SoM power that "
+    "workload column tags it, and --json gives its full text. Power is the SoM power that "
     "Sentinel estimates. The registry records no MLA clock. Keep a margin in the plan, and "
     "measure on the DevKit."
 )
@@ -209,11 +213,17 @@ def workload_tag(workload):
         tags.append("some CPU work excluded")
     elif "on the cpu" in text:
         tags.append("CPU work included")
-    if "pipelined" in text or "in flight" in text:
-        tags.append("pipelined")
     if "accuracy uses a separate" in text:
         tags.append("separate accuracy route")
     return ", ".join(tags) or "see --json"
+
+
+def in_flight(rate_per_s, latency_ms):
+    """How many items the rate keeps in flight, when that is well above one."""
+    if not rate_per_s or not latency_ms:
+        return None
+    count = rate_per_s * latency_ms / 1000
+    return f"{count:.1f} in flight" if count > IN_FLIGHT_SHOWN_ABOVE else None
 
 
 def route_of(components):
@@ -454,7 +464,14 @@ def print_tables(rows):
                     number(part.get("som_power_w"), 1),
                     accuracy_text(row),
                     license_text(row),
-                    workload_tag(part.get("workload")),
+                    ", ".join(
+                        tag
+                        for tag in (
+                            workload_tag(part.get("workload")),
+                            in_flight(part.get("rate_per_s"), part.get("latency_ms")),
+                        )
+                        if tag
+                    ),
                 )
             )
     if len(vision) > 1 or len(genai) > 1:

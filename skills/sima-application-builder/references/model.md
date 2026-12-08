@@ -40,17 +40,26 @@ Python's standard library.
   such as calling it fine for internal use: the customer decides with the license text.
   `no download` means that sima-cli cannot download the model.
 - Each rate and latency comes from the registry's benchmark workload for that row. The
-  workload column names it, and `--json` gives its full text. Many image models ran one still
-  image in a 1280x720 RGB frame, with no video decoding. Some workloads leave CPU work out,
-  such as tokenization or image preparation. Others include CPU stages, such as a DETR
-  model's query selection, and the column tags them `CPU work included`. The registry records
-  no MLA clock. The plan keeps a margin below these numbers, as [Plan](plan.md) says.
+  workload column tags it, and `--json` gives its full text. The registry records no MLA
+  clock. The plan keeps a margin below these numbers, as [Plan](plan.md) says. The tags are:
+  - `one still image in 1280x720`: the same image in a 1280x720 RGB frame, with no video
+    decoding.
+  - `one still image pair`: the same pair of images, for a model that matches two images.
+  - `some CPU work excluded`: the numbers leave some CPU work out, such as tokenization or
+    image preparation.
+  - `CPU work included`: the numbers include CPU stages, such as RF-DETR's query selection.
+  - `separate accuracy route`: the accuracy was measured through another route than the
+    rate.
+  - `<n> in flight`: the rate times the latency, divided by 1000, when it is above 1.5. The
+    rate keeps several frames in flight. An application that pushes one frame and waits for
+    its result gets about 1000 / latency.
+  - `see --json`: none of the above applies. Read the full text.
 - A model with several parts, such as an image encoder and a text encoder, gets one row per
   part, each with its own numbers.
 - The rate is in the workload's units, such as frames for an image model and sentences for a
   text-to-speech (TTS) model. For an LLM or VLM, the script prints the time to first token
-  and the decode and prefill rates of each workload. Speech recognition (ASR) models have no
-  numbers in the registry. Measure them on the DevKit, as [GenAI](genai.md) describes.
+  and the decode and prefill rates of each workload. For speech recognition (ASR) models, see
+  [GenAI](genai.md).
 - The accuracy column shows the task's main metric. A metric where lower is better is marked
   so. `n=evaluated/available` means that the accuracy run covered only part of the dataset.
 
