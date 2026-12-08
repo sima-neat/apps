@@ -32,8 +32,8 @@ and a fix:
     detection. Its required rate is the detections per frame times the frame rate.
   - An LLM or VLM has no frame rate in the Model Browser. Compare its time to first token and
     decode rate with the KPIs instead.
-- **Core does the work.** The design uses Core's stages where Core has them, as the builder's
-  [Core's stages over application code](../sima-application-builder/SKILL.md#keep-in-mind) says.
+- **Core does the work.** The design uses Core's stages where Core has them, as the
+  `sima-application-builder` skill's "Core's stages over application code" says.
 - **Copies.** Count the frame copies before the model. Remove each one that
   [tuning](references/tuning.md) ("Remove copies") avoids.
 - **Streams share models.** Streams that run the same model share it in one graph. The
@@ -59,8 +59,8 @@ the goals, in no fixed order. [Measurement](references/measurement.md) says how 
   other change.
 - **Every KPI has its value,** in the plan or for the customer, recorded as
   [Compare like with like](references/measurement.md#compare-like-with-like) says.
-- **A KPI is still missed.** When the model is the limit, offer the options of the builder's
-  [A model misses a KPI](../sima-application-builder/SKILL.md#keep-in-mind). When the
+- **A KPI is still missed.** When the model is the limit, offer the options in the
+  `sima-application-builder` skill's "A model misses a KPI". When the
   application is the limit and no tuning change reaches the KPI, reread the Core source of the
   stages involved. Then list the options for the customer. Each option changes the confirmed
   plan, so the customer chooses.
