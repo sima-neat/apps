@@ -1,6 +1,7 @@
 {
   "neat-core": {
-    "ref": "3.1.0-prep:latest"
+    "ref": "3.1.0-prep",
+    "spec": "9fbb73329a60"
   },
   "sdk": {
     "channel": "develop"
