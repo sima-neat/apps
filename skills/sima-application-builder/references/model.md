@@ -49,12 +49,16 @@ Python's standard library.
   - `CPU work included`: the numbers include CPU stages, such as RF-DETR's query selection.
   - `separate accuracy route`: the accuracy was measured through another route than the
     rate.
-  - `<n> in flight`: the rate times the latency, divided by 1000, when it is above 1.5. The
-    rate keeps several frames in flight. An application that pushes one frame and waits for
-    its result gets about 1000 / latency.
+  - `<n> in flight`: how many items, such as frames, image pairs, or sentences, the rate keeps
+    in flight. The workload's own depth, such as "pipelined 4 frames deep", comes first.
+    Otherwise it is the rate times the latency, divided by 1000, when that is above 1.5. An
+    application that pushes one item and waits for its result gets about 1000 / latency.
+  - `latency unloaded`: the latency was taken one item at a time, and the rate under another
+    load, such as asynchronous pushes or several threads. The two do not combine into a
+    count.
   - `see --json`: none of the above applies. Read the full text.
 - A model with several parts, such as an image encoder and a text encoder, gets one row per
-  part, each with its own numbers.
+  part when the registry measured each part. Each row has its own numbers.
 - The rate is in the workload's units, such as frames for an image model and sentences for a
   text-to-speech (TTS) model. For an LLM or VLM, the script prints the time to first token
   and the decode and prefill rates of each workload. For speech recognition (ASR) models, see

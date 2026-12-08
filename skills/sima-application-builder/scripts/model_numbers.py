@@ -24,6 +24,7 @@ import concurrent.futures
 import http.client
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -60,6 +61,8 @@ LOWER_IS_BETTER = ("epe", "d1_all", "abs_rel")
 
 # The table shows the items in flight (rate x latency / 1000) only above this count.
 IN_FLIGHT_SHOWN_ABOVE = 1.5
+# A depth the workload states itself, such as "pipelined 4 frames deep".
+STATED_DEPTH = re.compile(r"pipelined (\d+) frames deep|up to (\d+) \w+ in flight")
 
 WITHHELD = "numbers withheld: the benchmark measured other builds than the listed ones"
 
@@ -215,14 +218,28 @@ def workload_tag(workload):
         tags.append("CPU work included")
     if "accuracy uses a separate" in text:
         tags.append("separate accuracy route")
+    load = stated_load(workload)
+    if load:
+        tags.append(load)
     return ", ".join(tags) or "see --json"
+
+
+def stated_load(workload):
+    """The load the workload text states: its depth, or a latency taken one item at a time."""
+    text = (workload or "").lower()
+    depth = STATED_DEPTH.search(text)
+    if depth:
+        return f"{depth.group(1) or depth.group(2)} in flight"
+    if "at a time" in text:
+        return "latency unloaded"
+    return None
 
 
 def in_flight(rate_per_s, latency_ms):
     """How many items the rate keeps in flight, when that is well above one."""
     if not rate_per_s or not latency_ms:
         return None
-    count = rate_per_s * latency_ms / 1000
+    count = round(rate_per_s * latency_ms / 1000, 1)
     return f"{count:.1f} in flight" if count > IN_FLIGHT_SHOWN_ABOVE else None
 
 
@@ -468,7 +485,9 @@ def print_tables(rows):
                         tag
                         for tag in (
                             workload_tag(part.get("workload")),
-                            in_flight(part.get("rate_per_s"), part.get("latency_ms")),
+                            None
+                            if stated_load(part.get("workload"))
+                            else in_flight(part.get("rate_per_s"), part.get("latency_ms")),
                         )
                         if tag
                     ),
