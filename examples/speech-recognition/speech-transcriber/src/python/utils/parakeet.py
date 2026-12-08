@@ -52,6 +52,9 @@ class EncoderCall:
 class ParakeetTdt_0_6b_v3:  # noqa: N801 - named for the model
     """Transcribes a recording window by window. Parakeet detects the language itself."""
 
+    # No language-label file: Parakeet reads no language.
+    LANGUAGES = None
+
     def __init__(
         self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
     ) -> None:

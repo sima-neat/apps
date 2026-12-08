@@ -13,11 +13,9 @@ input:
   source: assets/datasets/speech/sample.wav
 
 inference:
-  # The language labels, in the order of Nemotron's language input; a relative path starts at
-  # the working directory.
-  languages: support/labels/speech_languages.txt
-  # Spoken language: a label from that file, such as en, de, or fr-CA, or auto to let the model
-  # detect it. Parakeet detects the language itself.
+  # Spoken language: a code from the model's file in support/labels/, nemotron_languages.txt or
+  # whisper_languages.txt, such as en or de, or auto to let the model detect it. Parakeet detects
+  # the language itself.
   language: en
   # transcribe, or translate into English; only Whisper translates.
   task: transcribe

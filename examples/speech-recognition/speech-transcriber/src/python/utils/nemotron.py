@@ -43,6 +43,9 @@ class Frontend:
 class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
     """Transcribes a recording chunk by chunk, feeding the encoder's state outputs back in."""
 
+    # The label file in support/labels/ whose line N is slot N of the encoder's language input.
+    LANGUAGES = "nemotron_languages.txt"
+
     def __init__(
         self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
     ) -> None:
@@ -200,15 +203,16 @@ def language_slot(
     whose lines must match this package's slots."""
     if len(languages) != slot_count:
         raise ValueError(
-            f"inference.languages: {len(languages)} labels, but this Nemotron package has "
-            f"{slot_count} language slots"
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: {len(languages)} labels, "
+            f"but this Nemotron package has {slot_count} language slots"
         )
     slot = languages.index(language)
     expected = package_slot(language, languages, prompts)
     if expected != slot:
         raise ValueError(
-            f"inference.languages: '{language}' is on slot {slot}, but this Nemotron package "
-            f"puts it on slot {expected}"
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: "
+            f"'{language}' is on slot {slot}, "
+            f"but this Nemotron package puts it on slot {expected}"
         )
     return slot
 
@@ -225,10 +229,14 @@ def package_slot(language: str, languages: list[str], prompts: dict[str, int]) -
         if key.split("-")[0] == language and key not in languages
     }
     if not slots:
-        raise ValueError(f"inference.languages: this Nemotron package has no slot for '{language}'")
+        raise ValueError(
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: "
+            f"this Nemotron package has no slot for '{language}'"
+        )
     if len(slots) > 1:
         raise ValueError(
-            f"inference.languages: this Nemotron package puts '{language}' on slots "
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: "
+            f"this Nemotron package puts '{language}' on slots "
             f"{', '.join(map(str, sorted(slots)))}"
         )
     return slots.pop()

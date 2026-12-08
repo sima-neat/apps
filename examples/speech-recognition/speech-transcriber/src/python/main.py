@@ -32,6 +32,8 @@ from utils.parakeet import ParakeetTdt_0_6b_v3
 from utils.whisper import Whisper
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
+# Each model's language-label file, which its class names.
+LABELS_DIR = apps_root / "support" / "labels"
 # The audio blocks of each input.type value.
 AUDIO_SOURCES = {"file": file_blocks, "microphone": microphone_blocks}
 # The class of each model.id value.
@@ -50,18 +52,20 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def spoken_language(config: Config) -> tuple[str, list[str]]:
-    """inference.language, checked against the label file inference.languages names, and the
-    labels in their slot order."""
-    languages_path = Path(config.string("inference.languages"))
-    languages = load_labels(languages_path)
+def model_languages(Transcriber: type, config: Config) -> list[str]:  # noqa: N803 - a class
+    """The labels of the model's language-label file, in its slot order, after checking that
+    inference.language is one of them. A model without a file detects the language itself and
+    reads no labels."""
+    if Transcriber.LANGUAGES is None:
+        return []
+    languages = load_labels(LABELS_DIR / Transcriber.LANGUAGES)
     language = config.string("inference.language")
     if language == "N/A" or language not in languages:
         raise ValueError(
-            f"inference.language: unknown value '{language}' "
-            f"(expected a label from {languages_path})"
+            f"inference.language: unknown value '{language}' for {config.string('model.id')} "
+            f"(expected a label from support/labels/{Transcriber.LANGUAGES})"
         )
-    return language, languages
+    return languages
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -78,7 +82,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"model={config.string('model.id')} source={source}")
     start = time.monotonic()
 
-    language, languages = spoken_language(config)
+    language = config.string("inference.language")
+    languages = model_languages(Transcriber, config)
     task = config.choice("inference.task", TASKS)
     transcriber = Transcriber(model_path, language, languages, task)
     # The blocks end when stop is set, so a model waiting for audio ends too.

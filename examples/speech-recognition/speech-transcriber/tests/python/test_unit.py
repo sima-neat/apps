@@ -1,5 +1,5 @@
 """Unit tests for the speech transcriber: the shipped config and WAV file, the audio sources, and
-the language-label file, the parts of each model's class that run without a model: windows and
+the language-label files, the parts of each model's class that run without a model: windows and
 chunks, encoder inputs, Nemotron's state feedback, Whisper's clips, language, and task, and the
 greedy decoders."""
 
@@ -21,7 +21,17 @@ from tests.utils.config_cases import load_example_main
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
-LANGUAGES_FILE = APPS_ROOT / "support" / "labels" / "speech_languages.txt"
+LABELS_DIR = APPS_ROOT / "support" / "labels"
+NEMOTRON_LANGUAGES = LABELS_DIR / "nemotron_languages.txt"
+WHISPER_LANGUAGES = LABELS_DIR / "whisper_languages.txt"
+# The <|xx|> tokens 50259 to 50357 of devkit/tokenizer.json in whisper-small, whisper-medium, and
+# whisper-large-v3-turbo, in token order.
+WHISPER_CODES = (
+    "en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th "
+    "ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr "
+    "pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt "
+    "haw ln ha ba jw su"
+).split()
 
 main_module = load_example_main(EXAMPLE_DIR, "speech_transcriber_main")
 
@@ -135,13 +145,14 @@ def test_shipped_config_names_a_supported_model_and_a_readable_wav():
     # Longer than one 30 s Whisper clip.
     assert len(audio) > whisper.CLIP_SAMPLES
     assert 0.1 < np.abs(audio).max() <= 1
-    assert Path(config.string("inference.languages")) == LANGUAGES_FILE.relative_to(APPS_ROOT)
-    assert config.string("inference.language") in main_module.load_labels(LANGUAGES_FILE)
+    # Switching model.id needs no other change: both language-label files have the language.
+    for labels_file in (NEMOTRON_LANGUAGES, WHISPER_LANGUAGES):
+        assert config.string("inference.language") in main_module.load_labels(labels_file)
     assert config.choice("inference.task", main_module.TASKS) == pyneat.ASRTask.Transcribe
 
 
 def test_language_file_has_one_unique_label_per_nemotron_slot():
-    lines = LANGUAGES_FILE.read_text(encoding="utf-8").splitlines()
+    lines = NEMOTRON_LANGUAGES.read_text(encoding="utf-8").splitlines()
     assert len(lines) == NEMOTRON["language"]["prompts"] == 128
     assert all(line.strip() == line and line for line in lines)
     labels = [line for line in lines if line != "N/A"]
@@ -153,34 +164,71 @@ def test_language_file_has_one_unique_label_per_nemotron_slot():
 
 
 def test_each_language_label_sits_on_its_package_slot():
-    labels = main_module.load_labels(LANGUAGES_FILE)
+    labels = main_module.load_labels(NEMOTRON_LANGUAGES)
     for slot, label in enumerate(labels):
         if label != "N/A":
             assert nemotron.package_slot(label, labels, PACKAGE_PROMPTS) == slot, label
 
 
-def _language_config(tmp_path: Path, language: str) -> main_module.Config:
+def test_whisper_language_file_lists_the_tokenizer_codes_then_auto():
+    lines = WHISPER_LANGUAGES.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 100 and len(set(lines)) == 100
+    assert lines[:99] == WHISPER_CODES and lines[-1] == "auto"
+
+
+def _language_config(tmp_path: Path, model_id: str, language: str) -> main_module.Config:
     path = tmp_path / "config.yaml"
     path.write_text(
-        f"inference:\n  languages: {LANGUAGES_FILE}\n  language: {language!r}\n",
-        encoding="utf-8",
+        f"model:\n  id: {model_id}\ninference:\n  language: {language!r}\n", encoding="utf-8"
     )
     return main_module.Config.load(path)
 
 
-def test_spoken_language_reads_the_label_and_its_file(tmp_path):
-    language, languages = main_module.spoken_language(_language_config(tmp_path, "fr-CA"))
-    assert language == "fr-CA" and languages.index(language) == 100
+@pytest.mark.parametrize(
+    ("model_id", "language", "labels_file"),
+    [
+        ("nemotron", "fr-CA", NEMOTRON_LANGUAGES),
+        ("nemotron", "auto", NEMOTRON_LANGUAGES),
+        ("whisper", "cy", WHISPER_LANGUAGES),
+        ("whisper", "auto", WHISPER_LANGUAGES),
+    ],
+)
+def test_model_languages_are_the_labels_of_the_models_file(
+    tmp_path, model_id, language, labels_file
+):
+    config = _language_config(tmp_path, model_id, language)
+    transcriber = main_module.TRANSCRIBERS[model_id]
+    languages = main_module.model_languages(transcriber, config)
+    assert languages == main_module.load_labels(labels_file) and language in languages
 
 
-@pytest.mark.parametrize("language", ["xx", "N/A"])
-def test_spoken_language_names_the_key_and_the_file_for_an_unknown_label(tmp_path, language):
+@pytest.mark.parametrize(
+    ("model_id", "language", "labels_file"),
+    [
+        ("nemotron", "cy", "nemotron_languages.txt"),
+        ("nemotron", "N/A", "nemotron_languages.txt"),
+        ("whisper", "fr-CA", "whisper_languages.txt"),
+        ("whisper", "nah", "whisper_languages.txt"),
+        ("whisper", "N/A", "whisper_languages.txt"),
+    ],
+)
+def test_model_languages_name_the_key_the_model_and_its_file_for_an_unknown_language(
+    tmp_path, model_id, language, labels_file
+):
     with pytest.raises(
         ValueError,
-        match=rf"inference.language: unknown value '{language}' "
-        rf"\(expected a label from .*speech_languages.txt\)",
+        match=rf"inference.language: unknown value '{language}' for {model_id} "
+        rf"\(expected a label from support/labels/{labels_file}\)",
     ):
-        main_module.spoken_language(_language_config(tmp_path, language))
+        main_module.model_languages(
+            main_module.TRANSCRIBERS[model_id], _language_config(tmp_path, model_id, language)
+        )
+
+
+@pytest.mark.parametrize("language", ["en", "cy", "fr-CA", "xx", "N/A"])
+def test_parakeet_reads_no_language_labels(tmp_path, language):
+    config = _language_config(tmp_path, "parakeet", language)
+    assert main_module.model_languages(parakeet.ParakeetTdt_0_6b_v3, config) == []
 
 
 def test_read_wav_rejects_audio_that_is_not_16_khz_mono_pcm(tmp_path):
@@ -231,7 +279,7 @@ def test_nemotron_reads_560_ms_chunks_that_overlap_by_the_transform():
 
 
 def test_nemotron_masks_the_first_chunk_and_the_unfilled_history():
-    slot = main_module.load_labels(LANGUAGES_FILE).index("de")
+    slot = main_module.load_labels(NEMOTRON_LANGUAGES).index("de")
     calls = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, slot, [_noise(5.0)]))
     first_mask = calls[0]["subsampling_mask"].reshape(-1)
     assert np.flatnonzero(first_mask == 0).tolist() == [0, 1, 2, 32]
@@ -252,13 +300,13 @@ def test_nemotron_masks_the_first_chunk_and_the_unfilled_history():
 
 
 def test_nemotron_language_input_for_auto_is_slot_101():
-    slot = main_module.load_labels(LANGUAGES_FILE).index("auto")
+    slot = main_module.load_labels(NEMOTRON_LANGUAGES).index("auto")
     call = next(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, slot, [_noise(1.0)]))
     assert np.flatnonzero(call["language_one_hot"].reshape(-1)).tolist() == [101]
 
 
 def test_nemotron_language_slot_is_the_label_line_the_package_agrees_with():
-    labels = main_module.load_labels(LANGUAGES_FILE)
+    labels = main_module.load_labels(NEMOTRON_LANGUAGES)
     assert nemotron.language_slot(labels, "de", 128, PACKAGE_PROMPTS) == 9
     assert nemotron.language_slot(labels, "fr-CA", 128, PACKAGE_PROMPTS) == 100
     # The package spells these as locales only: zh-CN, ja-JP, af-ZA.
@@ -268,44 +316,45 @@ def test_nemotron_language_slot_is_the_label_line_the_package_agrees_with():
 
 
 def test_nemotron_language_slot_rejects_labels_that_do_not_match_the_package():
-    labels = main_module.load_labels(LANGUAGES_FILE)
+    labels = main_module.load_labels(NEMOTRON_LANGUAGES)
     with pytest.raises(
         ValueError,
-        match=r"inference.languages: 128 labels, but this Nemotron package has 256 language slots",
+        match=r"nemotron_languages.txt: 128 labels, "
+        r"but this Nemotron package has 256 language slots",
     ):
         nemotron.language_slot(labels, "de", 256, PACKAGE_PROMPTS)
     moved = {**PACKAGE_PROMPTS, "de": 10}
     with pytest.raises(
         ValueError,
-        match=r"inference.languages: 'de' is on slot 9, but this Nemotron package puts it on "
+        match=r"nemotron_languages.txt: 'de' is on slot 9, but this Nemotron package puts it on "
         r"slot 10",
     ):
         nemotron.language_slot(labels, "de", 128, moved)
 
 
 def test_nemotron_language_slot_rejects_swapped_locale_labels():
-    labels = main_module.load_labels(LANGUAGES_FILE)
+    labels = main_module.load_labels(NEMOTRON_LANGUAGES)
     en, zh = labels.index("en"), labels.index("zh")
     labels[en], labels[zh] = "zh", "en"
     with pytest.raises(
         ValueError,
-        match=r"inference.languages: 'zh' is on slot 0, but this Nemotron package puts it on "
+        match=r"nemotron_languages.txt: 'zh' is on slot 0, but this Nemotron package puts it on "
         r"slot 4",
     ):
         nemotron.language_slot(labels, "zh", 128, PACKAGE_PROMPTS)
     with pytest.raises(
         ValueError,
-        match=r"inference.languages: 'en' is on slot 4, but this Nemotron package puts it on "
+        match=r"nemotron_languages.txt: 'en' is on slot 4, but this Nemotron package puts it on "
         r"slot 0",
     ):
         nemotron.language_slot(labels, "en", 128, PACKAGE_PROMPTS)
 
 
 def test_nemotron_language_slot_rejects_a_label_the_package_has_no_slot_for():
-    labels = main_module.load_labels(LANGUAGES_FILE)
+    labels = main_module.load_labels(NEMOTRON_LANGUAGES)
     labels[labels.index("N/A")] = "xx"
     with pytest.raises(
-        ValueError, match=r"inference.languages: this Nemotron package has no slot for 'xx'"
+        ValueError, match=r"nemotron_languages.txt: this Nemotron package has no slot for 'xx'"
     ):
         nemotron.language_slot(labels, "xx", 128, PACKAGE_PROMPTS)
 
@@ -390,22 +439,18 @@ def test_whisper_clips_end_at_a_pause_after_5_s_or_at_30_s():
     assert [len(clip) / RATE for clip in clips] == [6.3, 3.7]
 
 
-@pytest.mark.parametrize(
-    ("locale", "code"), [("en", "en"), ("en-GB", "en"), ("fr-CA", "fr"), ("auto", "auto")]
-)
-def test_whisper_takes_the_language_part_of_a_locale(locale, code):
-    assert whisper.language_code(locale) == code
-
-
 class _CountingAsr:
-    """An ASRModel stand-in that counts the requests it streams and keeps their tasks."""
+    """An ASRModel stand-in that counts the requests it streams and keeps their languages and
+    tasks."""
 
     def __init__(self):
         self.requests = 0
+        self.languages = []
         self.tasks = []
 
     def stream(self, request):
         self.requests += 1
+        self.languages.append(request.language)
         self.tasks.append(request.asr_task)
         return iter([SimpleNamespace(text="")])
 
@@ -419,10 +464,12 @@ def test_whisper_sends_no_request_for_silence():
 
 
 @pytest.mark.parametrize("task", [pyneat.ASRTask.Transcribe, pyneat.ASRTask.Translate])
-def test_whisper_requests_carry_the_task(task):
-    transcriber = object.__new__(whisper.Whisper)
-    transcriber.language, transcriber.task, transcriber.model = "de", task, _CountingAsr()
+def test_whisper_requests_carry_the_language_label_and_the_task(task, monkeypatch):
+    monkeypatch.setattr(pyneat.genai, "ASRModel", lambda path: _CountingAsr())
+    # jw is Whisper's own code for Javanese, which ISO spells jv.
+    transcriber = whisper.Whisper(Path("unused"), "jw", [], task)
     list(transcriber.transcribe(_blocks(_noise(40.0), audio_source.BLOCK_SAMPLES)))
+    assert transcriber.model.languages == ["jw", "jw"]
     assert transcriber.model.tasks == [task, task]
 
 
