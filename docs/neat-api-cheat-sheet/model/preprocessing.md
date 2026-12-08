@@ -313,11 +313,11 @@ use `input_specs()` to know what to send.
   applied, though the plan's `effective.resize.mode` shows it (core#1721).
   Fix: also set `resize.enable = On`. `Crop`, a target size and the
   `COCO_YOLO` preset turn the resize on too.
-- **`Crop` rejects NV12 input.** A ResNet-50 route was fed camera NV12 frames
-  on a DevKit with Platform 3.0.1 and Neat Core 0.6.2. It failed at the first
-  pull with `[misconfig.kernel_request] The kernel request violates its
-  operation contract`, with or without `shorter_side`. `Letterbox` and
-  `Stretch` ran on the same frames. Fix: letterbox or stretch NV12 frames.
+- **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Core
+  0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
+  `[misconfig.kernel_request] The kernel request violates its operation
+  contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
+  the same frames. Fix: letterbox or stretch NV12 frames.
 - **A gray model does not take NV12.** On a DevKit, the run failed to start
   with `Gray output requires Gray/RGB/BGR input; no implicit YUV conversion`. Fix: send
   the frames' Y plane as a `GRAY8` tensor and set `input_format = GRAY8`.

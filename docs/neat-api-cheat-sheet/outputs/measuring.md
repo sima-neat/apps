@@ -152,7 +152,7 @@ The fields to read for latency and throughput:
 | `outputs` | Outputs pulled through the run during the window |
 | `throughput_batches_per_s` | `outputs` divided by `elapsed_s` |
 | `throughput_inferences_per_s` | Batches per second times `logical_batch_size` |
-| `end_to_end` | Latency from graph entry to your `pull()`, as `MeasureLatencyStats`. It includes queue wait. For a single `add()` chain with unnamed endpoints, Neat Core 0.6.2 times from the pipeline's input to its output, without the `Run`'s input and output queues |
+| `end_to_end` | Latency from graph entry to your `pull()`, as `MeasureLatencyStats`. It includes queue wait, except in one case that Pitfalls names |
 | `frame_gap` | Time between two consecutive outputs, as `MeasureLatencyStats`. Empty when the graph has a named endpoint or a `connect()`. See Pitfalls |
 | `counters` | `MeasureCounters`: `inputs_enqueued`, `inputs_pushed`, `outputs_ready`, `outputs_pulled`, `inputs_dropped`, `outputs_dropped`, all counted inside the window |
 | `node_metrics` | Time per node in the window. Always filled |
@@ -246,22 +246,19 @@ throws on a write failure. Printing a `Telemetry` gives the same YAML.
   "Exact path timing requires MeasureOptions.include_message_latency=true".
   Fix: set `include_message_latency = true`. `include_edge_latency` alone gives
   only diagnostic totals.
-- **`end_to_end` stays empty for a source inside the graph.** It times only
-  frames the application pushes into an `Input` node (`Run.cpp`,
-  `GraphSampleTiming.cpp`). With an RTSP source in the graph, `count` is 0
-  even with `include_message_latency`. Fix: read `node_metrics`, turn on
+- **`end_to_end` stays empty for a source inside the graph.** On Neat Core
+  0.6.2 it times only frames the application pushes into an `Input` node.
+  With an RTSP source in the graph, `count` is 0 even with
+  `include_message_latency`. Fix: read `node_metrics`, turn on
   `include_edge_latency`, time the results in the application, and measure
   the model alone with `Model::benchmark`. Do not add node and edge figures
-  into an end-to-end latency, because they are non-additive (`Run.h`).
+  into an end-to-end latency, because they are non-additive.
 - **`frame_gap` is empty for most graphs.** On Neat Core 0.6.2 only a single
   `add()` chain whose `Input` and `Output` have no names records output gaps.
   A named `Input` or `Output`, as the examples use, or any `connect()` graph
-  records none. Such a graph runs through the graph executor, whose pulls
-  record no gap (`RunPull.cpp`). Core's
-  `unit_measurement_consistency_test.cpp` checks the unnamed chain. On a
-  DevKit with an RTSP source, the unnamed chain gave 299 gaps for 300
-  outputs, and the same chain with `Output("out")` gave 0. Fix: time the
-  results in the application instead.
+  records none. On a DevKit with an RTSP source, the unnamed chain gave 299
+  gaps for 300 outputs, and the same chain with `Output("out")` gave 0. Fix:
+  time the results in the application instead.
 - **`end_to_end` is queue time, not model time.** It runs from graph entry to
   your `pull()`. If you push many frames before you pull, it includes the wait
   in the queues. For a single `add()` chain with unnamed endpoints, Neat Core

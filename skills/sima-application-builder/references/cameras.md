@@ -12,8 +12,8 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
   `CameraInputWithCaptureBuffers`. Platform 3.0's `libcamerasrc` has no `buffer-count`
   property, so a nonzero capture buffer count fails at graph build.
 - **Check the camera first:** on the DevKit, `cam -l` lists the cameras libcamera sees, and
-  `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli peripherals describe <camera>` lists a camera's
-  modes. Set `width`, `height`, and `framerate_num` to one of them.
+  `sima-cli peripherals describe <camera>` lists a camera's modes. Set `width`, `height`, and
+  `framerate_num` to one of them.
 - **Sensor orientation:** a sensor with no rotation control delivers its frames as mounted.
   When libcamera reports `Rotation control not available, default to 0 degrees`, an inverted
   module yields an inverted frame: `CameraInputOptions` has no rotation option and the
@@ -28,7 +28,7 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
   `VideoSender` directly, with no `graphs.branch` or `Input` node between them. Link it into the
   model with `RealtimeLatestByStream`, so the model works on the newest frame, and to the sender
   with a plain link, so the video keeps every frame. On a DevKit with a 1920 × 1080 camera at
-  30 FPS, YOLO26n returned 30 results/s and Insight received 30 FPS video.
+  30 fps, YOLO26n returned 30 results/s and Insight received 30 fps video.
 - **Camera to a model, to Insight, and to the application:** when the application also reads
   each frame, such as to crop the detected objects, branch the camera's frames as
   the graph topologies reference describes ("A second model on crops of the detected

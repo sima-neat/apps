@@ -155,10 +155,10 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
   sizes. When the size is known at build and the Scheduler provides
   `neatjpegudpsink`, the build fails with `VideoSender MJPEG: RTP/JPEG carries
   widths and heights in multiples of 8 up to 2040`. RTSP MJPEG passthrough
-  always fits, because the source sends RTP/JPEG too. On a DevKit with Neat
-  Core 0.6.2, a 1276 × 716 RTSP source arrived as 1280 × 720. It passed the
-  capsfilter `n<index>_rtp_jpeg_dimensions`. Fix: use a camera mode or a frame
-  size such as 1280 × 720 or 1920 × 1080.
+  always fits, because the source sends RTP/JPEG too: on a DevKit with Core
+  0.6.2, a 1276 × 716 RTSP source arrived as 1280 × 720 and passed
+  the capsfilter `n<index>_rtp_jpeg_dimensions`. Fix: use a camera mode or a
+  frame size such as 1280 × 720 or 1920 × 1080.
 - **Encoder settings on MJPEG.** `FromRaw` throws `SimaEncode: MJPEG does not
   accept bitrate, rate control, profile, level, GOP or IDR settings` when one
   of them is set. Changing `encoder.*` after `FromRaw` with MJPEG throws
@@ -172,13 +172,6 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 - **The resolution is fixed by the first frame.** `SimaEncode` takes its
   size from the first frames and keeps it for the whole run. It does not
   resize. If frame sizes change, scale them to one size before the sender.
-- **A `FromRaw` sender beside a slow model lost frames, cause unknown.** On a
-  DevKit with Platform 3.0, a 1920 × 1080 camera fed a `FromRaw` sender. It
-  also fed a route whose preprocessing took about 0.6 s per frame, behind a
-  `RealtimeLatestByStream` link. The sender's video fell to 1.9 FPS, with
-  `Branch` and `Input` and with direct connects alike. Beside a model that
-  kept up with the camera, the same sender kept 30 FPS. The cause was not
-  established.
 - **Wrong port or host.** The video arrives nowhere and nothing fails, since
   UDP has no connection. Symptom: an empty Insight tile while the run reports
   no error. Check that `video_port_base + channel` and `host` match what

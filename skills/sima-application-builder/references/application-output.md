@@ -28,7 +28,7 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - `mainUI.host` is the port of the Insight page, `https://<host>:<port>`.
   - More channels need the Palette SDK created again, up to 80. The customer runs this on the
     host PC, not in the Palette SDK:
-    `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli sdk setup --insight-video-channels <n>`.
+    `sima-cli sdk setup --insight-video-channels <n>`.
 - **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there, and an
   install needs the customer's agreement. To check, run
   `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
@@ -104,9 +104,11 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
     buffers") says, so there is no capture-buffer lever. There, set a small
     `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
-  - On a DevKit with Platform 3.0, a 1920 × 1080 camera fed a `FromRaw` sender at the
-    `Realtime` default. Beside a model that kept up with the camera, the sender kept 30 FPS. A
-    lagging network was not measured.
+  - On a DevKit with Platform 3.0, a 1920 × 1080 camera-fed `FromRaw` sender at the
+    `Realtime` default kept 30 fps beside a model that kept up with the camera. Beside a route
+    whose preprocessing took about 0.6 s per frame, behind a `RealtimeLatestByStream` link, the
+    sender's video fell to 1.9 fps, with `Branch` and `Input` and with direct connects alike;
+    the cause was not established. A lagging network was not measured.
   - Re-encode decoded video only when the source codec is one Insight cannot play.
 
 ## Metadata to Insight

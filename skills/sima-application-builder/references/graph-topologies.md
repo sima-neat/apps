@@ -37,8 +37,6 @@ option and show each default. Set only the options whose default does not fit. C
 - Frame rate and caps for H.264:
   - With `auto_caps_from_stream = true` (the default), Neat reads the size and rate from the
     stream and uses `fallback_h264_width` and `fallback_h264_height` when the stream lacks them.
-    It does so only while the rate, the width, or the height is unset. With all three set,
-    Neat uses them as set.
     `fallback_h264_fps` has no effect when `source_fps` or `h264_fps` is set.
   - With `auto_caps_from_stream = false`, Neat takes the rate from `source_fps` or `h264_fps`,
     then `fallback_h264_fps`, and the size from `h264_width` and `h264_height`, then the
@@ -70,12 +68,11 @@ option and show each default. Set only the options whose default does not fit. C
   reference covers them.
 
 The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
-its `Output`, which fixes the format handed to the model. When the caps name a size, each stream
-must match it exactly, or the graph stops with `not-negotiated`. On a Modalix PCIe Card, a named
-rate failed the same way: a stream at 29.97 FPS behind `CapsRaw` 30 stopped with
-`not-negotiated`. Other boards were not checked. `fps` is a whole number, so a fractional rate
-cannot be set. Take the caps from the stream, or require streams at exactly the configured size
-and whole-number rate.
+its `Output`, which fixes the format handed to the model. When the caps name a size or rate, each
+stream must match them exactly: a stream of another size or rate, such as 29.97 FPS against 30,
+stops the graph with `not-negotiated`. `fps` is a whole number, so a fractional rate cannot be
+set. Take the caps from the stream, or require streams at exactly the configured size and
+whole-number rate.
 
 ## Build the graph
 
@@ -135,10 +132,11 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
 - **Many streams, a different model on each:** build one parent graph and run it with one `Run`.
   For each stream, connect `RtspEncodedInput → SimaDecode → model graph → Output("results_<i>")`
   with a `RealtimeLatestByStream` link from the decoder to the model. Pull every `results_<i>` in
-  one loop. A slowed model slows only its own stream, as the optimizer skill's tuning reference
-  ("Share the model across streams") measured. Bound each model's frames with
-  `SimaDecodeOptions::num_buffers`, because the link's in-flight cap does not, as the same
-  section says.
+  one loop. A slowed model slows only its own stream: on a DevKit with Neat Core 0.6.2, MLA at
+  1 GHz, and four 1280x720@30 H.264 streams, one model held to 10 or 1 results/s left the other
+  three at 30 results/s. An oversubscribed MLA was not measured. Bound each model's frames with
+  `SimaDecodeOptions::num_buffers`, because the link's in-flight cap does not, as the optimizer
+  skill's tuning reference ("Share the model across streams") says.
 - **Results joined by frame:** before a `graphs::Combine` with `CombinePolicy::ByFrame` or
   `ByPts`, use plain links. A latest-by-stream link drops frames, and the join then waits for
   frames that never arrive. A latest-by-stream link before the `Branch` that feeds every input
@@ -252,8 +250,8 @@ Changing these values for speed belongs to the `sima-application-optimizer` skil
    - C++: `run.pull("name", timeout_ms, sample, &error)` returns a `PullStatus`.
    - Python: `run.pull("name", timeout_ms)` returns `None` on a timeout and on a closed run.
      After `None`, stop when `run.last_error()` is set or `run.running()` is false, and
-     otherwise pull again. On Neat Core 0.6.2, `run.can_pull()` does not turn false when the
-     output drains, so do not stop on it.
+     otherwise pull again. On a graph with one output, also stop when `run.can_pull()` is
+     false: on a Core with sima-neat/core#1431 that means the output reached end of stream.
 
 Pushing from one thread and pulling from another is safe. Several threads pushing into the same
 `Run` must take turns behind one lock.
@@ -270,7 +268,7 @@ Choose `RunOptions::output_memory` by how long the application keeps each result
   holding several stalls the producer. In Python, the loop variable keeps the previous result
   until `pull` returns the next one. When a result carries a camera or decoder frame, delete
   the variable at the end of each iteration, because a frame held across the next `pull` slows
-  the source: on a Modalix DevKit, MLA 1 GHz, a 1920 × 1080 camera at 30 FPS on a
+  the source: on a Modalix DevKit, MLA 1 GHz, a 1920 × 1080 camera at 30 fps on a
   latest-by-stream link returned 20 results/s with the sample held and 30 with it deleted.
 - It keeps results (frame history, a hand-off to another thread): `Owned`.
   Each pull copies the result into system memory that holds no runtime buffer. The RF-DETR

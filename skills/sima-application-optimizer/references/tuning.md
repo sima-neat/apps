@@ -54,10 +54,10 @@ matched no RTP frame of its stream within 1 ms.
 | 20 | `RealtimeLatestByStream` | 2.09 to 2.95% | 8.59% | 508 to 519 |
 | 20 | plain `connect` | 0% | 0% | 508 to 515 |
 
-- With 12 streams, every stream received 29.0 to 30.2 FPS, and the model kept
+- With 12 streams, every stream received 29.0 to 30.2 frames per second, and the model kept
   up.
-- With 20 streams, the network delivered 24.7 to 30.1 FPS per stream. The median
-  stream received 29.2 to 29.9 FPS and got 25.2 to 26.0 detections per second.
+- With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream. The median
+  stream received 29.2 to 29.9 frames per second and got 25.2 to 26.0 detections per second.
   So the model limited detections, with either link.
 - With 20 streams, 6 to 11 of the 20 streams had a metadata gap over 1 s in each run, with
   either link. The longest gap in C++ was 3.23 s with the plain link and 2.22 s with the
@@ -78,9 +78,8 @@ matched no RTP frame of its stream within 1 ms.
 
 An antialiased resize costs much more on a large frame. On a DevKit, ResNet-50 fed 1920 × 1080
 NV12 camera frames with `resize.interpolation = BilinearAntialiased` returned about one result
-every 0.6 s. Without it, the route kept up with the 30 FPS camera. When the source is much
-larger than the model input, leave `interpolation` unset, or downscale the frames before the
-model.
+every 0.6 s; without it, the route kept up with the 30 fps camera. When the source is much larger than the model input, leave
+`interpolation` unset, or downscale the frames before the model.
 
 ## Keep metadata small
 
@@ -110,11 +109,6 @@ share one model:
 - `queue_depth` on the link is reserved. A latest-by-stream link always keeps one pending frame
   per stream.
 
-When each stream feeds its own model, a slowed model slows only its own stream. This was
-measured on a DevKit with Neat Core 0.6.2, MLA at 1 GHz, and four 1280x720@30 H.264 streams.
-One model held to 10 or 1 results/s left the other three at 30 results/s. An oversubscribed
-MLA was not measured.
-
 ## Several runs on one host thread
 
 When one host thread pulls from several runs in turn, such as one run per camera, pull each with
@@ -135,7 +129,7 @@ holds the MLA, so a limit that counts only the queue permits one more than it na
 
 Pace generation by how often the application needs an answer, not by how fast it can ask. The
 cost of generation varies from run to run, so measure several windows. On a Modalix DevKit, MLA
-1 GHz, YOLO26m `w16a16` on a 1920 × 1080 camera at 30 FPS returned 30.0 results/s alone. While a
+1 GHz, YOLO26m `w16a16` on a 1920 × 1080 camera at 30 fps returned 30.0 results/s alone. While a
 second process generated without a pause (Qwen3-VL-4B, one image and 24 new tokens for each
 request), it returned 25.1, 30.0, and 29.8 results/s over three 60 s windows. One answer took
 0.90 s alone and 1.2 to 1.4 s beside the detector. With one request for each tracked object
