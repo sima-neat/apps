@@ -95,8 +95,10 @@ with them instead:
    with `ffprobe` from the DevKit, run that check. Done when every input the config needs
    exists and each RTSP stream's Insight slot is `playing`.
 
-8. **Set config.yaml.** Use the packaged `src/common/config.yaml`, unless the user named
-   another config or profile that the README lists. Copy it to `<name>.orig` next to it once,
+8. **Set config.yaml.** Use the config the README's `Run` command reads: the packaged
+   `src/common/config.yaml`, unless the README says its setup writes another file that the
+   run then reads, such as `config.local.yaml`, or the user named another config or profile
+   that the README lists. Copy it to `<name>.orig` next to it once,
    then change only the keys the plan listed. Replace each value on its own line and keep the
    line's comment. Keep a relative path relative to the place the config comment names. If the README's `Run` section sets
    shell variables, such as `CONFIG`, set them in the same command as the run, and keep only

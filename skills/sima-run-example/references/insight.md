@@ -57,6 +57,12 @@ Choose the first channel that no other program sends to:
 streams sends stream `i` to channel `first + i`, so choose a first channel with enough free
 channels after it. Set the two port keys to the base port plus the first channel.
 
+In the SDK, also check that both `videoUDP` and `metadataUDP` publish every channel the run
+needs: the last channel, `first + streams - 1`, plus `hostPortStart` must not pass the entry's
+`hostPortEnd`. The default mapping can publish fewer channels than a high-density profile
+sends. When the range is too small, stop and tell the user to publish a wider range for
+Insight or to run Insight outside the SDK, and do not start the run.
+
 ## Choose a catalog video
 
 The README names the catalog asset to use. Use it, and skip this section.
