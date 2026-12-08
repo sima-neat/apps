@@ -5,11 +5,17 @@ window, MLA clock, and SoM, as steps 1 and 3 of
 [Check measurements](../SKILL.md#check-measurements) say. Without a project rule, discard the
 first 10 seconds and measure the next 60 seconds.
 
+From the Palette SDK, deploy and run the application on the DevKit as the
+`sima-application-builder` skill's validation reference says, in "From the Palette SDK to the
+DevKit". Stop each process you started there by its PID when the measurement ends.
+
 ## A free DevKit
 
 Before a measurement, check that no other Neat application runs on the DevKit. Look for one
 in `ps -ef` and `docker ps`. A process that has Core loaded lists `libsima_neat` in its
-`/proc/<pid>/maps`. Two runs share the MLA, so both read low. The SoM power also counts every
+`/proc/<pid>/maps`, so `grep -l libsima_neat /proc/[0-9]*/maps 2>/dev/null` names each one.
+That check reads only your own processes without root rights, so `ps -ef` and `docker ps`
+cover the rest. Two runs share the MLA, so both read low. The SoM power also counts every
 process on the DevKit. Record the result with the baseline, in the plan's Results or in your
 report, as step 1 of [Check measurements](../SKILL.md#check-measurements) says.
 

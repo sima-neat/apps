@@ -62,6 +62,63 @@ options object it uses has been constructed and every field set on the DevKit wi
 error. Check them with a short script that builds the options and graph objects, or with
 `dir()` and `help()` on each object.
 
+## From the Palette SDK to the DevKit
+
+An agent in the Palette SDK builds the application there and runs it on the DevKit over SSH.
+
+1. **Find the DevKit.** In a Palette SDK paired with DevKit Sync, `~/.devkit-sync.rc` sets
+   `DEVKIT_SYNC_DEVKIT_USER` and `DEVKIT_SYNC_DEVKIT_IP`, and `dk status` shows the pairing.
+   Otherwise, ask the customer once for the DevKit's user and address. Check the connection
+   and the DevKit's versions:
+
+   ```bash
+   ssh -o BatchMode=yes -o ConnectTimeout=8 <user>@<devkit> 'neat --json'
+   ```
+
+2. **Agree on a folder.** The plan's Found names the folder on the DevKit that the
+   application runs from, so the customer confirms it with the plan. With DevKit Sync over
+   NFS, `/workspace` is the same folder on both sides and nothing needs copying. Otherwise,
+   copy the application's own files, without `.neat-apps`. The DevKit has no `rsync`, so use
+   `scp`:
+
+   ```bash
+   scp -r src config.json <user>@<devkit>:<folder>/
+   ```
+
+3. **Install nothing on the DevKit** unless the customer agrees, and record each install in the
+   plan. A Python application runs with the DevKit's `~/pyneat`, which holds PyNeat, NumPy,
+   and Python's standard library. On Neat Core 0.6.2 it has no PyYAML, so write the
+   configuration in JSON. Check any other module with
+   `~/pyneat/bin/python -c 'import <module>'`.
+4. **Run it.** A C++ application runs the binary built in the Palette SDK. A Python
+   application runs in `~/pyneat`. For Insight output, the application sends to the host, as
+   [Application output](application-output.md#insight) says.
+
+   ```bash
+   ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && python3 src/main.py'
+   ```
+
+   To leave it running, start it in the background and keep its process ID (PID). The braces
+   make `$!` the application's PID. Without them, `$!` names a subshell.
+
+   ```bash
+   ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && { nohup python3 src/main.py > run.log 2>&1 & echo $! > run.pid; }'
+   ```
+
+5. **Stop what you started by its PID,** never by name with `pkill -f`, which can stop another
+   application. A process started in the background from a noninteractive shell, as over SSH,
+   starts with `SIGINT` ignored. Send `SIGTERM`, which the application handles as
+   [Choose the API shape](api-surface-map.md#choose-the-api-shape) says. Then check that
+   `ps -p <pid>` no longer lists it.
+
+   ```bash
+   ssh <user>@<devkit> 'kill -TERM "$(cat <folder>/run.pid)"'
+   ```
+
+6. **Clean up when the work ends.** Stop every process you started on the DevKit, and remove
+   files you copied there only for a test. Tell the customer the application's folder and how
+   to start and stop it.
+
 ## Prerequisites
 
 - Classic `Model` paths point at a compiled model archive, and GenAI paths at a deployed LLiMa

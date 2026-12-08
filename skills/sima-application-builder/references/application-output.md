@@ -7,6 +7,26 @@ show annotated images in a local window. `include/nodes/groups/VideoSender.h`,
 under `docs/develop-apps/advanced-concepts/application-design/` define both senders. Viewer
 setup belongs to the Insight documentation or the installed Insight skill.
 
+## Insight
+
+- **Where it runs:** Insight usually runs in the Palette SDK on the host, as a service whose
+  page is `https://<host>:9900`. The application on the DevKit sends to the host's address.
+  - In a Palette SDK paired with DevKit Sync, `CONTAINER_HOST_IP` in `~/.devkit-sync.rc`
+    holds that address.
+  - Otherwise, `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which
+    the DevKit sees your SSH connection.
+- **Ports:** the senders use UDP `video_port_base + channel` for video and
+  `metadata_port_base + channel` for metadata. The defaults are 9000 and 9100. Insight in the
+  Palette SDK listens on 9000 to 9079 and 9100 to 9179.
+- **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there, and an
+  install needs the customer's agreement. To check, run
+  `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
+  `systemctl is-active`, which prints `inactive` for a unit that does not exist too.
+- **What it draws:** boxes (`object-detection`), tracks (`tracking`), poses
+  (`pose-estimation`), masks (`segmentation`), and up to three labels at the top left
+  (`classification`). It draws no free lines or text panels. To show a counting line, send it
+  as a thin box whose label carries the counts.
+
 ## Video to Insight
 
 - `VideoSenderOptions::Passthrough(codec)` forwards encoded H.264, H.265, or MJPEG without

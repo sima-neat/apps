@@ -17,7 +17,7 @@ application. The customer confirms it before anything is built.
 | Section | It holds |
 |---|---|
 | Goal | What the customer wants, in their words |
-| Found | What the agent found without asking: the Core and platform versions, the DevKit, the inputs it could reach, and the existing code |
+| Found | What the agent found without asking: the Core and platform versions, the DevKit and the folder the application runs from there, where Insight runs, the inputs it could reach, and the existing code |
 | KPIs | One row per KPI with its target and how the DevKit measures it, or the measure to maximize |
 | Model | The chosen model and variant, its numbers and license, the margin and its reason, and the alternatives with their numbers. The numbers come from `scripts/model_numbers.py`, or from `Model::benchmark(...)` on the DevKit for a model the Model Browser lacks |
 | Design | The nearest example and what changes, the topology, and the Core stages the application uses instead of host code |
@@ -36,8 +36,10 @@ Count the cars that enter and leave a parking lot on 8 RTSP cameras, and show th
 Insight.
 
 ## Found
-The DevKit runs Neat Core 0.6.2 on platform 3.0.1, as `neat --json` reports. The DevKit is
-reachable. The cameras send H.264 at 1280x720 and 30 frames per second, as the probe shows.
+The DevKit runs Neat Core 0.6.2 on platform 3.0.1, as `neat --json` reports. It is reachable
+over SSH, and the application will run from `/media/nvme/car-counter` on it. Insight runs in
+the Palette SDK on the host. The cameras send H.264 at 1280x720 and 30 frames per second, as
+the probe shows.
 
 ## KPIs
 | KPI | Target | Measured as |

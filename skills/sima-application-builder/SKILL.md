@@ -90,9 +90,11 @@ If the install fails or there is no network, read the examples under
   preprocessing runs Neat's preproc kernel on the EV74 when the kernel supports it, and
   `execution_plan` shows where each stage runs. Use the model's box decoding, not decoding in
   application code.
-- **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. If one is missed, the
-  `sima-application-optimizer` skill's "Check measurements" finds the limit. It also says what
-  to do when no tuning change reaches the KPI.
+- **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. From the Palette SDK,
+  deploy and run the application as
+  [Validation](references/validation.md#from-the-palette-sdk-to-the-devkit) says. If a KPI is
+  missed, the `sima-application-optimizer` skill's "Check measurements" finds the limit. It
+  also says what to do when no tuning change reaches the KPI.
 - **Help.** If you can start subagents, give them independent parts.
   [Plan](references/plan.md) says how they work with the plan.
 
@@ -115,6 +117,6 @@ that kept it from being measured.
 | LLM, VLM, and speech models | [GenAI](references/genai.md) |
 | CMake, the build, and checks on the DevKit | [Validation](references/validation.md) |
 | Docker | [Containers](references/containers.md) |
-| The Insight viewer | The `sima-use-neat-insight` skill when it is installed, otherwise the Insight documentation |
+| The Insight viewer | Where it runs, its ports, and what it draws: [Application output](references/application-output.md#insight). Setup: the `sima-use-neat-insight` skill when it is installed, otherwise the Insight documentation |
 | Device operations | The Neat Development Environment documentation |
 | A PCIe host application | The `simaai::neat::pcie` and `pyneatpcie` APIs, which this skill does not cover. Core's PCIe host installation ships its own skill for them |
