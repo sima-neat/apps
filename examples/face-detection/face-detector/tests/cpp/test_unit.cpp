@@ -1,11 +1,108 @@
-// Unit test for face-detector: validates CLI arg handling.
+// Unit test for face-detector: the RetinaFace decode, and CLI arg handling.
+// tests/python/test_unit.py runs the same RetinaFace decode checks in Python.
+#include "../../src/cpp/utils/retinaface.h"
+#include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_process.h"
 
+#include <array>
+#include <cmath>
+#include <cstddef>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <vector>
 
+using sima_examples::testing::expect_true;
 using sima_examples::testing::ProcessResult;
 using sima_examples::testing::spawn_and_wait;
+
+namespace {
+
+bool near(float actual, float expected, float tolerance = 1e-6F) {
+  return std::fabs(actual - expected) <= tolerance;
+}
+
+bool prior_is(const retinaface::Prior& p, float cx, float cy, float s) {
+  return near(p.cx, cx) && near(p.cy, cy) && near(p.sx, s) && near(p.sy, s);
+}
+
+const std::vector<retinaface::Prior> kPriors = retinaface::make_priors(640, 640);
+
+bool test_priors_cover_three_levels_of_two_anchors() {
+  // (80 * 80 + 40 * 40 + 20 * 20) cells, two anchors each.
+  return expect_true(kPriors.size() == 16800, "a 640x640 input has 16800 priors");
+}
+
+bool test_first_priors_are_the_two_anchors_of_the_first_cell() {
+  bool ok = expect_true(prior_is(kPriors[0], 0.00625F, 0.00625F, 0.025F),
+                        "prior 0 is (0.00625, 0.00625, 0.025, 0.025)");
+  ok &= expect_true(prior_is(kPriors[1], 0.00625F, 0.00625F, 0.05F),
+                    "prior 1 is (0.00625, 0.00625, 0.05, 0.05)");
+  return ok;
+}
+
+bool test_levels_start_at_12800_and_16000() {
+  bool ok = expect_true(prior_is(kPriors[12799], 0.99375F, 0.99375F, 0.05F),
+                        "prior 12799 is the last anchor of the 80x80 level");
+  ok &= expect_true(prior_is(kPriors[12800], 0.0125F, 0.0125F, 0.1F),
+                    "prior 12800 is the first anchor of the 40x40 level");
+  ok &= expect_true(prior_is(kPriors[15999], 0.9875F, 0.9875F, 0.2F),
+                    "prior 15999 is the last anchor of the 40x40 level");
+  ok &= expect_true(prior_is(kPriors[16000], 0.025F, 0.025F, 0.4F),
+                    "prior 16000 is the first anchor of the 20x20 level");
+  return ok;
+}
+
+bool test_zero_offsets_decode_to_the_prior_itself() {
+  const std::array<float, 4> zeros{};
+  bool all_match = true;
+  for (const auto& p : kPriors) {
+    const auto box = retinaface::decode_box(p, zeros.data());
+    all_match &= near(box[0], p.cx - p.sx / 2) && near(box[1], p.cy - p.sy / 2) &&
+                 near(box[2], p.cx + p.sx / 2) && near(box[3], p.cy + p.sy / 2);
+  }
+  const auto first = retinaface::decode_box(kPriors[0], zeros.data());
+  bool ok = expect_true(all_match, "zero offsets decode every prior to its own box");
+  ok &= expect_true(near(first[0], -0.00625F) && near(first[1], -0.00625F) &&
+                        near(first[2], 0.01875F) && near(first[3], 0.01875F),
+                    "prior 0 decodes to (-0.00625, -0.00625, 0.01875, 0.01875)");
+  return ok;
+}
+
+bool test_zero_landmark_offsets_decode_to_the_prior_center() {
+  const std::array<float, 10> zeros{};
+  bool all_match = true;
+  for (const auto& p : kPriors) {
+    const auto lm = retinaface::decode_landmarks(p, zeros.data());
+    for (size_t j = 0; j < lm.size(); j += 2) {
+      all_match &= lm[j] == p.cx && lm[j + 1] == p.cy;
+    }
+  }
+  return expect_true(all_match, "zero landmark offsets decode to the prior center");
+}
+
+// Current behavior: the +1 pixel term in normalized coordinates makes two faces that only touch
+// overlap by 0.909, so the weaker one is dropped.
+bool test_nms_merges_two_touching_faces_at_iou_0_9() {
+  const std::vector<retinaface::Candidate> faces = {
+      {0.30F, 0.30F, 0.35F, 0.35F, 0.9F, std::nullopt},
+      {0.35F, 0.30F, 0.40F, 0.35F, 0.8F, std::nullopt},
+  };
+  return expect_true(retinaface::nms(faces, 0.9F) == std::vector<size_t>{0},
+                     "NMS at 0.9 keeps one of two touching faces");
+}
+
+// Current behavior: 0.01 (6 pixels of 640) apart, the same faces overlap by 0.892.
+bool test_nms_keeps_two_faces_6_pixels_apart_at_iou_0_9() {
+  const std::vector<retinaface::Candidate> faces = {
+      {0.30F, 0.30F, 0.35F, 0.35F, 0.9F, std::nullopt},
+      {0.36F, 0.30F, 0.41F, 0.35F, 0.8F, std::nullopt},
+  };
+  return expect_true(retinaface::nms(faces, 0.9F) == std::vector<size_t>{0, 1},
+                     "NMS at 0.9 keeps two faces 6 pixels apart");
+}
+
+} // namespace
 
 int main(int argc, char** argv) {
   if (argc < 2) {
@@ -15,6 +112,17 @@ int main(int argc, char** argv) {
 
   const std::string binary = argv[1];
   int failures = 0;
+
+  bool decode_ok = test_priors_cover_three_levels_of_two_anchors();
+  decode_ok &= test_first_priors_are_the_two_anchors_of_the_first_cell();
+  decode_ok &= test_levels_start_at_12800_and_16000();
+  decode_ok &= test_zero_offsets_decode_to_the_prior_itself();
+  decode_ok &= test_zero_landmark_offsets_decode_to_the_prior_center();
+  decode_ok &= test_nms_merges_two_touching_faces_at_iou_0_9();
+  decode_ok &= test_nms_keeps_two_faces_6_pixels_apart_at_iou_0_9();
+  if (!decode_ok) {
+    ++failures;
+  }
 
   {
     ProcessResult r = spawn_and_wait(binary, {"--help"}, 20000);

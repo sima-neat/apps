@@ -114,8 +114,8 @@ failing on the tensor count.
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
+- C++ reference source: `src/cpp/main.cpp`, with the RetinaFace decode in `src/cpp/utils/retinaface.h`
+- Python source: `src/python/main.py`, with the RetinaFace decode in `src/python/utils/retinaface.py`
 - Shared config: `src/common/config.yaml`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
