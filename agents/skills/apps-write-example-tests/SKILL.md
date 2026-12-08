@@ -98,7 +98,7 @@ end-to-end test of an example whose config holds a list of mappings, such as
 `tracking`, passes the shipped entries as `entry_overrides`, read with
 `example_common_config(name).mapping_list(key)`; without them, the example fails with
 `<config> is missing <key>`. A test that runs the example sets every placeholder value the run
-reads, such as the stream URLs and the Insight host, in both writers and in a unit test that runs
-`main`. Otherwise `Config` stops the run with `has unset values`, as `support/README.md`
-describes. A unit test that only reads a shipped config loads it with `shipped_config`, from
-`tests/utils/config_cases.py` or `sima_examples/testing/test_config.h`.
+reads, such as the stream URLs and the Insight host. This holds in both writers and in a unit
+test that runs `main`. Otherwise `Config` stops the run with `has unset values`, as
+`support/README.md` describes. A unit test that only reads a shipped config loads it with
+`shipped_config`, from `tests/utils/config_cases.py` or `sima_examples/testing/test_config.h`.
