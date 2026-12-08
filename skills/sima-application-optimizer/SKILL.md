@@ -32,11 +32,8 @@ and a fix:
     detection. Its required rate is the detections per frame times the frame rate.
   - An LLM or VLM has no frame rate in the Model Browser. Compare its time to first token and
     decode rate with the KPIs instead.
-- **Core does the work.** When a Neat decoder feeds an image model, its frames reach the
-  model as NV12 with the model's preprocessing. The exceptions are the ones the builder's
-  model reference ("Construct and configure") names, such as a model with one gray input
-  channel. No conversion in the application sits between stages. When Core has a
-  `BoxDecodeType` for the model's family, the route decodes the boxes.
+- **Core does the work.** The design uses Core's stages where Core has them, as the builder's
+  [Core's stages over application code](../sima-application-builder/SKILL.md#keep-in-mind) says.
 - **Copies.** Count the frame copies before the model. Remove each one that
   [tuning](references/tuning.md) ("Remove copies") avoids.
 - **Streams share models.** Streams that run the same model share it in one graph. The
@@ -49,47 +46,21 @@ Done when every point is checked and each finding is given, or you state that th
 ## Check measurements
 
 Measure on the DevKit, find what limits the run, and change one thing at a time. These are
-the goals, in no fixed order.
+the goals, in no fixed order. [Measurement](references/measurement.md) says how to reach each.
 
-- **A baseline that later runs can be compared with.** Check first that no other Neat
-  application runs, as [measurement](references/measurement.md#a-free-devkit) says. Read the
-  MLA clock with `cat /sys/class/devfreq/5000000.mla/cur_freq` and the SoM from `MemTotal`
-  in `/proc/meminfo`, because throughput depends on both. Measure each KPI after a warm-up,
-  over a fixed window, as [Measurement](references/measurement.md) describes. Compare runs
-  only with the same inputs, warm-up, window, MLA clock, and SoM.
-- **The limit, with the measurement that shows it.**
-  - **Model or application:** run `Model::benchmark(BenchmarkOptions)` (`model.benchmark(...)`
-    in Python) with the application's `Model::Options` and real `inputs`, such as decoded
-    frames from the stream, and read `BenchmarkReport::fps`. When the application's total rate
-    is close to that `fps`, the model is the limit. When the total is well below it, the
-    application is the limit: decoding, copies, queues, CPU work, or the senders.
-    `min_duration_ms = 0` gives a quick smoke run, and `save()` keeps the report.
-  - A source that sends fewer frames per second than the required rate caps the result. Check
-    the source rate first.
-  - Keeping up with the source is not a capacity measurement. To find capacity, feed more than
-    the application can process and count what arrives. The same URL repeated does not prove
-    capacity for that many distinct streams, so state which one you measured.
-  - Divide the measured total rate by the stream count to size the application. Split the
-    streams across DevKits when the total is too low.
-  - Count inference results where they arrive. A count of the results the application sent
-    overstates the rate when a nonblocking `MetadataSender` drops messages.
-  - `Model::execution_plan(...)` takes the same arguments as `build(...)` and builds on the
-    device. Its `to_json()` lists each node with the processor it runs on (A65, EV74, or MLA),
-    its kernel, the resolved Preproc and SimaBoxDecode settings, and the tensors between
-    nodes. Look for work on the A65 that the EV74 could do and for CPU conversions between
-    stages. Core's `docs/develop-apps/advanced-concepts/data-model-contracts/memory_model.md`
-    describes where buffers live between stages.
-  - Read per-thread CPU use with `top -H` to find CPU work on every frame.
+- **A baseline that later runs can be compared with,** measured on a
+  [free DevKit](references/measurement.md#a-free-devkit) under the conditions of
+  [Compare like with like](references/measurement.md#compare-like-with-like).
+- **The limit, with the measurement that shows it,** as
+  [Find the limit](references/measurement.md#find-the-limit) says.
 - **One change at a time.** Change one thing from [tuning](references/tuning.md) that
   addresses the limit, and measure again. Keep it only when the measurement improves and the
-  output is still correct, and undo every other change. Check correctness on a recorded file
-  or one repeated source, so every run sees the same frames. Compare the boxes per frame and
-  their labels with the baseline, and look at the overlays in Insight on every stream.
-- **Every KPI has its value.** Give each KPI's target and measured value with the MLA clock,
-  the SoM, the Core version, and the input, in the plan or to the customer. State each result
-  with what it measured: `20 streams, 27.4 FPS per stream, MLA 1 GHz`.
-- **A KPI is still missed.** When the model is the limit, offer the options that the
-  `sima-application-builder` skill's "A model misses a KPI" lists. When the application is the
-  limit and no tuning change reaches the KPI, reread the Core source of the stages involved.
-  Then list the options for the customer. Each option changes the confirmed plan, so the
-  customer chooses.
+  output stays correct, as [Accuracy](references/measurement.md#accuracy) says. Undo every
+  other change.
+- **Every KPI has its value,** in the plan or for the customer, recorded as
+  [Compare like with like](references/measurement.md#compare-like-with-like) says.
+- **A KPI is still missed.** When the model is the limit, offer the options of the builder's
+  [A model misses a KPI](../sima-application-builder/SKILL.md#keep-in-mind). When the
+  application is the limit and no tuning change reaches the KPI, reread the Core source of the
+  stages involved. Then list the options for the customer. Each option changes the confirmed
+  plan, so the customer chooses.

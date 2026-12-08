@@ -1,12 +1,20 @@
 # Measurement
 
-How to measure each KPI on the DevKit. Measure every run with the same inputs, warm-up,
-window, MLA clock, and SoM, as [Check measurements](../SKILL.md#check-measurements) says.
-Without a project rule, discard the first 10 seconds and measure the next 60 seconds.
+How to measure each KPI on the DevKit, and how to find what limits the run.
 
 From the Palette SDK, deploy, run, and stop the application on the DevKit as the
 `sima-application-builder` skill's validation reference says. Its section is "From the Palette
 SDK to the DevKit".
+
+## Compare like with like
+
+- Measure each KPI after a warm-up, over a fixed window. Without a project rule, discard the
+  first 10 seconds and measure the next 60 seconds.
+- Read the MLA clock with `cat /sys/class/devfreq/5000000.mla/cur_freq` and the SoM from
+  `MemTotal` in `/proc/meminfo`, because throughput depends on both.
+- Compare runs only with the same inputs, warm-up, window, MLA clock, and SoM.
+- Record each result with what it measured: `20 streams, 27.4 FPS per stream, MLA 1 GHz`.
+  Add the SoM, the Core version, and the input.
 
 ## A free DevKit
 
@@ -22,29 +30,57 @@ process on the DevKit. Record the result with the baseline.
 - Count inference results per stream and in total where they arrive, after the warm-up, over
   the window. In Python, count each result pulled from the `Run` by its `sample.stream_id` (a
   `collections.Counter`), and divide by the window measured with `time.monotonic()`.
+  - A count of the results the application sent overstates the rate when a nonblocking
+    `MetadataSender` drops messages.
+- A source that sends fewer frames per second than the required rate caps the result. Check
+  the source rate first.
+- Keeping up with the source is not a capacity measurement. To find capacity, feed more than
+  the application can process and count what arrives. The same URL repeated does not prove
+  capacity for that many distinct streams, so state which one you measured.
+- Divide the measured total rate by the stream count to size the application. Split the
+  streams across DevKits when the total is too low.
 - `Run::start_measurement()` returns a `MeasureScope` for one window of the application's own
   loop. On Neat Core 0.6.2, `MeasureOptions` `duration_ms`, `warmup_ms` and `timeout_ms` have
   no effect beyond validation. Push the warm-up frames before you start the scope, and call
   `stop()` yourself when the window ends. Its `MeasureReport` gives
   `throughput_batches_per_s` and the counters of pushed, pulled, and dropped samples.
 
+## Find the limit
+
+- **Model or application:** run `Model::benchmark(BenchmarkOptions)` (`model.benchmark(...)` in
+  Python) with the application's `Model::Options` and real `inputs`, such as decoded frames
+  from the stream. Read `BenchmarkReport::fps`, and set it up as
+  [Model::benchmark](#modelbenchmark) says.
+  - When the application's total rate is close to that `fps`, the model is the limit.
+  - When the total is well below it, the application is the limit: decoding, copies, queues,
+    CPU work, or the senders.
+- **Where each stage runs:** `Model::execution_plan(...)` takes the same arguments as
+  `build(...)` and builds on the device. Its `to_json()` lists each node with the processor it
+  runs on (A65, EV74, or MLA), its kernel, the resolved Preproc and SimaBoxDecode settings, and
+  the tensors between nodes. Look for work on the A65 that the EV74 could do, and for CPU
+  conversions between stages. Core's
+  `docs/develop-apps/advanced-concepts/data-model-contracts/memory_model.md` describes where
+  buffers live between stages.
+- **CPU work on every frame:** read per-thread CPU use with `top -H`.
+
 ## Latency
 
 - **The application's latency:** `MeasureReport::end_to_end` runs from graph entry to your
-  `pull()`, so it includes the time frames wait in queues. It times only frames that the
-  application pushes into an `Input` node. Measured at the application's own load, it is the
-  latency the customer sees. Read `avg_ms` and `p99_ms`. For a single `add()` chain with
-  unnamed endpoints, Neat Core 0.6.2 times from the pipeline's input to its output, without
-  the `Run`'s input and output queues.
-- **A source inside the graph,** such as RTSP or a camera: `end_to_end` stays empty, even with
-  `MeasureOptions::include_message_latency`.
+  `pull()`, so it includes the time frames wait in queues. On Neat Core 0.6.2, it times only
+  frames that the application pushes into an `Input` node. Measured at the application's own
+  load, it is the latency the customer sees. Read `avg_ms` and `p99_ms`. For a single `add()`
+  chain with unnamed endpoints, Neat Core 0.6.2 times from the pipeline's input to its output,
+  without the `Run`'s input and output queues.
+- **A source inside the graph,** such as RTSP or a camera: on Neat Core 0.6.2, `end_to_end`
+  stays empty, even with `MeasureOptions::include_message_latency`.
 - **`frame_gap` is empty for most graphs.** On Neat Core 0.6.2 only a single `add()` chain
   whose `Input` and `Output` have no names records output gaps. A named `Input` or `Output`,
   as the examples use, or any `connect()` graph records none. Time the results in the
   application instead.
 - **Without `end_to_end`,** measure with these instead:
   - `node_metrics[].latency`, the time spent in each node that Core measured. Few nodes may
-    carry samples: with an RTSP source on a DevKit, only the model's fragment had any.
+    carry samples. On Neat Core 0.6.2, with two RTSP streams into yolo26m w8a8, only the
+    model's fragment had any.
   - `MeasureOptions::include_edge_latency = true`, which fills `edge_latency` with the time
     frames wait between nodes.
   - These are per-node and per-edge figures. Do not add them up into an end-to-end latency,
@@ -76,11 +112,11 @@ process on the DevKit. Record the result with the baseline.
 - Run the application's route on labeled inputs and score the metric the plan names. The
   inputs can be the customer's own recordings, or the dataset that the
   `sima-application-builder` skill's `scripts/model_numbers.py` names.
-- Compare the result with the Model Browser's accuracy only when the dataset and the
-  preprocessing match. Use a low score threshold and a high `top_k` for that comparison. The
-  builder's model reference, "Match the measured route", lists the settings.
-- A change kept for speed keeps the output correct too, as
-  [Check measurements](../SKILL.md#check-measurements) says.
+- Compare the result with the Model Browser's accuracy only on the same dataset, and with the
+  settings that the builder's model reference lists under "Match the measured route".
+- A change kept for speed keeps the output correct too. Check it on a recorded file or one
+  repeated source, so every run sees the same frames. Compare the boxes per frame and their
+  labels with the baseline, and look at the overlays in Insight on every stream.
 
 ## Model::benchmark
 
@@ -103,7 +139,7 @@ Do not quote its `fps` as the throughput of the finished application.
 
   ```python
   buf = np.empty((h * 3 // 2, w), np.uint8)  # fill: Y rows, then UV rows
-  tensor = pyneat.Tensor.from_numpy(buf, copy=True)
+  tensor = pyneat.Tensor.from_numpy(buf)  # copied into EV74 memory
   image = pyneat.ImageSpec()
   image.format = pyneat.PixelFormat.NV12
   semantic = tensor.semantic
