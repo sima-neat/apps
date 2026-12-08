@@ -16,7 +16,7 @@ import yaml
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 MAX_STREAMS = 80
 DEFAULT_QUEUE_DEPTH = 4
-DEFAULT_INTERNAL_QUEUE_DEPTH = 1
+DEFAULT_INTERNAL_QUEUE_DEPTH = 2
 DEFAULT_MAX_INFLIGHT_PER_STREAM = 4
 DEFAULT_MAX_INFLIGHT_TOTAL = 8
 # Complete MLA work asynchronously so a busy model stage cannot hold the

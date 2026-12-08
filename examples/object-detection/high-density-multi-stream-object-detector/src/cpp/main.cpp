@@ -50,7 +50,7 @@ namespace {
 
 constexpr int kStreamLimit = 80;
 constexpr int kDefaultQueueDepth = 4;
-constexpr int kDefaultInternalQueueDepth = 1;
+constexpr int kDefaultInternalQueueDepth = 2;
 constexpr int kDefaultMaxInflightPerStream = 4;
 constexpr int kDefaultMaxInflightTotal = 8;
 // Complete MLA work asynchronously so a busy shared model stage cannot starve

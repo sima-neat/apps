@@ -123,7 +123,7 @@ class TestConfigLoading:
             "max_inflight_total",
         ),
         [
-            ("config.yaml", 20, 0, 8, 2, "throughput-low-latency", 16, 1, 1, 8),
+            ("config.yaml", 20, 0, 8, 2, "throughput-low-latency", 16, 2, 1, 8),
             (
                 "config-30x720p20fps.yaml",
                 30,
@@ -1092,7 +1092,7 @@ VALID_CONFIG = {
     "inference": {
         "workers": 1,
         "queue_depth": 4,
-        "internal_queue_depth": 1,
+        "internal_queue_depth": 2,
         "max_inflight_per_stream": 4,
         "max_inflight_total": 8,
         "min_score": 0.55,

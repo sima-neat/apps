@@ -43,7 +43,7 @@ input:
 inference:
   workers: 1
   queue_depth: 16
-  internal_queue_depth: 1
+  internal_queue_depth: 2    # Overlap global model stages without per-camera queues.
   max_inflight_per_stream: 1
   max_inflight_total: 8
   min_score: 0.30

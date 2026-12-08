@@ -192,7 +192,7 @@ bool test_validate_config_only_accepts_twenty_four_streams(const std::string& bi
       expect_contains(result.stdout_text, "workers=1", "validate output reports worker count") &&
       expect_contains(result.stdout_text, "queue_depth=4",
                       "validate output reports the proven detector queue default") &&
-      expect_contains(result.stdout_text, "internal_queue_depth=1",
+      expect_contains(result.stdout_text, "internal_queue_depth=2",
                       "validate output reports the bounded global stage queue default") &&
       expect_contains(result.stdout_text, "inference_async=true",
                       "validate output reports nonblocking MLA inference") &&
@@ -219,7 +219,7 @@ bool test_validate_config_only_accepts_named_profiles(const std::string& binary)
   };
 
   constexpr std::array<ProfileExpectation, 3> profiles{{
-      {"config.yaml", 20, 0, 16, 1, 1, 8},
+      {"config.yaml", 20, 0, 16, 2, 1, 8},
       {"config-30x720p20fps.yaml", 30, 20, 4, 2, 4, 30},
       {"config-60x720p10fps.yaml", 60, 10, 1, 2, 1, 8},
   }};
