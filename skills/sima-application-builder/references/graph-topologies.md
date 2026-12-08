@@ -68,11 +68,12 @@ option and show each default. Set only the options whose default does not fit. C
   reference covers them.
 
 The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
-its `Output`, which fixes the format handed to the model. When the caps name a size or rate, each
-stream must match them exactly: a stream of another size or rate, such as 29.97 FPS against 30,
-stops the graph with `not-negotiated`. `fps` is a whole number, so a fractional rate cannot be
-set. Take the caps from the stream, or require streams at exactly the configured size and
-whole-number rate.
+its `Output`, which fixes the format handed to the model. When the caps name a size, each stream
+must match it exactly, or the graph stops with `not-negotiated`. On a Modalix PCIe Card, a named
+rate failed the same way: a stream at 29.97 FPS behind `CapsRaw` 30 stopped with
+`not-negotiated`. Other boards were not checked. `fps` is a whole number, so a fractional rate
+cannot be set. Take the caps from the stream, or require streams at exactly the configured size
+and whole-number rate.
 
 ## Build the graph
 
