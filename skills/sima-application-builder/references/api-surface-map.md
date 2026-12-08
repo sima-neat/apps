@@ -20,6 +20,8 @@ deployed LLiMa model directory.
 The shape is chosen when the artifact type and the owner of the input (the application or the
 `Graph`) are known and one row is chosen.
 
+C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for GenAI.
+
 ## Application surface
 
 - Entry point and development loop: `include/neat.h`, `docs/develop-apps/development-workflow/index.md`
@@ -89,9 +91,9 @@ The shape is chosen when the artifact type and the owner of the input (the appli
 
 ## Python
 
-C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for GenAI. Python spells
-functions in snake case (`pyneat.nodes.input`, `pyneat.groups.rtsp_encoded_input`), and names
-`Model::Options` and `Model::Runner` `pyneat.ModelOptions` and `pyneat.ModelRunner`.
+Python spells functions in snake case (`pyneat.nodes.input`,
+`pyneat.groups.rtsp_encoded_input`), and names `Model::Options` and `Model::Runner`
+`pyneat.ModelOptions` and `pyneat.ModelRunner`.
 
 Python bindings follow the C++ concepts, but names and helper methods can differ.
 `python/src/module.cpp` is the binding source, and `docs/reference/pythonapi/` documents it
