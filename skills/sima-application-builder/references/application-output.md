@@ -9,22 +9,24 @@ setup belongs to the Insight documentation or the installed Insight skill.
 
 ## Insight
 
-- **Where it runs:** Insight usually runs in the Palette SDK on the host, the PC that runs
-  the Palette SDK. The application on the DevKit sends to the host's address.
-  - In a Palette SDK paired with DevKit Sync, `CONTAINER_HOST_IP` in `~/.devkit-sync.rc`
-    holds that address.
+- **Where it runs:** Insight usually runs in the Palette SDK on the host PC. The application
+  on the DevKit sends to the host's address.
+  - In the Palette SDK, `NFS_SERVER_HOST_IP` holds the host's address. `CONTAINER_HOST_IP` in
+    `~/.devkit-sync.rc` is a copy.
   - Otherwise, `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which
     the DevKit sees your SSH connection.
-- **Ports:** sima-cli 2.1.23 publishes Insight's ports on the host when it creates the Palette
-  SDK. It takes other host ports when the defaults are in use, so read them in the Palette SDK
-  from `~/.insight-config/neat-port-map.json`:
+- **Ports:** sima-cli 2.1.22 and newer publish Insight's ports on the host when they create the
+  Palette SDK. They take other host ports when the defaults are in use, so read them in the
+  Palette SDK from `~/.insight-config/neat-port-map.json`. DevKit Sync also copies the port
+  map to `~/.insight-config/neat-port-map.json` on the DevKit. The port map holds:
   - `insightVideoChannels` is the number of channels, 4 unless the SDK was created with more.
   - `videoUDP.hostStart` and `metadataUDP.hostStart` are the host ports of channel 0. Set
     `video_port_base` and `metadata_port_base` to them. The senders use the base plus the
     channel.
   - `mainUI.host` is the port of the Insight page, `https://<host>:<port>`.
-  - More channels need the Palette SDK created again with
-    `sima-cli sdk setup --insight-video-channels <n>`, up to 80.
+  - More channels need the Palette SDK created again, up to 80. The customer runs this on the
+    host PC, not in the Palette SDK:
+    `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli sdk setup --insight-video-channels <n>`.
 - **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there, and an
   install needs the customer's agreement. To check, run
   `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use

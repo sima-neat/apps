@@ -77,48 +77,52 @@ These are the goals and the rules, in no fixed order.
 
 - **Find the DevKit.** With DevKit Sync, follow Core's
   `docs/getting-started/dev-environment/devkit-sync.md`. `dk status` names the DevKit and the
-  shared folder, which is `/workspace` by default. The DevKit's SSH port can differ from 22:
-  `dk status` shows it, and `DEVKIT_SYNC_DEVKIT_PORT` holds it for `ssh -p` and `scp -P`.
-  Without DevKit Sync, ask the customer once for the DevKit's user and address. Check the
-  connection and the DevKit's versions:
+  shared folder, which is `/workspace` by default. `dk` and the `DEVKIT_SYNC_DEVKIT_*`
+  variables come from `~/.devkit-sync.rc`, which `.bashrc` loads only in an interactive shell.
+  In a non-interactive shell, run `. ~/.devkit-sync.rc` first. The DevKit's SSH port can
+  differ from 22, so the commands below pass `DEVKIT_SYNC_DEVKIT_PORT`. Without DevKit Sync,
+  ask the customer once for the DevKit's user and address. Check the connection and the
+  DevKit's versions:
 
   ```bash
-  ssh -o BatchMode=yes -o ConnectTimeout=8 <user>@<devkit> 'neat --json'
+  ssh -p "${DEVKIT_SYNC_DEVKIT_PORT:-22}" -o BatchMode=yes -o ConnectTimeout=8 <user>@<devkit> 'neat --json'
   ```
 
 - **Agree on the folder.** The plan's Design names the folder on the DevKit that the
-  application runs from, so the customer confirms it with the plan. In the folder that DevKit
-  Sync shares, nothing needs copying. Otherwise, create the folder first, because `scp` fails
-  on a missing one. Then copy the application's files, its configuration, and its model,
-  without `.neat-apps`. For C++, copy the binary built in the Palette SDK instead of the
-  source. The DevKit has no `rsync`, so use `scp`:
+  application runs from. The customer confirms it with the plan. With DevKit Sync, Core's
+  page says how files reach the DevKit, including its rsync fallback. Otherwise, create the
+  folder first, because `scp` fails on a missing one. Then copy the application's files, its
+  configuration, and its model, without `.neat-apps`. For C++, copy the binary built in the
+  Palette SDK instead of the source. The DevKit has no `rsync`, so use `scp`:
 
   ```bash
-  ssh <user>@<devkit> 'mkdir -p <folder>/models'
-  scp -r <application files> <config> <user>@<devkit>:<folder>/
-  scp -r models/<model-id> <user>@<devkit>:<folder>/models/
+  ssh -p "${DEVKIT_SYNC_DEVKIT_PORT:-22}" <user>@<devkit> 'mkdir -p <folder>/models'
+  scp -P "${DEVKIT_SYNC_DEVKIT_PORT:-22}" -r <application files> <config> <user>@<devkit>:<folder>/
+  scp -P "${DEVKIT_SYNC_DEVKIT_PORT:-22}" -r models/<model-id> <user>@<devkit>:<folder>/models/
   ```
 
 - **Install nothing on the DevKit** unless the customer agrees, and record each install in the
   plan. A Python application runs with the DevKit's `~/pyneat`, which holds PyNeat, NumPy,
-  and Python's standard library. On Neat Core 0.6.2 it has no PyYAML, so write the
+  and Python's standard library. The DevKit's `~/pyneat` has no PyYAML. Ask the customer to
+  install the example's `requirements.txt` into it and record that in the plan, or write the
   configuration in JSON. Check any other module with
   `~/pyneat/bin/python -c 'import <module>'`.
-- **Run it so that its process ID (PID) is known.** `<entrypoint>` is the application's main
-  file, such as `src/python/main.py`, or the binary for C++, which needs no `~/pyneat`. For
+- **Run it so that its process ID (PID) is known.** `<command>` is `python3 <entrypoint>`
+  for Python, with `<entrypoint>` such as `src/python/main.py`. For C++, it is
+  `./<entrypoint>`, the binary, and the command leaves out `. ~/pyneat/bin/activate &&`. For
   Insight output, the application sends to the host, as
   [Application output](application-output.md#insight) says. Bound a run that should end with
-  `timeout`:
+  `timeout`. Exit status 124 means that the time ran out.
 
   ```bash
-  ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && timeout -s TERM <seconds> python3 <entrypoint>'
+  ssh -p "${DEVKIT_SYNC_DEVKIT_PORT:-22}" <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && timeout -k 10 -s TERM <seconds> <command>'
   ```
 
   To leave it running, start it in the background and keep its PID. The braces make `$!` the
   application's PID. Without them, `$!` names a subshell.
 
   ```bash
-  ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && { nohup python3 <entrypoint> > run.log 2>&1 & echo $! > run.pid; }'
+  ssh -p "${DEVKIT_SYNC_DEVKIT_PORT:-22}" <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && { nohup <command> > run.log 2>&1 & echo $! > run.pid; }'
   ```
 
 - **Stop what you started by its PID,** never by name with `pkill -f`, which can stop another
@@ -128,7 +132,7 @@ These are the goals and the rules, in no fixed order.
   about 10 s for it to exit:
 
   ```bash
-  ssh <user>@<devkit> 'cd <folder> && pid=$(cat run.pid) || exit 1
+  ssh -p "${DEVKIT_SYNC_DEVKIT_PORT:-22}" <user>@<devkit> 'cd <folder> && pid=$(cat run.pid) || exit 1
     ps -p "$pid" -o args= | grep -q <entrypoint> || { echo "not running as <entrypoint>: $pid"; exit 1; }
     kill -TERM "$pid"
     for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || exit 0; sleep 1; done
