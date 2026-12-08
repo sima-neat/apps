@@ -2,20 +2,18 @@
   "title": "How does an image move through depth-estimator?",
   "nodes": [
     {"id": "files", "label": "Image files", "kind": "external", "row": 0, "col": 0},
-    {"id": "read", "label": "Read and shrink the image", "kind": "app", "row": 1, "col": 0},
-    {"id": "model", "label": "Model", "kind": "neat", "detail": "Depth Anything V2", "row": 2, "col": 0},
-    {"id": "color", "label": "Color the depth map", "kind": "app", "row": 3, "col": 0},
-    {"id": "join", "label": "Image beside its depth", "kind": "app", "row": 4, "col": 0},
-    {"id": "png", "label": "PNG files", "kind": "external", "row": 5, "col": 0}
+    {"id": "read", "label": "Read the image", "kind": "app", "row": 1, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "Depth Anything 3 Small", "row": 2, "col": 0},
+    {"id": "view", "label": "Draw three panels", "kind": "app", "row": 3, "col": 0},
+    {"id": "png", "label": "PNG files", "kind": "external", "row": 4, "col": 0}
   ],
   "edges": [
     {"from": "files", "to": "read", "label": "image file"},
-    {"from": "read", "to": "model", "label": "push, RGB image"},
-    {"from": "model", "to": "color", "label": "pull, depth tensor"},
-    {"from": "color", "to": "join", "label": "colored depth map"},
-    {"from": "join", "to": "png", "label": "image and depth map"}
+    {"from": "read", "to": "model", "label": "push, BGR image"},
+    {"from": "model", "to": "view", "label": "pull, depth and confidence maps"},
+    {"from": "view", "to": "png", "label": "image, depth, confidence"}
   ],
   "builds": [
-    {"call": "model.build()", "nodes": ["model"]}
+    {"call": "model.run()", "nodes": ["model"]}
   ]
 }
