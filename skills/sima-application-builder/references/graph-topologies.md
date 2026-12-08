@@ -37,6 +37,8 @@ option and show each default. Set only the options whose default does not fit. C
 - Frame rate and caps for H.264:
   - With `auto_caps_from_stream = true` (the default), Neat reads the size and rate from the
     stream and uses `fallback_h264_width` and `fallback_h264_height` when the stream lacks them.
+    It does so only while the rate, the width, or the height is unset. With all three set,
+    Neat uses them as set.
     `fallback_h264_fps` has no effect when `source_fps` or `h264_fps` is set.
   - With `auto_caps_from_stream = false`, Neat takes the rate from `source_fps` or `h264_fps`,
     then `fallback_h264_fps`, and the size from `h264_width` and `h264_height`, then the
@@ -198,10 +200,10 @@ run = graph.build(run_options)
   `build()` with `input spec mismatch for port 'in' (width)`. Read each stream's size before
   building, as the example does with its RTSP probe.
 - Streams of different frame rates share the model through their `RealtimeLatestByStream`
-  links, and no rate needs to be declared alike. When the branches' known rates differ, Core
-  keeps the fan-in segmented instead of fusing it. On a DevKit with Neat Core 0.6.2, a 25 FPS
-  and a 29.97 FPS stream with no rate declared fed one model, and each kept its source rate.
-  Leave the rates undeclared, as the item on whole-number rates above says.
+  links. No rate needs to be declared alike. When the branches' known rates differ, Core keeps
+  the fan-in segmented instead of fusing it. On a DevKit with Neat Core 0.6.2, a 25 FPS and a
+  29.97 FPS stream fed one model with no rate declared. Each kept its source rate. Leave the
+  rates undeclared, as the item on whole-number rates above says.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
 - `detector_link(index)` is a `GraphLinkOptions` with

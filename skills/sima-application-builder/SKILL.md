@@ -1,6 +1,6 @@
 ---
 name: sima-application-builder
-description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams. Also use it for an application that runs an LLM, VLM, or speech model. Use it when they ask which model to use, or how many streams or what frame rate one DevKit can handle. Use it when they ask whether a model meets their frame rate, latency, accuracy, or power targets, and when they want to change a Neat application. Use it to deploy and run an application on the DevKit from the Palette SDK.
+description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams. Also use it for an application that runs an LLM, VLM, or speech model. Use it when they ask which model to use, or how many streams or what frame rate one DevKit can handle. Use it when they ask whether a model meets their frame rate, latency, accuracy, or power targets. Use it when they want to change a Neat application. Use it to deploy and run an application on the DevKit from the Palette SDK.
 ---
 
 # SiMa Application Builder
@@ -93,10 +93,9 @@ If the install fails or there is no network, read the examples under
     never compiles, includes, or imports an example's source by path.
 - **Core's stages over application code.** When Core already does a job, use it. For image
   input, use the model's preprocessing, not OpenCV on the DevKit's CPU, which is slower in most
-  cases. The
-  preprocessing runs Neat's preproc kernel on the EV74 when the kernel supports it, and
-  `execution_plan` shows where each stage runs. Use the model's box decoding, not decoding in
-  application code.
+  cases. The preprocessing runs Neat's preproc kernel on the EV74 when the kernel supports it,
+  and `execution_plan` shows where each stage runs. Use the model's box decoding, not decoding
+  in application code.
 - **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. From the Palette SDK,
   deploy and run the application as
   [Validation](references/validation.md#from-the-palette-sdk-to-the-devkit) says. If a KPI is

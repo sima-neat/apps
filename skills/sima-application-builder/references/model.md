@@ -23,9 +23,8 @@ Python's standard library.
 - A compiled model's archive is named `<model-id>_<variant>_mpk.tar.gz`. Pass that model ID
   and variant to find its numbers.
 - When the script reports that a model is not in the Model Browser, the registry has no
-  numbers for it. Measure a compiled model with `Model::benchmark(...)` on the DevKit, as the
-  `sima-application-optimizer` skill describes. Compile a model that is not compiled yet in
-  the Palette SDK first, as [SKILL.md](../SKILL.md#keep-in-mind) says.
+  numbers for it. Then follow "A model the Model Browser lacks" in
+  [SKILL.md](../SKILL.md#keep-in-mind).
 - `numbers withheld` means that the registry's benchmark measured other builds than the ones
   sima-cli lists. sima-cli withholds those numbers too. Measure that model on the DevKit.
 - Choose by the customer's KPIs. Compare the rate a model needs with its rate, as the
@@ -95,7 +94,7 @@ configure" says, and check the accuracy on the DevKit.
 | `normalize` `false` | `preprocess.normalize.enable = AutoFlag::Off` |
 | `channel_mean` `[0, 0, 0]` and `channel_stddev` `[1, 1, 1]`, with `aspect_ratio` `true` and `pad_value` `114` | `preprocess.preset = NormalizePreset::COCO_YOLO`, which also sets that letterbox |
 | `channel_mean` `[0.485, 0.456, 0.406]` and `channel_stddev` `[0.229, 0.224, 0.225]` | `preprocess.preset = NormalizePreset::ImageNet` |
-| Any other `channel_mean` and `channel_stddev`, including `[0, 0, 0]` and `[1, 1, 1]` with `aspect_ratio` `false`, as on SuperPoint's GRAY8 route | `preprocess.normalize.mean` and `preprocess.normalize.stddev` with the same values, `normalize.enable = On`, and `normalize.has_explicit_stats = true`, as "Construct and configure" says. The registry fed SuperPoint RGB and kept the red channel. This skill feeds it the NV12 Y plane, so its accuracy can differ from the Model Browser's |
+| Any other `channel_mean` and `channel_stddev`, including `[0, 0, 0]` and `[1, 1, 1]` with `aspect_ratio` `false`, as on SuperPoint's GRAY8 route | Explicit values, the same as the registry's, set as "Construct and configure" says. The registry fed SuperPoint RGB and kept the red channel. This skill feeds it the NV12 Y plane, so its accuracy can differ from the Model Browser's |
 | `aspect_ratio` | `true` is `preprocess.resize.mode = ResizeMode::Letterbox`, and `false` is `Stretch`. Set `resize.enable = On` with it, as "Construct and configure" says |
 | `pad_value` | `preprocess.resize.pad_value` |
 | `padding_type` `CENTER` | The default placement, `LetterboxPlacement::Center` |
@@ -127,8 +126,8 @@ boxes that the mAP counts.
   ImageNet-trained models. Or set explicit values: `normalize.mean`, `stddev`,
   `normalize.enable = On` and `normalize.has_explicit_stats = true`, as Core's
   `docs/reference/nodes/preproc.mdx` does. With `enable` at `Auto` and no flag, normalize
-  stays off. Neat never takes normalization from the model package, so without either setting
-  the MLA receives raw pixel values. That gives no error, only lower accuracy, so confirm that
+  stays off. Neat never takes normalization from the model package. Without either setting,
+  the MLA receives raw pixel values. That gives no error, only lower accuracy. Confirm that
   `resolved_preprocess_plan().effective.normalize.enable` is `On`.
 - **A model with one gray input channel** (SuperPoint) takes no NV12: pull the NV12 frames and
   run their Y plane as `GRAY8` through a `Model::Runner`.
@@ -176,11 +175,10 @@ boxes that the mAP counts.
     application. `top_k` caps the boxes of all classes before that filter, so size it for every
     class.
   - With `YoloX` on Neat Core 0.6.2, NMS left one vehicle as both a `car` box and a `truck`
-    box. Neat Core 0.6.2 does not document how NMS treats classes. A later Core build documents
-    classwise NMS only for two SSD-Mobile decoders (`pipeline/BoxDecodeType.h`). Other decoders
-    were not checked. When the application merges classes, such as car, truck, and bus into one
-    vehicle class, suppress overlapping boxes again after the merge. Do it before a tracker or a
-    counter sees them.
+    box. Neat Core 0.6.2 does not document how NMS treats classes for the YOLO-family
+    decoders. Other decoders were not checked. When the application merges classes, such as
+    car, truck, and bus into one vehicle class, suppress overlapping boxes again after the
+    merge. Do it before a tracker or a counter sees them.
 - `decode_type_option` (`BoxDecodeTypeOption` in `pipeline/BoxDecodeType.h`) sets how the head
   tensors are arranged and whether class scores are logits or probabilities. The default,
   `Auto`, decides the score form only when the package's tensor names or score activation
