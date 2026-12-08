@@ -209,6 +209,7 @@ Every pull request feeds what its work taught back into these files:
   | An API option, default, error, or behavior | Its page in `docs/neat-api-cheat-sheet/`, following `docs/neat-api-cheat-sheet/TEMPLATE.md` |
   | A node, link, or topology pattern, and when to choose it | `skills/sima-application-builder/references/` |
   | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
+  | How to measure a KPI on a DevKit | `skills/sima-application-optimizer/references/measurement.md` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 
 - **Lift:** a cheat sheet pitfall or behavior that changes how any application should be

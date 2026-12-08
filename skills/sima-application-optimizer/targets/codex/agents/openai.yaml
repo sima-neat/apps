@@ -1,4 +1,4 @@
 interface:
   display_name: "SiMa Application Optimizer"
-  short_description: "Measure and speed up Neat Library applications"
+  short_description: "Review a Neat design, measure its KPIs, and speed it up"
   default_prompt: "Use $sima-application-optimizer to measure this Neat application and raise its throughput without changing its output."
