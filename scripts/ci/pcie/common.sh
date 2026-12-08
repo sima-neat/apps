@@ -199,10 +199,17 @@ install_host_packages() {
     printf ' %q' "${missing[@]}"
     printf ' )\n'
     cat <<'APT'
-# DPkg::Lock::Timeout covers only the dpkg lock, not the lists and archives locks.
+# DPkg::Lock::Timeout covers only the dpkg lock. fuser may come with this install, so the wait
+# for the lists and archives locks reads the kernel's lock table.
 for _ in $(seq 150); do
-  sudo fuser /var/lib/dpkg/lock-frontend /var/lib/apt/lists/lock /var/cache/apt/archives/lock \
-    >/dev/null 2>&1 || break
+  held=0
+  for lock in /var/lib/dpkg/lock-frontend /var/lib/apt/lists/lock /var/cache/apt/archives/lock; do
+    inode="$(stat -c %i "${lock}" 2>/dev/null)" || continue
+    if grep -Eq " [0-9a-f]+:[0-9a-f]+:${inode} " /proc/locks; then
+      held=1
+    fi
+  done
+  [[ "${held}" -eq 1 ]] || break
   sleep 2
 done
 sudo apt-get update ||
@@ -269,9 +276,11 @@ stop_host_programs() {
   done
 
   [[ -e "${HOST_DEVICE}" ]] || return 0
-  holders="$(printf 'sudo fuser %q 2>/dev/null || fuser %q 2>/dev/null || true\n' \
+  # Root may lack ptrace rights in a container, so the user's own view joins root's.
+  holders="$(printf 'sudo fuser %q 2>/dev/null; fuser %q 2>/dev/null; true\n' \
     "${HOST_DEVICE}" "${HOST_DEVICE}" | host_script 30)" || true
-  for pid in ${holders}; do
+  # shellcheck disable=SC2086 # Splits fuser's PIDs.
+  for pid in $(printf '%s\n' ${holders} | sort -un); do
     [[ " ${pids[*]} " != *" ${pid} "* ]] || continue
     echo "WARNING: ${HOST_DEVICE} is held by a program this job did not start, left running: $(ps -o pid=,user=,args= -p "${pid}" || echo "${pid}")" >&2
   done
