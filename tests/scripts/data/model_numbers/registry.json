@@ -230,6 +230,11 @@
          "prefill_tps": {
           "value": 1703.511917048041
          }
+        },
+        "telemetry": {
+         "power_som_watts": {
+          "mean": 12.619134928385417
+         }
         }
        },
        {
@@ -243,6 +248,11 @@
          },
          "prefill_tps": {
           "value": 1763.9287323181647
+         }
+        },
+        "telemetry": {
+         "power_som_watts": {
+          "mean": 12.723921495225694
          }
         }
        }
@@ -516,6 +526,531 @@
         "coco_ar_small": 0.37307834182657246,
         "coco_ap_medium": 0.42790376813741565,
         "coco_ar_medium": 0.6583048933507524
+       },
+       "evaluated_samples": 5000,
+       "available_samples": 5000
+      }
+     }
+    }
+   }
+  ]
+ },
+ "/v1/repositories/sima-neat/models/resolve?run_type=model_performance&fingerprint=b2c6dc8e8a6922fd38a7bbd4a48dc8c4a2c123e9b07ded59c781916f92a5b4d1": {
+  "run": {
+   "id": "0df0cb36-bf58-4039-8fdd-95de42b0e705"
+  }
+ },
+ "/v1/runs/0df0cb36-bf58-4039-8fdd-95de42b0e705/provenance": {
+  "inputs": [
+   {
+    "metadata": {
+     "compile_run_id": "22b80e26-075e-4c66-be2e-38a441d707fe"
+    }
+   }
+  ]
+ },
+ "/v1/runs/0df0cb36-bf58-4039-8fdd-95de42b0e705/test-results": {
+  "test_results": [
+   {
+    "suite": "performance",
+    "name": "model",
+    "status": "passed",
+    "summary": {
+     "stage": "performance",
+     "metrics": {
+      "latency_avg_ms": 10.999084636515304,
+      "latency_p50_ms": 10.962645,
+      "latency_p95_ms": 11.3693973,
+      "latency_p99_ms": 11.597158060000002,
+      "throughput_fps": 112.9277539545918,
+      "avg_power_watts": 14.67766133463542,
+      "peak_power_watts": 14.885290234375,
+      "avg_cpu_usage_pct": 2.516358781075741,
+      "mla_memory_avg_mib": 195.39453125,
+      "peak_cpu_usage_pct": 8.20802005012531,
+      "avg_mla_power_watts": 5.136088489583333,
+      "ev74_memory_avg_mib": 5.8671875,
+      "mla_memory_peak_mib": 195.39453125,
+      "avg_linux_memory_mib": 3262.395182291666,
+      "ev74_memory_peak_mib": 5.8671875,
+      "peak_mla_power_watts": 5.199108984375,
+      "avg_die_temperature_c": 45.504,
+      "peak_linux_memory_mib": 3294.75390625,
+      "avg_cpu_core_usage_pct": 5.844381168776056,
+      "peak_die_temperature_c": 49.6,
+      "avg_board_temperature_c": 43.57083333333333,
+      "peak_cpu_core_usage_pct": 38.80597014925373,
+      "peak_board_temperature_c": 45.0,
+      "energy_per_inference_joules": 0.1299739065078484
+     },
+     "runtime": {
+      "build": {
+       "version": "0.6.2",
+       "abi_version": "7",
+       "platform_version": "3.0.1"
+      },
+      "pyneat": "0.6.2"
+     },
+     "workload": "imagenet-2012-val val2012/ILSVRC2012_val_00025248.JPEG in a 1280x720 RGB frame, Neat preprocessing stretched to the model input",
+     "components": {
+      "model": {
+       "execution_plan": {
+        "nodes": [
+         {
+          "kind": "Input",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Preproc",
+          "runs_on": "EV74",
+          "settings": {
+           "normalize": true,
+           "pad_value": 114,
+           "aspect_ratio": false,
+           "channel_mean": [
+            0.48500001430511475,
+            0.4560000002384186,
+            0.4059999883174896
+           ],
+           "padding_type": "CENTER",
+           "scaled_width": 224,
+           "scaling_type": "BILINEAR",
+           "scaled_height": 224,
+           "channel_stddev": [
+            0.2290000021457672,
+            0.2240000069141388,
+            0.22499999403953552
+           ],
+           "input_img_type": "RGB",
+           "output_img_type": "RGB"
+          }
+         },
+         {
+          "kind": "ModelFragment",
+          "runs_on": "MLA"
+         },
+         {
+          "kind": "Cast",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Output",
+          "runs_on": "A65"
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "/v1/repositories/sima-neat/models/resolve?run_type=model_accuracy&fingerprint=cd3971f39422a53ac868ee05d414f50ed0c69f222a8699028ecd096dee6f7afa": {
+  "run": {
+   "id": "75f0b0e9-c3d3-4c5d-b5d6-36e115f02fc1"
+  }
+ },
+ "/v1/runs/75f0b0e9-c3d3-4c5d-b5d6-36e115f02fc1/provenance": {
+  "inputs": [
+   {
+    "metadata": {
+     "compile_run_id": "22b80e26-075e-4c66-be2e-38a441d707fe"
+    }
+   }
+  ]
+ },
+ "/v1/runs/75f0b0e9-c3d3-4c5d-b5d6-36e115f02fc1/test-results": {
+  "test_results": [
+   {
+    "suite": "accuracy",
+    "name": "model",
+    "status": "passed",
+    "summary": {
+     "stage": "accuracy",
+     "runtime": {
+      "build": {
+       "version": "0.6.2",
+       "abi_version": "7",
+       "platform_version": "3.0.1"
+      },
+      "pyneat": "0.6.2"
+     },
+     "datasets": {
+      "imagenet-2012-val": {
+       "metrics": {
+        "knn_top1_accuracy": 0.9188
+       },
+       "evaluated_samples": 5000,
+       "available_samples": 50000
+      }
+     }
+    }
+   }
+  ]
+ },
+ "/v1/repositories/sima-neat/models/resolve?run_type=model_performance&fingerprint=c4aacb36b2fc3fd738d460e88534162d56afe9d239d4a9eb7ef06d9f1128026e": {
+  "run": {
+   "id": "ccb621b4-4b94-4121-a42a-52953f622bc9"
+  }
+ },
+ "/v1/runs/ccb621b4-4b94-4121-a42a-52953f622bc9/provenance": {
+  "inputs": [
+   {
+    "metadata": {
+     "compile_run_id": "f69394a5-0b0c-4c90-b191-50a1c9fb40be"
+    }
+   }
+  ]
+ },
+ "/v1/runs/ccb621b4-4b94-4121-a42a-52953f622bc9/test-results": {
+  "test_results": [
+   {
+    "suite": "performance",
+    "name": "model",
+    "status": "passed",
+    "summary": {
+     "stage": "performance",
+     "metrics": {
+      "latency_avg_ms": 7.1534875595194976,
+      "latency_p50_ms": 7.121233,
+      "latency_p95_ms": 7.455847,
+      "latency_p99_ms": 7.719603000000001,
+      "throughput_fps": 204.44459814246255,
+      "avg_power_watts": 12.048970247395836,
+      "peak_power_watts": 12.2682720703125,
+      "avg_cpu_usage_pct": 3.761098999160685,
+      "mla_memory_avg_mib": 125.9765625,
+      "peak_cpu_usage_pct": 10.260433009099469,
+      "avg_mla_power_watts": 3.5411793684895834,
+      "ev74_memory_avg_mib": 5.8671875,
+      "mla_memory_peak_mib": 125.9765625,
+      "avg_linux_memory_mib": 4677.286848958332,
+      "ev74_memory_peak_mib": 5.8671875,
+      "peak_mla_power_watts": 3.609706054687499,
+      "avg_die_temperature_c": 44.08586666666667,
+      "peak_linux_memory_mib": 4711.83984375,
+      "avg_cpu_core_usage_pct": 9.973681307149619,
+      "peak_die_temperature_c": 44.84,
+      "avg_board_temperature_c": 45.108333333333334,
+      "peak_cpu_core_usage_pct": 37.1859296482412,
+      "peak_board_temperature_c": 46.375,
+      "energy_per_inference_joules": 0.05893513625143466
+     },
+     "runtime": {
+      "build": {
+       "version": "0.6.2",
+       "abi_version": "7",
+       "platform_version": "3.0.1"
+      },
+      "pyneat": "0.6.2"
+     },
+     "workload": "imagenet-2012-val val2012/ILSVRC2012_val_00025248.JPEG in a 1280x720 RGB frame, Neat preprocessing stretched to the model input",
+     "components": {
+      "model": {
+       "execution_plan": {
+        "nodes": [
+         {
+          "kind": "Input",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Preproc",
+          "runs_on": "EV74",
+          "settings": {
+           "normalize": true,
+           "pad_value": 114,
+           "aspect_ratio": false,
+           "channel_mean": [
+            0.48500001430511475,
+            0.4560000002384186,
+            0.4059999883174896
+           ],
+           "padding_type": "CENTER",
+           "scaled_width": 224,
+           "scaling_type": "BILINEAR",
+           "scaled_height": 224,
+           "channel_stddev": [
+            0.2290000021457672,
+            0.2240000069141388,
+            0.22499999403953552
+           ],
+           "input_img_type": "RGB",
+           "output_img_type": "RGB"
+          }
+         },
+         {
+          "kind": "ModelFragment",
+          "runs_on": "MLA"
+         },
+         {
+          "kind": "Cast",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Output",
+          "runs_on": "A65"
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "/v1/repositories/sima-neat/models/resolve?run_type=model_accuracy&fingerprint=6f1f397d9feeeef00b538f7c18ed7c288a17a0b322ff06fdf0082185c9906b91": {
+  "run": {
+   "id": "751305b6-d063-4584-aaf5-ea72fdbcd9b1"
+  }
+ },
+ "/v1/runs/751305b6-d063-4584-aaf5-ea72fdbcd9b1/provenance": {
+  "inputs": [
+   {
+    "metadata": {
+     "compile_run_id": "f69394a5-0b0c-4c90-b191-50a1c9fb40be"
+    }
+   }
+  ]
+ },
+ "/v1/runs/751305b6-d063-4584-aaf5-ea72fdbcd9b1/test-results": {
+  "test_results": [
+   {
+    "suite": "accuracy",
+    "name": "model",
+    "status": "passed",
+    "summary": {
+     "stage": "accuracy",
+     "runtime": {
+      "build": {
+       "version": "0.6.2",
+       "abi_version": "7",
+       "platform_version": "3.0.1"
+      },
+      "pyneat": "0.6.2"
+     },
+     "datasets": {
+      "imagenet-2012-val": {
+       "metrics": {
+        "knn_top1_accuracy": 0.9254
+       },
+       "evaluated_samples": 5000,
+       "available_samples": 50000
+      }
+     }
+    }
+   }
+  ]
+ },
+ "/v1/repositories/sima-neat/models/resolve?run_type=model_performance&fingerprint=c8c4f06a159a63ea7ad10507ace1c57d1dc9aabf9c4ba19b2ae728867cc1ccb5": {
+  "run": {
+   "id": "a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a"
+  }
+ },
+ "/v1/runs/a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a/provenance": {
+  "inputs": [
+   {
+    "metadata": {
+     "compile_run_id": "1c52dd3b-3545-4c90-9ba3-dca1e945a7b3"
+    }
+   },
+   {
+    "metadata": {
+     "compile_run_id": "3f61803f-17af-4243-a57a-fcf37367c658"
+    }
+   }
+  ]
+ },
+ "/v1/repositories/sima-neat/models/resolve?run_type=model_performance&fingerprint=c9a8aca83dc6c532d1a78f5421b0c6ddab2a77b44f8c29fc7d1b64268248d036": {
+  "run": {
+   "id": "f42c0988-54bb-465b-9bc7-82c40509884a"
+  }
+ },
+ "/v1/runs/f42c0988-54bb-465b-9bc7-82c40509884a/provenance": {
+  "inputs": [
+   {
+    "metadata": {
+     "compile_run_id": "63f067c8-981f-49aa-ae20-8001d2f1ef1e"
+    }
+   },
+   {
+    "metadata": {
+     "compile_run_id": "175c4137-0f56-4947-b7d8-28d9672828fe"
+    }
+   }
+  ]
+ },
+ "/v1/runs/f42c0988-54bb-465b-9bc7-82c40509884a/test-results": {
+  "test_results": [
+   {
+    "suite": "performance",
+    "name": "model",
+    "status": "passed",
+    "summary": {
+     "stage": "performance",
+     "metrics": {
+      "latency_avg_ms": 14.549324057121874,
+      "latency_p50_ms": 14.462664985330775,
+      "latency_p95_ms": 15.316298004472628,
+      "latency_p99_ms": 15.67583319498226,
+      "throughput_fps": 140.46700550504352,
+      "avg_power_watts": 12.348959257812501,
+      "peak_power_watts": 12.581003125,
+      "avg_cpu_usage_pct": 6.8529488533780505,
+      "mla_memory_avg_mib": 109.1796875,
+      "peak_cpu_usage_pct": 9.233176838810644,
+      "avg_mla_power_watts": 3.3015439127604167,
+      "ev74_memory_avg_mib": 24.80859375,
+      "mla_memory_peak_mib": 109.1796875,
+      "avg_linux_memory_mib": 1974.1587239583332,
+      "ev74_memory_peak_mib": 24.80859375,
+      "peak_mla_power_watts": 3.3308029296874997,
+      "avg_die_temperature_c": 46.318400000000004,
+      "peak_linux_memory_mib": 1998.40625,
+      "avg_cpu_core_usage_pct": 14.287596201714544,
+      "peak_die_temperature_c": 50.496,
+      "avg_board_temperature_c": 45.49166666666666,
+      "peak_cpu_core_usage_pct": 37.12871287128713,
+      "peak_board_temperature_c": 46.5,
+      "energy_per_inference_joules": 0.08791359375400871
+     },
+     "runtime": {
+      "build": {
+       "version": "0.6.2",
+       "abi_version": "7",
+       "platform_version": "3.0.1"
+      },
+      "pyneat": "0.6.2"
+     },
+     "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched to 384x384, backbone, top 300 proposals on the CPU, and decoder, pipelined 4 frames deep",
+     "components": {
+      "decoder": {
+       "execution_plan": {
+        "nodes": [
+         {
+          "kind": "Input",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Cast",
+          "runs_on": "EV74"
+         },
+         {
+          "kind": "ModelFragment",
+          "runs_on": "MLA"
+         },
+         {
+          "kind": "Cast",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Output",
+          "runs_on": "A65"
+         }
+        ]
+       }
+      },
+      "backbone": {
+       "execution_plan": {
+        "nodes": [
+         {
+          "kind": "Input",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Preproc",
+          "runs_on": "EV74",
+          "settings": {
+           "normalize": true,
+           "pad_value": 114,
+           "aspect_ratio": false,
+           "channel_mean": [
+            0.48500001430511475,
+            0.4560000002384186,
+            0.4059999883174896
+           ],
+           "padding_type": "CENTER",
+           "scaled_width": 384,
+           "scaling_type": "BILINEAR",
+           "scaled_height": 384,
+           "channel_stddev": [
+            0.2290000021457672,
+            0.2240000069141388,
+            0.22499999403953552
+           ],
+           "input_img_type": "RGB",
+           "output_img_type": "RGB"
+          }
+         },
+         {
+          "kind": "ModelFragment",
+          "runs_on": "MLA"
+         },
+         {
+          "kind": "Cast",
+          "runs_on": "A65"
+         },
+         {
+          "kind": "Output",
+          "runs_on": "A65"
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  ]
+ },
+ "/v1/repositories/sima-neat/models/resolve?run_type=model_accuracy&fingerprint=c0b2c476fcd432c60f03d10d4ad1b493725718232f1c0152417280128e4f341b": {
+  "run": {
+   "id": "5ce59e58-d988-4427-b903-c0c5dc6b239d"
+  }
+ },
+ "/v1/runs/5ce59e58-d988-4427-b903-c0c5dc6b239d/provenance": {
+  "inputs": [
+   {
+    "metadata": {
+     "compile_run_id": "63f067c8-981f-49aa-ae20-8001d2f1ef1e"
+    }
+   },
+   {
+    "metadata": {
+     "compile_run_id": "175c4137-0f56-4947-b7d8-28d9672828fe"
+    }
+   }
+  ]
+ },
+ "/v1/runs/5ce59e58-d988-4427-b903-c0c5dc6b239d/test-results": {
+  "test_results": [
+   {
+    "suite": "accuracy",
+    "name": "model",
+    "status": "passed",
+    "summary": {
+     "stage": "accuracy",
+     "runtime": {
+      "build": {
+       "version": "0.6.2",
+       "abi_version": "7",
+       "platform_version": "3.0.1"
+      },
+      "pyneat": "0.6.2"
+     },
+     "datasets": {
+      "coco-2017-val": {
+       "metrics": {
+        "coco_ar1": 0.3665921544475814,
+        "coco_map": 0.4754166558444412,
+        "coco_ap50": 0.6700064101597241,
+        "coco_ap75": 0.5076496672489463,
+        "coco_ar10": 0.5946825028903325,
+        "coco_ar100": 0.6471283652800216,
+        "coco_ap_large": 0.7043897471497286,
+        "coco_ap_small": 0.24030044599193046,
+        "coco_ar_large": 0.8905104738461117,
+        "coco_ar_small": 0.392002110035879,
+        "coco_ap_medium": 0.5280895458969838,
+        "coco_ar_medium": 0.7243164355558364
        },
        "evaluated_samples": 5000,
        "available_samples": 5000

@@ -97,6 +97,81 @@
      "object_detection"
     ]
    }
+  },
+  {
+   "benchmark_fingerprints": {
+    "accuracy": "cd3971f39422a53ac868ee05d414f50ed0c69f222a8699028ecd096dee6f7afa",
+    "performance": "b2c6dc8e8a6922fd38a7bbd4a48dc8c4a2c123e9b07ded59c781916f92a5b4d1"
+   },
+   "benchmark_component_run_ids": [
+    "22b80e26-075e-4c66-be2e-38a441d707fe"
+   ],
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "dinov3_convnext_base",
+    "variant_id": "w16a16",
+    "license": {
+     "attribution": "Derived from Meta's facebook/dinov3-convnext-base-pretrain-lvd1689m and distributed under the DINOv3 License, which governs every build derived from it.",
+     "redistribution": "restricted",
+     "spdx": "LicenseRef-DINOv3"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "image_embedding"
+    ]
+   }
+  },
+  {
+   "benchmark_fingerprints": {
+    "performance": "c8c4f06a159a63ea7ad10507ace1c57d1dc9aabf9c4ba19b2ae728867cc1ccb5"
+   },
+   "benchmark_component_run_ids": [
+    "3f61803f-17af-4243-a57a-fcf37367c658"
+   ],
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "qwen3_4b_dflash",
+    "variant_id": "w4a16",
+    "license": {
+     "attribution": "Derived from Qwen/Qwen3-4B; AutoRound checkpoint provided by SiMa.ai under Apache-2.0. Includes the MIT-licensed DFlash draft from Z Lab, prepared by SiMa.ai with INT8 per-channel RTN quantization.",
+     "redistribution": "allowed",
+     "spdx": "Apache-2.0"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "text_generation"
+    ]
+   }
+  },
+  {
+   "benchmark_fingerprints": {
+    "accuracy": "c0b2c476fcd432c60f03d10d4ad1b493725718232f1c0152417280128e4f341b",
+    "performance": "c9a8aca83dc6c532d1a78f5421b0c6ddab2a77b44f8c29fc7d1b64268248d036"
+   },
+   "benchmark_component_run_ids": [
+    "175c4137-0f56-4947-b7d8-28d9672828fe",
+    "63f067c8-981f-49aa-ae20-8001d2f1ef1e"
+   ],
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "rf_detr_nano",
+    "variant_id": "w8a16_w16a16",
+    "license": {
+     "attribution": "RF-DETR Nano is distributed by Roboflow under Apache-2.0.",
+     "redistribution": "allowed",
+     "spdx": "Apache-2.0"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "object_detection"
+    ]
+   }
   }
  ]
 }

@@ -2,8 +2,8 @@ id: sima-application-optimizer
 name: SiMa Application Optimizer
 version: 0.1.0
 agents: [codex, claude]
-description: Review a Neat application's design, measure it against its KPIs on a DevKit, and make it faster one change at a time.
+description: Review a Neat application's plan, measure it against its KPIs on a DevKit, and make it faster one change at a time.
 compatibility:
   env_types: [sdk, board]
   env_subtypes: [palette, modalix]
-  min_cli_version: 2.1.20
+  min_cli_version: 2.1.22
