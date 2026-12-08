@@ -33,6 +33,7 @@ A module in both columns has the same file name, function names, and behavior in
 | `detection_egress` | Builds the metadata messages that Insight draws over the video: `serialize` the object-detection message, and `serialize_tracks` the tracking message, which carries each box's track ID. `track_entries` builds only the tracking message's `data.tracks` entries, for an application that sends its own message. Each box is clipped to the frame before its size is measured. In Python, both take an optional map from track ID to description. A described track's text follows its label as `label: description`, because Insight draws one line per box, and a track the map omits keeps its plain label. The map is Python only, because no C++ example has descriptions to pass. Both tracking examples call `serialize_tracks`, and the tracked-object describer passes the descriptions. `frame_metadata` copies a pulled sample's frame identity into either message. Insight pairs a message with its video frame by the frame's presentation time in `timestamp`, so the message carries no RTP timestamp. | `detection_egress.py` | `detection_egress.h` |
 | `segmentation_egress` | Builds the `segments` entries of a segmentation message, which Insight draws as instance outlines, from the boxes and letterboxed mask grids that `decode_segmentation` returns. `segments(boxes, masks, labels, frame_w, frame_h)` maps each mask through the model's letterbox to its box, thresholds it at half of full scale, and traces its largest region as a polygon in frame pixels; a detection whose mask has no outline is left out. `decoded_segments` does the same for one `decode_segmentation` result. `data_json(key, entries)` builds the message's `data`, keeping the entries that fit 32 KB, highest confidence first, and returns how many it left out. Used by the single-stream instance segmenter, the multi-stream multi-model example, and the MIPI multi-model example | `segmentation_egress.py` | `segmentation_egress.h` |
 | `pose_egress` | Builds the `poses` entries of a pose message, which Insight draws as skeletons, from the boxes and keypoints that `decode_pose` returns. `poses(boxes, keypoints)` rounds each box and its 17 keypoints to whole frame pixels and names the keypoints in COCO order, the names Insight joins. `decoded_poses` does the same for one `decode_pose` result. The multi-model examples build a pose message's `data` with `segmentation_egress`'s `data_json`. Used by the multi-stream pose estimator, the multi-stream multi-model example, and the MIPI multi-model example | `pose_egress.py` | `pose_egress.h` |
+| `wav` | `read_wav(path)` reads a 16 kHz mono 16-bit PCM WAV file as float32 samples from -1 to 1, and raises with the path for any other file. `SAMPLE_RATE` is its rate, 16000. Python only, because no C++ example reads audio. Used by the live speech transcriber and the speech transcriber | `wav.py` | |
 | `nv12` | `nv12_planes(frame)` returns the Y and interleaved UV planes of a decoded NV12 tensor as strided NumPy views, read past the decoder's row padding. It refuses a frame that is not NV12. `nv12_to_rgb(frame)` converts such a frame to an RGB image. Python only: C++ reads the planes with `Tensor::map_nv12_read()` and converts with `example_utils`. Used by the face recognizer, multi-stream BlazePose 3D, and the tracked-object describer | `nv12.py` | |
 | `pull_status` | Reads the status of one `Run::pull`: a sample arrived, or the pull timed out and the loop tries again. A closed output or a pull error throws with the reason | | `pull_status.h` |
 | `example_utils` | Converts tensors to OpenCV images and float vectors, and other small C++ helpers. `nv12_to_bgr` and `nv12_to_rgb` convert a decoded NV12 frame from a view of its mapped planes, with no copy. `tensor_to_floats` copies a float32 tensor once into the returned vector | | `example_utils.h` |
@@ -52,9 +53,9 @@ in the model's class-ID order, named for its class set. A config names one as
 working directory is the root of `prebuilt-apps/`, of the repository, or of a folder that
 `scripts/get-example.sh` fetched. An example keeps no label file in its `src/common/`, even
 when only its model uses those classes.
-A language-label file is named for its speech model, `<model>_languages.txt`, and the model's
-class in the example names it rather than a config, because the model decides which languages
-it reads.
+A language-label file is named for its speech model, `<model>_languages.txt`, and the example's
+code that runs that model names it rather than a config, because the model decides which
+languages it reads.
 
 | File | Classes | Used by |
 | --- | --- | --- |
@@ -64,8 +65,8 @@ it reads.
 | `face.txt` | One class, `face` | thermal face |
 | `imagenet1k.txt` | The 1000 ImageNet-1k classes as IDs 0 to 999, as ImageNet classifiers score them | image classification explorer |
 | `pcb6.txt` | The 6 PCB defect classes, in the order of the trained checkpoint | PCB defect |
-| `nemotron_languages.txt` | The 128 slots of Nemotron 3.5 ASR Streaming's language input: a common language code per slot, such as `en` or `fr-CA`, `auto` on slot 101 to let the model detect the language, and `N/A` for the 44 slots no language uses. Nemotron reads it, and its class in the example names it | speech transcriber |
-| `whisper_languages.txt` | The 99 language codes of Whisper's tokenizer, such as `en` or `cy`, in token order, then `auto` to let the model detect the language. Whisper reads it, and its class in the example names it | speech transcriber |
+| `nemotron_languages.txt` | The 128 slots of Nemotron 3.5 ASR Streaming's language input: a common language code per slot, such as `en` or `fr-CA`, `auto` on slot 101 to let the model detect the language, and `N/A` for the 44 slots no language uses. Nemotron reads it, and its class in the example names it | live speech transcriber |
+| `whisper_languages.txt` | The 99 language codes of Whisper's tokenizer, such as `en` or `cy`, in token order, then `auto` to let the model detect the language. Whisper reads it, and the example's `main.py` names it | speech transcriber |
 
 ## Changing the library
 

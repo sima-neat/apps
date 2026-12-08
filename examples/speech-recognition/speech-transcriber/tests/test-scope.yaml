@@ -5,13 +5,11 @@ unit:
 e2e:
   python:
     enabled: false
-    reason: scripts/download_models.sh stages one file per model, and these packages need their
-      runtime files beside the encoder; the DevKit test environment also lacks onnxruntime and
-      tokenizers. Run it by hand on a DevKit with the packages under models/.
+    reason: scripts/download_models.sh downloads no Hugging Face model folder, and Whisper comes
+      as one. Run it by hand on a DevKit with the model folders under models/.
     requires_rtsp: false
     models: []
   cpp:
     enabled: false
-    reason: Python only; the Apps C++ build has no ONNX Runtime or tokenizers dependency for the
-      CPU decoders.
+    reason: Python only; the example has no C++ implementation.
     models: []

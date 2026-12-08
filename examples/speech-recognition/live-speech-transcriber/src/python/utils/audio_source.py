@@ -6,14 +6,13 @@ from __future__ import annotations
 import queue
 import subprocess
 import threading
-import wave
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import BinaryIO
 
 import numpy as np
+from sima_examples.wav import SAMPLE_RATE, read_wav
 
-SAMPLE_RATE = 16000
 BLOCK_SAMPLES = SAMPLE_RATE // 10
 
 
@@ -59,19 +58,6 @@ def read_blocks(pipe: BinaryIO, blocks: queue.Queue) -> None:
         pcm = np.frombuffer(data[: len(data) - len(data) % 2], "<i2")
         blocks.put(pcm.astype(np.float32) / 32768)
     blocks.put(None)
-
-
-def read_wav(path: Path) -> np.ndarray:
-    """The samples of a 16 kHz mono 16-bit PCM WAV file, as float32 from -1 to 1."""
-    try:
-        with wave.open(str(path)) as file:
-            layout = (file.getframerate(), file.getnchannels(), file.getsampwidth())
-            pcm = np.frombuffer(file.readframes(file.getnframes()), "<i2")
-    except wave.Error:  # Not a WAV file, or not PCM.
-        layout = None
-    if layout != (SAMPLE_RATE, 1, 2):
-        raise ValueError(f"input.source: {path} must be a 16 kHz mono 16-bit PCM WAV file")
-    return pcm.astype(np.float32) / 32768
 
 
 class ReceivedAudio:
