@@ -139,7 +139,7 @@ Open `${APP_DIR}/src/common/config.yaml`.
   arecord -L | grep -A1 '^plughw'
   ```
 - `inference.language`: `auto`, or a locale such as `en-US` or `de-DE`. Nemotron takes the locale as its language prompt, and `processor_config.json` in its package lists the locales. Whisper takes the language part, `en` for `en-US`. Parakeet detects the language itself and ignores the key.
-- `inference.task`: `transcribe`, or `translate` to write English text for speech in another language. Only Whisper translates, and Parakeet and Nemotron stop with `inference.task: <model> only transcribes`.
+- `inference.task`: `transcribe`, or `translate` to write English text for speech in another language. Only Whisper translates, and Parakeet and Nemotron stop with `inference.task: <model> only transcribes`. Whisper large-v3-turbo ignores `translate` and writes the spoken language, so use Whisper small to translate.
 
 To convert another recording, run `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
 

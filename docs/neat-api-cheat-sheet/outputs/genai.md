@@ -351,6 +351,10 @@ running.
   Fix: send longer audio as clips of at most 30 s that end at pauses, so no
   word falls on a clip edge. Skip clips without speech: Whisper writes text
   such as "you" for silence, and a 2 s request takes as long as a 30 s one.
+- **Whisper large-v3-turbo does not translate.** It ignores
+  `ASRTask::Translate` and returns the text in the spoken language without an
+  error. Whisper small and medium return English. Fix: use small or medium to
+  translate.
 - **A model directory older than Core fails to load** with `key
   'log_probe_enabled' not found` from its config. Fix: download the model
   again.

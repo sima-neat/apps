@@ -46,6 +46,9 @@ is older than the installed Core. Download the model again.
 - Use `audio` or `audio_file` for ASR. Set `language` when the source language is known, or
   leave it `auto`, and choose the `asr_task` the application needs. Check the returned
   language, `no_speech_prob`, and `avg_logprob` before keeping or retrying a transcription.
+- When the application translates speech into English, use Whisper small or medium, because
+  Whisper large-v3-turbo ignores `ASRTask::Translate` and returns the spoken language without an
+  error.
 - When `audio` holds a tensor, tag it as 16 kHz mono PCM: in Python set `tensor.semantic.audio`
   to an `AudioSpec` with `sample_rate = 16000`, `channels = 1`, and `interleaved = True`. A new
   `AudioSpec` has `sample_rate` and `channels` at `0`, and the request fails with
