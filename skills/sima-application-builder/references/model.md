@@ -5,10 +5,35 @@ box decoding. Use that route as it is. A route rebuilt by hand loses the adapter
 requires. `include/model/Model.h` and Core's
 `docs/develop-apps/development-workflow/model.mdx` define every option named here.
 
-## Get a compiled model
+## Choose a model
 
-When the user names a model, look for a compiled package in the
-[Model Browser](https://developer.sima.ai/models/) that matches the variant and target.
+`scripts/model_numbers.py` in this skill's folder prints the Model Browser's numbers for each
+compiled model: the rate, latency, board power, accuracy, and license of every variant. It
+reads the public models registry that the Model Browser reads, so it needs no browser. It
+needs sima-cli 2.1.20 or newer and Python's standard library.
+
+- Run it with `--tasks` to list the task names. Then run it with `--task <task>` to compare
+  every model for that task, or with `--model <model-id>`, repeated, for the models you
+  already have in mind. `--variant w8a8` keeps one build profile, and `--json` prints every
+  field.
+- A compiled archive is named `<model-id>_<variant>_mpk.tar.gz`. Pass that model ID and
+  variant to find its numbers. When the script reports that a model is not in the Model
+  Browser, the registry has no numbers for it. Measure it with `Model::benchmark(...)` on the
+  DevKit, as the `sima-application-optimizer` skill describes.
+- Choose by the plan's KPIs. Compare the variants of a model too, such as `w8a8`, `w8a16`,
+  and `w16a16`, because each one trades accuracy for speed differently.
+- The license column shows whether the license allows redistribution. A `restricted`
+  license, such as AGPL-3.0, needs the customer's decision before the plan uses the model.
+  `no download` means that sima-cli cannot download the model.
+- Each number comes from the registry's benchmark workload, which `--json` shows. For an
+  image model, the workload is one still image in a 1280x720 RGB frame with no video decode,
+  and the registry records no MLA clock. The plan states the margin it keeps below these
+  numbers and why, and the measurement on the DevKit decides.
+- The rate is in the workload's units, such as frames for an image model and sentences for
+  a speech model. LLM, VLM, and ASR models have no numbers in the registry. Measure them on
+  the DevKit, as [GenAI](genai.md) describes.
+
+### Download it
 
 - `sima-cli models download --id <model-id> --variant <variant>` (sima-cli 2.1.20 or newer)
   reads the `main` branch and writes `models/<model-id>/<variant>/<model-id>_<variant>_default.zip`.
@@ -16,6 +41,26 @@ When the user names a model, look for a compiled package in the
   `<model-id>_<variant>_mpk.tar.gz` inside, not the ZIP.
 - `sima-cli models list --branch main --json` lists what `main` publishes. Use only the variants
   the Model Browser offers. A model missing from `main` has not been promoted yet.
+
+### Match the measured route
+
+`--json` shows the Preproc and SimaBoxDecode settings of the route the registry measured. Set
+the same ones in `Model::Options`, so that the application gets the accuracy the registry
+measured:
+
+| Registry setting | `Model::Options` |
+|---|---|
+| `channel_mean` `[0, 0, 0]` and `channel_stddev` `[1, 1, 1]`, with `aspect_ratio` `true` and `pad_value` `114` | `preprocess.preset = NormalizePreset::COCO_YOLO`, which also sets that letterbox |
+| `channel_mean` `[0.485, 0.456, 0.406]` and `channel_stddev` `[0.229, 0.224, 0.225]` | `preprocess.preset = NormalizePreset::ImageNet` |
+| Any other `channel_mean` and `channel_stddev` | `preprocess.normalize.mean` and `preprocess.normalize.stddev`, with the same values |
+| `aspect_ratio` | `true` is `preprocess.resize.mode = ResizeMode::Letterbox`, and `false` is `Stretch`. Set `resize.enable = On` with it, as "Construct and configure" says |
+| `pad_value` | `preprocess.resize.pad_value` |
+| `padding_type` `CENTER` | The default placement, `LetterboxPlacement::Center` |
+| `output_img_type` | `preprocess.color_convert.output_format` when it is not `RGB`, such as `BGR` for YOLOX |
+| `scaled_width` and `scaled_height` | Nothing. Leave `resize.width` and `resize.height` at `0`, so the size comes from the model |
+| `input_img_type` | Nothing. It is the benchmark's input. Set `color_convert.input_format` to your frames' format, such as `NV12` |
+| `decode_type` | `decode_type`, the `BoxDecodeType` of that family, such as `yolo26` as `YoloV26`, `yolov8` as `YoloV8`, and `yolox` as `YoloX` |
+| `top_k`, `detection_threshold`, and `nms_iou_threshold` | These are the benchmark's filter. Set `top_k`, `score_threshold`, and `nms_iou_threshold` for the application, as "Detection settings" says |
 
 ## Construct and configure
 

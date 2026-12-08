@@ -24,6 +24,9 @@ Direct in-process calls are the simplest path for embedded logic and tests. Choo
   task-specific request.
 - `run(request)` waits for a full `GenerationResult`. `stream(request)` yields `TokenSample`
   values. Use it for incremental output or cancellation.
+- The Model Browser has no numbers for GenAI models, so measure their KPIs on the DevKit.
+  `GenerationResult.metrics` (`GenerationMetrics` in `include/genai/GenAIValueTypes.h`) holds
+  `tokens_per_second`, `time_to_first_token_s`, and `generated_tokens` for each request.
 
 ## GenerationRequest
 
