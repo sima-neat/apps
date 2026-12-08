@@ -316,9 +316,11 @@ def run_main(tmp_path: Path, change, last_line: bool = True) -> str:
     frame size and rate skip the probe, so no source is needed, and the set stream URLs and
     Insight host are not placeholders."""
     config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text())
-    sources = [f"rtsp://127.0.0.1/{i}" for i in range(len(config["input"]["source"]))]
-    config["input"].update(source=sources, width=1280, height=720, fps=30)
-    config["output"]["insight"]["host"] = "127.0.0.1"
+    filled = shipped_config(COMMON_DIR / "config.yaml")
+    config["input"].update(
+        source=filled.string_list("input.source"), width=1280, height=720, fps=30
+    )
+    config["output"]["insight"]["host"] = filled.string("output.insight.host")
     change(config)
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(config))
@@ -341,10 +343,10 @@ def test_shipped_config_stops_on_its_placeholders():
         ],
         capture_output=True, text=True, cwd=APPS_ROOT, timeout=60,
     )
-    lines = result.stderr.strip().splitlines()
+    lines = result.stderr.splitlines()
     assert result.returncode == 1, result.stderr
-    assert lines[0].endswith("has unset values:"), result.stderr
-    assert lines[1] == "  input.source[0] = <rtsp-url-1>", result.stderr
+    header = next(i for i, line in enumerate(lines) if line.endswith("has unset values:"))
+    assert lines[header + 1] == "  input.source[0] = <rtsp-url-1>", result.stderr
     assert "  output.insight.host = <insight-host-ip>" in lines, result.stderr
 
 

@@ -3,6 +3,7 @@
 #include "sima_examples/rtsp_probe.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_config.h"
+#include "sima_examples/testing/test_process.h"
 #include "received_metadata_tracker.h"
 #include "som_floor.h"
 
@@ -259,9 +260,45 @@ bool test_tracker_measures_one_window_after_warmup() {
   return ok;
 }
 
+// The issue's case: every value set but model.path. The run stops at the read of model.path,
+// before Core sees the path. The set frame size and rate skip the probe. It runs the example, so
+// it runs on the DevKit.
+bool test_an_unset_model_path_stops_before_the_model_loads(const std::string& binary) {
+  const std::string name = "high-density-multi-stream-object-detector";
+  const std::string dir =
+      sima_examples::testing::create_test_scratch_dir(name, "test_an_unset_model_path");
+  const fs::path config_path = fs::path(dir) / "config.yaml";
+  const auto shipped = sima_examples::testing::shipped_config(
+      sima_examples::testing::example_common_config_path(name));
+  // The writer keeps the shipped scalars, model.path = <model-path> among them.
+  sima_examples::testing::write_e2e_config(
+      name, config_path,
+      {{"input.width", "1280"},
+       {"input.height", "720"},
+       {"input.fps", "30"},
+       {"output.insight.host", shipped.string("output.insight.host")}},
+      {{"input.source", shipped.string_list("input.source")}});
+  const auto result =
+      sima_examples::testing::spawn_and_wait(binary, {"--config", config_path.string()}, 60000);
+  sima_examples::testing::remove_dir(dir);
+  const std::string& error = result.stderr_text;
+  const std::string header = "has unset values:\n";
+  const std::string first = "  model.path = <model-path>\n";
+  const auto at = error.find(header);
+  return expect_true(result.exit_code == 1 && at != std::string::npos &&
+                         error.compare(at + header.size(), first.size(), first) == 0 &&
+                         error.find("model archive must use .tar.gz") == std::string::npos,
+                     "an unset model.path stops the run before the model loads: " + error);
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  if (argc < 2) {
+    std::cerr << "[ERR] usage: " << argv[0] << " <example-binary>\n";
+    return 2;
+  }
+  const std::string binary = argv[1];
   bool ok = true;
   ok &= test_serialize_builds_insight_payload();
   ok &= test_boxes_are_clipped_to_the_frame_before_their_size_is_measured();
@@ -272,5 +309,6 @@ int main() {
   ok &= test_floor_follows_the_som_memory();
   ok &= test_meminfo_without_mem_total_fails();
   ok &= test_tracker_measures_one_window_after_warmup();
+  ok &= test_an_unset_model_path_stops_before_the_model_loads(binary);
   return ok ? 0 : 1;
 }

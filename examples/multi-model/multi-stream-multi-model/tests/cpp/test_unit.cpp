@@ -78,18 +78,14 @@ std::string run_error(const std::string& binary, const std::string& test_name,
                       const std::vector<ConfigScalars>& models, std::string* all = nullptr) {
   const std::string dir = create_test_scratch_dir(kExampleName, test_name);
   const fs::path config_path = fs::path(dir) / "config.yaml";
-  std::vector<std::string> sources =
-      shipped_config(example_common_config_path(kExampleName)).string_list("input.source");
-  for (std::size_t i = 0; i < sources.size(); ++i) {
-    sources[i] = "rtsp://127.0.0.1/" + std::to_string(i);
-  }
+  const auto shipped = shipped_config(example_common_config_path(kExampleName));
   // The writer keeps only the shipped scalars, so the test passes the streams too.
   write_e2e_config(kExampleName, config_path,
                    {{"input.width", "1280"},
                     {"input.height", "720"},
                     {"input.fps", "30"},
-                    {"output.insight.host", "127.0.0.1"}},
-                   {{"input.source", sources}}, {{"model", models}});
+                    {"output.insight.host", shipped.string("output.insight.host")}},
+                   {{"input.source", shipped.string_list("input.source")}}, {{"model", models}});
   const ProcessResult result = spawn_and_wait(binary, {"--config", config_path.string()}, 60000);
   remove_dir(dir);
   std::string text = result.stderr_text;
@@ -117,15 +113,14 @@ bool test_shipped_config_stops_on_its_placeholders(const std::string& binary) {
       binary, {"--config", "examples/multi-model/multi-stream-multi-model/src/common/config.yaml"},
       60000);
   const std::string& error = result.stderr_text;
-  const std::string first_line = error.substr(0, error.find('\n'));
-  const std::string ends = "has unset values:";
+  const std::string header = "has unset values:\n";
   const std::string first = "  input.source[0] = <rtsp-url-1>\n";
-  return expect_true(
-      result.exit_code == 1 && first_line.size() >= ends.size() &&
-          first_line.compare(first_line.size() - ends.size(), ends.size(), ends) == 0 &&
-          error.compare(first_line.size() + 1, first.size(), first) == 0 &&
-          error.find("\n  output.insight.host = <insight-host-ip>\n") != std::string::npos,
-      "the shipped config names its unset keys, input.source[0] first: " + error);
+  const auto at = error.find(header);
+  return expect_true(result.exit_code == 1 && at != std::string::npos &&
+                         error.compare(at + header.size(), first.size(), first) == 0 &&
+                         error.find("\n  output.insight.host = <insight-host-ip>\n") !=
+                             std::string::npos,
+                     "the shipped config names its unset keys, input.source[0] first: " + error);
 }
 
 // The checks the application leaves to its config: the values it reads are usable.

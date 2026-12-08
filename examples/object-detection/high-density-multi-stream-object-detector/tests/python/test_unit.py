@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.utils.config_cases import load_example_main, shipped_config
 
@@ -14,6 +16,7 @@ from received_metadata_tracker import ReceivedMetadataTracker
 from som_floor import mem_total_kb, throughput_floors
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
+APPS_ROOT = EXAMPLE_DIR.parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 
 main_module = load_example_main(
@@ -82,3 +85,26 @@ def test_tracker_measures_one_window_after_warmup():
     assert (tracker.elapsed_s, tracker.measured_frames) == (30.0, [1, 1])
     assert not tracker.observe(0, "late", True, 31.5)
     assert tracker.measured_frames == [1, 1], "a frame after the window is not counted"
+
+
+def test_an_unset_model_path_stops_before_the_model_loads(tmp_path):
+    """The issue's case: every value set but model.path. The run stops at the read of
+    model.path, before Core sees the path. The set frame size and rate skip the probe."""
+    config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text())
+    filled = shipped_config(COMMON_DIR / "config.yaml")
+    config["input"].update(
+        source=filled.string_list("input.source"), width=1280, height=720, fps=30
+    )
+    config["output"]["insight"]["host"] = filled.string("output.insight.host")
+    assert config["model"]["path"] == "<model-path>"
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config))
+    result = subprocess.run(
+        [sys.executable, str(EXAMPLE_DIR / "src" / "python" / "main.py"), "--config", str(path)],
+        capture_output=True, text=True, cwd=APPS_ROOT, timeout=60,
+    )
+    lines = result.stderr.splitlines()
+    assert result.returncode == 1, result.stderr
+    header = next(i for i, line in enumerate(lines) if line.endswith("has unset values:"))
+    assert lines[header + 1] == "  model.path = <model-path>", result.stderr
+    assert "model archive must use .tar.gz" not in result.stderr
