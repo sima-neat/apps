@@ -64,8 +64,10 @@ in the sky, ask the user for a video or an RTSP URL.
 
 - Each line the README shows appears in the output, with the README's values or values of the
   same kind. A `processed=` or `Done:` count is above zero.
-- For a folder of images, `output.dir` or `io.output_dir` holds one file per input image, with the file name
-  pattern the README shows. Count both folders.
+- For a folder of images, `output.dir` or `io.output_dir` holds the files `Expected Result`
+  names. When it promises one file per input image, count both folders and check the file
+  name pattern. When it names one file for the whole run, such as a CSV report, check that
+  the file exists and holds the rows the README describes.
 - For Insight output, the video and metadata counters of every channel the run sends to rise,
   as [Insight](insight.md#check-the-output) says.
 - No line that `Troubleshooting` lists as an error appears.
