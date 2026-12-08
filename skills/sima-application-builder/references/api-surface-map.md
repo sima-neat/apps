@@ -3,7 +3,7 @@
 Where each public API lives in Core source of the installed version. Paths are relative to the
 source root. The installed headers are the callable contract and mark deprecated APIs.
 Before you build, find every class, function, and option field the planned code names in its
-header or binding, and list each one that could not be found.
+header or binding. List each one that could not be found.
 
 ## Choose the API shape
 
@@ -17,10 +17,14 @@ deployed LLiMa model directory.
 | Lets Neat own a camera, file, or RTSP source, or chains several stages, streams, or models | `Graph`, whose `build(...)` returns a `Run` | [Graph topologies](graph-topologies.md), and the "Construct and configure", "Detection settings", and "Read outputs" sections of [Model](model.md) |
 | Runs an LLM, VLM, or ASR model, or serves one over HTTP | `GenAIModel`, `VisionLanguageModel`, `ASRModel`, or `GenAIServer` | [GenAI](genai.md) |
 
-The shape is chosen when the artifact type and the owner of the input (the application or the
-`Graph`) are known and one row is chosen.
+The shape is chosen when the artifact type and the owner of the input are known and one row
+is chosen. The owner is the application or the `Graph`.
 
 C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for GenAI.
+
+In every shape, a long-running application handles `SIGINT`, `SIGTERM`, and `SIGHUP` by
+setting a stop flag that every pull loop checks between pulls. It closes every `Run` and
+`Model::Runner` on every exit path.
 
 ## Application surface
 

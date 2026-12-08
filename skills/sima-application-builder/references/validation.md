@@ -58,7 +58,7 @@ environment first with `source ~/pyneat/bin/activate`. `pyneat.build_info()` rep
 platform, and ABI versions.
 
 An import alone does not check attribute names. A Python application is checked when every
-options object it uses has been constructed and every field set on the target without an
+options object it uses has been constructed and every field set on the DevKit without an
 error. Check them with a short script that builds the options and graph objects, or with
 `dir()` and `help()` on each object.
 

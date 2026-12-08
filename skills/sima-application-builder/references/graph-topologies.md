@@ -251,9 +251,8 @@ Changing these values for speed belongs to the `sima-application-optimizer` skil
 Pushing from one thread and pulling from another is safe. Several threads pushing into the same
 `Run` must take turns behind one lock.
 
-A long-running application handles `SIGINT`, `SIGTERM`, and `SIGHUP` by setting a stop flag
-that every pull loop checks between pulls, and closes every `Run` and `Model::Runner` on every
-exit path.
+Stop and close the run as [Choose the API shape](api-surface-map.md#choose-the-api-shape)
+says.
 
 ### Output memory
 

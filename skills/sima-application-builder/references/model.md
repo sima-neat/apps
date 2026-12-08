@@ -10,23 +10,31 @@ requires. `include/model/Model.h` and Core's
 The [Model Browser](https://developer.sima.ai/models/) shows the public models registry, so
 both give the same numbers. `scripts/model_numbers.py` in this skill's folder reads that
 registry, so an agent needs no browser. It prints the rate, latency, estimated SoM power,
-accuracy, and license of every variant. It needs the network, sima-cli 2.1.20 or newer, and
+accuracy, and license of every variant. It needs the network, sima-cli 2.1.22 or newer, and
 Python's standard library.
 
 - Run it with `--tasks` to list the task names. Then run it with `--task <task>` to compare
   every model for that task. Run it with `--model <model-id>`, repeated, for the models you
-  already have in mind. `--variant w8a8` keeps one build profile, and `--json` prints every
-  field. It exits with status 2 when a requested model or variant is missing.
-- A compiled archive is named `<model-id>_<variant>_mpk.tar.gz`. Pass that model ID and
-  variant to find its numbers.
+  already have in mind. `--variant w8a8` keeps one variant, and `--json` prints every field.
+- It exits with status 0 when every requested model and variant was found and the registry
+  answered. On any failure it exits with status 2 and prints a message on stderr. A failure is
+  a missing model or variant, no match, an unknown task, or an error from sima-cli or the
+  registry.
+- A compiled model's archive is named `<model-id>_<variant>_mpk.tar.gz`. Pass that model ID
+  and variant to find its numbers.
 - When the script reports that a model is not in the Model Browser, the registry has no
-  numbers for it. Measure a compiled archive with `Model::benchmark(...)` on the DevKit, as
-  the `sima-application-optimizer` skill describes. Compile a model that is not compiled yet
-  in the Palette SDK first, as the builder's `SKILL.md` says.
-- Choose by the plan's KPIs. Compare the variants of a model too, such as `w8a8`, `w8a16`,
-  and `w16a16`, because each one trades accuracy for speed differently.
+  numbers for it. Measure a compiled model with `Model::benchmark(...)` on the DevKit, as the
+  `sima-application-optimizer` skill describes. Compile a model that is not compiled yet in
+  the Palette SDK first, as [SKILL.md](../SKILL.md#keep-in-mind) says.
+- `numbers withheld` means that the registry's benchmark measured other builds than the ones
+  sima-cli lists. sima-cli withholds those numbers too. Measure that model on the DevKit.
+- Choose by the customer's KPIs. The required rate is the stream count times each stream's
+  frames per second. One model's rate is the DevKit's total for that model, as the
+  `sima-application-optimizer` skill's "The rate fits" says. Compare the variants of a model
+  too, such as `w8a8`, `w8a16`, and `w16a16`, because each one trades accuracy for speed
+  differently.
 - The license column shows whether the license allows redistribution. A `restricted`
-  license, such as AGPL-3.0, needs the customer's decision before the plan uses the model.
+  license, such as AGPL-3.0-only, needs the customer's decision before the plan uses the model.
   `no download` means that sima-cli cannot download the model.
 - Each rate and latency comes from the registry's benchmark workload for that row. The
   workload column names it, and `--json` gives its full text. Many image models ran one still
@@ -66,7 +74,7 @@ model the way the registry did.
 | `normalize` `false` | `preprocess.normalize.enable = AutoFlag::Off` |
 | `channel_mean` `[0, 0, 0]` and `channel_stddev` `[1, 1, 1]`, with `aspect_ratio` `true` and `pad_value` `114` | `preprocess.preset = NormalizePreset::COCO_YOLO`, which also sets that letterbox |
 | `channel_mean` `[0.485, 0.456, 0.406]` and `channel_stddev` `[0.229, 0.224, 0.225]` | `preprocess.preset = NormalizePreset::ImageNet` |
-| Any other `channel_mean` and `channel_stddev`, including `[0, 0, 0]` and `[1, 1, 1]` with `aspect_ratio` `false`, as on SuperPoint's GRAY8 route | `preprocess.normalize.mean` and `preprocess.normalize.stddev` with the same values, and `preprocess.normalize.has_explicit_stats = true`, as "Construct and configure" says |
+| Any other `channel_mean` and `channel_stddev`, including `[0, 0, 0]` and `[1, 1, 1]` with `aspect_ratio` `false`, as on SuperPoint's GRAY8 route | `preprocess.normalize.mean` and `preprocess.normalize.stddev` with the same values, `normalize.enable = On`, and `normalize.has_explicit_stats = true`, as "Construct and configure" says. The registry fed SuperPoint RGB and kept the red channel. This skill feeds it the NV12 Y plane, so its accuracy can differ from the Model Browser's |
 | `aspect_ratio` | `true` is `preprocess.resize.mode = ResizeMode::Letterbox`, and `false` is `Stretch`. Set `resize.enable = On` with it, as "Construct and configure" says |
 | `pad_value` | `preprocess.resize.pad_value` |
 | `padding_type` `CENTER` | The default placement, `LetterboxPlacement::Center` |
@@ -96,11 +104,11 @@ boxes that the mAP counts.
   set `preprocess.kind = InputKind::Image`, `preprocess.color_convert.input_format` to the
   image's pixel order (`BGR` for OpenCV), and the normalization the model was trained with,
   through `preprocess.preset` (`COCO_YOLO` for YOLO detection and pose models, `ImageNet` for
-  ImageNet-trained models) or explicit values. For explicit values, set
-  `preprocess.normalize.mean` and `stddev` and also `normalize.has_explicit_stats = true`.
-  Without the flag, normalize stays off, and the Python binding does not set it for you. Neat
-  never takes normalization from the model package, so without either setting the MLA
-  receives raw pixel values. That gives no error, only lower accuracy, so confirm that
+  ImageNet-trained models) or explicit values. For explicit values, set `normalize.mean`,
+  `stddev`, `normalize.enable = On` and `normalize.has_explicit_stats = true`, as Core's
+  `docs/reference/nodes/preproc.mdx` does. With `enable` at `Auto` and no flag, normalize
+  stays off. Neat never takes normalization from the model package, so without either setting
+  the MLA receives raw pixel values. That gives no error, only lower accuracy, so confirm that
   `resolved_preprocess_plan().effective.normalize.enable` is `On`.
 - **A model with one gray input channel** (SuperPoint) takes no NV12: pull the NV12 frames and
   run their Y plane as `GRAY8` through a `Model::Runner`.

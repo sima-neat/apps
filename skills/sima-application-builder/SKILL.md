@@ -15,10 +15,11 @@ packaging.
 
 Work out the goals with the customer, write a plan, and have the customer confirm it before
 you build anything. After that, find what the work needs in the places this skill lists.
-Apart from the first step below, no fixed order of steps applies.
+Apart from installing the examples first when you build, no fixed order of steps applies.
 
-When the customer only asks a question, answer it from the model numbers and the references.
-A plan starts when they want something built, and it covers only what the change touches.
+When the customer only asks a question, skip the install and the plan, and answer it from
+`scripts/model_numbers.py` and the references. A plan starts when they want something built.
+For a change to an existing application, it covers only what the change touches.
 
 ## First, install the examples to read
 
@@ -43,18 +44,18 @@ If the install fails or there is no network, read the examples under
 
 ## Plan with the customer
 
-- Find before you ask. Read the installed versions, the DevKit, the existing code, and the
-  model files yourself. Ask the customer only what you cannot find, such as the KPIs, the
-  input streams, or the accuracy they need.
-- Create the application's folder first. Write the plan in `neat-plan.md` in that folder, as
-  [Plan](references/plan.md) describes.
+- Find before you ask. Find the installed versions, the DevKit's platform and SoM, the
+  existing code, and the model files yourself. Ask the customer only what you cannot find,
+  such as the KPIs, the input streams, or the accuracy they need.
+- Write the plan in `neat-plan.md` in the application's folder, as
+  [Plan](references/plan.md) describes. For a new application, create the folder first.
 - Before you show the plan to the customer, have the `sima-application-optimizer` skill
   review it. Its findings go in the plan's Review.
 - Show the plan to the customer. Build only after they confirm it, and record the
   confirmation in the plan.
-- The work can show that the confirmed plan must change in a way the customer would notice,
-  such as another model, a lower KPI, or another DevKit. Then ask for their confirmation
-  again.
+- The work can show that the confirmed plan must change in a way the customer would notice.
+  Examples are another model, a lower KPI, or another DevKit. Then ask for their
+  confirmation again.
 
 ## Keep in mind
 
@@ -67,11 +68,12 @@ If the install fails or there is no network, read the examples under
   [Model](references/model.md#choose-a-model) describes. The numbers come from one benchmark
   workload, so the plan keeps a margin, as [Plan](references/plan.md) says, and the DevKit
   measures.
-- **A model the Model Browser lacks.** Measure a compiled archive with `Model::benchmark(...)`
-  on the DevKit. Compile a model that is not compiled yet in the Palette SDK first. Use the
-  `sima-model-surgery` and `sima-model-quantize-compile` skills when they are installed,
-  otherwise the Model Compiler documentation. An LLM or VLM goes to the
-  `sima-llima-compile-run` skill when it is installed, otherwise to the LLiMa documentation.
+  - **A model the Model Browser lacks.** Measure a compiled model with
+    `Model::benchmark(...)` on the DevKit. Compile a model that is not compiled yet in the
+    Palette SDK first. Use the `sima-model-surgery` and `sima-model-quantize-compile` skills
+    when they are installed, otherwise the Model Compiler documentation. An LLM or VLM goes to
+    the `sima-llima-compile-run` skill when it is installed, otherwise to the LLiMa
+    documentation. An ASR model that needs compiling goes to the LLiMa documentation.
 - **Examples.** For a change, start from the existing application. For a new one, read the
   examples closest to the requirements, and adapt the closest one.
   - `object-detection/high-density-multi-stream-object-detector` runs many RTSP streams on one
@@ -79,41 +81,39 @@ If the install fails or there is no network, read the examples under
   - `object-detection/rfdetr-detection-segmentation` runs two models with host work between
     them.
   - Where an example and the installed headers disagree, follow the headers.
-  - When the bundle's Core differs from the installed Core, check every API the starting code
-    calls in the installed headers.
-  - The application builds only against the installed Neat Library's headers and Python
-    bindings. It never compiles, includes, or imports an example's source by path.
+  - When the starting code was built for another Core than the installed one, check every API
+    it calls in the installed headers.
+  - The application builds only against the installed Core's headers and Python bindings. It
+    never compiles, includes, or imports an example's source by path.
 - **Core's stages over host code.** When Core already does a job, use it. For image input,
   use the model's preprocessing, not OpenCV on the host, which is slower in most cases. The
   preprocessing runs Neat's preproc kernel on the EV74 when the kernel supports it, and
   `execution_plan` shows where each stage runs. Use the model's box decoding, not decoding in
   application code.
-- **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. If one is missed, first
-  find and remove the limit, as the optimizer's "Check measurements" says. If tuning does not
-  reach the KPI, reread the Core source of the stages involved and bring the options to the
-  customer.
-- **Help.** The `sima-application-optimizer` skill reviews the design before you build and
-  checks the measurements after. If you can start subagents, give them independent parts.
-  Examples are the C++ and the Python implementation, or a model compilation while the graph
-  is written. [Plan](references/plan.md) says how they work with the plan.
+- **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. If one is missed, the
+  `sima-application-optimizer` skill's "Check measurements" finds the limit. It also says what
+  to do when no tuning change reaches the KPI.
+- **Help.** If you can start subagents, give them independent parts.
+  [Plan](references/plan.md) says how they work with the plan.
 
-The work is done when the plan's Results show every KPI. Each one is met, its limit is
-accepted by the customer, or it is named with the missing prerequisite that kept it from
-being measured.
+The work is done when the output matches the application's contract on the DevKit, as
+[Validation](references/validation.md) says, and the plan's Results show every KPI. Each KPI
+is met, its limit is accepted by the customer, or it is named with the missing prerequisite
+that kept it from being measured.
 
 ## Where to find things
 
 | You need | Look in |
 |---|---|
-| The installed versions | `neat` (or `neat --json`) where the application will run. It reports the installed Core, PyNeat, Scheduler, Runner, and LLiMa versions. In the Palette SDK (also called the Neat Development Environment), `/etc/sdk-release` reports `Neat Core = bundled` and the version in `Neat Core Requested`. It reports `Neat Core = not bundled` when the image holds no Neat Library to build against. The DevKit must run the same Core the SDK builds against |
+| The installed versions | `neat` (or `neat --json`) where the application will run. It reports the installed Core, PyNeat, Scheduler, Runner, and LLiMa versions. In the Palette SDK (also called the Neat Development Environment), `/etc/sdk-release` reports `Neat Core = bundled` and the version in `Neat Core Requested`. It reports `Neat Core = not bundled` when the image holds no Core to build against. The DevKit must run the same Core the SDK builds against |
 | A class, function, or option | The installed headers, under `$SYSROOT/usr/include` in the Palette SDK and under `/usr/include` on the DevKit. The [API surface map](references/api-surface-map.md) names the header that owns each API and the API shape for each kind of application |
-| Core source and docs | `/neat-resources/core-src` in Core-bundled images, otherwise the [Core source](https://github.com/sima-neat/core) at the installed version's tag. For Python, read the binding in Core's `python/src/module.cpp` or run `help(pyneat.<Name>)` on the target |
+| Core source and docs | `/neat-resources/core-src` in Core-bundled images, otherwise the [Core source](https://github.com/sima-neat/core) at the installed version's tag. For Python, read the binding in Core's `python/src/module.cpp` or run `help(pyneat.<Name>)` on the DevKit |
 | Model numbers, variants, and licenses | `scripts/model_numbers.py`. People can use the [Model Browser](https://developer.sima.ai/models/) |
 | Model options, preprocessing, box decoding, and outputs | [Model](references/model.md) |
 | Sources, many streams, many models, and running a graph | [Graph topologies](references/graph-topologies.md) and [Cameras](references/cameras.md) |
 | Video and metadata to Insight, or a local window | [Application output](references/application-output.md) |
 | LLM, VLM, and speech models | [GenAI](references/genai.md) |
-| CMake, the build, and checks on the target | [Validation](references/validation.md) |
+| CMake, the build, and checks on the DevKit | [Validation](references/validation.md) |
 | Docker | [Containers](references/containers.md) |
 | The Insight viewer | The `sima-use-neat-insight` skill when it is installed, otherwise the Insight documentation |
 | Device operations | The Neat Development Environment documentation |

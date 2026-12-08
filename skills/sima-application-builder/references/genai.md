@@ -25,7 +25,7 @@ Direct in-process calls are the simplest path for embedded logic and tests. Choo
 - `run(request)` waits for a full `GenerationResult`. `stream(request)` yields `TokenSample`
   values. Use it for incremental output or cancellation.
 - The Model Browser gives an LLM or VLM its time to first token and its decode and prefill
-  rates, and gives an ASR model no numbers. Measure the application's own KPIs on the DevKit.
+  rates. It gives an ASR model no numbers. Measure the application's own KPIs on the DevKit.
   `GenerationResult.metrics` (`GenerationMetrics` in `include/genai/GenAIValueTypes.h`) holds
   `tokens_per_second`, `time_to_first_token_s`, and `generated_tokens` for each request.
 
