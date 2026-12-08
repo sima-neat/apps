@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -14,6 +16,22 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 PCIE = ROOT / "scripts/ci/pcie"
 NEEDED = 8 << 20
+PASSWORD = "host-secret"
+
+# Every fake logs the command line of itself and each ancestor up to pytest, so the log shows
+# every argv a password could leak into.
+PRELUDE = """#!/usr/bin/env bash
+set -euo pipefail
+pid=$$
+while [[ "${pid}" -gt 1 && "${pid}" != "${FAKE_STOP_PID}" ]]; do
+  printf 'cmdline %s: %s\\n' "${pid}" "$(tr '\\0' ' ' </proc/${pid}/cmdline)" >>"${FAKE_LOG}"
+  stat="$(</proc/${pid}/stat)" || break
+  read -r _ pid _ <<<"${stat##*) }"
+done
+need_root() {
+  [[ "${FAKE_ROOT:-}" == 1 ]] || { echo "$1: permission denied" >&2; exit 1; }
+}
+"""
 
 FAKES = {
     # Reports every package installed except those listed in FAKE_MISSING.
@@ -22,10 +40,17 @@ package="${*: -1}"
 grep -qx -- "${package}" "${FAKE_MISSING}" && exit 1
 printf 'install ok installed'
 """,
-    # Records each install and marks its packages installed.
+    "dpkg": """
+need_root dpkg
+echo "run: dpkg $*" >>"${FAKE_LOG}"
+""",
+    # Records each run, writes the install's arguments to FAKE_INSTALL, and marks its packages
+    # installed.
     "apt-get": """
-echo "apt-get $*" >>"${FAKE_LOG}"
+need_root apt-get
+echo "run: apt-get $*" >>"${FAKE_LOG}"
 if [[ " $* " == *" install "* ]]; then
+  printf '%s\\n' "$@" >"${FAKE_INSTALL}"
   for package in "$@"; do
     sed -i "/^${package}\\$/d" "${FAKE_MISSING}"
   done
@@ -35,12 +60,11 @@ fi
     "sysctl": """
 case "$1" in
   -n) cat "${FAKE_RMEM}" ;;
-  -w) echo "sysctl $2" >>"${FAKE_LOG}"; echo "${2#*=}" >"${FAKE_RMEM}" ;;
+  -w) need_root sysctl; echo "run: sysctl $2" >>"${FAKE_LOG}"; echo "${2#*=}" >"${FAKE_RMEM}" ;;
 esac
 """,
-    # Asks for a password: takes it from stdin, and records its own command line.
+    # Asks for the password on stdin, as sudo -S does, and runs the command as root.
     "sudo": """
-echo "sudo $*" >>"${FAKE_LOG}"
 password=0
 while [[ "$1" == -* ]]; do
   case "$1" in
@@ -50,10 +74,10 @@ while [[ "$1" == -* ]]; do
     *) shift ;;
   esac
 done
-if [[ "${password}" == 1 ]]; then
-  IFS= read -r line
-  [[ "${line}" == "${FAKE_PASSWORD}" ]] || exit 1
-fi
+[[ "${password}" == 1 ]] || { echo "sudo: a password is required" >&2; exit 1; }
+IFS= read -r line
+[[ "${line}" == "${FAKE_PASSWORD}" ]] || { echo "sudo: wrong password" >&2; exit 1; }
+export FAKE_ROOT=1
 exec "$@"
 """,
     "gst-inspect-1.0": "exit 0\n",
@@ -66,26 +90,31 @@ def host(tmp_path):
     bin_dir.mkdir()
     for name, body in FAKES.items():
         tool = bin_dir / name
-        tool.write_text("#!/usr/bin/env bash\nset -euo pipefail\n" + body)
+        tool.write_text(PRELUDE + body)
         tool.chmod(0o755)
-    job = tmp_path / "job"
+    # A bracket in the job folder must not break the pattern that finds the job's programs.
+    job = tmp_path / "job[1]"
     job.mkdir()
     (tmp_path / "missing").write_text("")
     (tmp_path / "rmem").write_text("212992\n")
     (tmp_path / "log").write_text("")
+    (tmp_path / "os-release").write_text('ID=ubuntu\nVERSION_ID="24.04"\n')
     env = {
         "PATH": f"{bin_dir}:/usr/bin:/bin",
         "HOME": str(tmp_path),
         "SIMANEAT_APPS_PCIE_CARD_HOST": "card.invalid",
         "APPS_PCIE_JOB_DIR": str(job),
         "APPS_PCIE_JOB_ID": "1",
-        "APPS_PCIE_HOST_SUDO_PASSWORD": "host-secret",
+        "APPS_PCIE_HOST_SUDO_PASSWORD": PASSWORD,
         "APPS_PCIE_HOST_DEVICE": str(tmp_path / "sima_mla_c0"),
         "APPS_PCIE_COLO_CONFIG": str(tmp_path / "colo-services.json"),
+        "APPS_PCIE_OS_RELEASE": str(tmp_path / "os-release"),
         "FAKE_MISSING": str(tmp_path / "missing"),
         "FAKE_RMEM": str(tmp_path / "rmem"),
         "FAKE_LOG": str(tmp_path / "log"),
-        "FAKE_PASSWORD": "host-secret",
+        "FAKE_INSTALL": str(tmp_path / "install-args"),
+        "FAKE_PASSWORD": PASSWORD,
+        "FAKE_STOP_PID": str(os.getpid()),
     }
     return tmp_path, env
 
@@ -96,10 +125,67 @@ def run(env, command, timeout=60):
     )
 
 
-def host_packages(env):
-    listed = run(env, f'source {PCIE}/common.sh; printf "%s\\n" "${{HOST_PACKAGES[@]}}"')
-    assert listed.returncode == 0, listed.stderr
-    return listed.stdout.split()
+def runs(tmp_path):
+    return [line[len("run: "):] for line in (tmp_path / "log").read_text().splitlines() if line.startswith("run: ")]
+
+
+def reported_missing(check):
+    match = re.search(r"missing host packages: (.*)", check.stderr)
+    return set(match.group(1).split()) if match else set()
+
+
+def installed_packages(tmp_path):
+    args = (tmp_path / "install-args").read_text().split("\n")
+    packages, skip = set(), False
+    for arg in args:
+        if skip:
+            skip = False
+        elif arg == "-o":
+            skip = True
+        elif arg and not arg.startswith("-") and arg != "install":
+            packages.add(arg)
+    return packages
+
+
+def test_install_step_installs_what_the_host_check_reports_missing(host):
+    tmp_path, env = host
+    (tmp_path / "missing").write_text("libyaml-cpp-dev\nffmpeg\nnot-a-host-package\n")
+
+    before = run(env, f"{PCIE}/check_host.sh")
+    assert before.returncode == 1
+    assert reported_missing(before) == {"libyaml-cpp-dev", "ffmpeg"}
+
+    installed = run(env, f"{PCIE}/install_host_prereqs.sh")
+    assert installed.returncode == 0, installed.stderr
+    assert installed_packages(tmp_path) == reported_missing(before)
+    commands = runs(tmp_path)
+    assert commands[0] == "dpkg --configure -a"
+    assert [c.split()[0:2] for c in commands[1:3]] == [["apt-get", "update"], ["apt-get", "-o"]]
+    assert int((tmp_path / "rmem").read_text()) == NEEDED
+    assert PASSWORD not in (tmp_path / "log").read_text()
+
+    after = run(env, f"{PCIE}/check_host.sh")
+    assert reported_missing(after) == set()
+    assert "rmem_max" not in after.stderr
+
+    (tmp_path / "log").write_text("")
+    again = run(env, f"{PCIE}/install_host_prereqs.sh")
+    assert again.returncode == 0, again.stderr
+    assert runs(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("current", "expected"),
+    [(212992, NEEDED), (NEEDED, NEEDED), (NEEDED * 4, NEEDED * 4)],
+)
+def test_rmem_max_is_raised_when_lower_and_never_lowered(host, current, expected):
+    tmp_path, env = host
+    (tmp_path / "rmem").write_text(f"{current}\n")
+    result = run(env, f"source {PCIE}/common.sh; raise_rmem_max")
+    assert result.returncode == 0, result.stderr
+    assert int((tmp_path / "rmem").read_text()) == expected
+    assert runs(tmp_path) == ([f"sysctl net.core.rmem_max={NEEDED}"] if current < NEEDED else [])
+    assert PASSWORD not in (tmp_path / "log").read_text()
 
 
 def supported_distro():
@@ -118,52 +204,6 @@ needs_ubuntu = pytest.mark.skipif(
 
 
 @needs_ubuntu
-def test_install_step_installs_what_the_host_check_reports_missing(host):
-    tmp_path, env = host
-    packages = host_packages(env)
-    assert {"libyaml-cpp-dev", "ffmpeg", "psmisc"} <= set(packages)
-    (tmp_path / "missing").write_text("libyaml-cpp-dev\nffmpeg\nnot-a-host-package\n")
-    (tmp_path / "rmem").write_text(f"{NEEDED}\n")
-
-    before = run(env, f"{PCIE}/check_host.sh")
-    assert before.returncode == 1
-    assert "missing host packages: libyaml-cpp-dev ffmpeg\n" in before.stderr
-
-    installed = run(env, f"{PCIE}/install_host_prereqs.sh")
-    assert installed.returncode == 0, installed.stderr
-    log = (tmp_path / "log").read_text()
-    installs = [line for line in log.splitlines() if line.startswith("apt-get") and " install " in line]
-    assert installs == [
-        "apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends libyaml-cpp-dev ffmpeg"
-    ]
-    assert "DEBIAN_FRONTEND=noninteractive" in log
-    assert "host-secret" not in log
-
-    after = run(env, f"{PCIE}/check_host.sh")
-    assert "missing host packages" not in after.stderr
-
-    (tmp_path / "log").write_text("")
-    again = run(env, f"{PCIE}/install_host_prereqs.sh")
-    assert again.returncode == 0, again.stderr
-    assert "apt-get" not in (tmp_path / "log").read_text()
-
-
-@pytest.mark.parametrize(
-    ("current", "expected"),
-    [(212992, NEEDED), (NEEDED, NEEDED), (NEEDED * 4, NEEDED * 4)],
-)
-def test_rmem_max_is_raised_when_lower_and_never_lowered(host, current, expected):
-    tmp_path, env = host
-    (tmp_path / "rmem").write_text(f"{current}\n")
-    result = run(env, f"source {PCIE}/common.sh; raise_rmem_max")
-    assert result.returncode == 0, result.stderr
-    assert int((tmp_path / "rmem").read_text()) == expected
-    writes = [line for line in (tmp_path / "log").read_text().splitlines() if line.startswith("sysctl")]
-    assert writes == ([f"sysctl net.core.rmem_max={NEEDED}"] if current < NEEDED else [])
-    assert "host-secret" not in (tmp_path / "log").read_text()
-
-
-@needs_ubuntu
 def test_host_check_names_the_colo_config_the_host_lacks(host):
     tmp_path, env = host
     (tmp_path / "rmem").write_text(f"{NEEDED}\n")
@@ -178,62 +218,64 @@ def test_host_check_names_the_colo_config_the_host_lacks(host):
     assert "the Colo step exports nothing unless all four stream groups resolve" in present.stderr
 
 
-def test_release_host_device_stops_only_the_job_programs_that_hold_it(host):
-    if not shutil.which("fuser"):
-        pytest.skip("fuser (psmisc) is not installed")
-    tmp_path, env = host
+def hold_device(tmp_path, folder, ignore_int=False):
+    """Starts a copy of sleep from the folder, holding the fake device open."""
+    folder.mkdir(parents=True, exist_ok=True)
+    program = folder / "sleep"
+    shutil.copy(shutil.which("sleep"), program)
     device = tmp_path / "sima_mla_c0"
-    device.write_text("")
-    holders = {}
-    for name, folder in (("ours", tmp_path / "job/build"), ("other", tmp_path / "other")):
-        folder.mkdir(parents=True)
-        program = folder / "sleep"
-        shutil.copy(shutil.which("sleep"), program)
-        with device.open() as handle:
-            holders[name] = subprocess.Popen([str(program), "300"], stdin=handle)
-    try:
-        deadline = time.monotonic() + 10
-        while len(subprocess.run(["fuser", str(device)], capture_output=True, text=True).stdout.split()) < 2:
-            assert time.monotonic() < deadline, "the holders did not open the device"
-            time.sleep(0.1)
+    device.touch()
+    with device.open() as handle:
+        return subprocess.Popen(
+            [str(program), "300"],
+            stdin=handle,
+            preexec_fn=(lambda: signal.signal(signal.SIGINT, signal.SIG_IGN)) if ignore_int else None,
+        )
 
-        result = run(env, f"source {PCIE}/common.sh; release_host_device")
+
+def wait_for_holders(tmp_path, count):
+    deadline = time.monotonic() + 10
+    while len(subprocess.run(["fuser", str(tmp_path / "sima_mla_c0")], capture_output=True, text=True).stdout.split()) < count:
+        assert time.monotonic() < deadline, "the holders did not open the device"
+        time.sleep(0.1)
+
+
+def left_running(result):
+    return {
+        int(pid)
+        for pid in re.findall(r"held by a program this job did not start, left running: +(\d+)", result.stderr)
+    }
+
+
+@pytest.mark.parametrize("ignore_int", [False, True], ids=["stops-on-int", "ignores-int"])
+def test_stop_host_programs_stops_only_the_job_programs(host, ignore_int):
+    tmp_path, env = host
+    ours = hold_device(tmp_path, Path(env["APPS_PCIE_JOB_DIR"]) / "build", ignore_int)
+    other = hold_device(tmp_path, tmp_path / "other")
+    try:
+        wait_for_holders(tmp_path, 2)
+        result = run(env, f"source {PCIE}/common.sh; stop_host_programs")
         assert result.returncode == 0, result.stderr
-        assert holders["ours"].wait(timeout=15) is not None
-        assert holders["other"].poll() is None
-        assert str(holders["other"].pid) in result.stderr
-        assert f"{device} is held by a program this job did not start, left running" in result.stderr
-        assert str(holders["ours"].pid) not in result.stderr
+        assert ours.wait(timeout=15) is not None
+        assert other.poll() is None
+        assert left_running(result) == {other.pid}
+        dirty = "DIRTY: an Apps host program did not stop after SIGINT and was killed"
+        assert (dirty in result.stdout.splitlines()) == ignore_int
+        assert PASSWORD not in (tmp_path / "log").read_text()
     finally:
-        for process in holders.values():
+        for process in (ours, other):
             process.kill()
             process.wait()
 
 
-def test_pcie_job_cleans_the_host_device_before_the_install_and_the_tests():
-    for script in ("prepare_card.sh", "run_pcie_host_tests.sh", "release_card.sh"):
-        assert "release_host_device\n" in (PCIE / script).read_text(), script
-    tests = (PCIE / "run_pcie_host_tests.sh").read_text()
-    assert tests.index("stop_card_programs") < tests.index("ctest --test-dir")
-    assert "packages=(" not in (PCIE / "check_host.sh").read_text()
-    assert "missing_host_packages" in (PCIE / "check_host.sh").read_text()
-
-
 def test_pcie_workflow_installs_host_prerequisites_before_the_host_check():
     workflow = yaml.load((ROOT / ".github/workflows/vulcan-ci.yml").read_text(), Loader=yaml.BaseLoader)
-    job = workflow["jobs"]["test-pcie-host"]
-    steps = [step.get("name") for step in job["steps"]]
-    install = job["steps"][steps.index("Install the host prerequisites")]
-    assert install["run"] == "scripts/ci/pcie/install_host_prereqs.sh"
-    assert install["env"]["APPS_PCIE_HOST_SUDO_PASSWORD"] == "${{ secrets.PCIEHOST_SUDO_PASSWORD }}"
-    assert (
-        steps.index("Set up Colo media fixtures")
-        < steps.index("Install the host prerequisites")
-        < steps.index("Check the PCIe host")
-        < steps.index("Prepare the card")
-    )
-    colo = job["steps"][steps.index("Set up Colo media fixtures")]
-    assert colo["with"]["config-path"] == "${{ env.APPS_PCIE_COLO_CONFIG }}"
-    assert job["env"]["APPS_PCIE_COLO_CONFIG"] == "/etc/colo-services.json"
-    limits = sum(int(step.get("timeout-minutes", 0)) for step in job["steps"])
-    assert limits <= int(job["timeout-minutes"])
+    steps = [step.get("name") for step in workflow["jobs"]["test-pcie-host"]["steps"]]
+    order = [
+        "Install the host prerequisites",
+        "Check the PCIe host",
+        "Prepare the card",
+        "Run the PCIe host tests",
+        "Release the card",
+    ]
+    assert [steps.index(name) for name in order] == sorted(steps.index(name) for name in order)

@@ -7,11 +7,11 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 # The e2e test runs from the job's build folder, and so does the host program it starts.
-release_host_device
+state="$(stop_host_programs)"
 
 card 30 true </dev/null || die "card ${CARD_HOST} does not answer SSH, so the job cannot leave it clean"
 
-state="$(stop_card_programs)"
+state+=$'\n'"$(stop_card_programs)"
 # The example README says a card whose stream stalled or whose teardown timed out does not
 # recover, and run.sh can still stop cleanly then. A failed or cancelled test run reboots it.
 case "${APPS_PCIE_TESTS_OUTCOME:-}" in

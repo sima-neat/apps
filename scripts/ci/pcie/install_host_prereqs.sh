@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Installs the host packages check_host.sh requires that the host lacks, and raises the UDP
-# receive buffer the e2e test needs. Core's PCIe CI shares the host, so this adds packages and
-# raises one limit until the next reboot, and changes nothing else.
+# Installs the host packages the host lacks and raises the e2e test's UDP receive buffer. Core's
+# PCIe CI shares the host, so this changes nothing else and writes nothing under /etc/sysctl.d.
 set -euo pipefail
 
 # shellcheck source=scripts/ci/pcie/common.sh

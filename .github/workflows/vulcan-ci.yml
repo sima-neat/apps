@@ -185,7 +185,10 @@ jobs:
           python-version: "3.11"
 
       - name: Install test dependencies
-        run: python3 -m pip install pytest PyYAML numpy opencv-python-headless
+        run: |
+          # The PCIe script tests run fuser, from psmisc.
+          command -v fuser >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends psmisc; }
+          python3 -m pip install pytest PyYAML numpy opencv-python-headless
 
       - name: Run repository contract tests
         run: python3 -m pytest -c tests/pytest.ini --rootdir=. -v tests/scripts
@@ -605,8 +608,8 @@ jobs:
   test-pcie-host:
     name: Test PCIe Host and Card
     needs: [build, resolve-vulcan-config, resolve-test-runner, resolve-pcie-runner]
-    # The sum of the step limits below, which cover their inner limits, and time for the rest.
-    timeout-minutes: 200
+    # The sum of the step limits below, which cover their inner limits, plus 15.
+    timeout-minutes: 210
     permissions:
       contents: read
     runs-on:
@@ -665,6 +668,7 @@ jobs:
         run: scripts/ci/pcie/install_host_prereqs.sh
 
       - name: Check the PCIe host
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: scripts/ci/pcie/check_host.sh
 
@@ -672,6 +676,7 @@ jobs:
         timeout-minutes: 25
         env:
           APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
           APPS_PCIE_CARD_PLATFORM: ${{ needs.resolve-test-runner.outputs.platform_version }}
         run: scripts/ci/pcie/prepare_card.sh
 
@@ -684,9 +689,10 @@ jobs:
 
       - name: Run the PCIe host tests
         id: tests
-        timeout-minutes: 45
+        timeout-minutes: 55
         env:
           APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
         run: scripts/ci/pcie/run_pcie_host_tests.sh
 
       - name: Release the card

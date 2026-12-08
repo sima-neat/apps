@@ -28,15 +28,14 @@ SIMA_CLI_SUCCESS="Installation completed successfully."
 SIMA_CLI_FAILURE="Installation script exited"
 # Reads the sudo password from the first line of a script's stdin.
 SUDO_READ='IFS= read -r SUDO_PASSWORD; export SUDO_PASSWORD'
-# The Ubuntu 22.04 and 24.04 packages the host needs: the example README's host prerequisites,
-# then the tools this job runs. install_host_prereqs.sh installs the missing ones, and
-# check_host.sh requires them all. The PCIe host package brings the GStreamer and JSON
-# development packages.
+# The example README's host prerequisites and this job's tools, on Ubuntu 22.04 and 24.04. The
+# PCIe host package brings the GStreamer and JSON development packages.
 HOST_PACKAGES=(cmake g++ libyaml-cpp-dev gstreamer1.0-tools ffmpeg python3-yaml openssh-client psmisc)
 # The e2e test asks for an 8 MiB video receive buffer, and Linux caps it at rmem_max.
 RMEM_MAX_NEEDED=$((8 << 20))
 # The card's device on the host. Core's PCIe programs open it too.
 HOST_DEVICE="${APPS_PCIE_HOST_DEVICE:-/dev/sima_mla_c0}"
+OS_RELEASE="${APPS_PCIE_OS_RELEASE:-/etc/os-release}"
 # The file the Colo step reads. Without it the step exports no stream.
 COLO_CONFIG="${APPS_PCIE_COLO_CONFIG:-/etc/colo-services.json}"
 
@@ -185,7 +184,7 @@ missing_host_packages() {
   done
 }
 
-# Installs the packages missing_host_packages prints, and nothing else.
+# Installs the packages missing_host_packages prints.
 install_host_packages() {
   local missing
   mapfile -t missing < <(missing_host_packages)
@@ -195,15 +194,32 @@ install_host_packages() {
   fi
   echo "Installing ${missing[*]} on the host."
   {
-    echo 'sudo apt-get update'
-    printf 'sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends'
+    dpkg_repair
+    printf 'packages=('
     printf ' %q' "${missing[@]}"
-    printf '\n'
+    printf ' )\n'
+    cat <<'APT'
+# DPkg::Lock::Timeout covers only the dpkg lock, not the lists and archives locks.
+for _ in $(seq 150); do
+  sudo fuser /var/lib/dpkg/lock-frontend /var/lib/apt/lists/lock /var/cache/apt/archives/lock \
+    >/dev/null 2>&1 || break
+  sleep 2
+done
+sudo apt-get update ||
+  echo "WARNING: apt-get update failed, so the install uses the package lists the host has." >&2
+if ! sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 \
+  -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+  install -y --no-install-recommends "${packages[@]}"; then
+  if [[ " ${packages[*]} " == *" ffmpeg "* ]] && ! apt-cache show ffmpeg >/dev/null 2>&1; then
+    echo "ERROR: apt cannot find ffmpeg, which comes from Ubuntu's universe component: enable universe in the host's apt sources." >&2
+  fi
+  exit 1
+fi
+APT
   } | host_script 900
 }
 
 # Raises net.core.rmem_max to RMEM_MAX_NEEDED until the host reboots, and never lowers it.
-# Writes nothing under /etc/sysctl.d, because Core's PCIe CI shares the host.
 raise_rmem_max() {
   local current
   current="$(sysctl -n net.core.rmem_max)"
@@ -215,29 +231,59 @@ raise_rmem_max() {
   printf 'sudo sysctl -w net.core.rmem_max=%d\n' "${RMEM_MAX_NEEDED}" | host_script 30
 }
 
-# Stops every host program an Apps job on this runner started from its job folder, such as an
-# e2e test a cancelled run left holding the card's device, as Core's cleanup stops its own test
-# programs. Kills nothing else, because Core's PCIe CI shares the host: it names every other
-# program of the runner's user that holds the device, and leaves it running.
-release_host_device() {
-  local signal _ owners pid
+# Prints the PIDs of the runner user's programs whose command line names the job folder.
+job_host_pids() {
+  local pattern
+  pattern="$(printf '%s' "${JOB_DIR}/" | sed 's/[][\\.^$*+?(){}|]/\\&/g')"
+  pgrep -u "$(id -u)" -f -- "${pattern}" || true
+}
+
+# alive <pid...>: prints the PIDs that still run. A zombie has exited.
+alive() {
+  local pid state
+  for pid in "$@"; do
+    if state="$(ps -o stat= -p "${pid}")" && [[ "${state}" != Z* ]]; then
+      printf '%s\n' "${pid}"
+    fi
+  done
+}
+
+# Stops the job folder's programs, prints a DIRTY line when one needed SIGKILL, and names every
+# other holder of the card's device as root sees them, leaving them running.
+stop_host_programs() {
+  local pids left signal _ holders pid
+  mapfile -t pids < <(job_host_pids)
+  left=("${pids[@]}")
   for signal in INT KILL; do
-    pkill "-${signal}" -f -- "${JOB_DIR}/" || break
+    [[ "${#left[@]}" -gt 0 ]] || break
+    [[ "${signal}" == INT ]] || echo "DIRTY: an Apps host program did not stop after SIGINT and was killed"
+    kill "-${signal}" "${left[@]}" 2>/dev/null || true
     for _ in $(seq 10); do
-      pgrep -f -- "${JOB_DIR}/" >/dev/null || break 2
+      mapfile -t left < <(alive "${left[@]}")
+      [[ "${#left[@]}" -gt 0 ]] || break
       sleep 1
     done
   done
-  [[ -e "${HOST_DEVICE}" ]] || return 0
-  if ! command -v fuser >/dev/null 2>&1; then
-    echo "WARNING: fuser is missing, so the job cannot name the programs that hold ${HOST_DEVICE}." >&2
-    return 0
-  fi
-  owners="$(fuser "${HOST_DEVICE}" 2>/dev/null)" || return 0
-  for pid in ${owners}; do
-    echo "WARNING: ${HOST_DEVICE} is held by a program this job did not start, left running:" \
-      "$(ps -o pid=,user=,args= -p "${pid}" || echo "${pid}")" >&2
+  for pid in "${left[@]}"; do
+    echo "WARNING: an Apps host program did not stop after SIGKILL: $(ps -o pid=,user=,args= -p "${pid}" || echo "${pid}")" >&2
   done
+
+  [[ -e "${HOST_DEVICE}" ]] || return 0
+  holders="$(printf 'sudo fuser %q 2>/dev/null || fuser %q 2>/dev/null || true\n' \
+    "${HOST_DEVICE}" "${HOST_DEVICE}" | host_script 30)" || true
+  for pid in ${holders}; do
+    [[ " ${pids[*]} " != *" ${pid} "* ]] || continue
+    echo "WARNING: ${HOST_DEVICE} is held by a program this job did not start, left running: $(ps -o pid=,user=,args= -p "${pid}" || echo "${pid}")" >&2
+  done
+}
+
+# Stops what an earlier job left on the host and the card, and reboots the card after an
+# unclean stop.
+clean_host_and_card() {
+  local host card
+  host="$(stop_host_programs)"
+  card="$(stop_card_programs)"
+  reboot_if_dirty "${host}"$'\n'"${card}"
 }
 
 # Prints a script that waits for the package manager's lock, then finishes an install a
@@ -269,8 +315,10 @@ job_candidate() {
 
 host_distro() {
   local id version
-  id="$(. /etc/os-release && printf '%s' "${ID:-}")"
-  version="$(. /etc/os-release && printf '%s' "${VERSION_ID:-}")"
+  # shellcheck source=/dev/null
+  id="$(. "${OS_RELEASE}" && printf '%s' "${ID:-}")"
+  # shellcheck source=/dev/null
+  version="$(. "${OS_RELEASE}" && printf '%s' "${VERSION_ID:-}")"
   case "${id}:${version}" in
     ubuntu:22.04) echo ubuntu22 ;;
     ubuntu:24.04) echo ubuntu24 ;;

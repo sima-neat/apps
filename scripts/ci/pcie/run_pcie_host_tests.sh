@@ -23,11 +23,8 @@ print(f"{report}: {', '.join(sorted(results))} ran.")
 PY
 }
 
-# As Core's job does before its tests: no earlier program holds the card's device on the host,
-# and no Apps program or Core queue pipeline runs on the card.
-release_host_device
-state="$(stop_card_programs)"
-reboot_if_dirty "${state}"
+# Core's job cleans the host and the card before its tests too.
+clean_host_and_card
 
 load_pcie_scope
 card_home="$(card_home)"

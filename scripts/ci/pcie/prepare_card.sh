@@ -34,10 +34,8 @@ wait_for_card() {
   done
 }
 
-release_host_device
 wait_for_card
-state="$(stop_card_programs)"
-reboot_if_dirty "${state}"
+clean_host_and_card
 
 # A cancelled job can stop the card's package manager in the middle of Core's install.
 dpkg_repair | card_script 300 || die "dpkg --configure -a on the card failed or took over 5 minutes"
