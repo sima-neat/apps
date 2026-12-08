@@ -206,6 +206,8 @@ def workload_tag(workload):
         tags.append("some CPU work excluded")
     if "pipelined" in text or "in flight" in text:
         tags.append("pipelined")
+    if "accuracy uses a separate" in text:
+        tags.append("separate accuracy route")
     return ", ".join(tags) or "see --json"
 
 

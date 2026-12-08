@@ -66,8 +66,13 @@ Python's standard library.
 ### Match the measured route
 
 `--json` shows the Preproc and SimaBoxDecode settings of the route the registry measured for
-performance. Set the same preprocessing in `Model::Options`. The application then feeds the
-model the way the registry did.
+performance. Most workloads use that route for accuracy too. Then set the same preprocessing
+in `Model::Options`, and the application feeds the model the way the registry did.
+
+Some workloads say that accuracy uses a separate route, such as CLIP's resize and crop. The
+table tags them `separate accuracy route`. For those, the performance settings reproduce the
+speed, not the accuracy. Use the model's own training preprocessing, as "Construct and
+configure" says, and check the accuracy on the DevKit.
 
 | Registry setting | `Model::Options` |
 |---|---|

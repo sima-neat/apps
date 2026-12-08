@@ -178,3 +178,9 @@ def test_timeout_cap_stops_every_later_request(monkeypatch) -> None:
     registry.timeouts = model_numbers.MAX_TIMEOUTS
     with pytest.raises(model_numbers.RegistryError, match="stopped"):
         registry.get("/v1/anything")
+
+
+def test_separate_accuracy_route_is_tagged() -> None:
+    parts = {p["component"]: p for p in row("clip_vit_b_16")["parts"]}
+    tag = model_numbers.workload_tag(parts["image_encoder"]["workload"])
+    assert tag == "one still image in 1280x720, separate accuracy route"
