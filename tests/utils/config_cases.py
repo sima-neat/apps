@@ -27,7 +27,7 @@ Override = tuple[tuple[str, ...], Any]
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 # The test value of each placeholder a shipped config holds, such as an edited copy would hold,
-# and <rtsp-url-N> reads as rtsp://127.0.0.1/N. The same table as shipped_config in
+# and <rtsp-url-N> reads as rtsp://127.0.0.1/N. The same table as kPlaceholderTestValues in
 # support/cpp/sima_examples/testing/test_config.cpp.
 PLACEHOLDER_TEST_VALUES = {
     "insight-host-ip": "127.0.0.1",

@@ -13,7 +13,8 @@ import yaml
 T = TypeVar("T")
 
 # A value the user still has to set, such as `<model-path>`, also inside a longer value such as
-# `rtsp://<rtsp-source-ip>:<port>/<stream-name>`.
+# `rtsp://<rtsp-source-ip>:<port>/<stream-name>`. Mirrors kPlaceholderPattern in
+# support/cpp/sima_examples/config.h.
 PLACEHOLDER = re.compile(r"<[a-z0-9-]+>")
 
 
@@ -116,9 +117,10 @@ class Config:
 
     def _value(self, key: str, kind: type, kind_name: str) -> Any:
         key = self._prefix + key
+        # First, as in C++, so the two agree on any key that names placeholders.
+        self._check_set(key)
         if key not in self._values:
             raise ValueError(f"{self.path} is missing {key}")
-        self._check_set(key)
         value = self._values[key]
         # YAML reads `true` as a bool, and bool is a subclass of int.
         if not isinstance(value, kind) or (
@@ -156,11 +158,11 @@ class Config:
     def mapping_list(self, key: str) -> list[Config]:
         """A non-empty list of mappings, one Config per entry, such as `model[1]`."""
         key = self._prefix + key
+        self._check_set(key)
         if key not in self._values:
             if any(name.startswith(f"{key}.") for name in self._values):
                 raise ValueError(f"{key} must be a list of mappings, got a mapping")
             raise ValueError(f"{self.path} is missing {key}")
-        self._check_set(key)
         values = self._values[key]
         if not isinstance(values, list):
             raise ValueError(f"{key} must be a list of mappings, got {_shown(values)}")

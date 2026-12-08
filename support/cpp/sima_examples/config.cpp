@@ -225,11 +225,11 @@ void Config::check_set(const std::string& name) const {
 }
 
 std::optional<std::string> Config::string_value(const std::string& key) const {
+  check_set(prefix_ + key);
   const auto it = scalars_.find(prefix_ + key);
   if (it == scalars_.end() || is_nullish(it->second)) {
     return std::nullopt;
   }
-  check_set(prefix_ + key);
   return it->second;
 }
 
@@ -258,16 +258,12 @@ std::map<std::string, std::string> Config::scalars() const {
 }
 
 std::string Config::require_key(const std::string& key) const {
-  // Before the scalar lookup, so a block list whose items hold a placeholder reports them, as
-  // Python does for any key the file holds.
-  if (lists_.count(prefix_ + key) > 0) {
-    check_set(prefix_ + key);
-  }
+  // First, so a block list whose items hold a placeholder reports them, as in Python.
+  check_set(prefix_ + key);
   const auto it = scalars_.find(prefix_ + key);
   if (it == scalars_.end()) {
     throw std::runtime_error(path_.string() + " is missing " + prefix_ + key);
   }
-  check_set(prefix_ + key);
   return it->second;
 }
 

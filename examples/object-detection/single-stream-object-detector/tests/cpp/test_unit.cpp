@@ -124,6 +124,13 @@ const std::string kUnset =
     "tracking:\n  - class: person\n  - class: <class-name>\n"
     "output:\n  host: <insight-host-ip>\n";
 
+// A config.yaml path in the test's own scratch directory.
+fs::path scratch_config(const std::string& test_name) {
+  return fs::path(sima_examples::testing::create_test_scratch_dir("single-stream-object-detector",
+                                                                  test_name)) /
+         "config.yaml";
+}
+
 // The message `read` throws on kUnset, or "" when it does not throw.
 std::string unset_error(const std::function<void(const sima_examples::Config&)>& read,
                         const fs::path& path) {
@@ -160,8 +167,8 @@ bool test_a_read_placeholder_lists_every_unset_value_and_the_file() {
 }
 
 // Each getter lists the placeholder it reads first, then the rest of the file: a scalar, an
-// integer key, an optional getter, a list item, a scalar read of a list, and a list-of-mappings
-// field.
+// integer key, an optional getter, a list item, a scalar and an optional read of a list, and a
+// list-of-mappings field.
 bool test_each_getter_lists_the_placeholder_it_reads_first() {
   using Read = std::function<void(const sima_examples::Config&)>;
   const std::vector<std::pair<Read, std::string>> cases = {
@@ -172,10 +179,12 @@ bool test_each_getter_lists_the_placeholder_it_reads_first() {
        "input.source[1] = <rtsp-url-2>"},
       {[](const auto& config) { (void)config.string("input.source"); },
        "input.source[1] = <rtsp-url-2>"},
+      {[](const auto& config) { (void)config.string_or("input.source", ""); },
+       "input.source[1] = <rtsp-url-2>"},
       {[](const auto& config) { (void)config.mapping_list("tracking").at(1).string("class"); },
        "tracking[1].class = <class-name>"},
   };
-  const fs::path path = fs::temp_directory_path() / "single-stream-unset-test.yaml";
+  const fs::path path = scratch_config("test_each_getter_lists_the_placeholder_it_reads_first");
   bool ok = true;
   for (const auto& [read, first] : cases) {
     const std::string error = unset_error(read, path);
@@ -189,7 +198,7 @@ bool test_each_getter_lists_the_placeholder_it_reads_first() {
 
 // A mapping_list key whose value is a placeholder is unset, not a value of the wrong kind.
 bool test_a_mapping_list_that_is_a_placeholder_is_unset() {
-  const fs::path path = fs::temp_directory_path() / "single-stream-stages-test.yaml";
+  const fs::path path = scratch_config("test_a_mapping_list_that_is_a_placeholder_is_unset");
   std::ofstream(path) << "stages: <stage-list>\nmodel:\n  path: <model-path>\n";
   const auto config = sima_examples::Config::load(path);
   fs::remove(path);
@@ -207,7 +216,7 @@ bool test_a_mapping_list_that_is_a_placeholder_is_unset() {
 
 // A placeholder the example does not read, or one in a comment, does not throw.
 bool test_a_placeholder_that_is_not_read_does_not_throw() {
-  const fs::path path = fs::temp_directory_path() / "single-stream-set-test.yaml";
+  const fs::path path = scratch_config("test_a_placeholder_that_is_not_read_does_not_throw");
   bool ok =
       expect_true(unset_error(
                       [](const auto& config) {
@@ -231,7 +240,7 @@ bool test_a_placeholder_that_is_not_read_does_not_throw() {
 
 // shipped_config sets each placeholder to its test value and names one it has none for.
 bool test_shipped_config_sets_the_test_values() {
-  const fs::path path = fs::temp_directory_path() / "single-stream-shipped-test.yaml";
+  const fs::path path = scratch_config("test_shipped_config_sets_the_test_values");
   std::ofstream(path) << "input:\n  source:\n    - <rtsp-url-2>\n"
                          "  url: rtsp://<rtsp-source-ip>:<port>/<stream-name>   # <not-a-value>\n"
                          "output:\n  host: <insight-host-ip>\n";
