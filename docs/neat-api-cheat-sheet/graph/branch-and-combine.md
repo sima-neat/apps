@@ -130,6 +130,7 @@ the same results.
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`Branch`, `Combine` with `ByFrame`)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`Branch`, `Combine` with `ByFrame`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`Branch` output straight into `Combine`, by frame)
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`Branch` output straight into `Combine`, by frame, with the branch's other leg running the detector, so each frame is paired with its own detections)
 
 `RoundRobin` and `ByPts` are not used in Apps.
 

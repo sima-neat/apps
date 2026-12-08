@@ -63,7 +63,7 @@ features = model.run([image_input(bgr)])[0].to_numpy(copy=True)
 ```
 
 For a loop over many frames, `model.build(seed)` returns a runner instead; the
-Depth Estimator uses one.
+YOLO26 Object Detector uses one.
 
 Complete flow: [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/)
 
@@ -312,9 +312,9 @@ These calls ask a loaded model about itself. All of them except
   [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/)
   (calibration and `image_dir`),
   [Face Recognizer](../../../examples/face-recognition/face-recognizer/) (SCRFD on the
-  gallery photos, and ArcFace once per face)
+  gallery photos, and ArcFace once per face),
+  [Depth Estimator](../../../examples/depth-estimation/depth-estimator/)
 - `build` and a runner:
-  [Depth Estimator](../../../examples/depth-estimation/depth-estimator/),
   [YOLO26 Object Detector](../../../examples/object-detection/yolo26-object-detector/),
   [SSD-MobileNet Object Detector](../../../examples/object-detection/ssd-mobilenet-object-detector/),
   [DETR Object Detector](../../../examples/object-detection/detr-object-detector/),

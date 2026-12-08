@@ -1,10 +1,11 @@
-model:                       # Depth model selection.
-  path: <model-path>         # Example: models/<model-pack>.tar.gz
+# Estimate the depth of every image in a folder with Depth Anything 3 Small.
+model:
+  # The compiled model package. A relative path starts at this file. For the 378 x 504 package,
+  # write 378x504 for 280x504 in both places.
+  path: ../../../../../models/depth_anything_3_small_1view_280x504/w8a16/depth_anything_3_small_1view_280x504_w8a16_mpk.tar.gz
 
-io:                          # Input and output paths.
-  input_dir: assets/datasets/coco       # Folder containing input images.
-  output_dir: sandbox/depth-estimator # Folder for depth visualizations.
+input:
+  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
 
-runtime:                     # Runtime settings.
-  max_input_size: 1920       # Larger images are downscaled to this side first.
-  queue_depth: 4             # Runtime queue depth.
+output:
+  dir: sandbox/depth-estimator  # Folder for one depth PNG per image.

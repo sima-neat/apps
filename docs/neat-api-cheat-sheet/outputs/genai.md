@@ -84,7 +84,8 @@ Complete flow: [neat-genai-studio](../../../examples/genai/neat-genai-studio/)
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Host | `host` | `host` | `"0.0.0.0"` | Network address the server listens on. `0.0.0.0` means every network interface of the board. | The server has no login and allows requests from any web page origin. If only a program on the board calls it, set `"127.0.0.1"`. Symptom of leaving it open: any machine on the network can call `/v1/chat/completions`. |
-| Port | `port` | `port` | `9998` | TCP port of the server. | Another program already uses 9998. With `start()` this ends the program, see Pitfalls. |
+| Port | `port` | `port` | `9998` | TCP port of the server. | Another program already uses 9998. `start()` then throws, see Pitfalls. |
+| Cache management | `enable_cache_management` | `enable_cache_management` | `false` | Adds the `POST /remove_cache` and `POST /clear_caches` routes, which release the prompt contexts clients named with `cache_id`. Not in Neat Core 0.6.2. | Clients name contexts with `cache_id` and must release them over HTTP. The program that owns the server releases them without this option, with `remove_cache()` and `clear_caches()`. |
 
 ### GenerationRequest
 
@@ -168,6 +169,9 @@ Python: `pyneat.GenAITask`.
 | List | `model_names()` | `model_names()` | Names of the registered models. |
 | Serve, blocking | `serve()` | not available | Warms the models, then listens until `stop()`. |
 | Serve, background | `start()` | `start()` | Warms the models, then listens on a background thread and returns. |
+| Count contexts | `cache_count(name)` | `cache_count(served_name)` | Number of prompt contexts the model holds for `cache_id` values. Not in Neat Core 0.6.2, like the next two. All three throw `Unknown model: <name>` for a name that is not registered. |
+| Release one context | `remove_cache(name, cache_id)` | `remove_cache(served_name, cache_id)` | Releases the context of one `cache_id`. |
+| Release all contexts | `clear_caches(name)` | `clear_caches(served_name)` | Releases every context of the model. |
 | Stop | `stop()` | `stop()` | Stops listening and releases every registered model. The destructor does the same. |
 
 The server's HTTP routes and request fields are in Core's
@@ -285,9 +289,20 @@ running.
 
 ## Pitfalls
 
-- **`start()` with a busy port ends the program**, and no `try` block catches
-  it. Pick a free port in `GenAIServerOptions`. Core issue
-  [#1470](https://github.com/sima-neat/core/issues/1470).
+- **On Neat Core 0.6.2, a GenAI model and a Neat `Model` cannot be built in one process.**
+  Whichever is second fails on the MLA handle. With the GenAI model first,
+  building the `Model`'s graph ends the program after
+  `get_handle:FATAL:cannot respecify argc/argv`, and no `try` block catches
+  it. With the `Model` first, loading the GenAI model raises
+  `RuntimeError: Failed to connect MLA-RT`. The two share the MLA across
+  processes, so run the GenAI side behind `GenAIServer` in its own process
+  and call it over HTTP. Core issue
+  [#1564](https://github.com/sima-neat/core/issues/1564).
+- **`start()` with a busy port throws** `GenAIServer failed to listen on
+  <host>:<port>`. The server keeps its models, so pick a free port in a new
+  `GenAIServerOptions` or free the port and call `start()` again. On Neat Core
+  0.6.2 the call ends the program instead, and no `try` block catches it. Core
+  issue [#1470](https://github.com/sima-neat/core/issues/1470).
 - **One bad model stops the whole server.** `serve()` and `start()` run one
   small request on every registered model before they listen. If one fails,
   the call throws `GenAIServer warmup failed for model '<name>'` and nothing
@@ -352,6 +367,7 @@ running.
 
 - [neat-genai-studio](../../../examples/genai/neat-genai-studio/) (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
 - [speech-transcriber](../../../examples/speech-recognition/speech-transcriber/) (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in 30 s clips; Python)
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`GenAIServerOptions` with `host` and `port`, then `GenAIServer` with `add_model`, `start`, `stop`, in `src/python/genai_server.py`, Python)
 
 No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`, or the
 graph fragments.

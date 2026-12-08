@@ -30,7 +30,6 @@ TYPE_CHECKS = {
 # Examples that still use their own key names. Remove an example from this list in the pull
 # request that converts it (#770).
 PENDING_EXAMPLES = {
-    "depth-estimator",
     "face-detector",
     "neat-genai-studio",
 }

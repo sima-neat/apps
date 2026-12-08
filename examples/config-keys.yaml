@@ -145,3 +145,25 @@ output.insight.video_port_base:
 output.insight.metadata_port_base:
   type: integer
   meaning: UDP port of stream 0's metadata. Stream i uses this port + i.
+
+genai.host:
+  type: string
+  meaning: Address of the machine running the GenAI server.
+genai.port:
+  type: integer
+  meaning: Port the GenAI server listens on.
+genai.model:
+  type: string
+  meaning: Name the GenAI server serves the model under, and the name a request asks for.
+genai.model_dir:
+  type: string
+  meaning: Unpacked LLiMa model directory the GenAI server loads, used as written. Read by the server, not by the application that calls it.
+genai.max_tokens:
+  type: integer
+  meaning: Generated tokens per request, which caps how long the answer is.
+genai.system_prompt:
+  type: string
+  meaning: System prompt sent with every generation request.
+genai.user_prompt:
+  type: string
+  meaning: User prompt sent with every generation request, beside the image or text the request carries.
