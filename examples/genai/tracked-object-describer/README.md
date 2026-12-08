@@ -208,14 +208,19 @@ python3 ${APP_DIR}/src/python/genai_server.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Then run the application in a second shell:
+Then run the application in a second shell. Enter `prebuilt-apps/` there, and set up the shell again first:
+
+```bash
+source ~/pyneat/bin/activate
+APP_DIR=examples/genai/tracked-object-describer
+```
 
 ```bash
 python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Stop either with Ctrl-C, or with `SIGTERM`. The application closes the run and reports the descriptions it collected and any dropped metadata messages. With `app.describe` set to `false`, run only the second command.
+Stop either with Ctrl-C, or with `SIGTERM`. The application closes the run and reports the descriptions it collected and any dropped metadata messages. With `app.describe` set to `false`, run only `main.py`.
 
 ## Expected Result
 
