@@ -81,25 +81,38 @@ bool test_zero_landmark_offsets_decode_to_the_prior_center() {
   return expect_true(all_match, "zero landmark offsets decode to the prior center");
 }
 
-// Current behavior: the +1 pixel term in normalized coordinates makes two faces that only touch
-// overlap by 0.909, so the weaker one is dropped.
-bool test_nms_merges_two_touching_faces_at_iou_0_9() {
-  const std::vector<retinaface::Candidate> faces = {
-      {0.30F, 0.30F, 0.35F, 0.35F, 0.9F, std::nullopt},
-      {0.35F, 0.30F, 0.40F, 0.35F, 0.8F, std::nullopt},
-  };
-  return expect_true(retinaface::nms(faces, 0.9F) == std::vector<size_t>{0},
-                     "NMS at 0.9 keeps one of two touching faces");
+retinaface::Candidate face(float x1, float y1, float x2, float y2, float score) {
+  return {x1, y1, x2, y2, score, std::nullopt};
 }
 
-// Current behavior: 0.01 (6 pixels of 640) apart, the same faces overlap by 0.892.
-bool test_nms_keeps_two_faces_6_pixels_apart_at_iou_0_9() {
-  const std::vector<retinaface::Candidate> faces = {
-      {0.30F, 0.30F, 0.35F, 0.35F, 0.9F, std::nullopt},
-      {0.36F, 0.30F, 0.41F, 0.35F, 0.8F, std::nullopt},
-  };
-  return expect_true(retinaface::nms(faces, 0.9F) == std::vector<size_t>{0, 1},
-                     "NMS at 0.9 keeps two faces 6 pixels apart");
+std::vector<size_t> kept(const std::vector<retinaface::Candidate>& faces, int top_k = 5000,
+                         int keep_top_k = 750) {
+  return retinaface::kept_faces(faces, 0.4F, top_k, keep_top_k);
+}
+
+// Two 32-pixel faces side by side on the 640 input touch but do not overlap.
+bool test_nms_keeps_two_touching_faces() {
+  return expect_true(kept({face(0.30F, 0.30F, 0.35F, 0.35F, 0.9F),
+                           face(0.35F, 0.30F, 0.40F, 0.35F, 0.8F)}) == std::vector<size_t>{0, 1},
+                     "NMS keeps two touching faces");
+}
+
+// 0.01 (6.4 pixels of 640) apart, the faces overlap by 0.002 / 0.003 = 2/3 of their union, above
+// the 0.4 the config ships.
+bool test_nms_drops_the_weaker_of_two_overlapping_faces() {
+  return expect_true(kept({face(0.30F, 0.30F, 0.35F, 0.35F, 0.9F),
+                           face(0.31F, 0.30F, 0.36F, 0.35F, 0.8F)}) == std::vector<size_t>{0},
+                     "NMS drops the weaker of two overlapping faces");
+}
+
+bool test_kept_faces_come_best_first_within_top_k_and_keep_top_k() {
+  const std::vector<retinaface::Candidate> faces = {face(0.1F, 0.1F, 0.2F, 0.2F, 0.5F),
+                                                    face(0.3F, 0.3F, 0.4F, 0.4F, 0.9F),
+                                                    face(0.5F, 0.5F, 0.6F, 0.6F, 0.7F)};
+  return expect_true(kept(faces) == std::vector<size_t>{1, 2, 0} &&
+                         kept(faces, 2) == std::vector<size_t>{1, 2} &&
+                         kept(faces, 5000, 1) == std::vector<size_t>{1},
+                     "kept faces come best first, within top_k and keep_top_k");
 }
 
 } // namespace
@@ -118,8 +131,9 @@ int main(int argc, char** argv) {
   decode_ok &= test_levels_start_at_12800_and_16000();
   decode_ok &= test_zero_offsets_decode_to_the_prior_itself();
   decode_ok &= test_zero_landmark_offsets_decode_to_the_prior_center();
-  decode_ok &= test_nms_merges_two_touching_faces_at_iou_0_9();
-  decode_ok &= test_nms_keeps_two_faces_6_pixels_apart_at_iou_0_9();
+  decode_ok &= test_nms_keeps_two_touching_faces();
+  decode_ok &= test_nms_drops_the_weaker_of_two_overlapping_faces();
+  decode_ok &= test_kept_faces_come_best_first_within_top_k_and_keep_top_k();
   if (!decode_ok) {
     ++failures;
   }

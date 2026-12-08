@@ -1,15 +1,17 @@
 // RetinaFace decode on the host: the priors, the box and landmark decode, and NMS.
 // Core gap: Neat has no BoxDecodeType for RetinaFace, so the host decodes its raw outputs.
-// src/python/utils/retinaface.py does the same in Python.
+// src/python/utils/retinaface.py does the same in Python. NMS is the shared sima_examples one.
 #pragma once
 
 #include "neat.h"
+#include "sima_examples/nms.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -108,41 +110,35 @@ inline std::array<float, 10> decode_landmarks(const Prior& p, const float* landm
   return lm;
 }
 
-// Greedy NMS over candidates sorted best first: the indices it keeps.
-// Match Python py_cpu_nms (+1 convention for area/intersection).
-inline std::vector<size_t> nms(const std::vector<Candidate>& cands, float nms_iou) {
+// The indices of the faces NMS keeps, best first. The `top_k` best go into NMS, and NMS stops at
+// `keep_top_k`; a limit of 0 or below keeps all. The boxes stay normalized, because the padded
+// square scales both axes alike.
+inline std::vector<size_t> kept_faces(const std::vector<Candidate>& cands, float nms_iou,
+                                      int top_k, int keep_top_k) {
   std::vector<size_t> order(cands.size());
-  for (size_t i = 0; i < cands.size(); ++i) {
-    order[i] = i;
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::stable_sort(order.begin(), order.end(),
+                   [&](size_t a, size_t b) { return cands[a].score > cands[b].score; });
+  if (top_k > 0 && static_cast<size_t>(top_k) < order.size()) {
+    order.resize(static_cast<size_t>(top_k));
   }
-  std::vector<size_t> keep_idx;
-  keep_idx.reserve(cands.size());
-  while (!order.empty()) {
-    const size_t i = order.front();
-    keep_idx.push_back(i);
-
-    std::vector<size_t> next;
-    next.reserve(order.size() > 0 ? order.size() - 1 : 0);
-    const float area_i = (cands[i].x2 - cands[i].x1 + 1.0f) * (cands[i].y2 - cands[i].y1 + 1.0f);
-    for (size_t p = 1; p < order.size(); ++p) {
-      const size_t j = order[p];
-      const float xx1 = std::max(cands[i].x1, cands[j].x1);
-      const float yy1 = std::max(cands[i].y1, cands[j].y1);
-      const float xx2 = std::min(cands[i].x2, cands[j].x2);
-      const float yy2 = std::min(cands[i].y2, cands[j].y2);
-      const float w = std::max(0.0f, xx2 - xx1 + 1.0f);
-      const float h = std::max(0.0f, yy2 - yy1 + 1.0f);
-      const float inter = w * h;
-      const float area_j = (cands[j].x2 - cands[j].x1 + 1.0f) * (cands[j].y2 - cands[j].y1 + 1.0f);
-      const float den = area_i + area_j - inter;
-      const float ovr = den > 0.0f ? (inter / den) : 0.0f;
-      if (ovr <= nms_iou) {
-        next.push_back(j);
-      }
-    }
-    order.swap(next);
+  if (order.empty()) {
+    return order;
   }
-  return keep_idx;
+  std::vector<sima_examples::Box> boxes;
+  std::vector<float> scores;
+  boxes.reserve(order.size());
+  scores.reserve(order.size());
+  for (const size_t i : order) {
+    boxes.push_back({cands[i].x1, cands[i].y1, cands[i].x2, cands[i].y2});
+    scores.push_back(cands[i].score);
+  }
+  const int max_detections = keep_top_k > 0 ? keep_top_k : static_cast<int>(order.size());
+  std::vector<size_t> kept;
+  for (const size_t k : sima_examples::keep_after_nms(boxes, scores, nms_iou, max_detections)) {
+    kept.push_back(order[k]);
+  }
+  return kept;
 }
 
 inline std::vector<float> tensor_to_f32(const simaai::neat::Tensor& t) {
@@ -311,21 +307,9 @@ inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
     cands.push_back(cand);
   }
 
-  // Sort by score desc and keep top-k before NMS (like RetinaFaceSpy).
-  std::sort(cands.begin(), cands.end(),
-            [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
-  if (top_k > 0 && static_cast<size_t>(top_k) < cands.size()) {
-    cands.resize(static_cast<size_t>(top_k));
-  }
-
   std::vector<Candidate> kept;
-  for (const size_t i : nms(cands, nms_iou)) {
+  for (const size_t i : kept_faces(cands, nms_iou, top_k, keep_top_k)) {
     kept.push_back(cands[i]);
-  }
-
-  // Keep top-k after NMS (like RetinaFaceSpy).
-  if (keep_top_k > 0 && static_cast<size_t>(keep_top_k) < kept.size()) {
-    kept.resize(static_cast<size_t>(keep_top_k));
   }
 
   // Scale boxes from normalized model coords -> padded -> original

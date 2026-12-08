@@ -95,17 +95,30 @@ class TestRetinaFaceDecode:
         )
         np.testing.assert_array_equal(landmarks, np.tile(self.priors[:, :2], 5))
 
-    def test_nms_merges_two_touching_faces_at_iou_0_9(self):
-        """Current behavior: the +1 pixel term in normalized coordinates makes two faces that
-        only touch overlap by 0.909, so the weaker one is dropped."""
-        dets = np.array(
-            [[0.30, 0.30, 0.35, 0.35, 0.9], [0.35, 0.30, 0.40, 0.35, 0.8]], dtype=np.float32
-        )
-        assert retinaface.py_cpu_nms(dets, 0.9) == [0]
+    @staticmethod
+    def kept(boxes, scores, top_k=5000, keep_top_k=750) -> list[int]:
+        return retinaface.kept_faces(
+            np.array(boxes, dtype=np.float32),
+            np.array(scores, dtype=np.float32),
+            nms_iou=0.4,
+            top_k=top_k,
+            keep_top_k=keep_top_k,
+        ).tolist()
 
-    def test_nms_keeps_two_faces_6_pixels_apart_at_iou_0_9(self):
-        """Current behavior: 0.01 (6 pixels of 640) apart, the same faces overlap by 0.892."""
-        dets = np.array(
-            [[0.30, 0.30, 0.35, 0.35, 0.9], [0.36, 0.30, 0.41, 0.35, 0.8]], dtype=np.float32
-        )
-        assert retinaface.py_cpu_nms(dets, 0.9) == [0, 1]
+    def test_nms_keeps_two_touching_faces(self):
+        """Two 32-pixel faces side by side on the 640 input touch but do not overlap."""
+        boxes = [[0.30, 0.30, 0.35, 0.35], [0.35, 0.30, 0.40, 0.35]]
+        assert self.kept(boxes, [0.9, 0.8]) == [0, 1]
+
+    def test_nms_drops_the_weaker_of_two_overlapping_faces(self):
+        """0.01 (6.4 pixels of 640) apart, the faces overlap by 0.002 / 0.003 = 2/3 of their
+        union, above the 0.4 the config ships."""
+        boxes = [[0.30, 0.30, 0.35, 0.35], [0.31, 0.30, 0.36, 0.35]]
+        assert self.kept(boxes, [0.9, 0.8]) == [0]
+
+    def test_kept_faces_come_best_first_within_top_k_and_keep_top_k(self):
+        boxes = [[0.1, 0.1, 0.2, 0.2], [0.3, 0.3, 0.4, 0.4], [0.5, 0.5, 0.6, 0.6]]
+        scores = [0.5, 0.9, 0.7]
+        assert self.kept(boxes, scores) == [1, 2, 0]
+        assert self.kept(boxes, scores, top_k=2) == [1, 2]
+        assert self.kept(boxes, scores, keep_top_k=1) == [1]

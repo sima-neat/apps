@@ -1,7 +1,7 @@
 """RetinaFace decode on the host: the priors, the box and landmark decode, and NMS.
 
 Core gap: Neat has no BoxDecodeType for RetinaFace, so the host decodes its raw outputs.
-Mirrors utils/retinaface.h in the C++ implementation.
+Mirrors utils/retinaface.h in the C++ implementation. NMS is the shared sima_examples one.
 """
 
 from __future__ import annotations
@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, NamedTuple
 
 import numpy as np
+from sima_examples.nms import keep_after_nms
 
 # The priors assume a 640x640 input: feature maps of 80, 40, and 20 cells.
 INFER_WIDTH = 640
@@ -77,34 +78,19 @@ def decode_landm(pre: np.ndarray, priors: np.ndarray, variances: list[float]) ->
     return landms.reshape(-1, 10)
 
 
-def py_cpu_nms(dets: np.ndarray, thresh: float) -> list[int]:
-    x1 = dets[:, 0]
-    y1 = dets[:, 1]
-    x2 = dets[:, 2]
-    y2 = dets[:, 3]
-    scores = dets[:, 4]
-
-    areas = (x2 - x1 + 1) * (y2 - y1 + 1)
-    order = scores.argsort()[::-1]
-
-    keep: list[int] = []
-    while order.size > 0:
-        i = int(order[0])
-        keep.append(i)
-        xx1 = np.maximum(x1[i], x1[order[1:]])
-        yy1 = np.maximum(y1[i], y1[order[1:]])
-        xx2 = np.minimum(x2[i], x2[order[1:]])
-        yy2 = np.minimum(y2[i], y2[order[1:]])
-
-        w = np.maximum(0.0, xx2 - xx1 + 1)
-        h = np.maximum(0.0, yy2 - yy1 + 1)
-        inter = w * h
-        ovr = inter / (areas[i] + areas[order[1:]] - inter)
-
-        inds = np.where(ovr <= thresh)[0]
-        order = order[inds + 1]
-
-    return keep
+def kept_faces(
+    boxes: np.ndarray, scores: np.ndarray, *, nms_iou: float, top_k: int, keep_top_k: int
+) -> np.ndarray:
+    """The indices of the faces NMS keeps, best first. The `top_k` best go into NMS, and NMS stops
+    at `keep_top_k`; a limit of 0 or below keeps all. The boxes stay normalized, because the
+    padded square scales both axes alike."""
+    order = np.argsort(-scores, kind="stable")
+    if 0 < top_k < len(order):
+        order = order[:top_k]
+    if len(order) == 0:
+        return order
+    max_detections = keep_top_k if keep_top_k > 0 else len(order)
+    return order[keep_after_nms(boxes[order], scores[order], nms_iou, max_detections)]
 
 
 def process_landmark_outputs(landmark_0: np.ndarray, landmark_1: np.ndarray, landmark_2: np.ndarray) -> np.ndarray:
@@ -205,26 +191,13 @@ def postprocess_retinaface(
     if decoded_landms is not None:
         decoded_landms = decoded_landms[inds]
 
-    # Sort by score
-    order = face_scores.argsort()[::-1]
-    if top_k > 0 and top_k < len(order):
-        order = order[:top_k]
-    decoded_boxes = decoded_boxes[order]
-    face_scores = face_scores[order]
-    if decoded_landms is not None:
-        decoded_landms = decoded_landms[order]
-
-    # NMS in input (normalized) coordinates
-    dets = np.hstack((decoded_boxes, face_scores[:, np.newaxis])).astype(np.float32, copy=False)
-    keep = py_cpu_nms(dets, nms_threshold)
-    dets = dets[keep, :]
+    keep = kept_faces(
+        decoded_boxes, face_scores, nms_iou=nms_threshold, top_k=top_k, keep_top_k=keep_top_k
+    )
+    dets = np.hstack((decoded_boxes[keep], face_scores[keep, np.newaxis]))
+    dets = dets.astype(np.float32, copy=False)
     if decoded_landms is not None:
         decoded_landms = decoded_landms[keep]
-
-    if keep_top_k > 0 and keep_top_k < len(dets):
-        dets = dets[:keep_top_k, :]
-        if decoded_landms is not None:
-            decoded_landms = decoded_landms[:keep_top_k, :]
 
     # Scale from model space -> padded image space -> original image space
     boxes = dets[:, :4].copy()

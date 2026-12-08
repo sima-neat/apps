@@ -19,6 +19,14 @@ from typing import Any
 
 import yaml
 
+# The helpers the examples share live in <apps root>/support/python.
+for apps_root in Path(__file__).resolve().parents:
+    if (apps_root / "support" / "python" / "sima_examples").is_dir():
+        sys.path.insert(0, str(apps_root / "support" / "python"))
+        break
+else:
+    raise SystemExit("support/python not found above this example; reinstall the Apps package")
+
 from utils import retinaface
 
 
@@ -241,7 +249,7 @@ def main() -> int:
     input_dir = Path(io_cfg.get("input_dir", "assets/datasets/coco"))
     output_dir = Path(io_cfg.get("output_dir", "sandbox/face-detector"))
     confidence_threshold = float(decode_cfg.get("confidence_threshold", 0.4))
-    nms_threshold = float(decode_cfg.get("nms_iou", 0.9))
+    nms_threshold = float(decode_cfg.get("nms_iou", 0.4))
     top_k = int(decode_cfg.get("top_k", 5000))
     keep_top_k = int(decode_cfg.get("keep_top_k", 750))
     max_draw = int(decode_cfg.get("max_draw", 50))

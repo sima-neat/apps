@@ -163,7 +163,7 @@ struct Config {
   std::string model = "models/retinaface_mobilenet25_mod_0_mpk.tar.gz";
   fs::path output_dir;
   float conf = 0.4f;
-  float nms = 0.9f;
+  float nms = 0.4f;
   int top_k = 5000;
   int keep_top_k = 750;
   int max_draw = 50;
@@ -197,7 +197,7 @@ static Config load_config(const fs::path& path) {
   cfg.input_dir = raw.string_or("io.input_dir", "assets/datasets/coco");
   cfg.output_dir = raw.string_or("io.output_dir", "sandbox/face-detector");
   cfg.conf = static_cast<float>(raw.double_or("decode.confidence_threshold", 0.4));
-  cfg.nms = static_cast<float>(raw.double_or("decode.nms_iou", 0.9));
+  cfg.nms = static_cast<float>(raw.double_or("decode.nms_iou", 0.4));
   cfg.top_k = raw.int_or("decode.top_k", 5000);
   cfg.keep_top_k = raw.int_or("decode.keep_top_k", 750);
   cfg.max_draw = raw.int_or("decode.max_draw", 50);

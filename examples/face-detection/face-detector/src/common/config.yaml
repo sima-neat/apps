@@ -7,7 +7,7 @@ io:                          # Input and output paths.
 
 decode:                      # RetinaFace decode settings.
   confidence_threshold: 0.40 # Minimum face confidence.
-  nms_iou: 0.90              # Overlap threshold for NMS.
+  nms_iou: 0.40              # Overlap threshold for NMS.
   top_k: 5000                # Candidate boxes before NMS.
   keep_top_k: 750            # Candidate boxes after NMS.
   max_draw: 50               # Max faces to draw per image.
