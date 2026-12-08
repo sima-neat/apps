@@ -43,7 +43,9 @@ class Frontend:
 class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
     """Transcribes a recording chunk by chunk, feeding the encoder's state outputs back in."""
 
-    def __init__(self, model_path: Path, language: str) -> None:
+    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
+        if task != pyneat.ASRTask.Transcribe:
+            raise ValueError("inference.task: nemotron only transcribes; use whisper to translate")
         package = model_path.parent
         self.runtime = json.loads((package / "runtime_config.json").read_text(encoding="utf-8"))
         processor = json.loads((package / "processor_config.json").read_text(encoding="utf-8"))

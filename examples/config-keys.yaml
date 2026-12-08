@@ -64,6 +64,9 @@ inference.frames:
 inference.language:
   type: string
   meaning: Spoken language of the audio, auto or a language code or locale such as en or en-US. The example's README says which forms its model accepts.
+inference.task:
+  type: string
+  meaning: What a speech model writes, transcribe for the words in the spoken language or translate for English text.
 inference.min_score:
   type: number
   meaning: Lowest score a detection needs, from 0 to 1.

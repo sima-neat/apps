@@ -1,5 +1,5 @@
-"""Transcribe a 16 kHz mono WAV file or a microphone with Parakeet, Nemotron, or Whisper and
-stream the text as each step decodes it.
+"""Transcribe a 16 kHz mono WAV file or a microphone with Parakeet, Nemotron, or Whisper, or
+translate it into English with Whisper, and stream the text as each step decodes it.
 
 Each model's class in utils/ holds its whole Neat flow, because each model splits the audio,
 carries state, and decodes in its own way.
@@ -12,6 +12,8 @@ import os
 import sys
 import time
 from pathlib import Path
+
+import pyneat
 
 # The helpers the examples share live in <apps root>/support/python.
 for apps_root in Path(__file__).resolve().parents:
@@ -37,6 +39,8 @@ TRANSCRIBERS = {
     "nemotron": Nemotron_3_5_AsrStreaming_0_6b,
     "whisper": Whisper,
 }
+# The ASR task of each inference.task value.
+TASKS = {"transcribe": pyneat.ASRTask.Transcribe, "translate": pyneat.ASRTask.Translate}
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -59,7 +63,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"model={config.string('model.id')} source={source}")
     start = time.monotonic()
 
-    transcriber = Transcriber(model_path, config.string("inference.language"))
+    task = config.choice("inference.task", TASKS)
+    transcriber = Transcriber(model_path, config.string("inference.language"), task)
     # The blocks end when stop is set, so a model waiting for audio ends too.
     blocks = read_audio(source, stop)
     steps = transcriber.transcribe(blocks)

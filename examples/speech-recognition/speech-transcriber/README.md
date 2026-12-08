@@ -14,7 +14,7 @@
 
 ## Concept
 
-Transcribes a 16 kHz mono WAV file or a microphone with Parakeet TDT, Nemotron ASR Streaming, or Whisper and streams the text onto one line as each step decodes it.
+Transcribes a 16 kHz mono WAV file or a microphone with Parakeet TDT, Nemotron ASR Streaming, or Whisper, which can also translate into English, and streams the text onto one line.
 
 ```text
 How does audio move through speech-transcriber?
@@ -65,7 +65,7 @@ How does audio move through speech-transcriber?
 - Parakeet and Nemotron run their encoder MPK on the MLA through a `Graph` built from `model.inference()` with `mla_only`. The application converts the inputs to BF16 itself, so the encoder takes them without a cast stage, sends them as one tensor list in the MPK's input order, and reads the encoded rows back as float32 for the decoder.
 - Parakeet reads a 14 s window every 2 s, 10 s before the new audio and 2 s after it, and keeps no state. Nemotron reads the audio in 560 ms chunks, and each call's state outputs go back in as inputs on the next call.
 - The predictor and the joiner of each package decode the encoded rows on the CPU with ONNX Runtime: greedy RNN-T for Nemotron, greedy token-and-duration (TDT) for Parakeet.
-- Whisper runs through `pyneat.genai.ASRModel`, which hears at most 30 s per request. The application ends each clip at the first pause after 5 s, or at 30 s, and sends no request for a clip without speech.
+- Whisper runs through `pyneat.genai.ASRModel`, which hears at most 30 s per request. The application ends each clip at the first pause after 5 s, or at 30 s, and sends no request for a clip without speech. Each request carries the task, so Whisper transcribes or translates.
 
 ## Preview
 
@@ -139,6 +139,7 @@ Open `${APP_DIR}/src/common/config.yaml`.
   arecord -L | grep -A1 '^plughw'
   ```
 - `inference.language`: `auto`, or a locale such as `en-US` or `de-DE`. Nemotron takes the locale as its language prompt, and `processor_config.json` in its package lists the locales. Whisper takes the language part, `en` for `en-US`. Parakeet detects the language itself and ignores the key.
+- `inference.task`: `transcribe`, or `translate` to write English text for speech in another language. Only Whisper translates, and Parakeet and Nemotron stop with `inference.task: <model> only transcribes`. Whisper large-v3-turbo ignores `translate` and writes the spoken language, so use Whisper small to translate.
 
 To convert another recording, run `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
 
@@ -183,7 +184,7 @@ Parakeet and Nemotron add words after each encoder call, every 2 s and every 560
 - The WAV file and microphone blocks: `src/python/utils/audio_source.py`
 - Parakeet's windows, log-mel frontend, encoder run, and TDT decoder: `src/python/utils/parakeet.py`
 - Nemotron's chunks, log-mel frontend, encoder run with state feedback, and RNN-T decoder: `src/python/utils/nemotron.py`
-- Whisper's clips, language, and `ASRModel` requests: `src/python/utils/whisper.py`
+- Whisper's clips, language, task, and `ASRModel` requests: `src/python/utils/whisper.py`
 - Shared runtime files: `src/common/`
 
 The shipped `assets/datasets/speech/sample.wav` joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them, each scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
