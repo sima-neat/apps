@@ -36,7 +36,6 @@ PLACEHOLDER_TEST_VALUES = {
     "stream-name": "stream",
     "model-path": "model_mpk.tar.gz",
 }
-_PLACEHOLDER = re.compile(r"<([a-z0-9-]+)>")
 _RTSP_URL = re.compile(r"rtsp-url-([0-9]+)")
 _COMMENT = re.compile(r"(^|\s)#")
 
@@ -140,13 +139,13 @@ def shipped_config(path: Path) -> Config:
     support = str(APPS_ROOT / "support" / "python")
     if support not in sys.path:
         sys.path.insert(0, support)
-    from sima_examples.config import Config
+    from sima_examples.config import PLACEHOLDER, Config
 
     filled = []
     for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
         comment = _COMMENT.search(line)
         cut = comment.end() - 1 if comment else len(line)
-        value = _PLACEHOLDER.sub(lambda found: _test_value(found.group(1), path), line[:cut])
+        value = PLACEHOLDER.sub(lambda found: _test_value(found.group(0)[1:-1], path), line[:cut])
         filled.append(value + line[cut:])
     with tempfile.TemporaryDirectory() as folder:
         copy_path = Path(folder) / path.name

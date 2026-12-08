@@ -29,9 +29,14 @@ const T& lookup(const std::string& key, const std::string& value,
   return it->second;
 }
 
+// A value the user still has to set, such as <model-path>, also inside a longer value such as
+// rtsp://<rtsp-source-ip>:<port>/<stream-name>. Mirrors PLACEHOLDER in support/python.
+inline constexpr const char* kPlaceholderPattern = "<[a-z0-9-]+>";
+
 // The values of one config.yaml, read by dotted key such as "input.rtsp.tcp". A mapping_list()
 // entry is a Config too, whose getters take a field and whose errors name the entry.
-// Every getter throws when the value it reads is still a placeholder, such as <model-path>.
+// Every keyed getter throws when the value it reads is still a placeholder, such as
+// <model-path>. scalars() returns the values as written.
 class Config {
 public:
   static Config load(const std::filesystem::path& path);

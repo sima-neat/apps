@@ -279,7 +279,7 @@ Config shipped_config(const fs::path& path) {
     throw std::runtime_error("failed to open config file: " + path.string());
   }
   static const std::regex comment("(^|\\s)#");
-  static const std::regex placeholder("<([a-z0-9-]+)>");
+  static const std::regex placeholder(kPlaceholderPattern);
   std::string filled;
   std::string line;
   while (std::getline(in, line)) {
@@ -289,21 +289,33 @@ Config shipped_config(const fs::path& path) {
                                 : line.size();
     std::string rest = line.substr(0, cut);
     while (std::regex_search(rest, found, placeholder)) {
-      filled += found.prefix().str() + placeholder_test_value(found[1].str(), path);
+      const std::string name = found.str(0).substr(1, found.length(0) - 2);
+      filled += found.prefix().str() + placeholder_test_value(name, path);
       rest = found.suffix().str();
     }
     filled += rest + line.substr(cut) + "\n";
   }
+  // Removes the copy's folder however the load ends.
+  struct RemovedAtExit {
+    fs::path dir;
+    ~RemovedAtExit() {
+      std::error_code ignored;
+      fs::remove_all(dir, ignored);
+    }
+  };
   static int copies = 0;
-  const fs::path dir =
+  const RemovedAtExit folder{
       fs::temp_directory_path() /
-      ("sima-shipped-config-" + std::to_string(getpid()) + "-" + std::to_string(copies++));
-  fs::create_directories(dir);
-  const fs::path copy = dir / path.filename();
-  std::ofstream(copy) << filled;
-  Config config = Config::load(copy);
-  fs::remove_all(dir);
-  return config;
+      ("sima-shipped-config-" + std::to_string(getpid()) + "-" + std::to_string(copies++))};
+  fs::create_directories(folder.dir);
+  const fs::path copy = folder.dir / path.filename();
+  std::ofstream out(copy);
+  out << filled;
+  out.close();
+  if (!out) {
+    throw std::runtime_error("failed to write " + copy.string());
+  }
+  return Config::load(copy);
 }
 
 std::vector<std::string> configured_model_paths(const std::string& example_name,
@@ -316,10 +328,15 @@ std::vector<std::string> configured_model_paths(const std::string& example_name,
     return paths;
   }
 
-  const Config& config = example_common_config(example_name);
-  std::string configured = config.string_or("model.path", "");
-  if (configured.empty()) {
-    configured = config.string_or("model", "");
+  // The value as written, as tests/utils/e2e_config.py reads it: a placeholder such as
+  // <model-path> names no file under models_dir, so the suite skips as for a missing model.
+  const std::map<std::string, std::string> scalars = example_common_config(example_name).scalars();
+  std::string configured;
+  for (const std::string key : {"model.path", "model"}) {
+    const auto it = scalars.find(key);
+    if (configured.empty() && it != scalars.end() && it->second != "null") {
+      configured = it->second;
+    }
   }
   if (!configured.empty()) {
     paths.push_back((fs::path(models_dir) / fs::path(configured).filename()).string());

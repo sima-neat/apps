@@ -7,6 +7,7 @@
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_config.h"
+#include "sima_examples/testing/test_process.h"
 
 #include <filesystem>
 #include <fstream>
@@ -140,9 +141,12 @@ std::string unset_error(const std::function<void(const sima_examples::Config&)>&
 // A getter that reads a placeholder lists it first, then every other one, then the file. The
 // text is the one tests/scripts/test_config.py expects from Python.
 bool test_a_read_placeholder_lists_every_unset_value_and_the_file() {
-  const fs::path path = fs::temp_directory_path() / "config.yaml";
+  const fs::path dir = sima_examples::testing::create_test_scratch_dir(
+      "single-stream-object-detector", "test_a_read_placeholder_lists_every_unset_value");
+  const fs::path path = fs::path(dir) / "config.yaml";
   const std::string error =
       unset_error([](const auto& config) { (void)config.string("input.url"); }, path);
+  sima_examples::testing::remove_dir(dir.string());
   const std::string expected = "config.yaml has unset values:\n"
                                "  input.url = rtsp://<rtsp-source-ip>:<port>/<stream-name>\n"
                                "  model.path = <model-path>\n"
@@ -155,8 +159,9 @@ bool test_a_read_placeholder_lists_every_unset_value_and_the_file() {
   return expect_true(error == expected, "the unset error matches Python's: " + error);
 }
 
-// Each getter lists the placeholder it reads first: a scalar, an integer key, a list item, and a
-// list-of-mappings field.
+// Each getter lists the placeholder it reads first, then the rest of the file: a scalar, an
+// integer key, an optional getter, a list item, a scalar read of a list, and a list-of-mappings
+// field.
 bool test_each_getter_lists_the_placeholder_it_reads_first() {
   using Read = std::function<void(const sima_examples::Config&)>;
   const std::vector<std::pair<Read, std::string>> cases = {
@@ -164,6 +169,8 @@ bool test_each_getter_lists_the_placeholder_it_reads_first() {
       {[](const auto& config) { (void)config.integer("input.fps"); }, "input.fps = <fps>"},
       {[](const auto& config) { (void)config.string_or("input.fps", ""); }, "input.fps = <fps>"},
       {[](const auto& config) { (void)config.string_list("input.source"); },
+       "input.source[1] = <rtsp-url-2>"},
+      {[](const auto& config) { (void)config.string("input.source"); },
        "input.source[1] = <rtsp-url-2>"},
       {[](const auto& config) { (void)config.mapping_list("tracking").at(1).string("class"); },
        "tracking[1].class = <class-name>"},
@@ -173,10 +180,29 @@ bool test_each_getter_lists_the_placeholder_it_reads_first() {
   for (const auto& [read, first] : cases) {
     const std::string error = unset_error(read, path);
     const auto start = error.find('\n') + 1;
-    ok &= expect_true(error.compare(start, first.size() + 3, "  " + first + "\n") == 0,
-                      "the read placeholder comes first: " + error);
+    ok &= expect_true(error.compare(start, first.size() + 3, "  " + first + "\n") == 0 &&
+                          error.find("\n  model.path = <model-path>\n") != std::string::npos,
+                      "the read placeholder comes first, then the rest: " + error);
   }
   return ok;
+}
+
+// A mapping_list key whose value is a placeholder is unset, not a value of the wrong kind.
+bool test_a_mapping_list_that_is_a_placeholder_is_unset() {
+  const fs::path path = fs::temp_directory_path() / "single-stream-stages-test.yaml";
+  std::ofstream(path) << "stages: <stage-list>\nmodel:\n  path: <model-path>\n";
+  const auto config = sima_examples::Config::load(path);
+  fs::remove(path);
+  std::string error;
+  try {
+    (void)config.mapping_list("stages");
+  } catch (const std::runtime_error& thrown) {
+    error = thrown.what();
+  }
+  const std::string lines = "\n  stages = <stage-list>\n  model.path = <model-path>\n";
+  return expect_true(error.find(lines) == error.find('\n') &&
+                         error.find(lines) != std::string::npos,
+                     "the placeholder list is unset: " + error);
 }
 
 // A placeholder the example does not read, or one in a comment, does not throw.
@@ -236,6 +262,7 @@ int main() {
   ok &= test_wrong_type_names_the_key_and_the_value();
   ok &= test_a_read_placeholder_lists_every_unset_value_and_the_file();
   ok &= test_each_getter_lists_the_placeholder_it_reads_first();
+  ok &= test_a_mapping_list_that_is_a_placeholder_is_unset();
   ok &= test_a_placeholder_that_is_not_read_does_not_throw();
   ok &= test_shipped_config_sets_the_test_values();
   return ok ? 0 : 1;

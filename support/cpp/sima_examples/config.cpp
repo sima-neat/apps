@@ -76,10 +76,9 @@ std::string shown(const YAML::Node& node) {
   return "'" + node.Scalar() + "'";
 }
 
-// A value the user still has to set, such as <model-path>, also inside a longer value such as
-// rtsp://<rtsp-source-ip>:<port>/<stream-name>. Mirrors sima_examples.config in support/python.
+// Whether value holds a placeholder anywhere, as kPlaceholderPattern defines one.
 bool holds_placeholder(const std::string& value) {
-  static const std::regex placeholder("<[a-z0-9-]+>");
+  static const std::regex placeholder(kPlaceholderPattern);
   return std::regex_search(value, placeholder);
 }
 
@@ -191,8 +190,20 @@ Config Config::load(const std::filesystem::path& path) {
 }
 
 void Config::check_set(const std::string& name) const {
+  // The value at name, or an item of its list such as name[0]; a field of a mapping_list() entry,
+  // such as model[1].path, counts only when it is read.
   const auto is_read = [&name](const std::pair<std::string, std::string>& item) {
-    return item.first == name || item.first.rfind(name + "[", 0) == 0;
+    const std::string& key = item.first;
+    if (key == name) {
+      return true;
+    }
+    if (key.size() < name.size() + 3 || key.compare(0, name.size() + 1, name + "[") != 0 ||
+        key.back() != ']') {
+      return false;
+    }
+    const std::string index = key.substr(name.size() + 1, key.size() - name.size() - 2);
+    return std::all_of(index.begin(), index.end(),
+                       [](unsigned char c) { return std::isdigit(c) != 0; });
   };
   if (std::none_of(unset_.begin(), unset_.end(), is_read)) {
     return;
@@ -247,6 +258,11 @@ std::map<std::string, std::string> Config::scalars() const {
 }
 
 std::string Config::require_key(const std::string& key) const {
+  // Before the scalar lookup, so a block list whose items hold a placeholder reports them, as
+  // Python does for any key the file holds.
+  if (lists_.count(prefix_ + key) > 0) {
+    check_set(prefix_ + key);
+  }
   const auto it = scalars_.find(prefix_ + key);
   if (it == scalars_.end()) {
     throw std::runtime_error(path_.string() + " is missing " + prefix_ + key);
@@ -285,6 +301,7 @@ std::vector<std::string> Config::string_list(const std::string& key) const {
 
 std::vector<Config> Config::mapping_list(const std::string& key) const {
   const std::string name = prefix_ + key;
+  check_set(name);
   const auto problem = non_mapping_items_.find(name);
   if (problem != non_mapping_items_.end()) {
     throw std::runtime_error(problem->second);

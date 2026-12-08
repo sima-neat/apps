@@ -14,7 +14,7 @@ T = TypeVar("T")
 
 # A value the user still has to set, such as `<model-path>`, also inside a longer value such as
 # `rtsp://<rtsp-source-ip>:<port>/<stream-name>`.
-_PLACEHOLDER = re.compile(r"<[a-z0-9-]+>")
+PLACEHOLDER = re.compile(r"<[a-z0-9-]+>")
 
 
 def _flatten(mapping: dict[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -43,7 +43,7 @@ def _unset_values(value: Any, key: str = "") -> list[tuple[str, str]]:
             for index, item in enumerate(value)
             for found in _unset_values(item, f"{key}[{index}]")
         ]
-    if isinstance(value, str) and _PLACEHOLDER.search(value):
+    if isinstance(value, str) and PLACEHOLDER.search(value):
         return [(key, value)]
     return []
 
@@ -100,9 +100,11 @@ class Config:
         return cls(path, _flatten(raw), unset=_unset_values(raw))
 
     def _check_set(self, key: str) -> None:
-        """Raise when the value at `key`, or an item of it, is still a placeholder. The error lists
-        those first, then every other placeholder in the file, so one edit fixes them all."""
-        read = [item for item in self._unset if item[0] == key or item[0].startswith(f"{key}[")]
+        """Raise when the value at `key`, or an item of its list, is still a placeholder. The error
+        lists those first, then every other placeholder in the file, so one edit fixes them all.
+        A field of a `mapping_list` entry, such as `model[1].path`, counts only when it is read."""
+        item_key = re.compile(rf"{re.escape(key)}\[[0-9]+\]")
+        read = [item for item in self._unset if item[0] == key or item_key.fullmatch(item[0])]
         if read:
             rest = [item for item in self._unset if item not in read]
             # A block scalar's newlines would break the one-line-per-value list.
@@ -158,6 +160,7 @@ class Config:
             if any(name.startswith(f"{key}.") for name in self._values):
                 raise ValueError(f"{key} must be a list of mappings, got a mapping")
             raise ValueError(f"{self.path} is missing {key}")
+        self._check_set(key)
         values = self._values[key]
         if not isinstance(values, list):
             raise ValueError(f"{key} must be a list of mappings, got {_shown(values)}")

@@ -117,9 +117,15 @@ bool test_shipped_config_stops_on_its_placeholders(const std::string& binary) {
       binary, {"--config", "examples/multi-model/multi-stream-multi-model/src/common/config.yaml"},
       60000);
   const std::string& error = result.stderr_text;
-  return expect_true(result.exit_code == 1 && error.find("input.source[0]") != std::string::npos &&
-                         error.find("output.insight.host") != std::string::npos,
-                     "the shipped config names its unset keys: " + error);
+  const std::string first_line = error.substr(0, error.find('\n'));
+  const std::string ends = "has unset values:";
+  const std::string first = "  input.source[0] = <rtsp-url-1>\n";
+  return expect_true(
+      result.exit_code == 1 && first_line.size() >= ends.size() &&
+          first_line.compare(first_line.size() - ends.size(), ends.size(), ends) == 0 &&
+          error.compare(first_line.size() + 1, first.size(), first) == 0 &&
+          error.find("\n  output.insight.host = <insight-host-ip>\n") != std::string::npos,
+      "the shipped config names its unset keys, input.source[0] first: " + error);
 }
 
 // The checks the application leaves to its config: the values it reads are usable.

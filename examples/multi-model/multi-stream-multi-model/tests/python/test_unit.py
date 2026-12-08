@@ -330,11 +330,22 @@ def run_main(tmp_path: Path, change, last_line: bool = True) -> str:
     return result.stderr.strip().splitlines()[-1] if last_line else result.stderr.strip()
 
 
-def test_shipped_config_stops_on_its_placeholders(tmp_path):
+def test_shipped_config_stops_on_its_placeholders():
     # The config as it ships stops at the first placeholder main reads and names each unset key.
-    shipped = yaml.safe_load((COMMON_DIR / "config.yaml").read_text())
-    error = run_main(tmp_path, lambda config: config.update(shipped), last_line=False)
-    assert "input.source[0]" in error and "output.insight.host" in error, error
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(EXAMPLE_DIR / "src" / "python" / "main.py"),
+            "--config",
+            str(COMMON_DIR / "config.yaml"),
+        ],
+        capture_output=True, text=True, cwd=APPS_ROOT, timeout=60,
+    )
+    lines = result.stderr.strip().splitlines()
+    assert result.returncode == 1, result.stderr
+    assert lines[0].endswith("has unset values:"), result.stderr
+    assert lines[1] == "  input.source[0] = <rtsp-url-1>", result.stderr
+    assert "  output.insight.host = <insight-host-ip>" in lines, result.stderr
 
 
 def test_model_needs_one_entry_per_stream(tmp_path):
