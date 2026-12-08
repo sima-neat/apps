@@ -73,6 +73,13 @@ with a spec but no image in its README.
   `model.graph()` sits inside `graph.build()`. A `MetadataSender` the code creates on its own
   sits outside every outline.
 
+- **An example that runs other examples**, such as `docker/parallel-apps`, has no `main` and
+  no graph of its own. Its image shows how it deploys them instead: what builds and ships them,
+  one box for the deployed unit with its count, and the arrows that give it what it uses from
+  the DevKit, such as the installed Neat it mounts and the devices it opens, and where it sends
+  its results. The installed Neat is a Neat API box, and the test looks for each Neat label in
+  the files under `src/common` that do the deployment.
+
 ## Words
 
 Labels say what a reader needs to follow a frame, in the same words in every example.

@@ -119,10 +119,16 @@ def normalized(text: str) -> str:
 
 @pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
 def test_every_neat_part_appears_in_the_example_code(spec: Path) -> None:
-    """A spec drifts from the code when nothing reads both, so each Neat part must be in main."""
+    """A spec drifts from the code when nothing reads both, so each Neat part must be in main.
+
+    An example with no main of its own, such as docker/parallel-apps, draws how it deploys other
+    examples, and its Neat parts must be in the files under src/common that do it.
+    """
     example = APPS_ROOT / "examples" / spec.parent.parent.name / spec.parent.name
     sources = list((example / "src").glob("*/main.py")) + list((example / "src").glob("*/main.cpp"))
-    assert sources, f"no main.py or main.cpp under {example / 'src'}"
+    if not sources:
+        sources = sorted(p for p in (example / "src" / "common").glob("*") if p.is_file())
+    assert sources, f"no main.py, main.cpp, or src/common file under {example / 'src'}"
     code = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     flat = normalized(code)
     for n in RENDER.load_spec(spec).nodes.values():

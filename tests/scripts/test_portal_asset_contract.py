@@ -81,7 +81,7 @@ def test_generate_catalog_gives_the_detail_page_its_topology_image():
     assert module.find_topology_path(app_dir) == (
         "portal/assets/examples/tracking/multi-stream-tracker/topology.svg"
     )
-    assert module.find_topology_path(APPS_ROOT / "examples" / "docker" / "parallel-apps") is None
+    assert module.find_topology_path(APPS_ROOT / "examples" / "genai" / "neat-genai-studio") is None
     app_jsx = (APPS_ROOT / "portal" / "src" / "App.jsx").read_text(encoding="utf-8")
     assert "example?.topology_path" in app_jsx
 
