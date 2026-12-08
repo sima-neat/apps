@@ -10,10 +10,11 @@ This skill has two uses: review a plan, and check measurements. When the applica
 When a lead agent asked for the review, return your result to it. Without a plan, ask the
 customer for the KPIs, or measure the frame rate per stream and in total.
 
-Start from an application that produces correct output. A faster run with wrong boxes, labels, video, or metadata is a regression. Building or fixing
-the application belongs to the `sima-application-builder` skill. Speeding up a model graph
-itself belongs to the `sima-model-optimization` skill when it is installed, otherwise to the
-Model Compiler documentation.
+Start from an application that produces correct output. A faster run with wrong boxes,
+labels, video, or metadata is a regression. Building or fixing the application belongs to the
+`sima-application-builder` skill. Speeding up a model graph itself belongs to the
+`sima-model-optimization` skill when it is installed, otherwise to the Model Compiler
+documentation.
 
 ## Review a plan
 
@@ -25,7 +26,8 @@ and a fix:
   stream's frames per second. Compare it with the model's rate, inside the margin the plan
   states. The rate comes from the `sima-application-builder` skill's
   `scripts/model_numbers.py`, or from `Model::benchmark(...)` on the DevKit for a model the
-  Model Browser lacks. One model has one set of hardware lanes. More model graphs or more processes add queues, not capacity.
+  Model Browser lacks. One model has one set of hardware lanes. More model graphs or more
+  processes add queues, not capacity.
   - A model that runs on each detection, such as a classifier after a detector, runs once per
     detection. Its required rate is the detections per frame times the frame rate.
   - An LLM or VLM has no frame rate in the Model Browser. Compare its time to first token and

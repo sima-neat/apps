@@ -2,8 +2,8 @@
 
 How to measure each KPI on the DevKit. Measure every run with the same inputs, warm-up,
 window, MLA clock, and SoM, as steps 1 and 3 of
-[Check measurements](../SKILL.md#check-measurements) say. Without a
-project rule, discard the first 10 seconds and measure the next 60 seconds.
+[Check measurements](../SKILL.md#check-measurements) say. Without a project rule, discard the
+first 10 seconds and measure the next 60 seconds.
 
 ## A free DevKit
 
