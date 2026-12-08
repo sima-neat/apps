@@ -1,14 +1,17 @@
 // The checks the application leaves to its config, and the yolov5s-face decode. Mirrored by
-// tests/python/test_unit.py.
+// tests/python/test_unit.py. It also checks the shared support/cpp/sima_examples/nms.h, which has
+// no C++ test program of its own, with the cases of tests/scripts/test_nms.py.
 
 #include "../../src/cpp/utils/yolov5_face.h"
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
+#include "sima_examples/nms.h"
 #include "sima_examples/testing/test_checks.h"
 
 #include <nlohmann/json.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <initializer_list>
 #include <stdexcept>
@@ -264,6 +267,98 @@ bool test_poses_json_gives_each_face_five_named_keypoints_with_its_score() {
                      "each face is one pose of five named keypoints carrying its score");
 }
 
+// The shared NMS. A 10x10 box and boxes that overlap it by 2/3, 1/3, and nothing of their union.
+using sima_examples::Box;
+using Indices = std::vector<std::size_t>;
+const Box kBox{0, 0, 10, 10};
+const Box kTwoThirds{2, 0, 12, 10};
+const Box kOneThird{5, 0, 15, 10};
+const Box kApart{20, 20, 30, 30};
+const Box kFar{40, 40, 50, 50};
+
+Indices kept(const std::vector<Box>& boxes, const std::vector<float>& scores,
+             float nms_iou = 0.4f, int max_detections = 100) {
+  return sima_examples::keep_after_nms(boxes, scores, nms_iou, max_detections);
+}
+
+std::string nms_error(const std::vector<Box>& boxes, const std::vector<float>& scores,
+                      int max_detections) {
+  try {
+    (void)sima_examples::keep_after_nms(boxes, scores, 0.4f, max_detections);
+  } catch (const std::invalid_argument& error) {
+    return error.what();
+  }
+  return "";
+}
+
+bool test_box_iou_is_the_overlap_over_the_union() {
+  bool ok = expect_true(near(sima_examples::box_iou(kBox, kTwoThirds), 2.0f / 3.0f) &&
+                            near(sima_examples::box_iou(kBox, kOneThird), 1.0f / 3.0f) &&
+                            sima_examples::box_iou(kBox, kApart) == 0.0f,
+                        "box_iou is the overlap over the union");
+  ok &= expect_true(sima_examples::box_iou({5, 5, 5, 5}, {5, 5, 5, 5}) == 0.0f &&
+                        sima_examples::box_iou({10, 10, 0, 0}, kBox) == 0.0f,
+                    "box_iou of boxes without area is 0");
+  return ok;
+}
+
+bool test_nms_drops_a_box_only_above_nms_iou() {
+  bool ok = expect_true(kept({kBox, kTwoThirds}, {0.9f, 0.8f}) == Indices{0},
+                        "a box above nms_iou is dropped");
+  ok &= expect_true(kept({kBox, kOneThird}, {0.9f, 0.8f}) == Indices{0, 1} &&
+                        kept({kBox, kTwoThirds}, {0.9f, 0.8f}, 0.7f) == Indices{0, 1},
+                    "a box below nms_iou is kept");
+  ok &= expect_true(kept({kBox, {0, 0, 10, 5}}, {0.9f, 0.8f}, 0.5f) == Indices{0, 1},
+                    "a box at exactly nms_iou is kept");
+  ok &= expect_true(kept({kBox, {10, 0, 20, 10}}, {0.9f, 0.8f}, 0.0f) == Indices{0, 1},
+                    "touching boxes are kept even at nms_iou 0");
+  return ok;
+}
+
+bool test_nms_keeps_what_pixel_boxes_keep_in_normalized_coordinates() {
+  // Two 32-pixel faces side by side on a 640 input, as RetinaFace boxes are normalized.
+  bool ok = expect_true(kept({{0.30f, 0.30f, 0.35f, 0.35f}, {0.35f, 0.30f, 0.40f, 0.35f}},
+                             {0.9f, 0.8f}) == Indices{0, 1},
+                        "two touching faces in normalized coordinates are kept");
+  std::vector<Box> pixels = {kBox, kTwoThirds, kOneThird, kApart};
+  std::vector<Box> normalized;
+  for (Box& box : pixels) {
+    for (float& value : box) {
+      value += 100.0f;
+    }
+    normalized.push_back({box[0] / 640.0f, box[1] / 640.0f, box[2] / 640.0f, box[3] / 640.0f});
+  }
+  const std::vector<float> scores = {0.9f, 0.8f, 0.7f, 0.6f};
+  ok &= expect_true(kept(normalized, scores) == Indices{0, 2, 3} &&
+                        kept(pixels, scores) == Indices{0, 2, 3},
+                    "normalized boxes keep what pixel boxes keep");
+  return ok;
+}
+
+bool test_nms_orders_and_limits_the_kept_boxes() {
+  bool ok = expect_true(kept({kBox, kApart, kFar}, {0.2f, 0.9f, 0.5f}) == Indices{1, 2, 0},
+                        "kept boxes come highest score first");
+  ok &= expect_true(kept({kBox, kApart, kFar}, {0.5f, 0.5f, 0.5f}) == Indices{0, 1, 2} &&
+                        kept({kBox, kBox}, {0.5f, 0.5f}) == Indices{0},
+                    "equal scores keep their input order");
+  // kOneThird overlaps the dropped kTwoThirds by 7/13 of their union, but kBox by only 1/3.
+  ok &= expect_true(kept({kBox, kTwoThirds, kOneThird}, {0.9f, 0.8f, 0.7f}) == Indices{0, 2},
+                    "a dropped box drops nothing");
+  ok &= expect_true(kept({kBox, kApart, kFar}, {0.2f, 0.9f, 0.5f}, 0.4f, 2) == Indices{1, 2},
+                    "the search stops at max_detections");
+  ok &= expect_true(kept({}, {}).empty(), "no boxes keep nothing");
+  return ok;
+}
+
+bool test_nms_rejects_wrong_input_with_what_it_needs() {
+  bool ok = expect_true(nms_error({kBox, kApart}, {0.9f}, 10).find("2 scores") != std::string::npos,
+                        "a score count unlike the box count is rejected");
+  ok &= expect_true(nms_error({kBox}, {0.9f}, 0).find("max_detections of 1 or more") !=
+                        std::string::npos,
+                    "max_detections below 1 is rejected");
+  return ok;
+}
+
 } // namespace
 
 int main() {
@@ -276,5 +371,10 @@ int main() {
   ok &= test_letterbox_centers_the_frame_on_the_canvas();
   ok &= test_to_frame_maps_canvas_pixels_to_the_frame_and_clips_only_boxes();
   ok &= test_poses_json_gives_each_face_five_named_keypoints_with_its_score();
+  ok &= test_box_iou_is_the_overlap_over_the_union();
+  ok &= test_nms_drops_a_box_only_above_nms_iou();
+  ok &= test_nms_keeps_what_pixel_boxes_keep_in_normalized_coordinates();
+  ok &= test_nms_orders_and_limits_the_kept_boxes();
+  ok &= test_nms_rejects_wrong_input_with_what_it_needs();
   return ok ? 0 : 1;
 }
