@@ -64,7 +64,8 @@ bool test_shipped_config_is_usable() {
 
 // inference.max_detections poses with four-digit coordinates fit one message.
 bool test_the_most_poses_a_frame_keeps_fit_one_metadata_message() {
-  const auto config = sima_examples::testing::shipped_config(kExampleDir / "src/common/config.yaml");
+  const auto config =
+      sima_examples::testing::shipped_config(kExampleDir / "src/common/config.yaml");
   const auto rows = static_cast<std::size_t>(config.integer("inference.max_detections"));
   std::vector<float> boxes;
   std::vector<float> keypoints;

@@ -81,10 +81,9 @@ int run_image_case(const std::string& binary, const std::string& model_path,
     return 1;
   }
   const fs::path input_dir = fs::absolute(kDatasetDir / folder);
-  const fs::path config_path =
-      write_config(output_dir, model_path,
-                   "  type: image_dir\n  source: " + input_dir.string() + "\n",
-                   "<insight-host-ip>", 9000, 9100);
+  const fs::path config_path = write_config(
+      output_dir, model_path, "  type: image_dir\n  source: " + input_dir.string() + "\n",
+      "<insight-host-ip>", 9000, 9100);
   ProcessResult result;
   bool ok = run_ok(binary, {"--config", config_path.string(), "--calibrate"}, label, result) &&
             run_ok(binary, {"--config", config_path.string()}, label, result);
