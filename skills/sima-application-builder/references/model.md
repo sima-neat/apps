@@ -7,52 +7,66 @@ requires. `include/model/Model.h` and Core's
 
 ## Choose a model
 
-`scripts/model_numbers.py` in this skill's folder prints the Model Browser's numbers for each
-compiled model: the rate, latency, board power, accuracy, and license of every variant. It
-reads the public models registry that the Model Browser reads, so it needs no browser. It
-needs sima-cli 2.1.20 or newer and Python's standard library.
+The [Model Browser](https://developer.sima.ai/models/) shows the public models registry, so
+both give the same numbers. `scripts/model_numbers.py` in this skill's folder reads that
+registry, so an agent needs no browser. It prints the rate, latency, estimated SoM power,
+accuracy, and license of every variant. It needs the network, sima-cli 2.1.20 or newer, and
+Python's standard library.
 
 - Run it with `--tasks` to list the task names. Then run it with `--task <task>` to compare
-  every model for that task, or with `--model <model-id>`, repeated, for the models you
+  every model for that task. Run it with `--model <model-id>`, repeated, for the models you
   already have in mind. `--variant w8a8` keeps one build profile, and `--json` prints every
-  field.
+  field. It exits with status 2 when a requested model or variant is missing.
 - A compiled archive is named `<model-id>_<variant>_mpk.tar.gz`. Pass that model ID and
-  variant to find its numbers. When the script reports that a model is not in the Model
-  Browser, the registry has no numbers for it. Measure it with `Model::benchmark(...)` on the
-  DevKit, as the `sima-application-optimizer` skill describes.
+  variant to find its numbers.
+- When the script reports that a model is not in the Model Browser, the registry has no
+  numbers for it. Measure a compiled archive with `Model::benchmark(...)` on the DevKit, as
+  the `sima-application-optimizer` skill describes. Compile a model that is not compiled yet
+  in the Palette SDK first, as the builder's `SKILL.md` says.
 - Choose by the plan's KPIs. Compare the variants of a model too, such as `w8a8`, `w8a16`,
   and `w16a16`, because each one trades accuracy for speed differently.
 - The license column shows whether the license allows redistribution. A `restricted`
   license, such as AGPL-3.0, needs the customer's decision before the plan uses the model.
   `no download` means that sima-cli cannot download the model.
-- Each number comes from the registry's benchmark workload, which `--json` shows. For an
-  image model, the workload is one still image in a 1280x720 RGB frame with no video decode,
-  and the registry records no MLA clock. The plan states the margin it keeps below these
-  numbers and why, and the measurement on the DevKit decides.
-- The rate is in the workload's units, such as frames for an image model and sentences for
-  a speech model. LLM, VLM, and ASR models have no numbers in the registry. Measure them on
-  the DevKit, as [GenAI](genai.md) describes.
+- Each rate and latency comes from the registry's benchmark workload for that row. The
+  workload column names it, and `--json` gives its full text. Many image models ran one still
+  image in a 1280x720 RGB frame, with no video decoding. Some workloads leave CPU work out,
+  such as tokenization or image preparation. The registry records no MLA clock. The plan
+  keeps a margin below these numbers, as [Plan](plan.md) says.
+- A model with several parts, such as an image encoder and a text encoder, gets one row per
+  part, each with its own numbers.
+- The rate is in the workload's units, such as frames for an image model and sentences for a
+  text-to-speech (TTS) model. For an LLM or VLM, the script prints the time to first token
+  and the decode and prefill rates of each workload. Speech recognition (ASR) models have no
+  numbers in the registry. Measure them on the DevKit, as [GenAI](genai.md) describes.
+- The accuracy column shows the task's main metric. A metric where lower is better is marked
+  so. `n=evaluated/available` means that the accuracy run covered only part of the dataset.
 
 ### Download it
 
-- `sima-cli models download --id <model-id> --variant <variant>` (sima-cli 2.1.20 or newer)
-  reads the `main` branch and writes `models/<model-id>/<variant>/<model-id>_<variant>_default.zip`.
+- `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli models download --id <model-id> --variant <variant>`
+  (sima-cli 2.1.20 or newer) reads the `main` branch. It writes
+  `models/<model-id>/<variant>/<model-id>_<variant>_default.zip`.
 - Unpack it with `unzip -o <zip> -d models/<model-id>/<variant>` and load the
   `<model-id>_<variant>_mpk.tar.gz` inside, not the ZIP.
-- `sima-cli models list --branch main --json` lists what `main` publishes. Use only the variants
-  the Model Browser offers. A model missing from `main` has not been promoted yet.
+- `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli models list --branch main --json` lists what `main`
+  publishes. Use only the variants the Model Browser offers. A model missing from `main` has
+  not been promoted yet.
+- `SIMA_CLI_CHECK_FOR_UPDATE=0` keeps sima-cli from stopping at an update prompt that an
+  agent cannot answer.
 
 ### Match the measured route
 
-`--json` shows the Preproc and SimaBoxDecode settings of the route the registry measured. Set
-the same ones in `Model::Options`, so that the application gets the accuracy the registry
-measured:
+`--json` shows the Preproc and SimaBoxDecode settings of the route the registry measured for
+performance. Set the same preprocessing in `Model::Options`. The application then feeds the
+model the way the registry did.
 
 | Registry setting | `Model::Options` |
 |---|---|
+| `normalize` `false` | `preprocess.normalize.enable = AutoFlag::Off` |
 | `channel_mean` `[0, 0, 0]` and `channel_stddev` `[1, 1, 1]`, with `aspect_ratio` `true` and `pad_value` `114` | `preprocess.preset = NormalizePreset::COCO_YOLO`, which also sets that letterbox |
 | `channel_mean` `[0.485, 0.456, 0.406]` and `channel_stddev` `[0.229, 0.224, 0.225]` | `preprocess.preset = NormalizePreset::ImageNet` |
-| Any other `channel_mean` and `channel_stddev` | `preprocess.normalize.mean` and `preprocess.normalize.stddev`, with the same values |
+| Any other `channel_mean` and `channel_stddev`, including `[0, 0, 0]` and `[1, 1, 1]` with `aspect_ratio` `false`, as on SuperPoint's GRAY8 route | `preprocess.normalize.mean` and `preprocess.normalize.stddev` with the same values, and `preprocess.normalize.has_explicit_stats = true`, as "Construct and configure" says |
 | `aspect_ratio` | `true` is `preprocess.resize.mode = ResizeMode::Letterbox`, and `false` is `Stretch`. Set `resize.enable = On` with it, as "Construct and configure" says |
 | `pad_value` | `preprocess.resize.pad_value` |
 | `padding_type` `CENTER` | The default placement, `LetterboxPlacement::Center` |
@@ -60,7 +74,11 @@ measured:
 | `scaled_width` and `scaled_height` | Nothing. Leave `resize.width` and `resize.height` at `0`, so the size comes from the model |
 | `input_img_type` | Nothing. It is the benchmark's input. Set `color_convert.input_format` to your frames' format, such as `NV12` |
 | `decode_type` | `decode_type`, the `BoxDecodeType` of that family, such as `yolo26` as `YoloV26`, `yolov8` as `YoloV8`, and `yolox` as `YoloX` |
-| `top_k`, `detection_threshold`, and `nms_iou_threshold` | These are the benchmark's filter. Set `top_k`, `score_threshold`, and `nms_iou_threshold` for the application, as "Detection settings" says |
+| `top_k`, `detection_threshold`, and `nms_iou_threshold` | The performance workload's filter. The accuracy run's thresholds are not published. Set `top_k`, `score_threshold`, and `nms_iou_threshold` for the application, as "Detection settings" says |
+
+To compare the application's mAP with the Model Browser's, match the preprocessing above, and
+use a low `score_threshold` and a high `top_k`. A high threshold or a small `top_k` drops
+boxes that the mAP counts.
 
 ## Construct and configure
 
@@ -78,9 +96,11 @@ measured:
   set `preprocess.kind = InputKind::Image`, `preprocess.color_convert.input_format` to the
   image's pixel order (`BGR` for OpenCV), and the normalization the model was trained with,
   through `preprocess.preset` (`COCO_YOLO` for YOLO detection and pose models, `ImageNet` for
-  ImageNet-trained models) or explicit `preprocess.normalize` values. Neat never takes
-  normalization from the model package, so without either setting the MLA receives raw pixel
-  values. That gives no error, only lower accuracy, so confirm that
+  ImageNet-trained models) or explicit values. For explicit values, set
+  `preprocess.normalize.mean` and `stddev` and also `normalize.has_explicit_stats = true`.
+  Without the flag, normalize stays off, and the Python binding does not set it for you. Neat
+  never takes normalization from the model package, so without either setting the MLA
+  receives raw pixel values. That gives no error, only lower accuracy, so confirm that
   `resolved_preprocess_plan().effective.normalize.enable` is `On`.
 - **A model with one gray input channel** (SuperPoint) takes no NV12: pull the NV12 frames and
   run their Y plane as `GRAY8` through a `Model::Runner`.
