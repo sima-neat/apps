@@ -52,7 +52,9 @@ class EncoderCall:
 class ParakeetTdt_0_6b_v3:  # noqa: N801 - named for the model
     """Transcribes a recording window by window. Parakeet detects the language itself."""
 
-    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
+    def __init__(
+        self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
+    ) -> None:
         if task != pyneat.ASRTask.Transcribe:
             raise ValueError("inference.task: parakeet only transcribes; use whisper to translate")
         package = model_path.parent

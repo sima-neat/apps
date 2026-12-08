@@ -63,7 +63,10 @@ inference.frames:
   meaning: Frames to process before the application stops, counted per stream where an example says so. 0 runs until interrupted, and so does a value below 0 where the example says so.
 inference.language:
   type: string
-  meaning: Spoken language of the audio, auto or a language code or locale such as en or en-US. The example's README says which forms its model accepts.
+  meaning: Spoken language of the audio, one of the labels in inference.languages, such as en or fr-CA, or auto to let the model detect it.
+inference.languages:
+  type: string
+  meaning: Language-label file with one label per line, in the slot order of the model's language input, listing the values inference.language accepts. A relative path starts at the working directory.
 inference.task:
   type: string
   meaning: What a speech model writes, transcribe for the words in the spoken language or translate for English text.

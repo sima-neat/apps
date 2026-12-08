@@ -24,6 +24,7 @@ else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
 from sima_examples.config import Config
+from sima_examples.labels import load_labels
 from sima_examples.stop_signals import stop_on_signals
 from utils.audio_source import file_blocks, microphone_blocks
 from utils.nemotron import Nemotron_3_5_AsrStreaming_0_6b
@@ -49,6 +50,20 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def spoken_language(config: Config) -> tuple[str, list[str]]:
+    """inference.language, checked against the label file inference.languages names, and the
+    labels in their slot order."""
+    languages_path = Path(config.string("inference.languages"))
+    languages = load_labels(languages_path)
+    language = config.string("inference.language")
+    if language == "N/A" or language not in languages:
+        raise ValueError(
+            f"inference.language: unknown value '{language}' "
+            f"(expected a label from {languages_path})"
+        )
+    return language, languages
+
+
 def main(argv: list[str] | None = None) -> int:
     # Core gap: once a graph runs, Core forwards stdout only line by line. A copy of stdout taken
     # before then shows each streamed word at once.
@@ -63,8 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"model={config.string('model.id')} source={source}")
     start = time.monotonic()
 
+    language, languages = spoken_language(config)
     task = config.choice("inference.task", TASKS)
-    transcriber = Transcriber(model_path, config.string("inference.language"), task)
+    transcriber = Transcriber(model_path, language, languages, task)
     # The blocks end when stop is set, so a model waiting for audio ends too.
     blocks = read_audio(source, stop)
     steps = transcriber.transcribe(blocks)

@@ -74,6 +74,8 @@ Place each piece of code by the first question it answers yes to:
   example's model uses those classes. An example keeps no label file of its own: one that
   still has a copy deletes it and names the shared file in its conversion pull request. A
   config names it as `model.labels: support/labels/<file>`, read from the working directory.
+  A language-label file, whose line N is slot N of a speech model's language input, follows the
+  same rules and is named as `inference.languages`, because `model.labels` means class labels.
   A label set with another order or count, such as COCO's 80 classes and its 91 class IDs, is
   its own file. A class ID that names no class has the line `N/A`.
 - Platform tooling owns provisioning, recovery, and setup of the host, network, mounts,

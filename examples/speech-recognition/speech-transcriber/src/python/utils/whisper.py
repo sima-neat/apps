@@ -23,7 +23,9 @@ QUIET_LEVEL = 0.005
 class Whisper:
     """Transcribes or translates the audio clip by clip, printing the text as Whisper streams it."""
 
-    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
+    def __init__(
+        self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
+    ) -> None:
         self.language = language_code(language)
         self.task = task
         self.model = pyneat.genai.ASRModel(str(model_path))

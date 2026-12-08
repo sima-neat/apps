@@ -43,14 +43,17 @@ class Frontend:
 class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
     """Transcribes a recording chunk by chunk, feeding the encoder's state outputs back in."""
 
-    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
+    def __init__(
+        self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
+    ) -> None:
         if task != pyneat.ASRTask.Transcribe:
             raise ValueError("inference.task: nemotron only transcribes; use whisper to translate")
         package = model_path.parent
         self.runtime = json.loads((package / "runtime_config.json").read_text(encoding="utf-8"))
         processor = json.loads((package / "processor_config.json").read_text(encoding="utf-8"))
         self.frontend = read_frontend(package, processor["feature_extractor"])
-        self.language_index = language_index(processor["prompt_dictionary"], language)
+        # The label file lists the languages in the order of the encoder's one-hot language input.
+        self.language_slot = languages.index(language)
         self.decoder = RnntGreedyDecoder.from_package(package, self.runtime)
         self.model = pyneat.Model(str(model_path), model_options())
 
@@ -71,7 +74,7 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
         )
         run = None
         try:
-            for inputs in chunk_inputs(runtime, self.frontend, self.language_index, blocks):
+            for inputs in chunk_inputs(runtime, self.frontend, self.language_slot, blocks):
                 tensors_by_name = {**states, **{n: bf16_tensor(v) for n, v in inputs.items()}}
                 # One tensor list in the MPK's input order; the run returns the outputs in its
                 # order.
@@ -130,7 +133,7 @@ def audio_window(runtime: dict, frontend: Frontend, index: int) -> tuple[int, in
 
 
 def chunk_inputs(
-    runtime: dict, frontend: Frontend, language_index: int, blocks: Iterable[np.ndarray]
+    runtime: dict, frontend: Frontend, language_slot: int, blocks: Iterable[np.ndarray]
 ) -> Iterator[dict[str, np.ndarray]]:
     """The float32 inputs of each chunk's encoder call other than the states, each as soon as its
     audio has arrived, until the audio ends."""
@@ -145,7 +148,7 @@ def chunk_inputs(
         feature_state["width"] - feature_state["left_padding"] - runtime["mel_bins"],
     )
     language = np.zeros(shapes[runtime["language"]["input"]], np.float32)
-    language.reshape(-1)[language_index] = 1
+    language.reshape(-1)[language_slot] = 1
     last_frame = np.zeros(runtime["mel_bins"], np.float32)
     audio = ReceivedAudio(blocks)
     index = 0
@@ -184,16 +187,6 @@ def chunk_inputs(
         if available < size:
             return
         audio.drop_before(audio_window(runtime, frontend, index)[0])
-
-
-def language_index(prompts: dict[str, int], language: str) -> int:
-    """Where `language`, such as en-US or auto, sits in the encoder's one-hot language input."""
-    if language not in prompts:
-        raise ValueError(
-            f"inference.language: unknown value {language!r} for nemotron "
-            f"(expected auto or a locale such as en-US; processor_config.json lists them)"
-        )
-    return prompts[language]
 
 
 def read_frontend(package: Path, settings: dict) -> Frontend:

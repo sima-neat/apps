@@ -61,6 +61,7 @@ when only its model uses those classes.
 | `face.txt` | One class, `face` | thermal face |
 | `imagenet1k.txt` | The 1000 ImageNet-1k classes as IDs 0 to 999, as ImageNet classifiers score them | image classification explorer |
 | `pcb6.txt` | The 6 PCB defect classes, in the order of the trained checkpoint | PCB defect |
+| `speech_languages.txt` | The 128 slots of Nemotron 3.5 ASR Streaming's language input: a common language code per slot, such as `en` or `fr-CA`, `auto` on slot 101 to let the model detect the language, and `N/A` for the 44 slots no language uses. A config names it as `inference.languages` | speech transcriber |
 
 ## Changing the library
 
