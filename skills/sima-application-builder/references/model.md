@@ -7,76 +7,47 @@ requires. `include/model/Model.h` and Core's
 
 ## Choose a model
 
-The [Model Browser](https://developer.sima.ai/models/) shows the public models registry, so
-both give the same numbers. `scripts/model_numbers.py` in this skill's folder reads that
-registry, so an agent needs no browser. It prints the rate, latency, estimated SoM power,
-accuracy, and license of every variant. It needs the network, sima-cli 2.1.22 or newer, and
-Python's standard library.
+The [Model Browser](https://developer.sima.ai/models/) shows the public models registry.
+`scripts/model_numbers.py` in this skill's folder reads that registry, so an agent needs no
+browser. It needs the network, sima-cli 2.1.22 or newer, and Python's standard library.
 
-- Run it with `--tasks` to list the task names. Then run it with `--task <task>` to compare
-  every model for that task. Run it with `--model <model-id>`, repeated, for the models you
-  already have in mind. `--variant w8a8` keeps one variant, and `--json` prints every field.
-- It exits with status 0 when every requested model and variant was found and the registry
-  answered. On any failure it exits with status 2 and prints a message on stderr. A failure is
-  a missing model or variant, no match, an unknown task, or an error from sima-cli or the
-  registry.
+- `--tasks` lists the task names. `--task <task>` compares every model for that task, and
+  `--model <model-id>`, repeated, compares the models you have in mind. `--variant w8a8`
+  keeps one variant, and `--json` adds the measured route's settings.
+- Each row gives a variant's rate per second, latency in ms, estimated SoM power, accuracy,
+  and license. A model with several measured parts, such as an image and a text encoder, gets
+  a row per part. An LLM or VLM gets its time to first token and token rates per workload.
+  For speech recognition (ASR) models, see [GenAI](genai.md).
+- The workload line under a row is the registry's own text for what it measured, such as one
+  still image in a 1280x720 frame. It says which CPU work is in the numbers and whether
+  accuracy used a separate route. The registry records no MLA clock.
+- The rate may keep several items in flight. An application that pushes one item and waits
+  for its result gets about 1000 / latency. The workload text tells which.
+- The accuracy is the task's main metric. `n=evaluated/available` means that the run covered
+  only part of the dataset.
+- The license shows whether it allows redistribution. A `restricted` license, such as
+  AGPL-3.0-only, needs the customer's decision before the plan uses the model. State the
+  license and what its text restricts, such as AGPL-3.0's terms for software that is
+  distributed or offered over a network. Do not judge whether the customer's use complies.
+  `no download` means that sima-cli cannot download the model.
+- `numbers withheld` means that the registry's benchmark measured other builds than the ones
+  sima-cli lists. Measure that model on the DevKit.
+- The script exits with status 2 and a message on stderr when a model or variant is missing,
+  or when sima-cli or the registry fails. For a model the Model Browser lacks, follow
+  [SKILL.md](../SKILL.md#keep-in-mind).
 - A compiled model's archive is named `<model-id>_<variant>_mpk.tar.gz`. Pass that model ID
   and variant to find its numbers.
-- When the script reports that a model is not in the Model Browser, the registry has no
-  numbers for it. Then follow "A model the Model Browser lacks" in
-  [SKILL.md](../SKILL.md#keep-in-mind).
-- `numbers withheld` means that the registry's benchmark measured other builds than the ones
-  sima-cli lists. sima-cli withholds those numbers too. Measure that model on the DevKit.
-- Choose by the customer's KPIs. Compare the rate a model needs with its rate, as the
-  `sima-application-optimizer` skill's "The rate fits" says. Compare the variants of a model
-  too, such as `w8a8`, `w8a16`, and `w16a16`, because each one trades accuracy for speed
-  differently.
-- The license column shows the license and whether it allows redistribution. A `restricted`
-  license, such as AGPL-3.0-only, needs the customer's decision before the plan uses the model.
-  State the license and what its text restricts, such as AGPL-3.0's terms for software that is
-  distributed or offered over a network. Do not judge whether the customer's use complies,
-  such as calling it fine for internal use: the customer decides with the license text.
-  `no download` means that sima-cli cannot download the model.
-- Each rate and latency comes from the registry's benchmark workload for that row. The
-  workload column tags it, and `--json` gives its full text. The registry records no MLA
-  clock. The plan keeps a margin below these numbers, as [Plan](plan.md) says. The tags are:
-  - `one still image in 1280x720`: the same image in a 1280x720 RGB frame, with no video
-    decoding.
-  - `one still image pair`: the same pair of images, for a model that matches two images.
-  - `some CPU work excluded`: the numbers leave some CPU work out, such as tokenization or
-    image preparation.
-  - `CPU work included`: the numbers include CPU stages, such as RF-DETR's query selection.
-  - `separate accuracy route`: the accuracy was measured through another route than the
-    rate.
-  - `<n> in flight`: how many items, such as frames, image pairs, or sentences, the rate keeps
-    in flight. The workload's own depth, such as "pipelined 4 frames deep", comes first.
-    Otherwise it is the rate times the latency, divided by 1000, when that is above 1.5. An
-    application that pushes one item and waits for its result gets about 1000 / latency.
-  - `latency unloaded`: the latency was taken one item at a time, and the rate under another
-    load, such as asynchronous pushes or several threads. The two do not combine into a
-    count.
-  - `see --json`: none of the above applies. Read the full text.
-- A model with several parts, such as an image encoder and a text encoder, gets one row per
-  part when the registry measured each part. Each row has its own numbers.
-- The rate is in the workload's units, such as frames for an image model and sentences for a
-  text-to-speech (TTS) model. For an LLM or VLM, the script prints the time to first token
-  and the decode and prefill rates of each workload. For speech recognition (ASR) models, see
-  [GenAI](genai.md).
-- The accuracy column shows the task's main metric. A metric where lower is better is marked
-  so. `n=evaluated/available` means that the accuracy run covered only part of the dataset.
+- Compare the variants of a model too, such as `w8a8`, `w8a16`, and `w16a16`, because each
+  one trades accuracy for speed differently.
 
 ### Download it
 
-- `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli models download --id <model-id> --variant <variant>`
-  reads the `main` branch. It writes
-  `models/<model-id>/<variant>/<model-id>_<variant>_default.zip`.
+- `sima-cli models download --id <model-id> --variant <variant>` reads the `main` branch. It
+  writes `models/<model-id>/<variant>/<model-id>_<variant>_default.zip`.
 - Unpack it with `unzip -o <zip> -d models/<model-id>/<variant>` and load the
   `<model-id>_<variant>_mpk.tar.gz` inside, not the ZIP.
-- `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli models list --branch main --json` lists what `main`
-  publishes. Use only the variants the Model Browser offers. A model missing from `main` has
-  not been promoted yet.
-- `SIMA_CLI_CHECK_FOR_UPDATE=0` keeps sima-cli from stopping at an update prompt that an
-  agent cannot answer.
+- `sima-cli models list --branch main --json` lists what `main` publishes. Use only the
+  variants the Model Browser offers. A model missing from `main` has not been promoted yet.
 
 ### Match the measured route
 
@@ -84,9 +55,8 @@ Python's standard library.
 performance. Most workloads use that route for accuracy too. Then set the same preprocessing
 in `Model::Options`, and the application feeds the model the way the registry did.
 
-Some workloads say that accuracy uses a separate route, such as CLIP's resize and crop. The
-table tags them `separate accuracy route`. For those, the performance settings reproduce the
-speed, not the accuracy. Use the model's own training preprocessing, as "Construct and
+Some workloads say that accuracy uses a separate route, such as CLIP's resize and crop. For
+those, the performance settings reproduce the speed, not the accuracy. Use the model's own training preprocessing, as "Construct and
 configure" says, and check the accuracy on the DevKit.
 
 | Registry setting | `Model::Options` |

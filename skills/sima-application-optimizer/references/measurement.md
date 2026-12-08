@@ -1,9 +1,8 @@
 # Measurement
 
 How to measure each KPI on the DevKit. Measure every run with the same inputs, warm-up,
-window, MLA clock, and SoM, as steps 1 and 3 of
-[Check measurements](../SKILL.md#check-measurements) say. Without a project rule, discard the
-first 10 seconds and measure the next 60 seconds.
+window, MLA clock, and SoM, as [Check measurements](../SKILL.md#check-measurements) says.
+Without a project rule, discard the first 10 seconds and measure the next 60 seconds.
 
 From the Palette SDK, deploy, run, and stop the application on the DevKit as the
 `sima-application-builder` skill's validation reference says. Its section is "From the Palette
@@ -16,8 +15,7 @@ in `ps -ef` and `docker ps`. A process that has Core loaded lists `libsima_neat`
 `/proc/<pid>/maps`, so `grep -l libsima_neat /proc/[0-9]*/maps 2>/dev/null` names each one.
 That check reads only your own processes without root rights, so `ps -ef` and `docker ps`
 cover the rest. Two runs share the MLA, so both read low. The SoM power also counts every
-process on the DevKit. Record the result with the baseline, in the plan's Results or in your
-report, as step 1 of [Check measurements](../SKILL.md#check-measurements) says.
+process on the DevKit. Record the result with the baseline.
 
 ## Frame rate
 
@@ -81,7 +79,7 @@ report, as step 1 of [Check measurements](../SKILL.md#check-measurements) says.
 - Compare the result with the Model Browser's accuracy only when the dataset and the
   preprocessing match. Use a low score threshold and a high `top_k` for that comparison. The
   builder's model reference, "Match the measured route", lists the settings.
-- A change kept for speed keeps the output correct too, as step 4 of
+- A change kept for speed keeps the output correct too, as
   [Check measurements](../SKILL.md#check-measurements) says.
 
 ## Model::benchmark

@@ -18,26 +18,27 @@ you build anything. After that, find what the work needs in the places this skil
 Apart from installing the examples first when you build, no fixed order of steps applies.
 
 When the customer only asks a question, skip the install and the plan, and answer it from
-`scripts/model_numbers.py` and the references. For each model you name, give its rate,
-latency, SoM power, accuracy, and license from the script. A plan starts when they want
-something built. For a change to an existing application, it covers only what the change
-touches.
+`scripts/model_numbers.py` and the references. For each model you name, give at least its
+rate, latency, and license from the script, and the rest when the customer asks. A plan starts
+when they want something built. For a change to an existing application, it covers only what
+the change touches.
+
+Set `SIMA_CLI_CHECK_FOR_UPDATE=0` for every `sima-cli` command, so that sima-cli never stops
+at an update prompt that an agent cannot answer.
 
 ## First, install the examples to read
 
-Install the Apps bundle without its dependencies into `.neat-apps` in the folder you work
-from. You can then read how similar applications are built while you plan, and an agent reads
-files there without asking for permission. Name the folder after the application, so that
-agents that build other applications at the same time never overwrite it. The install needs
+Install the Apps bundle without its dependencies into `.neat-apps/` in the folder you work
+from. You can then read how similar applications are built while you plan. Do not use
+`/tmp`, because Claude Code asked for permission for every file read there. The install needs
 the network and takes about 40 MB. When the folder is a git repository, add `.neat-apps/` to
-its `.gitignore`. Remove `.neat-apps/<application-name>` when the work ends.
+its `.gitignore`.
 
 ```bash
-SIMA_CLI_CHECK_FOR_UPDATE=0 NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install -d .neat-apps/<application-name> apps
+NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install -d .neat-apps apps
 ```
 
-The examples are in
-`.neat-apps/<application-name>/prebuilt-apps/examples/<category>/<example>/`. Each
+The examples are in `.neat-apps/prebuilt-apps/examples/<category>/<example>/`. Each
 `README.md` opens with a Metadata table that names the example's tags and model. The
 entrypoints are `src/python/main.py` and `src/cpp/main.cpp`. The bundle's
 `deps/neat-core.json` names the Core version its examples were built for.
@@ -51,29 +52,38 @@ If the install fails or there is no network, read the examples under
 - Find before you ask. Find the installed versions, the DevKit's platform and SoM, the
   existing code, and the model files yourself. Ask the customer only what you cannot find,
   such as the KPIs, the input streams, or the accuracy they need.
-- Write the plan in `neat-plan.md` in the application's folder, as
-  [Plan](references/plan.md) describes. For a new application, create the folder first.
-- Before you show the plan to the customer, have the `sima-application-optimizer` skill
-  review it. Its findings go in the plan's Review.
-- Show the plan to the customer. Build only after they confirm it, and record the
-  confirmation in the plan.
+- Write the plan in `neat-plan.md` in the application's folder, under headings of your own.
+  It holds:
+  - the goal, in the customer's words
+  - each KPI and how the DevKit measures it, or the measure to maximize when there is no
+    target
+  - the model and variant with its numbers, license, and margin, and the alternatives
+  - the design and what it costs, such as frames dropped under load or a pipeline that is
+    harder to change, with the folder on the DevKit that it runs from
+  - the `sima-application-optimizer` skill's review, and what changed because of it
+  - the customer's confirmation, and later each KPI's measured result
+- **The margin.** Before any code, state the rate the KPIs need against the model's rate.
+  Keep about half of the model's rate spare, because the numbers come from one benchmark
+  workload. Recommend a model that keeps the margin. If you offer one that does not, name the
+  shortfall and say that the DevKit must measure it.
+- Have the `sima-application-optimizer` skill review the plan before you show it to the
+  customer. Build only after the customer confirms it.
 - The work can show that the confirmed plan must change in a way the customer would notice.
   Examples are another model, a lower KPI, or another DevKit. Then have the optimizer review
   the change first, and ask for the customer's confirmation again.
 
 ## Keep in mind
 
-- **Performance.** Design for the customer's KPIs. State in the plan's Costs what the design
-  gives up, such as a pipeline that is harder to change or frames dropped under load. The
-  customer then approves it knowingly.
+- **Performance.** Design for the customer's KPIs, and state in the plan what the design gives
+  up. The customer then approves it knowingly.
 - **Model.** With only an application idea, propose models from their Model Browser numbers.
   When the customer brings a compiled model, look up its numbers and compare them with the
   KPIs. `scripts/model_numbers.py` in this skill's folder prints the numbers, as
-  [Model](references/model.md#choose-a-model) describes. The numbers come from one benchmark
-  workload, so the plan keeps a margin, as [Plan](references/plan.md) says, and the DevKit
-  measures.
-  - **The customer's model misses a KPI.** Recommend an option that meets every KPI. List
-    keeping their model as a trade-off, with the KPI it misses and by how much.
+  [Model](references/model.md#choose-a-model) describes.
+  - **A model misses a KPI,** by its numbers or on the DevKit. Recommend an option that meets
+    every KPI, with its numbers. Options are a smaller model, a lower-precision variant, a
+    model graph changed with the `sima-model-optimization` skill, or more DevKits. List keeping
+    the model as a trade-off, with the KPI it misses and by how much. The customer chooses.
   - **A model the Model Browser lacks.** Measure a compiled model with
     `Model::benchmark(...)` on the DevKit. Compile a model that is not compiled yet in the
     Palette SDK first. Use the `sima-model-surgery` and `sima-model-quantize-compile` skills
@@ -99,13 +109,11 @@ If the install fails or there is no network, read the examples under
 - **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. From the Palette SDK,
   deploy and run the application as
   [Validation](references/validation.md#from-the-palette-sdk-to-the-devkit) says. If a KPI is
-  missed, the `sima-application-optimizer` skill's "Check measurements" finds the limit. It
-  also says what to do when no tuning change reaches the KPI.
+  missed, the `sima-application-optimizer` skill's "Check measurements" finds the limit.
 - **Help.** If you can start subagents, give them independent parts.
-  [Plan](references/plan.md) says how they work with the plan.
 
 The work is done when the output matches the application's contract on the DevKit, as
-[Validation](references/validation.md) says, and the plan's Results show every KPI. Each KPI
+[Validation](references/validation.md) says, and the plan shows every KPI's result. Each KPI
 is met, its limit is accepted by the customer, or it is named with the missing prerequisite
 that kept it from being measured.
 
