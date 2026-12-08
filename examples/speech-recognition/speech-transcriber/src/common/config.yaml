@@ -13,7 +13,9 @@ input:
   source: assets/datasets/speech/sample.wav
 
 inference:
-  # Spoken language: auto, or a locale such as en-US. Parakeet detects the language itself.
-  language: en-US
+  # Spoken language: a code from the model's file in support/labels/, nemotron_languages.txt or
+  # whisper_languages.txt, such as en or de, or auto to let the model detect it. Parakeet detects
+  # the language itself.
+  language: en
   # transcribe, or translate into English; only Whisper translates.
   task: transcribe

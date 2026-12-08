@@ -52,6 +52,9 @@ in the model's class-ID order, named for its class set. A config names one as
 working directory is the root of `prebuilt-apps/`, of the repository, or of a folder that
 `scripts/get-example.sh` fetched. An example keeps no label file in its `src/common/`, even
 when only its model uses those classes.
+A language-label file is named for its speech model, `<model>_languages.txt`, and the model's
+class in the example names it rather than a config, because the model decides which languages
+it reads.
 
 | File | Classes | Used by |
 | --- | --- | --- |
@@ -61,6 +64,8 @@ when only its model uses those classes.
 | `face.txt` | One class, `face` | thermal face |
 | `imagenet1k.txt` | The 1000 ImageNet-1k classes as IDs 0 to 999, as ImageNet classifiers score them | image classification explorer |
 | `pcb6.txt` | The 6 PCB defect classes, in the order of the trained checkpoint | PCB defect |
+| `nemotron_languages.txt` | The 128 slots of Nemotron 3.5 ASR Streaming's language input: a common language code per slot, such as `en` or `fr-CA`, `auto` on slot 101 to let the model detect the language, and `N/A` for the 44 slots no language uses. Nemotron reads it, and its class in the example names it | speech transcriber |
+| `whisper_languages.txt` | The 99 language codes of Whisper's tokenizer, such as `en` or `cy`, in token order, then `auto` to let the model detect the language. Whisper reads it, and its class in the example names it | speech transcriber |
 
 ## Changing the library
 
