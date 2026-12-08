@@ -605,8 +605,8 @@ jobs:
   test-pcie-host:
     name: Test PCIe Host and Card
     needs: [build, resolve-vulcan-config, resolve-test-runner, resolve-pcie-runner]
-    # The sum of the step limits below, which cover their inner limits.
-    timeout-minutes: 180
+    # The sum of the step limits below, which cover their inner limits, and time for the rest.
+    timeout-minutes: 200
     permissions:
       contents: read
     runs-on:
@@ -619,6 +619,8 @@ jobs:
       SIMANEAT_APPS_PCIE_CARD_HOST: "10.0.0.2"
       APPS_PCIE_JOB_DIR: ${{ github.workspace }}/_pcie-job
       APPS_PCIE_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      # The Colo step reads it, and the host check names it when it is missing.
+      APPS_PCIE_COLO_CONFIG: /etc/colo-services.json
 
     steps:
       - name: Checkout code
@@ -654,6 +656,13 @@ jobs:
         uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355 # .github PR 180
         with:
           profile: all
+          config-path: ${{ env.APPS_PCIE_COLO_CONFIG }}
+
+      - name: Install the host prerequisites
+        timeout-minutes: 20
+        env:
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+        run: scripts/ci/pcie/install_host_prereqs.sh
 
       - name: Check the PCIe host
         timeout-minutes: 5
@@ -676,6 +685,8 @@ jobs:
       - name: Run the PCIe host tests
         id: tests
         timeout-minutes: 45
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
         run: scripts/ci/pcie/run_pcie_host_tests.sh
 
       - name: Release the card

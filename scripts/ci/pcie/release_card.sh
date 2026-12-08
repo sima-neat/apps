@@ -7,10 +7,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 # The e2e test runs from the job's build folder, and so does the host program it starts.
-if pkill -INT -f -- "${JOB_DIR}/"; then
-  sleep 5
-  pkill -KILL -f -- "${JOB_DIR}/" || true
-fi
+release_host_device
 
 card 30 true </dev/null || die "card ${CARD_HOST} does not answer SSH, so the job cannot leave it clean"
 

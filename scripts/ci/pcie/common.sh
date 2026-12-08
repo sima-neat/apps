@@ -28,6 +28,17 @@ SIMA_CLI_SUCCESS="Installation completed successfully."
 SIMA_CLI_FAILURE="Installation script exited"
 # Reads the sudo password from the first line of a script's stdin.
 SUDO_READ='IFS= read -r SUDO_PASSWORD; export SUDO_PASSWORD'
+# The Ubuntu 22.04 and 24.04 packages the host needs: the example README's host prerequisites,
+# then the tools this job runs. install_host_prereqs.sh installs the missing ones, and
+# check_host.sh requires them all. The PCIe host package brings the GStreamer and JSON
+# development packages.
+HOST_PACKAGES=(cmake g++ libyaml-cpp-dev gstreamer1.0-tools ffmpeg python3-yaml openssh-client psmisc)
+# The e2e test asks for an 8 MiB video receive buffer, and Linux caps it at rmem_max.
+RMEM_MAX_NEEDED=$((8 << 20))
+# The card's device on the host. Core's PCIe programs open it too.
+HOST_DEVICE="${APPS_PCIE_HOST_DEVICE:-/dev/sima_mla_c0}"
+# The file the Colo step reads. Without it the step exports no stream.
+COLO_CONFIG="${APPS_PCIE_COLO_CONFIG:-/etc/colo-services.json}"
 
 die() {
   echo "ERROR: $*" >&2
@@ -162,6 +173,71 @@ reboot_if_dirty() {
   if grep '^DIRTY:' <<<"$1"; then
     reboot_card
   fi
+}
+
+# Prints each package of HOST_PACKAGES the host does not have installed.
+missing_host_packages() {
+  local package
+  for package in "${HOST_PACKAGES[@]}"; do
+    if [[ "$(dpkg-query -W -f='${Status}' "${package}" 2>/dev/null)" != *" ok installed" ]]; then
+      printf '%s\n' "${package}"
+    fi
+  done
+}
+
+# Installs the packages missing_host_packages prints, and nothing else.
+install_host_packages() {
+  local missing
+  mapfile -t missing < <(missing_host_packages)
+  if [[ "${#missing[@]}" -eq 0 ]]; then
+    echo "The host has every package the job needs."
+    return 0
+  fi
+  echo "Installing ${missing[*]} on the host."
+  {
+    echo 'sudo apt-get update'
+    printf 'sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y --no-install-recommends'
+    printf ' %q' "${missing[@]}"
+    printf '\n'
+  } | host_script 900
+}
+
+# Raises net.core.rmem_max to RMEM_MAX_NEEDED until the host reboots, and never lowers it.
+# Writes nothing under /etc/sysctl.d, because Core's PCIe CI shares the host.
+raise_rmem_max() {
+  local current
+  current="$(sysctl -n net.core.rmem_max)"
+  if [[ "${current}" -ge "${RMEM_MAX_NEEDED}" ]]; then
+    echo "net.core.rmem_max is ${current}, at least ${RMEM_MAX_NEEDED}."
+    return 0
+  fi
+  echo "Raising net.core.rmem_max from ${current} to ${RMEM_MAX_NEEDED}."
+  printf 'sudo sysctl -w net.core.rmem_max=%d\n' "${RMEM_MAX_NEEDED}" | host_script 30
+}
+
+# Stops every host program an Apps job on this runner started from its job folder, such as an
+# e2e test a cancelled run left holding the card's device, as Core's cleanup stops its own test
+# programs. Kills nothing else, because Core's PCIe CI shares the host: it names every other
+# program of the runner's user that holds the device, and leaves it running.
+release_host_device() {
+  local signal _ owners pid
+  for signal in INT KILL; do
+    pkill "-${signal}" -f -- "${JOB_DIR}/" || break
+    for _ in $(seq 10); do
+      pgrep -f -- "${JOB_DIR}/" >/dev/null || break 2
+      sleep 1
+    done
+  done
+  [[ -e "${HOST_DEVICE}" ]] || return 0
+  if ! command -v fuser >/dev/null 2>&1; then
+    echo "WARNING: fuser is missing, so the job cannot name the programs that hold ${HOST_DEVICE}." >&2
+    return 0
+  fi
+  owners="$(fuser "${HOST_DEVICE}" 2>/dev/null)" || return 0
+  for pid in ${owners}; do
+    echo "WARNING: ${HOST_DEVICE} is held by a program this job did not start, left running:" \
+      "$(ps -o pid=,user=,args= -p "${pid}" || echo "${pid}")" >&2
+  done
 }
 
 # Prints a script that waits for the package manager's lock, then finishes an install a

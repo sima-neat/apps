@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Brings the card to a known state before the job installs on it: it answers SSH in time, no
-# program from an earlier run is left, it has rebooted since any unclean stop, an interrupted
-# package install is finished, and its platform is the one the bundle was built for.
+# program from an earlier run is left on the host or the card, it has rebooted since any
+# unclean stop, an interrupted package install is finished, and its platform is the one the
+# bundle was built for.
 set -euo pipefail
 
 # shellcheck source=scripts/ci/pcie/common.sh
@@ -33,6 +34,7 @@ wait_for_card() {
   done
 }
 
+release_host_device
 wait_for_card
 state="$(stop_card_programs)"
 reboot_if_dirty "${state}"

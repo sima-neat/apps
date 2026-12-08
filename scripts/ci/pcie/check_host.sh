@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the PCIe host before the job touches the card, and names every missing piece at once:
 # the distribution, the packages the host build and the e2e test need, the UDP receive buffer,
-# and the H.264 stream the e2e test reads. Provisioning the host belongs to the platform team.
+# and the H.264 stream the e2e test reads. install_host_prereqs.sh installs the packages and
+# raises the buffer first. The Colo configuration belongs to the platform team.
 set -euo pipefail
 
 # shellcheck source=scripts/ci/pcie/common.sh
@@ -10,15 +11,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 host_distro >/dev/null
 
 problems=()
-# The example README's host prerequisites, then the tools this job runs. The PCIe host
-# package brings the GStreamer and JSON development packages.
-packages=(cmake g++ libyaml-cpp-dev gstreamer1.0-tools ffmpeg python3-yaml openssh-client)
-missing_packages=()
-for package in "${packages[@]}"; do
-  if ! dpkg-query -W -f='${Status}' "${package}" 2>/dev/null | grep -q 'ok installed'; then
-    missing_packages+=("${package}")
-  fi
-done
+mapfile -t missing_packages < <(missing_host_packages)
 if [[ "${#missing_packages[@]}" -gt 0 ]]; then
   problems+=("missing host packages: ${missing_packages[*]}")
 fi
@@ -34,15 +27,16 @@ if [[ "${#missing_elements[@]}" -gt 0 ]]; then
   problems+=("missing GStreamer elements: ${missing_elements[*]}")
 fi
 
-# The e2e test asks for an 8 MiB video receive buffer, and Linux caps it at rmem_max.
 rmem_max="$(sysctl -n net.core.rmem_max)"
-if [[ "${rmem_max}" -lt $((8 << 20)) ]]; then
-  problems+=("net.core.rmem_max is ${rmem_max}, the e2e test needs at least $((8 << 20))")
+if [[ "${rmem_max}" -lt "${RMEM_MAX_NEEDED}" ]]; then
+  problems+=("net.core.rmem_max is ${rmem_max}, the e2e test needs at least ${RMEM_MAX_NEEDED}")
 fi
 
 url="${SIMANEAT_TEST_RTSP_H264_URL:-}"
 scope_errors="${TMPDIR}/pcie-scope.err"
-if [[ -z "${url}" ]]; then
+if [[ -z "${url}" && ! -e "${COLO_CONFIG}" ]]; then
+  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo step reads ${COLO_CONFIG}, which this host does not have, and the platform team provisions it")
+elif [[ -z "${url}" ]]; then
   problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo step exports nothing unless all four stream groups resolve, see its log")
 elif ! examples="$( (load_pcie_scope && printf '%s\n' "${PCIE_EXAMPLES[@]}") 2>"${scope_errors}")"; then
   problems+=("$(tr '\n' ' ' <"${scope_errors}")")

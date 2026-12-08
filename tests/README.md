@@ -146,28 +146,37 @@ labels, or the repository does not get the PCIe job's secrets. Without it, the
 PCIe job would queue for up to 24 hours. The `Test PCIe Host and Card` job then
 runs on a runner with that hardware, from `scripts/ci/pcie/`:
 
-1. `check_host.sh` names every missing host package, GStreamer element, and a
-   `net.core.rmem_max` below 8 MiB. It also probes the Colo stream with
-   `ffprobe`. The stream must be H.264 with no B-frames, and its size and whole
-   frame rate must match the example's `config.yaml`. When the Colo step found
-   no stream, this check reports it with the rest. It installs nothing, because
-   platform tooling provisions the host.
-2. `prepare_card.sh` waits for the card's SSH within a time limit. It stops
-   every Apps card program and Core PCIe test program an earlier run left. It
-   reboots the card only when a program stopped uncleanly in this boot, as a
-   killed program or a `card.dirty` marker shows. It finishes a package install
-   a cancelled run interrupted. It fails when the card's platform differs from
-   the platform the bundle was built for, and prints both.
-3. `install_pcie_candidate.sh` installs the PCIe host package of that Core on
+1. `install_host_prereqs.sh` installs the host packages `common.sh` lists that
+   the host lacks, and nothing else. It raises `net.core.rmem_max` to 8 MiB
+   until the next reboot when it is lower, and never lowers it. It writes
+   nothing under `/etc/sysctl.d`, because Core's PCIe CI shares the host.
+2. `check_host.sh` names every missing host package from the same list, every
+   missing GStreamer element, and a `net.core.rmem_max` below 8 MiB. It also
+   probes the Colo stream with `ffprobe`. The stream must be H.264 with no
+   B-frames, and its size and whole frame rate must match the example's
+   `config.yaml`. When the Colo step found no stream, this check reports it
+   with the rest, and names `/etc/colo-services.json` when the host lacks it.
+   Platform tooling provisions that file.
+3. `prepare_card.sh` stops every host program an Apps job on this runner
+   started from its job folder, and names any other program that holds the
+   card's device, `/dev/sima_mla_c0`, without stopping it. It waits for the
+   card's SSH within a time limit. It stops every Apps card program and Core
+   PCIe test program an earlier run left. It reboots the card only when a
+   program stopped uncleanly in this boot, as a killed program or a
+   `card.dirty` marker shows. It finishes a package install a cancelled run
+   interrupted. It fails when the card's platform differs from the platform
+   the bundle was built for, and prints both.
+4. `install_pcie_candidate.sh` installs the PCIe host package of that Core on
    the host, and that Core on the card, both system-wide. It puts the runtime
    bundle and the scope's models in a folder for the job on the card. It fails
    when `neat --json` on the card reports another Core.
-4. `run_pcie_host_tests.sh` builds `src/host` as the example's README says. It
-   runs its `ctest -L unit` and `ctest -L e2e` with
-   `SIMANEAT_APPS_TEST_REQUIRE_E2E=1` and `--no-tests=error`. It fails unless
-   every test in both reports ran, because ctest counts a skipped test as
-   passed.
-5. `release_card.sh` runs after every job, even a failed or cancelled one. It
+5. `run_pcie_host_tests.sh` first stops the same programs on the host and the
+   card as `prepare_card.sh`, as Core's job does before its tests. It builds
+   `src/host` as the example's README says. It runs its `ctest -L unit` and
+   `ctest -L e2e` with `SIMANEAT_APPS_TEST_REQUIRE_E2E=1` and
+   `--no-tests=error`. It fails unless every test in both reports ran, because
+   ctest counts a skipped test as passed.
+6. `release_card.sh` runs after every job, even a failed or cancelled one. It
    stops the job's programs on the host, and every Apps card program and Core
    PCIe test program on the card. It copies the logs of this job's card
    programs. It reboots the card after an unclean stop or failed tests, and
@@ -177,8 +186,9 @@ runs on a runner with that hardware, from `scripts/ci/pcie/`:
 
 Every call to the card has a time limit. The workflow sets the card's address.
 The job's downloads, build, and logs on the host stay in `_pcie-job/` of its
-checkout, which it removes at the end. The PCIe host package, sima-cli, and the
-card's SSH key stay installed on the host, and Core and sima-cli on the card.
+checkout, which it removes at the end. The PCIe host package, the host
+packages, sima-cli, and the card's SSH key stay installed on the host, and Core
+and sima-cli on the card.
 Vulcan artifact publication waits for this job as it waits for the DevKit
 shards, so a commit publishes only after its PCIe suites pass.
 
