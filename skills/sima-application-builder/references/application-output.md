@@ -46,11 +46,9 @@ setup belongs to the Insight documentation or the installed Insight skill.
 - **The link to the sender:** connect the sender with a plain `connect` and no
   `GraphLinkOptions`, whatever feeds it.
   - Why: a `RealtimeLatestByStream` link replaces its one pending frame, so a burst of frames
-    loses some, and their metadata has no frame in Insight
-    (https://github.com/sima-neat/core/issues/1587).
+    loses some, and their metadata has no frame in Insight.
   - Core 0.6.2's `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
-    a realtime link on this edge. core#1612 (https://github.com/sima-neat/core/pull/1612)
-    removes it.
+    a realtime link on this edge. Do not copy it.
   - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
     measurement.
 - **Encoded passthrough beside inference:** connect the `RtspEncodedInput` or
@@ -95,10 +93,8 @@ setup belongs to the Insight documentation or the installed Insight skill.
     buffers") says, so there is no capture-buffer lever. There, set a small
     `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
   - On a DevKit with Platform 3.0, a 1920 × 1080 camera-fed `FromRaw` sender at the
-    `Realtime` default kept 30 fps beside a model that kept up with the camera. Beside a route
-    whose preprocessing took about 0.6 s per frame, behind a `RealtimeLatestByStream` link, the
-    sender's video fell to 1.9 fps, with `Branch` and `Input` and with direct connects alike;
-    the cause was not established. A lagging network was not measured.
+    `Realtime` default kept 30 fps beside a model that kept up with the camera. A lagging
+    network was not measured.
   - Re-encode decoded video only when the source codec is one Insight cannot play.
 
 ## Metadata to Insight
@@ -183,7 +179,7 @@ oriented boxes in application code or send them as metadata.
   stdout buffer at exit can be lost, and the exit code is still 0.
 - Flush each result line when you print it: `std::endl` in C++, `print(..., flush=True)` in
   Python. This narrows the race but does not close it, so a test that reads the last lines can
-  still miss them. `src/gst/GstInit.cpp` (`start_stdio_filter`) holds the forwarding.
+  still miss them.
 
 ## Local display
 

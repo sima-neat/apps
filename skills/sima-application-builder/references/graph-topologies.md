@@ -132,11 +132,10 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
 - **Many streams, a different model on each:** build one parent graph and run it with one `Run`.
   For each stream, connect `RtspEncodedInput → SimaDecode → model graph → Output("results_<i>")`
   with a `RealtimeLatestByStream` link from the decoder to the model. Pull every `results_<i>` in
-  one loop. A slowed model slows only its own stream: on a DevKit with Neat Core 0.6.2, MLA at
-  1 GHz, and four 1280x720@30 H.264 streams, one model held to 10 or 1 results/s left the other
-  three at 30 results/s. An oversubscribed MLA was not measured. Bound each model's frames with
-  `SimaDecodeOptions::num_buffers`, because the link's in-flight cap does not, as the optimizer
-  skill's tuning reference ("Share the model across streams") says.
+  one loop. A slowed model slows only its own stream, as the optimizer skill's tuning reference
+  ("Share the model across streams") measured. Bound each model's frames with
+  `SimaDecodeOptions::num_buffers`, because the link's in-flight cap does not, as the same
+  section says.
 - **Results joined by frame:** before a `graphs::Combine` with `CombinePolicy::ByFrame` or
   `ByPts`, use plain links. A latest-by-stream link drops frames, and the join then waits for
   frames that never arrive.
@@ -214,9 +213,10 @@ run = graph.build(run_options)
 - `RunOptions` sets `preset = RunPreset::Realtime`, `queue_depth`, and
   `output_memory = OutputMemory::ZeroCopy`.
 
-Starting values from the example's profiles. The example sets `OutputOptions::EveryFrame(n)` on
-`detections` and `RunOptions::queue_depth` to the same value, and sets both in-flight caps.
-Start from the row closest to your stream count and rate.
+The high-density example's three profiles set these values. They are that example's starting
+settings, not the DevKit's capacity, which only a measurement shows. The example sets
+`OutputOptions::EveryFrame(n)` on `detections` and `RunOptions::queue_depth` to the same value,
+and sets both in-flight caps. Start from the row closest to your stream count and rate.
 
 | Streams and rate | `max_inflight_per_stream` | `max_inflight_total` | `EveryFrame(n)` and `queue_depth` | `internal_queue_depth` | Decoder `num_buffers` |
 |---|---|---|---|---|---|
@@ -249,8 +249,8 @@ Changing these values for speed belongs to the `sima-application-optimizer` skil
    - C++: `run.pull("name", timeout_ms, sample, &error)` returns a `PullStatus`.
    - Python: `run.pull("name", timeout_ms)` returns `None` on a timeout and on a closed run.
      After `None`, stop when `run.last_error()` is set or `run.running()` is false, and
-     otherwise pull again. On a graph with one output, also stop when `run.can_pull()` is
-     false: on a Core with sima-neat/core#1431 that means the output reached end of stream.
+     otherwise pull again. On Neat Core 0.6.2, `run.can_pull()` does not turn false when the
+     output drains, so do not stop on it.
 
 Pushing from one thread and pulling from another is safe. Several threads pushing into the same
 `Run` must take turns behind one lock.

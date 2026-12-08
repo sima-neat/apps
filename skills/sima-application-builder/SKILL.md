@@ -1,6 +1,6 @@
 ---
 name: sima-application-builder
-description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams, or that runs an LLM, VLM, or speech model. Also use when they ask which model to use, how many streams or what frame rate one DevKit can handle, or whether a model meets their FPS, latency, accuracy, or power targets, and when they want to change a Neat application.
+description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams. Also use it for an application that runs an LLM, VLM, or speech model. Use it when they ask which model to use, or how many streams or what frame rate one DevKit can handle. Use it when they ask whether a model meets their FPS, latency, accuracy, or power targets, and when they want to change a Neat application.
 ---
 
 # SiMa Application Builder

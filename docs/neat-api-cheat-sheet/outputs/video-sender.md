@@ -172,6 +172,12 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 - **The resolution is fixed by the first frame.** `SimaEncode` takes its
   size from the first frames and keeps it for the whole run. It does not
   resize. If frame sizes change, scale them to one size before the sender.
+- **A `FromRaw` sender beside a slow model lost frames, cause unknown.** On a
+  DevKit with Platform 3.0, a 1920 × 1080 camera fed a `FromRaw` sender. It
+  also fed a route whose preprocessing took about 0.6 s per frame, behind a
+  `RealtimeLatestByStream` link. The sender's video fell to 1.9 fps, with
+  `Branch` and `Input` and with direct connects alike. Beside a model that kept up with the
+  camera, the same sender kept 30 fps. The cause was not established.
 - **Wrong port or host.** The video arrives nowhere and nothing fails, since
   UDP has no connection. Symptom: an empty Insight tile while the run reports
   no error. Check that `video_port_base + channel` and `host` match what

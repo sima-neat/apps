@@ -144,7 +144,7 @@ Python `pyneat.NormalizeSpec`.
 
 | Field | Default | What it controls | When to set it |
 |---|---|---|---|
-| `enable` (legacy, core#1283) | `Auto` | `Auto` turns normalization on only when `has_explicit_stats` is true or a preset is set. | Leave it. For pixels / 255 alone, set `has_explicit_stats = true` and keep the default mean and stddev. |
+| `enable` | `Auto` | `Auto` turns normalization on only when `has_explicit_stats` is true or a preset is set. `On` turns it on. | With a preset, leave it. With your own `mean` and `stddev`, set `On` together with `has_explicit_stats = true`, as Core's `docs/reference/nodes/preproc.mdx` does. For pixels / 255 alone, do the same and keep the default mean and stddev. |
 | `mean` | `{0, 0, 0}` | Per-channel value subtracted after scaling pixels to 0–1. Python takes a list of three floats. | Your model's training statistics. |
 | `stddev` | `{1, 1, 1}` | Per-channel divisor. Must be greater than 0. | Your model's training statistics. |
 | `has_explicit_stats` | `false` | Marks `mean` and `stddev` as yours. Without it, `Auto` leaves normalization off and a preset overwrites `mean` and `stddev`. | Set it to `true` whenever you set `mean` or `stddev`; see Pitfalls. |
@@ -279,13 +279,14 @@ use `input_specs()` to know what to send.
   `preprocess_plan().effective.normalize.enable` is `On`. On Core builds
   after Neat Core 0.6.2 (core#1081), `resolved_preprocess_plan().warnings`
   then holds `preprocess.normalize=Auto resolved Off: ...` for an image route.
-  Its advice to set `normalize.enable=On` is the legacy spelling:
-  `has_explicit_stats = true` replaces it.
+  Follow its advice to set `normalize.enable=On`, and also set
+  `has_explicit_stats = true`, as Core's `preproc.mdx` does.
 - **Mean and stddev alone do not turn normalization on.** With
   `normalize.enable` at `Auto`, the planner turns normalization on only when
   `normalize.has_explicit_stats` is true or a preset is set. Setting only
   `mean` and `stddev` leaves normalization off, with the symptom above. Fix:
-  set `has_explicit_stats = true`, as the FastFlow example does.
+  set `normalize.enable = On` and `has_explicit_stats = true`, as Core's
+  `preproc.mdx` does.
 - **Swapped colors are silent when the tag is wrong.** Pixels in BGR order
   tagged as RGB are converted as if they were RGB. On a DevKit, ResNet-50 with
   `preset = ImageNet` then answered class 178 (Weimaraner, 0.32) for the

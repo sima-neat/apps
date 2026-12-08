@@ -108,6 +108,10 @@ share one model:
 - `queue_depth` on the link is reserved. A latest-by-stream link always keeps one pending frame
   per stream.
 
+When each stream feeds its own model, a slowed model slows only its own stream. On a DevKit with
+Neat Core 0.6.2, MLA at 1 GHz, and four 1280x720@30 H.264 streams, one model held to 10 or
+1 results/s left the other three at 30 results/s. An oversubscribed MLA was not measured.
+
 ## Several runs on one host thread
 
 When one host thread pulls from several runs in turn, such as one run per camera, pull each with

@@ -1,6 +1,6 @@
 ---
 name: sima-application-optimizer
-description: Review a written plan for a Neat application, and measure a running one against its KPIs and make it faster. Use when someone wants a plan, design, or pipeline reviewed before it is built, asks why a running application is slow or drops frames, or wants more FPS, more streams, lower latency, or lower power from a C++ or Python Neat application.
+description: Review a written plan for a Neat application, and measure a running one against its KPIs and make it faster. Use when someone wants a plan, design, or pipeline reviewed before it is built. Use it when they ask why a running application is slow or drops frames. Use it when they want more FPS, more streams, lower latency, or lower power from a C++ or Python Neat application.
 ---
 
 # SiMa Application Optimizer

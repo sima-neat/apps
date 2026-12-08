@@ -57,7 +57,7 @@ Python's standard library.
 ### Download it
 
 - `SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli models download --id <model-id> --variant <variant>`
-  (sima-cli 2.1.20 or newer) reads the `main` branch. It writes
+  reads the `main` branch. It writes
   `models/<model-id>/<variant>/<model-id>_<variant>_default.zip`.
 - Unpack it with `unzip -o <zip> -d models/<model-id>/<variant>` and load the
   `<model-id>_<variant>_mpk.tar.gz` inside, not the ZIP.
@@ -104,9 +104,8 @@ boxes that the mAP counts.
 - **Decoded camera or RTSP frames:** set `preprocess.kind = InputKind::Image`,
   `preprocess.color_convert.input_format = PreprocessColorFormat::NV12`, and the normalization
   `preprocess.preset` the model was trained with (`COCO_YOLO` for YOLO, `ImageNet` for RF-DETR).
-  Leave `preprocess.enable` and the color and normalize `enable` flags at `Auto`
-  (sima-neat/core#1283). These settings turn the color and normalize steps on. `COCO_YOLO`
-  also turns the resize on.
+  Leave `preprocess.enable` and the color and normalize `enable` flags at `Auto`. These
+  settings turn the color and normalize steps on. `COCO_YOLO` also turns the resize on.
   The model's preprocessing then converts each NV12 frame on the EV74, so the decoder can hand
   it frames at the stream's own size.
 - **Images the application decodes itself,** such as an OpenCV `cv::Mat` or a NumPy array:
@@ -126,8 +125,8 @@ boxes that the mAP counts.
 - When frames reach a model through `VideoConvert`, or `SimaDecode` with `raw_output = false`,
   the model failed on a DevKit with `GstSimaMeta needs nonnegative frame-id and timestamp`.
   Convert on the host and run a `Model::Runner`.
-- When you set `resize.mode` or `resize.pad_value`, also set `resize.enable = On`. Without it
-  the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
+- When you set `resize.mode` or `resize.pad_value`, also set `resize.enable = On`. Without it,
+  on Neat Core 0.6.2, the image is letterboxed with black padding. Leave `resize.width` and
   `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
   itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
@@ -229,8 +228,8 @@ boxes that the mAP counts.
     The IDs then still index the file.
 - Oriented-box decoders emit `BBOX_OBB_V1`. [Application output](application-output.md)
   covers drawing them.
-- `decode_superpoint` returns keypoints in model-input pixels until sima-neat/core#1328 is
-  fixed. Scale them to the source frame with the width and height of
+- On Neat Core 0.6.2, `decode_superpoint` returns keypoints in model-input pixels. Scale them
+  to the source frame with the width and height of
   `Model::resolved_preprocess_plan().mla_contract`. This holds only after a `Stretch` resize
   that runs, which needs `resize.enable = On`, as above. A letterbox needs its padding removed
   first.
