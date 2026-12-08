@@ -75,7 +75,8 @@ Place each piece of code by the first question it answers yes to:
   still has a copy deletes it and names the shared file in its conversion pull request. A
   config names it as `model.labels: support/labels/<file>`, read from the working directory.
   A language-label file is named for its model, `support/labels/<model>_languages.txt`, and the
-  example's model class names it, because the model decides which languages it reads.
+  example's code that runs that model names it, because the model decides which languages it
+  reads.
   A label set with another order or count, such as COCO's 80 classes and its 91 class IDs, is
   its own file. A class ID that names no class has the line `N/A`.
 - Platform tooling owns provisioning, recovery, and setup of the host, network, mounts,

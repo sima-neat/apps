@@ -46,11 +46,7 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
     # The label file in support/labels/ whose line N is slot N of the encoder's language input.
     LANGUAGES = "nemotron_languages.txt"
 
-    def __init__(
-        self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
-    ) -> None:
-        if task != pyneat.ASRTask.Transcribe:
-            raise ValueError("inference.task: nemotron only transcribes; use whisper to translate")
+    def __init__(self, model_path: Path, language: str, languages: list[str]) -> None:
         package = model_path.parent
         self.runtime = json.loads((package / "runtime_config.json").read_text(encoding="utf-8"))
         processor = json.loads((package / "processor_config.json").read_text(encoding="utf-8"))

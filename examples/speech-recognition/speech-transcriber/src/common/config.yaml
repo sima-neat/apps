@@ -1,21 +1,15 @@
-# Speech transcription of a WAV file or a microphone with Whisper, Parakeet, or Nemotron.
+# Speech transcription or translation of a WAV file with Whisper.
 model:
-  id: parakeet                  # whisper, parakeet, or nemotron.
-  # Nemotron's or Parakeet's encoder package, with the runtime files beside it, or Whisper's
-  # model folder. A relative path starts at this file.
-  path: ../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz
+  # Whisper's model folder. A relative path starts at this file.
+  path: ../../../../../models/whisper-small-a16w8
 
 input:
-  # file or microphone. For microphone, set source to a capture device that `arecord -L` lists,
-  # such as plughw:CARD=I3000,DEV=0.
-  type: file
   # 16 kHz mono 16-bit PCM WAV file; a relative path starts at the working directory.
   source: assets/datasets/speech/sample.wav
 
 inference:
-  # Spoken language: a code from the model's file in support/labels/, nemotron_languages.txt or
-  # whisper_languages.txt, such as en or de, or auto to let the model detect it. Parakeet detects
-  # the language itself.
+  # Spoken language: a code from support/labels/whisper_languages.txt, such as en or de, or auto
+  # to let Whisper detect it.
   language: en
-  # transcribe, or translate into English; only Whisper translates.
+  # transcribe, or translate into English. Whisper large-v3-turbo does not translate.
   task: transcribe
