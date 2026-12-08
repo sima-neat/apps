@@ -141,7 +141,8 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   section says.
 - **Results joined by frame:** before a `graphs::Combine` with `CombinePolicy::ByFrame` or
   `ByPts`, use plain links. A latest-by-stream link drops frames, and the join then waits for
-  frames that never arrive.
+  frames that never arrive. A latest-by-stream link before the `Branch` that feeds every input
+  of the join is safe, because each input then misses the same frames.
 - **Two models in sequence:** connect the first model's graph to the second model's graph.
   Check each model's `input_specs()` so the formats match.
 - **A second model on crops of the detected objects:** the face recognizer shows the pattern.
@@ -266,7 +267,11 @@ Choose `RunOptions::output_memory` by how long the application keeps each result
 
 - It reads each result and releases it before the next pull: `ZeroCopy`, as both reference
   examples use for their graphs. A held result or open `Mapping` keeps its runtime buffer, so
-  holding several stalls the producer.
+  holding several stalls the producer. In Python, the loop variable keeps the previous result
+  until `pull` returns the next one. When a result carries a camera or decoder frame, delete
+  the variable at the end of each iteration, because a frame held across the next `pull` slows
+  the source: on a Modalix DevKit, MLA 1 GHz, a 1920 × 1080 camera at 30 FPS on a
+  latest-by-stream link returned 20 results/s with the sample held and 30 with it deleted.
 - It keeps results (frame history, a hand-off to another thread): `Owned`.
   Each pull copies the result into system memory that holds no runtime buffer. The RF-DETR
   transformer runner uses it so that reading results holds none of the transformer's buffers.

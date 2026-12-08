@@ -1,7 +1,4 @@
-"""Per-class ByteTrack tracker, copied from examples/tracking/multi-stream-tracker.
-
-It lives in this example rather than in support/ for discoverability, as #805 question 5
-settled. The algorithm is unchanged, so that example stays the reference implementation.
+"""Per-class ByteTrack tracker, the same algorithm as the multi-stream tracker example's.
 
 Each configured class owns one ``ByteTracker`` with its own settings. Tracks are
 matched only against detections of their own class, so a track never changes
