@@ -56,8 +56,7 @@ flow, write each piece of code once: when a second example or test needs it, mov
   with `mapping_list(key)`. Each field of an entry means what the registered key of that name
   means, such as `path` for `model.path`.
 - `main` loads the file once with `sima_examples.config.Config` in Python or
-  `sima_examples::Config` in C++. It calls `config.require_set()` before any probe or model,
-  as `support/README.md` describes. `main` passes the config to the functions that build Neat
+  `sima_examples::Config` in C++ and passes that object to the functions that build Neat
   options. Each function reads the keys it sets, where it sets them, such as
   `options.latency_ms = config.integer("input.rtsp.latency_ms")`, so `main` stays short. Two
   functions may read the same key, such as `output.insight.host` for the video and metadata
@@ -119,9 +118,10 @@ flow, write each piece of code once: when a second example or test needs it, mov
 ## Errors, output, and comments
 
 - An error is one line that names the cause and the key or value involved:
-  `input.codec must be h264 or h265`. The exception is `require_set()`, which lists one
-  unset value per line. Handle the failures a customer following the README can hit.
-  Platform tooling owns hardening against concurrent runs or hostile file systems.
+  `input.codec must be h264 or h265`. The exception is `Config`'s error for unset values,
+  which lists one per line, as `support/README.md` describes. Handle the failures a customer
+  following the README can hit. Platform tooling owns hardening against concurrent runs or
+  hostile file systems.
 - A failure the application tolerates by design, such as a nonblocking send that drops a
   message, carries a one-line comment saying so, and the application reports the count when
   it stops.

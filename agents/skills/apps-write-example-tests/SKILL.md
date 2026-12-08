@@ -69,8 +69,8 @@ request records an end-to-end run by hand on a DevKit with the scene in view.
 
 ## Where other checks live
 
-- The shared config reader's missing and mistyped keys and unknown table values are tested
-  once, in `tests/scripts/test_config.py`.
+- The shared config reader's missing, mistyped, and unset keys and unknown table values are
+  tested once, in `tests/scripts/test_config.py`.
 - Other shared library code is tested once, as `agents/rules.md` "Tests" says.
 - Argument parsing, `--help`, and exit codes for a missing file need no test of their own: an
   end-to-end test runs them.
@@ -97,7 +97,8 @@ list of mappings only when the test passes it, as `list_overrides` or `entry_ove
 end-to-end test of an example whose config holds a list of mappings, such as
 `tracking`, passes the shipped entries as `entry_overrides`, read with
 `example_common_config(name).mapping_list(key)`; without them, the example fails with
-`<config> is missing <key>`. A test that runs the example sets every value the shipped config
-leaves as a placeholder, such as the stream URLs and the Insight host. This holds for both
-writers and for a unit test that runs `main`. Otherwise `require_set()` stops the run with
-`has unset values`.
+`<config> is missing <key>`. A test that runs the example sets every placeholder value the run
+reads, such as the stream URLs and the Insight host, in both writers and in a unit test that runs
+`main`. Otherwise `Config` stops the run with `has unset values`, as `support/README.md`
+describes. A unit test that only reads a shipped config loads it with `shipped_config`, from
+`tests/utils/config_cases.py` or `sima_examples/testing/test_config.h`.

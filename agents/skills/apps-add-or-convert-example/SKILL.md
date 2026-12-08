@@ -27,8 +27,7 @@ then `agents/coding-style.md` and `agents/rules.md`.
 3. Read the config as `agents/coding-style.md` "Configuration" describes, and move the
    example's config checks into its unit tests as `agents/rules.md` "Tests" describes. The
    step is done when the application holds no config struct, no config checks, and no
-   `--validate-config-only`, `main` calls `config.require_set()` in both languages, and the
-   unit tests load every shipped config.
+   `--validate-config-only`, and the unit tests load every shipped config.
 4. Write `main` as `agents/coding-style.md` "Flow" and "Graph topology" describe. The step is
    done when every option was checked against its page in `docs/neat-api-cheat-sheet/` and the
    Core header, as `agents/rules.md` "Skills and cheat sheet" says, every page the header
