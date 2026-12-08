@@ -33,8 +33,11 @@ Python's standard library.
   `sima-application-optimizer` skill's "The rate fits" says. Compare the variants of a model
   too, such as `w8a8`, `w8a16`, and `w16a16`, because each one trades accuracy for speed
   differently.
-- The license column shows whether the license allows redistribution. A `restricted`
+- The license column shows the license and whether it allows redistribution. A `restricted`
   license, such as AGPL-3.0-only, needs the customer's decision before the plan uses the model.
+  State the license and what its text restricts, such as AGPL-3.0's terms for software that is
+  distributed or offered over a network. Do not judge whether the customer's use complies,
+  such as calling it fine for internal use: the customer decides with the license text.
   `no download` means that sima-cli cannot download the model.
 - Each rate and latency comes from the registry's benchmark workload for that row. The
   workload column names it, and `--json` gives its full text. Many image models ran one still

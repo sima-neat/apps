@@ -27,3 +27,4 @@ docs/*
 !/docs/neat-api-cheat-sheet/
 .vscode/*
 neat-plan.md
+.neat-apps/

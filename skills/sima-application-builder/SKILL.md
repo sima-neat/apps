@@ -18,22 +18,25 @@ you build anything. After that, find what the work needs in the places this skil
 Apart from installing the examples first when you build, no fixed order of steps applies.
 
 When the customer only asks a question, skip the install and the plan, and answer it from
-`scripts/model_numbers.py` and the references. A plan starts when they want something built.
-For a change to an existing application, it covers only what the change touches.
+`scripts/model_numbers.py` and the references. For each model you name, give its rate,
+latency, SoM power, accuracy, and license from the script. A plan starts when they want
+something built. For a change to an existing application, it covers only what the change
+touches.
 
 ## First, install the examples to read
 
-Install the Apps bundle under `/tmp` without its dependencies. You can then read how similar
-applications are built while you plan. Name the folder after the application, so that agents
-that build other applications at the same time never overwrite it. The install needs the
-network.
+Install the Apps bundle without its dependencies into `.neat-apps` in the folder you work
+from. You can then read how similar applications are built while you plan, and an agent reads
+files there without asking for permission. Name the folder after the application, so that
+agents that build other applications at the same time never overwrite it. The install needs
+the network and takes about 40 MB.
 
 ```bash
-SIMA_CLI_CHECK_FOR_UPDATE=0 NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install -d /tmp/neat-apps-<application-name> apps
+SIMA_CLI_CHECK_FOR_UPDATE=0 NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install -d .neat-apps/<application-name> apps
 ```
 
 The examples are in
-`/tmp/neat-apps-<application-name>/prebuilt-apps/examples/<category>/<example>/`. Each
+`.neat-apps/<application-name>/prebuilt-apps/examples/<category>/<example>/`. Each
 `README.md` opens with a Metadata table that names the example's tags and model. The
 entrypoints are `src/python/main.py` and `src/cpp/main.cpp`. The bundle's
 `deps/neat-core.json` names the Core version its examples were built for.
@@ -68,6 +71,8 @@ If the install fails or there is no network, read the examples under
   [Model](references/model.md#choose-a-model) describes. The numbers come from one benchmark
   workload, so the plan keeps a margin, as [Plan](references/plan.md) says, and the DevKit
   measures.
+  - **The customer's model misses a KPI.** Recommend an option that meets every KPI. List
+    keeping their model as a trade-off, with the KPI it misses and by how much.
   - **A model the Model Browser lacks.** Measure a compiled model with
     `Model::benchmark(...)` on the DevKit. Compile a model that is not compiled yet in the
     Palette SDK first. Use the `sima-model-surgery` and `sima-model-quantize-compile` skills
