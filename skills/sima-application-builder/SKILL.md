@@ -30,12 +30,12 @@ at an update prompt that an agent cannot answer.
 
 Install the Apps bundle without its dependencies into `.neat-apps/` in the folder you work
 from. You can then read how similar applications are built while you plan. Do not use
-`/tmp`, because Claude Code asked for permission for every file read there. The install needs
-the network and takes about 40 MB. When the folder is a git repository, add `.neat-apps/` to
-its `.gitignore`.
+`/tmp`, because Claude Code asks permission for each file read outside the working folder.
+The install needs the network and takes about 40 MB. When the folder is a git repository, add
+`.neat-apps/` to its `.gitignore`.
 
 ```bash
-NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install -d .neat-apps apps
+SIMA_CLI_CHECK_FOR_UPDATE=0 NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install -d .neat-apps apps
 ```
 
 The examples are in `.neat-apps/prebuilt-apps/examples/<category>/<example>/`. Each
@@ -59,7 +59,7 @@ If the install fails or there is no network, read the examples under
     target
   - the model and variant with its numbers, license, and margin, and the alternatives
   - the design and what it costs, such as frames dropped under load or a pipeline that is
-    harder to change, with the folder on the DevKit that it runs from
+    harder to change. Name the DevKit folder it runs from.
   - the `sima-application-optimizer` skill's review, and what changed because of it
   - the customer's confirmation, and later each KPI's measured result
 - **The margin.** Before any code, state the rate the KPIs need against the model's rate.
@@ -96,11 +96,9 @@ If the install fails or there is no network, read the examples under
     shared model.
   - `object-detection/rfdetr-detection-segmentation` runs two models with work in the
     application between them.
-  - Where an example and the installed headers disagree, follow the headers.
-  - When the starting code was built for another Core than the installed one, check every API
-    it calls in the installed headers.
-  - The application builds only against the installed Core's headers and Python bindings. It
-    never compiles, includes, or imports an example's source by path.
+  - The installed headers are the contract, as the
+    [API surface map](references/api-surface-map.md) says. The application never compiles,
+    includes, or imports an example's source by path.
 - **Core's stages over application code.** When Core already does a job, use it. For image
   input, use the model's preprocessing, not OpenCV on the DevKit's CPU, which is slower in most
   cases. The preprocessing runs Neat's preproc kernel on the EV74 when the kernel supports it,
