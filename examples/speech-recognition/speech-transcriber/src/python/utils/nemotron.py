@@ -43,14 +43,24 @@ class Frontend:
 class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
     """Transcribes a recording chunk by chunk, feeding the encoder's state outputs back in."""
 
-    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
+    # The label file in support/labels/ whose line N is slot N of the encoder's language input.
+    LANGUAGES = "nemotron_languages.txt"
+
+    def __init__(
+        self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
+    ) -> None:
         if task != pyneat.ASRTask.Transcribe:
             raise ValueError("inference.task: nemotron only transcribes; use whisper to translate")
         package = model_path.parent
         self.runtime = json.loads((package / "runtime_config.json").read_text(encoding="utf-8"))
         processor = json.loads((package / "processor_config.json").read_text(encoding="utf-8"))
         self.frontend = read_frontend(package, processor["feature_extractor"])
-        self.language_index = language_index(processor["prompt_dictionary"], language)
+        self.language_slot = language_slot(
+            languages,
+            language,
+            self.runtime["language"]["prompts"],
+            processor["prompt_dictionary"],
+        )
         self.decoder = RnntGreedyDecoder.from_package(package, self.runtime)
         self.model = pyneat.Model(str(model_path), model_options())
 
@@ -71,7 +81,7 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
         )
         run = None
         try:
-            for inputs in chunk_inputs(runtime, self.frontend, self.language_index, blocks):
+            for inputs in chunk_inputs(runtime, self.frontend, self.language_slot, blocks):
                 tensors_by_name = {**states, **{n: bf16_tensor(v) for n, v in inputs.items()}}
                 # One tensor list in the MPK's input order; the run returns the outputs in its
                 # order.
@@ -130,7 +140,7 @@ def audio_window(runtime: dict, frontend: Frontend, index: int) -> tuple[int, in
 
 
 def chunk_inputs(
-    runtime: dict, frontend: Frontend, language_index: int, blocks: Iterable[np.ndarray]
+    runtime: dict, frontend: Frontend, language_slot: int, blocks: Iterable[np.ndarray]
 ) -> Iterator[dict[str, np.ndarray]]:
     """The float32 inputs of each chunk's encoder call other than the states, each as soon as its
     audio has arrived, until the audio ends."""
@@ -145,7 +155,7 @@ def chunk_inputs(
         feature_state["width"] - feature_state["left_padding"] - runtime["mel_bins"],
     )
     language = np.zeros(shapes[runtime["language"]["input"]], np.float32)
-    language.reshape(-1)[language_index] = 1
+    language.reshape(-1)[language_slot] = 1
     last_frame = np.zeros(runtime["mel_bins"], np.float32)
     audio = ReceivedAudio(blocks)
     index = 0
@@ -186,14 +196,50 @@ def chunk_inputs(
         audio.drop_before(audio_window(runtime, frontend, index)[0])
 
 
-def language_index(prompts: dict[str, int], language: str) -> int:
-    """Where `language`, such as en-US or auto, sits in the encoder's one-hot language input."""
-    if language not in prompts:
+def language_slot(
+    languages: list[str], language: str, slot_count: int, prompts: dict[str, int]
+) -> int:
+    """The slot of `language` in the encoder's one-hot language input: its line in the label file,
+    whose lines must match this package's slots."""
+    if len(languages) != slot_count:
         raise ValueError(
-            f"inference.language: unknown value {language!r} for nemotron "
-            f"(expected auto or a locale such as en-US; processor_config.json lists them)"
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: {len(languages)} labels, "
+            f"but this Nemotron package has {slot_count} language slots"
         )
-    return prompts[language]
+    slot = languages.index(language)
+    expected = package_slot(language, languages, prompts)
+    if expected != slot:
+        raise ValueError(
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: "
+            f"'{language}' is on slot {slot}, "
+            f"but this Nemotron package puts it on slot {expected}"
+        )
+    return slot
+
+
+def package_slot(language: str, languages: list[str], prompts: dict[str, int]) -> int:
+    """The slot the package's prompt dictionary gives `language`: its own key, such as de or
+    fr-CA, or else the one slot of its locales that are not labels of their own, such as af-ZA
+    for af, and zh-CN but not zh-TW for zh."""
+    if language in prompts:
+        return prompts[language]
+    slots = {
+        slot
+        for key, slot in prompts.items()
+        if key.split("-")[0] == language and key not in languages
+    }
+    if not slots:
+        raise ValueError(
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: "
+            f"this Nemotron package has no slot for '{language}'"
+        )
+    if len(slots) > 1:
+        raise ValueError(
+            f"support/labels/{Nemotron_3_5_AsrStreaming_0_6b.LANGUAGES}: "
+            f"this Nemotron package puts '{language}' on slots "
+            f"{', '.join(map(str, sorted(slots)))}"
+        )
+    return slots.pop()
 
 
 def read_frontend(package: Path, settings: dict) -> Frontend:

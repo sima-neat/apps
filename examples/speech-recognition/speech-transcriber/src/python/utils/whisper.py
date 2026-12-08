@@ -23,8 +23,14 @@ QUIET_LEVEL = 0.005
 class Whisper:
     """Transcribes or translates the audio clip by clip, printing the text as Whisper streams it."""
 
-    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
-        self.language = language_code(language)
+    # The label file in support/labels/ with the language codes of Whisper's tokenizer, which a
+    # request takes as they are.
+    LANGUAGES = "whisper_languages.txt"
+
+    def __init__(
+        self, model_path: Path, language: str, languages: list[str], task: pyneat.ASRTask
+    ) -> None:
+        self.language = language
         self.task = task
         self.model = pyneat.genai.ASRModel(str(model_path))
 
@@ -74,8 +80,3 @@ def audio_tensor(clip: np.ndarray) -> pyneat.Tensor:
     spec.interleaved = True
     tensor.semantic.audio = spec
     return tensor
-
-
-def language_code(language: str) -> str:
-    """The language part of a locale, as Whisper takes it: en-US becomes en, auto stays auto."""
-    return language.split("-", 1)[0].lower()

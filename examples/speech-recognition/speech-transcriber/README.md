@@ -138,7 +138,7 @@ Open `${APP_DIR}/src/common/config.yaml`.
   ```bash
   arecord -L | grep -A1 '^plughw'
   ```
-- `inference.language`: `auto`, or a locale such as `en-US` or `de-DE`. Nemotron takes the locale as its language prompt, and `processor_config.json` in its package lists the locales. Whisper takes the language part, `en` for `en-US`. Parakeet detects the language itself and ignores the key.
+- `inference.language`: the spoken language, or `auto` to let the model detect it. For Nemotron, pick a code from `support/labels/nemotron_languages.txt`, such as `en`, `de`, or `fr-CA`; Nemotron reads its language input from the code's line. For Whisper, pick a code from `support/labels/whisper_languages.txt`, such as `en`, `de`, or `cy`. Parakeet detects the language itself and ignores the key.
 - `inference.task`: `transcribe`, or `translate` to write English text for speech in another language. Only Whisper translates, and Parakeet and Nemotron stop with `inference.task: <model> only transcribes`. Whisper large-v3-turbo ignores `translate` and writes the spoken language, so use Whisper small to translate.
 
 To convert another recording, run `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
@@ -172,7 +172,7 @@ Parakeet and Nemotron add words after each encoder call, every 2 s and every 560
 
 - `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`: convert the file with the ffmpeg command above.
 - `model.id: unknown value`: set `parakeet`, `nemotron`, or `whisper`.
-- `inference.language: unknown value '<locale>' for nemotron`: use a locale from `processor_config.json` in the Nemotron package, or `auto`.
+- `inference.language: unknown value '<code>' for <model>`: the model does not support that language. Use a code from the file the error names, such as `en`, or `auto`.
 - `No such file or directory` for `runtime_config.json` or an ONNX file: keep the encoder package and its runtime files in one folder, as the ZIP file unpacks them.
 - `No module named 'onnxruntime'` or `'tokenizers'`: install `requirements.txt` into the `pyneat` environment.
 - `audio open error: Device or resource busy`: another program records from the microphone, such as Insight's Test microphone. Stop it and run again.
