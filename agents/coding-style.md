@@ -119,9 +119,9 @@ flow, write each piece of code once: when a second example or test needs it, mov
 
 - An error is one line that names the cause and the key or value involved:
   `input.codec must be h264 or h265`. The exception is `Config`'s error for unset values,
-  which lists one per line, as `support/README.md` describes. Handle the failures a customer
-  following the README can hit. Platform tooling owns hardening against concurrent runs or
-  hostile file systems.
+  which lists every unset value, one per line, as `support/README.md` describes. Handle the
+  failures a customer following the README can hit. Platform tooling owns hardening against
+  concurrent runs or hostile file systems.
 - A failure the application tolerates by design, such as a nonblocking send that drops a
   message, carries a one-line comment saying so, and the application reports the count when
   it stops.

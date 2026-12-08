@@ -69,9 +69,11 @@ platform, and ABI versions.
 ## Application config
 
 Some application configs ship placeholder values, such as `model.path: <model-path>`. Have the
-config reader stop when the application reads a value that is still a placeholder. Its one error
-lists every placeholder and the file. Check values, not comments. A key the application never
-reads does not stop it.
+config reader stop when the application reads a value that is still a placeholder, because Core
+otherwise reports an unset `model.path` as a bad model archive, and its hint points at the
+export. One error lists every placeholder and the file. A placeholder is lowercase letters,
+digits, or hyphens in angle brackets, also inside a longer value. Check values, not comments. A
+key the application never reads does not stop it.
 
 ## Run on the target
 

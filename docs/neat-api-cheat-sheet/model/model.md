@@ -265,15 +265,14 @@ These calls ask a loaded model about itself. All of them except
   `False` and `runner.run(...)` throws `RuntimeError: [runtime.pull] Run::push:
   stream is closed`. Build a new runner instead.
 - **Path errors appear at load time, not at run time.** A path that is not an
-  extracted package directory must end in `.tar.gz`. Otherwise Core throws
-  `NeatError` `[io.parse] ... model archive must use .tar.gz: <path>` before it
-  looks for the file, so an unset path such as `<model-path>` reads as a bad
-  archive. This holds in Neat Core 0.6.2 and in the Core that
-  `deps/manifest.json` pins. A missing `.tar.gz` throws `[io.parse] ... archive
-  path does not exist or is not a regular file` in Neat Core 0.6.2, and
+  unpacked model folder must end in `.tar.gz`. Otherwise Core throws `NeatError`
+  `[io.parse] ... model archive must use .tar.gz: <path>` before it looks for
+  the file. So an unset path such as `<model-path>` reads as a bad archive. In
+  Neat Core 0.6.2, a missing `.tar.gz` throws `[io.parse] ... archive path does
+  not exist or is not a regular file`. Core develop throws
   `[io.model_not_found] ModelPack: not_found: model archive does not exist:
-  <path>` in the Core that `deps/manifest.json` pins. A `.tar.gz` that is not
-  gzip throws `[io.parse] ... failed to decompress archive`.
+  <path>` instead, since sima-neat/core#1659. A `.tar.gz` that is not gzip
+  throws `[io.parse] ... failed to decompress archive`.
 - **The default timeout waits forever.** `timeout_ms = -1` blocks until a
   result arrives. Pass a timeout, such as the 2000 ms the Core docs use, when a
   stuck pipeline must not hang your application. A runner's `run` then throws

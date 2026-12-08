@@ -69,8 +69,8 @@ request records an end-to-end run by hand on a DevKit with the scene in view.
 
 ## Where other checks live
 
-- The shared config reader's missing, mistyped, and unset keys and unknown table values are
-  tested once, in `tests/scripts/test_config.py`.
+- The shared config reader's missing keys, mistyped and unset values, and unknown table values
+  are tested once, in `tests/scripts/test_config.py`.
 - Other shared library code is tested once, as `agents/rules.md` "Tests" says.
 - Argument parsing, `--help`, and exit codes for a missing file need no test of their own: an
   end-to-end test runs them.
@@ -100,5 +100,5 @@ end-to-end test of an example whose config holds a list of mappings, such as
 `<config> is missing <key>`. A test that runs the example sets every placeholder value the run
 reads, such as the stream URLs and the Insight host. This holds in both writers and in a unit
 test that runs `main`. Otherwise `Config` stops the run with `has unset values`, as
-`support/README.md` describes. A unit test that only reads a shipped config loads it with
+`support/README.md` describes. A test that reads a shipped config's values loads it with
 `shipped_config`, from `tests/utils/config_cases.py` or `sima_examples/testing/test_config.h`.
