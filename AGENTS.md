@@ -31,7 +31,8 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
   [`sima-application-builder`](skills/sima-application-builder/SKILL.md) to judge how an
   example uses inputs, graphs, runs, and options, and
   [`sima-application-optimizer`](skills/sima-application-optimizer/SKILL.md) to judge copies,
-  queues, buffers, and throughput.
+  queues, buffers, and throughput. Here, read the builder's references to judge an example;
+  skip its install, plan and confirmation.
 
 ## References
 

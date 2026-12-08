@@ -62,63 +62,6 @@ options object it uses has been constructed and every field set on the DevKit wi
 error. Check them with a short script that builds the options and graph objects, or with
 `dir()` and `help()` on each object.
 
-## From the Palette SDK to the DevKit
-
-An agent in the Palette SDK builds the application there and runs it on the DevKit over SSH.
-
-1. **Find the DevKit.** In a Palette SDK paired with DevKit Sync, `~/.devkit-sync.rc` sets
-   `DEVKIT_SYNC_DEVKIT_USER` and `DEVKIT_SYNC_DEVKIT_IP`, and `dk status` shows the pairing.
-   Otherwise, ask the customer once for the DevKit's user and address. Check the connection
-   and the DevKit's versions:
-
-   ```bash
-   ssh -o BatchMode=yes -o ConnectTimeout=8 <user>@<devkit> 'neat --json'
-   ```
-
-2. **Agree on a folder.** The plan's Found names the folder on the DevKit that the
-   application runs from, so the customer confirms it with the plan. With DevKit Sync over
-   NFS, `/workspace` is the same folder on both sides and nothing needs copying. Otherwise,
-   copy the application's own files, without `.neat-apps`. The DevKit has no `rsync`, so use
-   `scp`:
-
-   ```bash
-   scp -r src config.json <user>@<devkit>:<folder>/
-   ```
-
-3. **Install nothing on the DevKit** unless the customer agrees, and record each install in the
-   plan. A Python application runs with the DevKit's `~/pyneat`, which holds PyNeat, NumPy,
-   and Python's standard library. On Neat Core 0.6.2 it has no PyYAML, so write the
-   configuration in JSON. Check any other module with
-   `~/pyneat/bin/python -c 'import <module>'`.
-4. **Run it.** A C++ application runs the binary built in the Palette SDK. A Python
-   application runs in `~/pyneat`. For Insight output, the application sends to the host, as
-   [Application output](application-output.md#insight) says.
-
-   ```bash
-   ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && python3 src/main.py'
-   ```
-
-   To leave it running, start it in the background and keep its process ID (PID). The braces
-   make `$!` the application's PID. Without them, `$!` names a subshell.
-
-   ```bash
-   ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && { nohup python3 src/main.py > run.log 2>&1 & echo $! > run.pid; }'
-   ```
-
-5. **Stop what you started by its PID,** never by name with `pkill -f`, which can stop another
-   application. A process started in the background from a noninteractive shell, as over SSH,
-   starts with `SIGINT` ignored. Send `SIGTERM`, which the application handles as
-   [Choose the API shape](api-surface-map.md#choose-the-api-shape) says. Then check that
-   `ps -p <pid>` no longer lists it.
-
-   ```bash
-   ssh <user>@<devkit> 'kill -TERM "$(cat <folder>/run.pid)"'
-   ```
-
-6. **Clean up when the work ends.** Stop every process you started on the DevKit, and remove
-   files you copied there only for a test. Tell the customer the application's folder and how
-   to start and stop it.
-
 ## Prerequisites
 
 - Classic `Model` paths point at a compiled model archive, and GenAI paths at a deployed LLiMa
@@ -126,6 +69,77 @@ An agent in the Palette SDK builds the application there and runs it on the DevK
 - The versions `neat` reports come from one installation, and the platform version matches
   the DevKit software. Reinstall Neat as a set rather than mixing packages.
 - Image, video, audio, configuration, and output paths exist, or the application creates them.
+
+## From the Palette SDK to the DevKit
+
+An agent in the Palette SDK builds the application there and runs it on the DevKit over SSH.
+These are the goals and the rules, in no fixed order.
+
+- **Find the DevKit.** With DevKit Sync, follow Core's
+  `docs/getting-started/dev-environment/devkit-sync.md`. `dk status` names the DevKit and the
+  shared folder, which is `/workspace` by default. The DevKit's SSH port can differ from 22:
+  `dk status` shows it, and `DEVKIT_SYNC_DEVKIT_PORT` holds it for `ssh -p` and `scp -P`.
+  Without DevKit Sync, ask the customer once for the DevKit's user and address. Check the
+  connection and the DevKit's versions:
+
+  ```bash
+  ssh -o BatchMode=yes -o ConnectTimeout=8 <user>@<devkit> 'neat --json'
+  ```
+
+- **Agree on the folder.** The plan's Design names the folder on the DevKit that the
+  application runs from, so the customer confirms it with the plan. In the folder that DevKit
+  Sync shares, nothing needs copying. Otherwise, create the folder first, because `scp` fails
+  on a missing one. Then copy the application's files, its configuration, and its model,
+  without `.neat-apps`. For C++, copy the binary built in the Palette SDK instead of the
+  source. The DevKit has no `rsync`, so use `scp`:
+
+  ```bash
+  ssh <user>@<devkit> 'mkdir -p <folder>/models'
+  scp -r <application files> <config> <user>@<devkit>:<folder>/
+  scp -r models/<model-id> <user>@<devkit>:<folder>/models/
+  ```
+
+- **Install nothing on the DevKit** unless the customer agrees, and record each install in the
+  plan. A Python application runs with the DevKit's `~/pyneat`, which holds PyNeat, NumPy,
+  and Python's standard library. On Neat Core 0.6.2 it has no PyYAML, so write the
+  configuration in JSON. Check any other module with
+  `~/pyneat/bin/python -c 'import <module>'`.
+- **Run it so that its process ID (PID) is known.** `<entrypoint>` is the application's main
+  file, such as `src/python/main.py`, or the binary for C++, which needs no `~/pyneat`. For
+  Insight output, the application sends to the host, as
+  [Application output](application-output.md#insight) says. Bound a run that should end with
+  `timeout`:
+
+  ```bash
+  ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && timeout -s TERM <seconds> python3 <entrypoint>'
+  ```
+
+  To leave it running, start it in the background and keep its PID. The braces make `$!` the
+  application's PID. Without them, `$!` names a subshell.
+
+  ```bash
+  ssh <user>@<devkit> 'cd <folder> && . ~/pyneat/bin/activate && { nohup python3 <entrypoint> > run.log 2>&1 & echo $! > run.pid; }'
+  ```
+
+- **Stop what you started by its PID,** never by name with `pkill -f`, which can stop another
+  application. First check that the PID still belongs to the application. `SIGINT` stops only
+  an application that installs its own handler, so send `SIGTERM`, which the application
+  handles as [Choose the API shape](api-surface-map.md#choose-the-api-shape) says. Then wait
+  about 10 s for it to exit:
+
+  ```bash
+  ssh <user>@<devkit> 'cd <folder> && pid=$(cat run.pid) || exit 1
+    ps -p "$pid" -o args= | grep -q <entrypoint> || { echo "not running as <entrypoint>: $pid"; exit 1; }
+    kill -TERM "$pid"
+    for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || exit 0; sleep 1; done
+    echo "still running: $pid"; exit 1'
+  ```
+
+  If it is still running, read `run.log` for the reason before you send `SIGKILL` to that PID.
+
+- **Clean up when the work ends.** Stop every process you started on the DevKit, and remove
+  files you copied there only for a test. Tell the customer the application's folder and how
+  to start and stop it.
 
 ## Run on the DevKit
 
