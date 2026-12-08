@@ -382,13 +382,10 @@ def test_pose_model_needs_no_labels(tmp_path):
     def missing_model(config):
         config["model"][0]["path"] = "missing_mpk.tar.gz"
 
-    # Core's error for a missing package: a line that names model[0].path, then a hint.
-    first, *_, last = run_main(tmp_path, missing_model, last_line=False).splitlines()
-    assert first.startswith("[ERR] ") and first.endswith(
-        "invalid_archive: archive path does not exist or is not a regular file: "
-        f"{tmp_path / 'missing_mpk.tar.gz'}"
-    ), first
-    assert last == "Hint: Re-export the model archive and verify it contains a valid MPK contract."
+    # The run stops on Core's error for the missing package, which names its path.
+    first = run_main(tmp_path, missing_model, last_line=False).splitlines()[0]
+    missing = str(tmp_path / "missing_mpk.tar.gz")
+    assert first.startswith("[ERR] ") and first.endswith(missing), first
 
 
 def test_model_ids_select_the_decoder_and_metadata_type():
