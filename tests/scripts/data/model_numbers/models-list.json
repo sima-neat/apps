@@ -1,0 +1,102 @@
+{
+ "models": [
+  {
+   "benchmark_fingerprints": {
+    "accuracy": "a9ec6600e44141f34c0c6882a433c520b3b71e37234a29d9a1bbd3e59674ab3a",
+    "performance": "245e74f9412356acf5c3d5903c31c820404c7d37aec318d43b01a68a272f0c78"
+   },
+   "benchmark_component_run_ids": [
+    "61f9c6e8-d13b-497c-8c7a-60b381f49583",
+    "91d0821c-b79a-40c8-860f-c2557deb464a"
+   ],
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "clip_vit_b_16",
+    "variant_id": "w16a16",
+    "license": {
+     "attribution": "CLIP ViT-B/16 is distributed by OpenAI under the MIT License.",
+     "redistribution": "allowed",
+     "spdx": "MIT"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "image_text_embedding"
+    ]
+   }
+  },
+  {
+   "benchmark_fingerprints": {
+    "performance": "1f2cff0b1022120549b8efa2ced198c7aa4c84c0518d3852139a4cc43ea94de9"
+   },
+   "benchmark_component_run_ids": [
+    "59cae41f-3b92-4642-a1fe-8ec52ddc7dfe"
+   ],
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "gemma_4_e2b_it",
+    "variant_id": "w4a16",
+    "license": {
+     "attribution": "Derived from google/gemma-4-E2B-it under Apache-2.0; GPTQ checkpoint provided by SiMa.ai.",
+     "redistribution": "allowed",
+     "spdx": "Apache-2.0"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "text_generation",
+     "visual_question_answering"
+    ]
+   }
+  },
+  {
+   "benchmark_fingerprints": {
+    "accuracy": "c3090e32d6ac2597c485b26a9b65f0ed8687a94dfff1e85b427e36652c207416",
+    "performance": "8c1fcefd984b33d71877be8a212d26f5e028e78ebbbb22125a31794f09fee4b8"
+   },
+   "benchmark_component_run_ids": [
+    "0111946c-bca5-4f45-a71c-9524d6ec99d6"
+   ],
+   "downloadable": false,
+   "download_block_reason": "The LicenseRef-OpenStereo-Academic license does not permit redistribution.",
+   "metadata": {
+    "model_id": "lightstereo_s",
+    "variant_id": "w16a16",
+    "license": {
+     "attribution": "LightStereo is developed by Xianda Guo et al. in OpenStereo; academic, noncommercial use only.",
+     "redistribution": "restricted",
+     "spdx": "LicenseRef-OpenStereo-Academic"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "depth_estimation"
+    ]
+   }
+  },
+  {
+   "benchmark_fingerprints": {
+    "accuracy": "8f4177934b5437128a6f3db6fe6d2337adc7d52137c1aee522fcad188fd43c5e",
+    "performance": "8bf4c5946ee9c7de29c46f9d4752e4e30d37cec3f9ac9392b8c17de7e1f6c2fa"
+   },
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "yolo26n",
+    "variant_id": "w8a8",
+    "license": {
+     "attribution": "YOLO26 is developed by Ultralytics and distributed under AGPL-3.0.",
+     "redistribution": "restricted",
+     "spdx": "AGPL-3.0-only"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "object_detection"
+    ]
+   }
+  }
+ ]
+}
