@@ -58,8 +58,9 @@ performance. Most workloads use that route for accuracy too. Then set the same p
 in `Model::Options`, and the application feeds the model the way the registry did.
 
 Some workloads say that accuracy uses a separate route, such as CLIP's resize and crop. For
-those, the performance settings reproduce the speed, not the accuracy. Use the model's own training preprocessing, as "Construct and
-configure" says, and check the accuracy on the DevKit.
+those, the performance settings reproduce the speed, not the accuracy. Use the model's own
+training preprocessing, as "Construct and configure" says, and check the accuracy on the
+DevKit.
 
 | Registry setting | `Model::Options` |
 |---|---|
@@ -96,9 +97,9 @@ boxes that the mAP counts.
   image's pixel order (`BGR` for OpenCV). Set the normalization the model was trained with in
   `preprocess.preset`: `COCO_YOLO` for YOLO detection and pose models, `ImageNet` for
   ImageNet-trained models. Or set explicit values: `normalize.mean`, `stddev`,
-  `normalize.enable = On` and `normalize.has_explicit_stats = true`, as Core's
-  `docs/reference/nodes/preproc.mdx` does. With `enable` at `Auto` and no flag, normalize
-  stays off. Neat never takes normalization from the model package. Without either setting,
+  `normalize.enable = On`, and `normalize.has_explicit_stats = true`. Without that flag, a
+  preset replaces the mean and standard deviation you set, and `enable` at `Auto` leaves
+  normalize off. Neat never takes normalization from the model package. Without either setting,
   the MLA receives raw pixel values. That gives no error, only lower accuracy. Confirm that
   `resolved_preprocess_plan().effective.normalize.enable` is `On`.
 - **A model with one gray input channel** (SuperPoint) takes no NV12: pull the NV12 frames and
@@ -140,17 +141,11 @@ boxes that the mAP counts.
     carries none, `YoloV26` skips NMS and the other decoders suppress every overlapping box. The
     high-density example sets `0.60` for `YoloV26` explicitly. Set an explicit value, such as
     `0.45`, for any decoder that runs NMS.
-- **Classes:** box decoding has no class filter and no class-agnostic NMS. Neither
-  `Model::Options` nor `BoxDecodeOptions` (`pipeline/BoxDecodeOptions.h`) has an option for
-  them.
-  - To keep some classes, such as `person`, filter the decoded boxes by `class_id` in the
-    application. `top_k` caps the boxes of all classes before that filter, so size it for every
-    class.
-  - With `YoloX` on Neat Core 0.6.2, NMS left one vehicle as both a `car` box and a `truck`
-    box. Neat Core 0.6.2 does not document how NMS treats classes for the YOLO-family
-    decoders. Other decoders were not checked. When the application merges classes, such as
-    car, truck, and bus into one vehicle class, suppress overlapping boxes again after the
-    merge. Do it before a tracker or a counter sees them.
+- **Classes:** NMS keeps boxes of different classes. With `YoloX` on Neat Core 0.6.2, one
+  vehicle came back as both a `car` and a `truck` box. Nothing in `Model::Options` filters or
+  merges classes. Filter the decoded boxes by `class_id` in the application, and size `top_k`
+  for every class. After a merge, such as car, truck, and bus into one vehicle class, suppress
+  overlapping boxes again.
 - `decode_type_option` (`BoxDecodeTypeOption` in `pipeline/BoxDecodeType.h`) sets how the head
   tensors are arranged and whether class scores are logits or probabilities. The default,
   `Auto`, decides the score form only when the package's tensor names or score activation

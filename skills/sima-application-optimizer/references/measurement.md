@@ -56,8 +56,8 @@ process on the DevKit. Record the result with the baseline.
     CPU work, or the senders.
 - **Where each stage runs:** `Model::execution_plan(...)` takes the same arguments as
   `build(...)` and builds on the device. Its `to_json()` lists each node with the processor it
-  runs on (A65, EV74, or MLA), its kernel, the resolved Preproc and SimaBoxDecode settings, and
-  the tensors between nodes. Look for work on the A65 that the EV74 could do, and for CPU
+  runs on (A65, EV74, or MLA) and its kernel. It also gives the resolved Preproc and
+  SimaBoxDecode settings and the tensors between nodes. Look for work on the A65 that the EV74 could do, and for CPU
   conversions between stages. Core's
   `docs/develop-apps/advanced-concepts/data-model-contracts/memory_model.md` describes where
   buffers live between stages.
@@ -112,7 +112,7 @@ process on the DevKit. Record the result with the baseline.
 - Run the application's route on labeled inputs and score the metric the plan names. The
   inputs can be the customer's own recordings, or the dataset that the
   `sima-application-builder` skill's `scripts/model_numbers.py` names.
-- Compare the result with the Model Browser's accuracy only on the same dataset, and with the
+- Compare the result with the Model Browser's accuracy only on the same dataset. Use the
   settings that the builder's model reference lists under "Match the measured route".
 - A change kept for speed keeps the output correct too. Check it on a recorded file or one
   repeated source, so every run sees the same frames. Compare the boxes per frame and their

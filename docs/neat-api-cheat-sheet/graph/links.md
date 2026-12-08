@@ -44,10 +44,9 @@ files, or the link from a model to its `Output`.
 You do not need it when several live sources connect to the same input (live
 fan-in). Core then switches those links to `RealtimeLatestByStream` by itself.
 
-Live sources of different frame rates can share one input. When the branches'
-known rates differ, Core keeps the fan-in segmented instead of fusing it. On a
-DevKit with Neat Core 0.6.2, a 25 FPS and a 29.97 FPS RTSP stream with no rate
-declared fed one model. Each kept its source rate.
+Live sources of different frame rates can share one input. The builder skill's
+[Many streams, one model](../../../skills/sima-application-builder/references/graph-topologies.md#many-streams-one-model)
+gives the measured case.
 
 ## Minimal example
 

@@ -29,14 +29,13 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
   model with `RealtimeLatestByStream`, so the model works on the newest frame, and to the sender
   with a plain link, so the video keeps every frame. On a DevKit with a 1920 × 1080 camera at
   30 fps, YOLO26n returned 30 results/s and Insight received 30 fps video.
-- **Camera to a model, to Insight, and to the application:** when the application also reads
-  each frame, such as to crop the detected objects, branch the camera's frames as
-  the graph topologies reference describes ("A second model on crops of the detected
-  objects"). Link the camera into the `Branch` with `RealtimeLatestByStream`, and to the
-  sender with a plain link. The model then reads the `Input` named after its `Branch` output,
-  so add it with the default route: `upstream_name` is only for a model the camera feeds
-  directly. Release each pulled frame before the next pull, as the graph topologies reference
-  says ("Output memory").
+- **Camera to a model, to Insight, and to the application:** use this when the application also
+  reads each frame, such as to crop the detected objects. Branch the camera's frames as the
+  graph topologies reference describes ("A second model on crops of the detected objects"). Link
+  the camera into the `Branch` with `RealtimeLatestByStream`, and to the sender with a plain
+  link. The model then reads the `Input` named after its `Branch` output, so add it with the
+  default route: `upstream_name` is only for a model the camera feeds directly. Release each
+  pulled frame before the next pull, as the graph topologies reference says ("Output memory").
 - **Camera modes above 1920 × 1080:** the model's preprocessing takes frames up to
   1920 × 1080 by default. For a larger mode, set `preprocess.input_max_width` and
   `input_max_height` to the mode's size.
