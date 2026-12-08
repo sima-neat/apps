@@ -5,9 +5,11 @@ One test per README camera mode, plus the description test. None can run in CI, 
 camera, so each skips unless what it needs is present. Run them by hand on a DevKit. The
 description test also needs `genai_server.py` already serving the model, and skips without it.
 
-The camera must see one of the tracked classes, `person` or `car` as the shipped config sets
-them: the tracker publishes nothing for an object it does not track, so a desk of objects
-gives an empty track list and the test fails.
+The camera must see one of the tracked classes for the whole run, `person` or `car` as the
+shipped config sets them, and in focus: the tracker publishes nothing for an object it does
+not track, so a desk of objects gives an empty track list and the test fails. An object the
+detector finds only now and then loses its track before the description arrives, and the
+description tests fail.
 """
 
 from __future__ import annotations
@@ -31,9 +33,9 @@ APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 LABELS = APPS_ROOT / "support" / "labels" / "coco80.txt"
 FRAMES = 30
-# A description arrives well after its track does, so the described run watches longer than
-# FRAMES (#805).
-DESCRIBED_FRAMES = 90
+# A description takes over a second, and a short-lived track can take the first request, so
+# the described runs watch for ten seconds.
+DESCRIBED_FRAMES = 300
 # A camera at the shipped 30 fps delivers FRAMES in a second; allow for model load and startup.
 TIMEOUT_S = 180.0
 # VideoSender sends the USB camera's JPEG as RTP/JPEG, payload type 26, and a MIPI camera's
