@@ -5,9 +5,12 @@
 #include <filesystem>
 #include <iterator>
 #include <map>
+#include <regex>
 #include <stdexcept>
 #include <sstream>
 #include <vector>
+
+#include <unistd.h>
 
 namespace sima_examples::testing {
 namespace {
@@ -23,6 +26,32 @@ std::string full_key(const std::string& example_name, const std::string& section
                      const std::string& key) {
   (void)example_name;
   return section + "." + key;
+}
+
+// The test value of each placeholder a shipped config holds, such as an edited copy would hold,
+// and <rtsp-url-N> reads as rtsp://127.0.0.1/N. The same table as PLACEHOLDER_TEST_VALUES in
+// tests/utils/config_cases.py.
+const std::map<std::string, std::string> kPlaceholderTestValues = {
+    {"insight-host-ip", "127.0.0.1"},
+    {"rtsp-source-ip", "127.0.0.1"},
+    {"port", "8554"},
+    {"stream-name", "stream"},
+    {"model-path", "model_mpk.tar.gz"}};
+
+std::string placeholder_test_value(const std::string& name, const fs::path& path) {
+  static const std::regex rtsp_url("rtsp-url-([0-9]+)");
+  std::smatch url;
+  if (std::regex_match(name, url, rtsp_url)) {
+    return "rtsp://127.0.0.1/" + url[1].str();
+  }
+  const auto it = kPlaceholderTestValues.find(name);
+  if (it == kPlaceholderTestValues.end()) {
+    throw std::runtime_error(path.string() + " holds <" + name +
+                             ">, which has no test value: add it to kPlaceholderTestValues in "
+                             "support/cpp/sima_examples/testing/test_config.cpp and to its "
+                             "Python copy");
+  }
+  return it->second;
 }
 
 void require_present(const Config& config, const std::string& key) {
@@ -242,6 +271,39 @@ const Config& example_common_config(const std::string& example_name) {
     it = cache.emplace(example_name, Config::load(example_common_config_path(example_name))).first;
   }
   return it->second;
+}
+
+Config shipped_config(const fs::path& path) {
+  std::ifstream in(path);
+  if (!in) {
+    throw std::runtime_error("failed to open config file: " + path.string());
+  }
+  static const std::regex comment("(^|\\s)#");
+  static const std::regex placeholder("<([a-z0-9-]+)>");
+  std::string filled;
+  std::string line;
+  while (std::getline(in, line)) {
+    std::smatch found;
+    const std::size_t cut = std::regex_search(line, found, comment)
+                                ? static_cast<std::size_t>(found.position(0) + found.length(0) - 1)
+                                : line.size();
+    std::string rest = line.substr(0, cut);
+    while (std::regex_search(rest, found, placeholder)) {
+      filled += found.prefix().str() + placeholder_test_value(found[1].str(), path);
+      rest = found.suffix().str();
+    }
+    filled += rest + line.substr(cut) + "\n";
+  }
+  static int copies = 0;
+  const fs::path dir =
+      fs::temp_directory_path() /
+      ("sima-shipped-config-" + std::to_string(getpid()) + "-" + std::to_string(copies++));
+  fs::create_directories(dir);
+  const fs::path copy = dir / path.filename();
+  std::ofstream(copy) << filled;
+  Config config = Config::load(copy);
+  fs::remove_all(dir);
+  return config;
 }
 
 std::vector<std::string> configured_model_paths(const std::string& example_name,

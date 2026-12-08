@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.unit
 
 def test_shipped_config_names_a_supported_model_input_and_labels():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     # The README's download command unpacks the package here, under prebuilt-apps/models.
     model_path = (COMMON_DIR / config.string("model.path")).resolve()
     assert model_path == APPS_ROOT / "models" / "yolo26m" / "w8a8" / "yolo26m_w8a8_mpk.tar.gz"

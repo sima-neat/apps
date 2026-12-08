@@ -73,13 +73,13 @@ std::vector<ConfigScalars> shipped_models() {
 
 // The last stderr line for the shipped config with `models` as its entries, the test's directory
 // as <dir>. The set frame size and rate skip the probe, so no source is needed, and the set
-// stream URLs and Insight host pass require_set.
+// stream URLs and Insight host are not placeholders.
 std::string run_error(const std::string& binary, const std::string& test_name,
                       const std::vector<ConfigScalars>& models, std::string* all = nullptr) {
   const std::string dir = create_test_scratch_dir(kExampleName, test_name);
   const fs::path config_path = fs::path(dir) / "config.yaml";
   std::vector<std::string> sources =
-      example_common_config(kExampleName).string_list("input.source");
+      shipped_config(example_common_config_path(kExampleName)).string_list("input.source");
   for (std::size_t i = 0; i < sources.size(); ++i) {
     sources[i] = "rtsp://127.0.0.1/" + std::to_string(i);
   }
@@ -111,7 +111,7 @@ std::string run_error(const std::string& binary, const std::string& test_name,
   return line;
 }
 
-// The config as it ships stops at start and names each unset key.
+// The config as it ships stops at the first placeholder main reads and names each unset key.
 bool test_shipped_config_stops_on_its_placeholders(const std::string& binary) {
   const ProcessResult result = spawn_and_wait(
       binary, {"--config", "examples/multi-model/multi-stream-multi-model/src/common/config.yaml"},
@@ -125,7 +125,7 @@ bool test_shipped_config_stops_on_its_placeholders(const std::string& binary) {
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_is_usable() {
   const fs::path common_dir = "examples/multi-model/multi-stream-multi-model/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const auto sources = config.string_list("input.source");
   bool ok = expect_true(!sources.empty() && sources.size() <= 4U,
                         "the shipped config lists one to four streams");

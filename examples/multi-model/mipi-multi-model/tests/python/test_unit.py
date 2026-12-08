@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.unit
 
 def test_shipped_config_names_a_supported_model_camera_mode_and_labels():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     assert config.string("model.id") in main_module.MODEL_IDS
     assert config.string("model.id") == "yolo26"
     model_path = COMMON_DIR / config.string("model.path")

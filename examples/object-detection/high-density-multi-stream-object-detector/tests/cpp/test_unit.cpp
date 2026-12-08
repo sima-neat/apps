@@ -2,6 +2,7 @@
 #include "sima_examples/detection_egress.h"
 #include "sima_examples/rtsp_probe.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 #include "received_metadata_tracker.h"
 #include "som_floor.h"
 
@@ -186,7 +187,7 @@ bool test_shipped_profiles_load() {
       {"config.yaml", 20}, {"config-30x720p20fps.yaml", 30}, {"config-60x720p10fps.yaml", 60}};
   bool ok = true;
   for (const auto& [filename, streams] : profiles) {
-    const auto config = sima_examples::Config::load(common_dir / filename);
+    const auto config = sima_examples::testing::shipped_config(common_dir / filename);
     const std::string codec = config.string("input.codec");
     ok &= expect_true(static_cast<int>(config.string_list("input.source").size()) == streams,
                       filename + " lists every stream");

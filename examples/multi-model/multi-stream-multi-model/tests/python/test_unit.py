@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 from tests.utils.fake_run import FakeRun
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -31,7 +31,7 @@ LABELS = ["person", "bicycle", "car"]
 
 def test_shipped_config_is_usable():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     sources = config.string_list("input.source")
     assert 1 <= len(sources) <= 4, "the shipped config lists one to four streams"
     models = config.mapping_list("model")
@@ -314,7 +314,7 @@ def test_send_results_labels_each_stream_with_its_own_labels(monkeypatch):
 def run_main(tmp_path: Path, change, last_line: bool = True) -> str:
     """The last stderr line, or all of it, for the shipped config with `change` applied. The set
     frame size and rate skip the probe, so no source is needed, and the set stream URLs and
-    Insight host pass require_set."""
+    Insight host are not placeholders."""
     config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text())
     sources = [f"rtsp://127.0.0.1/{i}" for i in range(len(config["input"]["source"]))]
     config["input"].update(source=sources, width=1280, height=720, fps=30)
@@ -331,7 +331,7 @@ def run_main(tmp_path: Path, change, last_line: bool = True) -> str:
 
 
 def test_shipped_config_stops_on_its_placeholders(tmp_path):
-    # The config as it ships stops at start and names each unset key.
+    # The config as it ships stops at the first placeholder main reads and names each unset key.
     shipped = yaml.safe_load((COMMON_DIR / "config.yaml").read_text())
     error = run_main(tmp_path, lambda config: config.update(shipped), last_line=False)
     assert "input.source[0]" in error and "output.insight.host" in error, error

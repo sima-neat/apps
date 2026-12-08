@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from received_metadata_tracker import ReceivedMetadataTracker
@@ -33,7 +33,7 @@ pytestmark = pytest.mark.unit
 )
 def test_shipped_profiles_load(filename, streams, fps):
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / filename)
+    config = shipped_config(COMMON_DIR / filename)
     assert len(config.string_list("input.source")) == streams
     assert config.integer("input.fps") == fps
     assert (config.integer("input.width"), config.integer("input.height")) == (0, 0), (

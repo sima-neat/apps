@@ -6,6 +6,7 @@
 #include "sima_examples/image_folder.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
 #include <string>
@@ -25,7 +26,7 @@ bool is_inside(const fs::path& path, const fs::path& folder) {
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_names_a_supported_model_labels_and_folders() {
   const fs::path common_dir = "examples/object-detection/yolo26-object-detector/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const fs::path model_path = common_dir / config.string("model.path");
   bool ok = expect_true(model_path.filename() == "yolo26m_w16a16_mpk.tar.gz",
                         "model.path names the YOLO26m w16a16 package");

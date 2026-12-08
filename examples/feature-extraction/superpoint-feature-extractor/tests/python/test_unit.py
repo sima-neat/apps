@@ -12,7 +12,7 @@ import numpy as np
 import pyneat
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -28,7 +28,7 @@ SOURCE_SIZE = (1280, 720)
 
 def test_shipped_config_names_the_model_and_usable_values():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     model_path = COMMON_DIR / config.string("model.path")
     assert model_path.name == "superpoint_w8a8_mpk.tar.gz"
     # The packaged path reaches prebuilt-apps/models/superpoint/w8a8/ from the config file.

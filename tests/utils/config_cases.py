@@ -11,14 +11,34 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import re
 import sys
+import tempfile
 import types
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 import yaml
 
+if TYPE_CHECKING:
+    from sima_examples.config import Config
+
 Override = tuple[tuple[str, ...], Any]
+
+APPS_ROOT = Path(__file__).resolve().parents[2]
+# The test value of each placeholder a shipped config holds, such as an edited copy would hold,
+# and <rtsp-url-N> reads as rtsp://127.0.0.1/N. The same table as shipped_config in
+# support/cpp/sima_examples/testing/test_config.cpp.
+PLACEHOLDER_TEST_VALUES = {
+    "insight-host-ip": "127.0.0.1",
+    "rtsp-source-ip": "127.0.0.1",
+    "port": "8554",
+    "stream-name": "stream",
+    "model-path": "model_mpk.tar.gz",
+}
+_PLACEHOLDER = re.compile(r"<([a-z0-9-]+)>")
+_RTSP_URL = re.compile(r"rtsp-url-([0-9]+)")
+_COMMENT = re.compile(r"(^|\s)#")
 
 
 def load_example_main(example_dir: Path, module_name: str) -> types.ModuleType:
@@ -99,3 +119,36 @@ def config_writer(base: dict[str, Any]) -> Callable[..., Path]:
         return write_config(tmp_path, base, overrides or (), root=root)
 
     return write
+
+
+def _test_value(name: str, path: Path) -> str:
+    url = _RTSP_URL.fullmatch(name)
+    if url:
+        return f"rtsp://127.0.0.1/{url.group(1)}"
+    if name not in PLACEHOLDER_TEST_VALUES:
+        raise ValueError(
+            f"{path} holds <{name}>, which has no test value: add it to PLACEHOLDER_TEST_VALUES "
+            "in tests/utils/config_cases.py and to its C++ copy"
+        )
+    return PLACEHOLDER_TEST_VALUES[name]
+
+
+def shipped_config(path: Path) -> Config:
+    """The shipped config at ``path`` read as an edited copy: each placeholder in a value holds
+    its test value, so a unit test reads every key. ``Config.load(path)`` keeps the
+    placeholders, so a getter there raises with the unset values."""
+    support = str(APPS_ROOT / "support" / "python")
+    if support not in sys.path:
+        sys.path.insert(0, support)
+    from sima_examples.config import Config
+
+    filled = []
+    for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
+        comment = _COMMENT.search(line)
+        cut = comment.end() - 1 if comment else len(line)
+        value = _PLACEHOLDER.sub(lambda found: _test_value(found.group(1), path), line[:cut])
+        filled.append(value + line[cut:])
+    with tempfile.TemporaryDirectory() as folder:
+        copy_path = Path(folder) / path.name
+        copy_path.write_text("".join(filled), encoding="utf-8")
+        return Config.load(copy_path)

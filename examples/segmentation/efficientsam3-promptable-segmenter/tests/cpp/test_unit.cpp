@@ -6,6 +6,7 @@
 #include "../../src/cpp/utils/efficientsam3.h"
 #include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <nlohmann/json.hpp>
 
@@ -125,7 +126,7 @@ bool rejects(const std::string& prompt, const std::string& message) {
 
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_names_the_model_and_usable_values() {
-  const auto config = sima_examples::Config::load(kCommonDir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
   const std::string codec = config.string("input.codec");
   bool ok =
       expect_true(fs::path(config.string("model.path")).filename() == "efficientsam3_mpk.tar.gz",
