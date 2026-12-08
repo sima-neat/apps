@@ -131,7 +131,8 @@ cost of generation varies from run to run, so measure several windows. On a Moda
 1 GHz, YOLO26m `w16a16` on a 1920 × 1080 camera at 30 fps returned 30.0 results/s alone. While a
 second process generated without a pause (Qwen3-VL-4B, one image and 24 new tokens for each
 request), it returned 25.1, 30.0, and 29.8 results/s over three 60 s windows. One answer took
-0.90 s alone and 1.2 to 1.4 s beside the detector.
+0.90 s alone and 1.2 to 1.4 s beside the detector. With one request for each tracked object
+instead, it returned 30.0 results/s in all three windows.
 
 ## Queues, buffers, and placement
 
