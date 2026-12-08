@@ -35,12 +35,15 @@ report, as step 1 of [Check measurements](../SKILL.md#check-measurements) says.
 - **The application's latency:** `MeasureReport::end_to_end` runs from graph entry to your
   `pull()`, so it includes the time frames wait in queues. It times only frames that the
   application pushes into an `Input` node. Measured at the application's own load, it is the
-  latency the customer sees. Read `avg_ms` and `p99_ms`.
+  latency the customer sees. Read `avg_ms` and `p99_ms`. For a single `add()` chain with
+  unnamed endpoints, Neat Core 0.6.2 times from the pipeline's input to its output, without
+  the `Run`'s input and output queues.
 - **A source inside the graph,** such as RTSP or a camera: `end_to_end` stays empty, even with
   `MeasureOptions::include_message_latency`.
-- **`frame_gap`:** on a DevKit with Neat Core 0.6.2 it stayed empty in every graph measured.
-  That held for an `add()` chain and a `connect()` graph, with an RTSP source and with pushed
-  frames.
+- **`frame_gap` is empty for most graphs.** On Neat Core 0.6.2 only a single `add()` chain
+  whose `Input` and `Output` have no names records output gaps. A named `Input` or `Output`,
+  as the examples use, or any `connect()` graph records none. Time the results in the
+  application instead.
 - **Without `end_to_end`,** measure with these instead:
   - `node_metrics[].latency`, the time spent in each node that Core measured. Few nodes may
     carry samples: with an RTSP source on a DevKit, only the model's fragment had any.
