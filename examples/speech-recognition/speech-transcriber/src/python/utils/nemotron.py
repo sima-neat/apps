@@ -52,8 +52,12 @@ class Nemotron_3_5_AsrStreaming_0_6b:  # noqa: N801 - named for the model
         self.runtime = json.loads((package / "runtime_config.json").read_text(encoding="utf-8"))
         processor = json.loads((package / "processor_config.json").read_text(encoding="utf-8"))
         self.frontend = read_frontend(package, processor["feature_extractor"])
-        # The label file lists the languages in the order of the encoder's one-hot language input.
-        self.language_slot = languages.index(language)
+        self.language_slot = language_slot(
+            languages,
+            language,
+            self.runtime["language"]["prompts"],
+            processor["prompt_dictionary"],
+        )
         self.decoder = RnntGreedyDecoder.from_package(package, self.runtime)
         self.model = pyneat.Model(str(model_path), model_options())
 
@@ -187,6 +191,25 @@ def chunk_inputs(
         if available < size:
             return
         audio.drop_before(audio_window(runtime, frontend, index)[0])
+
+
+def language_slot(
+    languages: list[str], language: str, slot_count: int, prompts: dict[str, int]
+) -> int:
+    """The slot of `language` in the encoder's one-hot language input: its line in the label file,
+    whose lines must match this package's slots."""
+    if len(languages) != slot_count:
+        raise ValueError(
+            f"inference.languages: {len(languages)} labels, but this Nemotron package has "
+            f"{slot_count} language slots"
+        )
+    slot = languages.index(language)
+    if language in prompts and prompts[language] != slot:
+        raise ValueError(
+            f"inference.languages: '{language}' is on line {slot}, but this Nemotron package "
+            f"puts it on slot {prompts[language]}"
+        )
+    return slot
 
 
 def read_frontend(package: Path, settings: dict) -> Frontend:

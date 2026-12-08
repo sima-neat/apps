@@ -272,6 +272,30 @@ def test_nemotron_language_input_for_auto_is_slot_101():
     assert np.flatnonzero(call["language_one_hot"].reshape(-1)).tolist() == [101]
 
 
+def test_nemotron_language_slot_is_the_label_line_the_package_agrees_with():
+    labels = main_module.load_labels(LANGUAGES_FILE)
+    assert nemotron.language_slot(labels, "de", 128, PACKAGE_PROMPTS) == 9
+    # fr-CA's line agrees with the package; zh is no key of the package, so its line stands.
+    assert nemotron.language_slot(labels, "fr-CA", 128, PACKAGE_PROMPTS) == 100
+    assert nemotron.language_slot(labels, "zh", 128, PACKAGE_PROMPTS) == 4
+
+
+def test_nemotron_language_slot_rejects_labels_that_do_not_match_the_package():
+    labels = main_module.load_labels(LANGUAGES_FILE)
+    with pytest.raises(
+        ValueError,
+        match=r"inference.languages: 128 labels, but this Nemotron package has 256 language slots",
+    ):
+        nemotron.language_slot(labels, "de", 256, PACKAGE_PROMPTS)
+    moved = {**PACKAGE_PROMPTS, "de": 10}
+    with pytest.raises(
+        ValueError,
+        match=r"inference.languages: 'de' is on line 9, but this Nemotron package puts it on "
+        r"slot 10",
+    ):
+        nemotron.language_slot(labels, "de", 128, moved)
+
+
 def test_nemotron_feeds_each_state_output_back_to_its_input():
     outputs = {"encoded": "rows", "b00/next_keys": "keys", "b00/next_values": "values"}
     feedback = {"b00/next_keys": "b00/keys", "b00/next_values": "b00/values"}
