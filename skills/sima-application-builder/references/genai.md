@@ -54,9 +54,11 @@ is older than the installed Core. Download the model again.
   `AudioSpec` has `sample_rate` and `channels` at `0`, and the request fails with
   `GenerationRequest::audio requires mono PCM`.
 - When the audio runs longer than 30 s, send it to Whisper as clips of at most 30 s, because a
-  request transcribes only its first 30 s and drops the rest without an error. End each clip at a
-  pause, so no word falls on a clip edge. Skip clips without speech: Whisper writes text such as
-  "you" for silence, and a 2 s request takes as long as a 30 s one.
+  request transcribes only its first 30 s and drops the rest without an error. Cut each clip at the
+  quietest 100 ms in its last 5 s, so long audio needs few cuts and a cut falls between words when
+  the speaker pauses. Skip clips without speech: Whisper writes text such as "you" for silence.
+  A request's time grows with the text Whisper writes: on a DevKit, Whisper small took 0.28 s for
+  2 s of speech and 1.6 s for 30 s.
 - Core has no audio input node. To transcribe a microphone, run `arecord -D <device> -f S16_LE
   -r 16000 -c 1 -t raw -` and read its output. `arecord -L` lists the device names, and a
   `plughw:` device converts the rate and channels. Read the pipe in a thread: it holds about 2 s,

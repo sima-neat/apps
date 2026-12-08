@@ -27,7 +27,7 @@ How does audio move through speech-transcriber?
    ┌────────────────────────────────┐
    │ speech_clips (utils/)          │
    └────────────────────────────────┘
-                    │ clips that end at pauses
+                    │ clips of up to 30 s, cut at quiet moments
                     ▼
    ┌────────────────────────────────┐
    │ pyneat.genai.ASRModel          │
@@ -42,7 +42,7 @@ How does audio move through speech-transcriber?
 ```
 
 - `main.py` holds the whole Neat flow: it loads the model folder with `pyneat.genai.ASRModel`, and sends each clip as a `GenerationRequest` whose `audio` is a float32 tensor tagged as 16 kHz mono audio, with the language and the task.
-- Whisper hears at most 30 s per request. `speech_clips` in `utils/whisper.py` ends each clip at the first pause after 5 s, or at 30 s, and the application sends no request for a clip without speech.
+- Whisper hears at most 30 s per request. `speech_clips` in `utils/whisper.py` cuts each clip at the quietest 100 ms in the last 5 s of its 30 s, so long audio needs few cuts and a cut falls between words when the speaker pauses, and the application sends no request for a clip without speech.
 - Each request carries the task, so Whisper transcribes the speech, or translates it into English.
 
 ## Preview
