@@ -47,14 +47,16 @@ with them instead:
 
    Done when every item has a value or a named source that the next steps supply.
 
-4. **Find Insight.** Skip this step when the example neither sends to Insight nor reads RTSP.
-   Otherwise follow [Insight](references/insight.md) to find where Insight runs: in the SDK,
-   on the DevKit, or on another host. Check every place it lists before asking the user. Read
-   the catalog, the source slots, and the active channels, and choose the video, the free
-   slots, and the first free channel. Start, restart, and install nothing yet: if Insight is
-   installed but stopped, or missing, note that for the plan. Done when the host, ports,
-   video, slots, and channels the run will use are known, or the plan names the Insight start
-   or install that comes first.
+4. **Find Insight.** Skip this step when the example neither sends to Insight, nor reads RTSP,
+   nor has the user open an Insight page, such as the GenAI tab the `neat-genai-studio` README
+   opens. Otherwise follow [Insight](references/insight.md) to find where Insight runs: in the SDK,
+   on the DevKit, or on another host. Check every place it lists before asking the user. For
+   RTSP input or Insight output, read the catalog, the source slots, and the active channels,
+   and choose the video, the free slots, and the first free channel. Start, restart, and
+   install nothing yet: if Insight is installed but stopped, or missing, note that for the
+   plan. Done when the host and ports the run will use, and its video, slots, and channels
+   when it streams, are known, or the plan names the Insight start or install that comes
+   first.
 
 5. **Show the plan and wait for the user.** Steps 1 to 4 only read and fetch the example.
    Before anything else downloads, starts, or changes, print the plan and ask the user once
@@ -120,8 +122,9 @@ with them instead:
    rising counter is seen, or the failing check is named with its output.
 
 11. **Show the result.** Print the example name, the command that ran, and the checks that
-    passed. Print the Insight viewer link for Insight output, or the absolute path of the
-    output folder and its file count for files. For a run that keeps running, print its process
+    passed. Print the Insight viewer link for Insight output, the Insight page the README
+    names, such as its GenAI tab, for an example the user drives from Insight, or the absolute
+    path of the output folder and its file count for files. For a run that keeps running, print its process
     ID and how to stop it, the Insight slots you started and how to stop them, and how to
     restore the config the run used from its `.orig` copy, such as
     `cp config-30x720p20fps.yaml.orig config-30x720p20fps.yaml`, in its folder.
