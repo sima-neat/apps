@@ -1,16 +1,17 @@
 # Measurement
 
 How to measure each KPI on the DevKit. Measure every run with the same inputs, warm-up,
-window, MLA clock, and SOM, as "Check measurements" steps 1 and 3 of the skill say. Without a
+window, MLA clock, and SoM, as steps 1 and 3 of
+[Check measurements](../SKILL.md#check-measurements) say. Without a
 project rule, discard the first 10 seconds and measure the next 60 seconds.
 
 ## A free DevKit
 
 Before a measurement, check that no other Neat application runs on the DevKit. Look for one
-in `ps -ef` and `docker ps`. A process that has the Neat Library loaded lists `libsima_neat`
-in its `/proc/<pid>/maps`. Two runs share the MLA, so both read low. The SoM power also
-counts every process on the DevKit. Record in the plan's Results that the DevKit ran nothing
-else.
+in `ps -ef` and `docker ps`. A process that has Core loaded lists `libsima_neat` in its
+`/proc/<pid>/maps`. Two runs share the MLA, so both read low. The SoM power also counts every
+process on the DevKit. Record the result with the baseline, in the plan's Results or in your
+report, as step 1 of [Check measurements](../SKILL.md#check-measurements) says.
 
 ## Frame rate
 
@@ -54,8 +55,8 @@ else.
 - Compare the result with the Model Browser's accuracy only when the dataset and the
   preprocessing match. Use a low score threshold and a high `top_k` for that comparison. The
   builder's model reference, "Match the measured route", lists the settings.
-- A change kept for speed keeps the output correct too, as "Check measurements" step 4 of the
-  skill says.
+- A change kept for speed keeps the output correct too, as step 4 of
+  [Check measurements](../SKILL.md#check-measurements) says.
 
 ## Model::benchmark
 
