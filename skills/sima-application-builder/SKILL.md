@@ -1,87 +1,93 @@
 ---
 name: sima-application-builder
-description: Build or change a Neat application with the public C++ or Python APIs. Use for a `Model` on inputs the application supplies, a `Graph` over camera, file, or RTSP sources, multi-stream or multi-model graphs, Insight output, GenAI models, and Docker packaging.
+description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams, or that runs an LLM, VLM, or speech model. Also use when they ask which model to use, how many streams or what frame rate one board can handle, or whether a model meets their FPS, latency, accuracy, or power targets, and when they want to change a Neat application.
 ---
 
 # SiMa Application Builder
 
-Build against the installed Neat Library. Its headers and Python bindings are the callable
-contract, and Core docs and source at the same version explain the behavior. This skill teaches
-the public APIs. The project's own rules decide layout, configuration, and packaging.
+Build the application the customer needs, and meet the KPIs they set on a Modalix DevKit. A
+KPI is a target the customer can measure, such as streams times frames per second, latency,
+accuracy, or board power. When the customer sets no target, design for the highest
+performance the DevKit reaches.
 
-## Steps
+Work out the goals with the customer, write a plan, and have the customer confirm it before
+you build anything. After that, find what the work needs in the places this skill lists. No
+fixed order of steps applies.
 
-1. **Locate the installed contract.** Run `neat` (or `neat --json`) where the application will
-   run. It reports the installed Core, PyNeat, Scheduler, Runner, and LLiMa versions. In the
-   Palette SDK (also called the Neat Development Environment), the SDK image decides which Core
-   its sysroot holds: `/etc/sdk-release` reports `Neat Core = bundled` and the version in
-   `Neat Core Requested`, or `Neat Core = not bundled` when the image holds no Neat Library to
-   build against. The DevKit must run the same Core the SDK builds against. Headers live under
-   `$SYSROOT/usr/include` in the Palette SDK and under `/usr/include` on the DevKit. Core source
-   and docs live under `/neat-resources/core-src` in Core-bundled images. Otherwise use the Core
-   source at the installed version's tag. To find the header that owns an API, use the
-   [API surface map](references/api-surface-map.md). For Python, read the binding in Core's
-   `python/src/module.cpp` or run `help(pyneat.<Name>)` on the target. Done when every class,
-   function, and option field the planned code names has been found in its header or binding,
-   and each one that could not be found is listed.
+## First, install the examples to read
 
-2. **Open a starting point.** For a focused change, start from the existing application. For a
-   new one, open the closest Apps example: under `/neat-resources/apps-src/examples` in
-   Core-bundled images, otherwise the public
-   [Apps examples](https://github.com/sima-neat/apps/tree/main/examples). Two examples show the
-   multi-stage patterns: `object-detection/high-density-multi-stream-object-detector` runs many
-   RTSP streams on one shared model, and `object-detection/rfdetr-detection-segmentation` runs
-   two models with host work between them. Where an example and the installed headers
-   disagree, follow the headers. Read example code to adapt it: the application builds only
-   against the installed Neat Library's headers and Python bindings, and never compiles,
-   includes, or imports an example's source by path. Done when the starting code is open and
-   either matches the installed Core (it came from the image's `/neat-resources/apps-src`, or
-   from `sima-cli neat install apps`, which installs the Core it needs) or every API it calls
-   has passed the step 1 check.
+Install the Apps bundle under `/tmp` without its dependencies, so that you can read how
+similar applications are built while you plan. Name the folder after the application, so
+that agents that build other applications at the same time never overwrite it:
 
-3. **Choose the API shape.** Classic models load a compiled model archive
-   (`*_mpk.tar.gz`), not ONNX. GenAI models load a deployed LLiMa model directory.
+```bash
+NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install -d /tmp/neat-apps-<application-name> apps
+```
 
-   | The application | Use | Read |
-   |---|---|---|
-   | Supplies images or tensors and waits for each result | `Model::run(...)` | [Model](references/model.md) |
-   | Supplies inputs and pushes and pulls many of them | `Model::build(...)`, which returns a `Model::Runner` | [Model](references/model.md) |
-   | Lets Neat own a camera, file, or RTSP source, or chains several stages, streams, or models | `Graph`, whose `build(...)` returns a `Run` | [Graph topologies](references/graph-topologies.md), and the "Construct and configure", "Detection settings", and "Read outputs" sections of [Model](references/model.md) |
-   | Runs an LLM, VLM, or ASR model, or serves one over HTTP | `GenAIModel`, `VisionLanguageModel`, `ASRModel`, or `GenAIServer` | [GenAI](references/genai.md) |
+The examples are in
+`/tmp/neat-apps-<application-name>/prebuilt-apps/examples/<category>/<example>/`. Each
+`README.md` opens with a Metadata table that names the example's tags and model, and the
+entrypoints are `src/python/main.py` and `src/cpp/main.cpp`.
 
-   Done when the artifact type and the owner of the input (the application or the `Graph`) are
-   known and one row is chosen.
+## Plan with the customer
 
-4. **Implement.** C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for
-   GenAI. Python spells functions in snake case (`pyneat.nodes.input`,
-   `pyneat.groups.rtsp_encoded_input`), and names `Model::Options` and `Model::Runner`
-   `pyneat.ModelOptions` and `pyneat.ModelRunner`. A long-running application handles `SIGINT`,
-   `SIGTERM`, and `SIGHUP` by setting a stop flag that every pull loop checks between pulls,
-   and closes every `Run` and `Model::Runner` on every exit path. For
-   Insight video and metadata or a local window, read
-   [application output](references/application-output.md). For Docker, read
-   [containers](references/containers.md). For the C++ CMake file and the configure and build
-   commands, read the C++ build section of [validation](references/validation.md). Done when
-   the application builds against the installed headers (C++), or, in Python, when every options object it uses has been
-   constructed and every field set on the target without an error. An import alone does not
-   check attribute names. Check them with a short script that builds the options and graph
-   objects, or with `dir()` and `help()` on each object.
+- Find before you ask. Read the installed versions, the board, the existing code, and the
+  model files yourself. Ask the customer only what you cannot find, such as the KPIs, the
+  input streams, or the accuracy they need.
+- Write the plan in `neat-plan.md` next to the application's source, as
+  [Plan](references/plan.md) describes. Each application has one plan and one lead agent
+  that writes it.
+- Show the plan to the customer. Build only after they confirm it, and record the
+  confirmation in the plan.
+- If the work shows that the confirmed plan must change in a way the customer would notice,
+  such as another model, a lower KPI, or another board, ask for their confirmation again.
 
-5. **Validate.** Choose the checks with [validation](references/validation.md), run the
-   application on the target, and inspect its output. Done when the output matches the
-   application's contract on the target, or each check that could not run is named with its
-   missing prerequisite. For Insight output, that means `MetadataSender.stats()` shows
-   `datagrams_sent` rising on every channel and the Insight page shows video and boxes on every
-   stream. Return the commands, the observed results, and those gaps.
+## Keep in mind
 
-## Related work
+- **Performance.** Design for the customer's KPIs. State in the plan what the design costs,
+  such as a pipeline that is harder to change or frames dropped under load, so that the
+  customer approves it knowingly.
+- **Model.** Check a compiled model against its Model Browser numbers, and with only an
+  application idea, propose models from them. `scripts/model_numbers.py` in this skill's
+  folder prints the numbers, as [Model](references/model.md#choose-a-model) describes. The
+  numbers come from one still image, so the plan keeps a margin and the DevKit measures. If
+  the Model Browser does not have the model, compile it with the `sima-model-surgery` and
+  `sima-model-quantize-compile` skills. An LLM or VLM goes to the `sima-llima-compile-run`
+  skill.
+- **Examples.** Read the examples closest to the requirements, and adapt the closest one.
+  Where an example and the installed headers disagree, follow the headers. The application
+  builds only against the installed Neat Library's headers and Python bindings, and never
+  compiles, includes, or imports an example's source by path.
+- **Core's stages over host code.** When Core already does a job, use it. For image input,
+  use the model's preprocessing, which runs Neat's preproc kernel on the EV74, not OpenCV on
+  the host, which is slower in most cases. Use the model's box decoding, not decoding in
+  application code. `Model::execution_plan(...)` lists the stages a route already runs.
+- **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. If one is missed,
+  reread the Core source of the stages involved, list what could help, and bring the options
+  to the customer. A bigger change, such as another model, needs their confirmation again.
+- **Help.** The `sima-application-optimizer` skill reviews the design before you build and
+  checks the measurements after. If you can start subagents, give them independent parts,
+  such as the C++ and the Python implementation, or a model compilation while the graph is
+  written. Each subagent takes its task from the plan and returns its result to the lead
+  agent, which updates the plan.
 
-- Measuring or raising throughput, lowering latency, and removing copies belong to the
-  `sima-application-optimizer` skill.
-- Compiling a model belongs to the Model Compiler or LLiMa documentation. To download a model
-  that is already compiled, follow [Model](references/model.md).
-- A PCIe host application uses the `simaai::neat::pcie` and `pyneatpcie` APIs on the host,
-  which this skill does not cover. Core's PCIe host installation ships its own skill for them.
-- Insight viewer setup belongs to the `sima-use-neat-insight` skill when it is installed,
-  otherwise to the Insight documentation. Device operations belong to the Neat Development
-  Environment documentation.
+The work is done when the plan's Results show every KPI measured on the DevKit, each one met
+or its limit accepted by the customer.
+
+## Where to find things
+
+| You need | Look in |
+|---|---|
+| The installed versions | `neat` (or `neat --json`) where the application will run. It reports the installed Core, PyNeat, Scheduler, Runner, and LLiMa versions. In the Palette SDK, `/etc/sdk-release` reports `Neat Core = bundled` and the version in `Neat Core Requested`, or `Neat Core = not bundled` when the image holds no Neat Library to build against. The DevKit must run the same Core the SDK builds against |
+| A class, function, or option | The installed headers, under `$SYSROOT/usr/include` in the Palette SDK and under `/usr/include` on the DevKit. The [API surface map](references/api-surface-map.md) names the header that owns each API and the API shape for each kind of application |
+| Core source and docs | `/neat-resources/core-src` in Core-bundled images, otherwise the [Core source](https://github.com/sima-neat/core) at the installed version's tag. For Python, read the binding in Core's `python/src/module.cpp` or run `help(pyneat.<Name>)` on the target |
+| Model numbers, variants, and licenses | `scripts/model_numbers.py`. People can use the [Model Browser](https://developer.sima.ai/models/) |
+| Model options, preprocessing, box decoding, and outputs | [Model](references/model.md) |
+| Sources, many streams, many models, and running a graph | [Graph topologies](references/graph-topologies.md) and [Cameras](references/cameras.md) |
+| Video and metadata to Insight, or a local window | [Application output](references/application-output.md) |
+| LLM, VLM, and speech models | [GenAI](references/genai.md) |
+| CMake, the build, and checks on the target | [Validation](references/validation.md) |
+| Docker | [Containers](references/containers.md) |
+| The Insight viewer | The `sima-use-neat-insight` skill when it is installed, otherwise the Insight documentation |
+| Device operations | The Neat Development Environment documentation |
+| A PCIe host application | The `simaai::neat::pcie` and `pyneatpcie` APIs, which this skill does not cover. Core's PCIe host installation ships its own skill for them |

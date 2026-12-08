@@ -2,6 +2,23 @@
 
 Where each public API lives in Core source of the installed version. Paths are relative to the
 source root. The installed headers are the callable contract and mark deprecated APIs.
+Before you build, find every class, function, and option field the planned code names in its
+header or binding, and list each one that could not be found.
+
+## Choose the API shape
+
+Classic models load a compiled model archive (`*_mpk.tar.gz`), not ONNX. GenAI models load a
+deployed LLiMa model directory.
+
+| The application | Use | Read |
+|---|---|---|
+| Supplies images or tensors and waits for each result | `Model::run(...)` | [Model](model.md) |
+| Supplies inputs and pushes and pulls many of them | `Model::build(...)`, which returns a `Model::Runner` | [Model](model.md) |
+| Lets Neat own a camera, file, or RTSP source, or chains several stages, streams, or models | `Graph`, whose `build(...)` returns a `Run` | [Graph topologies](graph-topologies.md), and the "Construct and configure", "Detection settings", and "Read outputs" sections of [Model](model.md) |
+| Runs an LLM, VLM, or ASR model, or serves one over HTTP | `GenAIModel`, `VisionLanguageModel`, `ASRModel`, or `GenAIServer` | [GenAI](genai.md) |
+
+The shape is chosen when the artifact type and the owner of the input (the application or the
+`Graph`) are known and one row is chosen.
 
 ## Application surface
 
@@ -71,6 +88,10 @@ source root. The installed headers are the callable contract and mark deprecated
 - `TelemetryMonitor`: `include/pipeline/TelemetryMonitor.h`
 
 ## Python
+
+C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for GenAI. Python spells
+functions in snake case (`pyneat.nodes.input`, `pyneat.groups.rtsp_encoded_input`), and names
+`Model::Options` and `Model::Runner` `pyneat.ModelOptions` and `pyneat.ModelRunner`.
 
 Python bindings follow the C++ concepts, but names and helper methods can differ.
 `python/src/module.cpp` is the binding source, and `docs/reference/pythonapi/` documents it

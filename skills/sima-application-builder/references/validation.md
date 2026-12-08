@@ -57,13 +57,17 @@ A Python application imports the installed binding. On a DevKit, activate its vi
 environment first with `source ~/pyneat/bin/activate`. `pyneat.build_info()` reports the Core,
 platform, and ABI versions.
 
+An import alone does not check attribute names. A Python application is checked when every
+options object it uses has been constructed and every field set on the target without an
+error. Check them with a short script that builds the options and graph objects, or with
+`dir()` and `help()` on each object.
+
 ## Prerequisites
 
 - Classic `Model` paths point at a compiled model archive, and GenAI paths at a deployed LLiMa
   model directory.
-- The versions `neat` reported in step 1 of the skill come from one installation, and the
-  platform version matches the DevKit software. Reinstall Neat as a set rather than mixing
-  packages.
+- The versions `neat` reports come from one installation, and the platform version matches
+  the DevKit software. Reinstall Neat as a set rather than mixing packages.
 - Image, video, audio, configuration, and output paths exist, or the application creates them.
 
 ## Run on the target
@@ -71,6 +75,10 @@ platform, and ABI versions.
 Run the application on the Modalix DevKit and inspect useful output against its contract:
 saved detections, metadata received in Insight, or a generated answer. A process that starts or
 a request that returns is not evidence of correct output.
+For Insight output, correct output means that `MetadataSender.stats()` shows `datagrams_sent`
+rising on every channel and the Insight page shows video and boxes on every stream. Return the
+commands, the observed results, and each check that could not run, with its missing
+prerequisite.
 
 Choose failure cases from the changed behavior and the inputs the application exposes: missing
 model or input paths, timeouts and empty output, and user-supplied GenAI requests. When
