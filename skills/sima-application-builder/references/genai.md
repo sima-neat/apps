@@ -15,7 +15,14 @@ classic `*_mpk.tar.gz` archive. `include/neat/genai.h`, `include/genai/`, and Co
 | Runs GenAI as one stage inside a larger `Graph` | `genai::graphs::VisionLanguage(...)` or `genai::graphs::SpeechTranscriber(...)` |
 
 Direct in-process calls are the simplest path for embedded logic and tests. Choose
-`GenAIServer` only when the boundary is HTTP.
+`GenAIServer` when the boundary is HTTP. On Neat Core 0.6.2, choose it also when the same
+process already holds a Neat `Model`: there, a GenAI model and a Neat `Model` cannot be built
+in one process ([core#1564](https://github.com/sima-neat/core/issues/1564)). With the GenAI
+model built first, building the `Model`'s graph ends the process after
+`get_handle:FATAL:cannot respecify argc/argv`. With the `Model` built first, loading the GenAI
+model raises `RuntimeError: Failed to connect MLA-RT`. The two share the MLA across
+processes, so an application that detects and then generates runs the GenAI model behind
+`GenAIServer` in its own process and calls it over HTTP.
 
 When a model directory fails to load with `key 'log_probe_enabled' not found`, the directory
 is older than the installed Core. Download the model again.
