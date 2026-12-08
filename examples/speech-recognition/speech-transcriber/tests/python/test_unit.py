@@ -290,7 +290,7 @@ def test_nemotron_language_slot_rejects_labels_that_do_not_match_the_package():
     moved = {**PACKAGE_PROMPTS, "de": 10}
     with pytest.raises(
         ValueError,
-        match=r"inference.languages: 'de' is on line 9, but this Nemotron package puts it on "
+        match=r"inference.languages: 'de' is on slot 9, but this Nemotron package puts it on "
         r"slot 10",
     ):
         nemotron.language_slot(labels, "de", 128, moved)

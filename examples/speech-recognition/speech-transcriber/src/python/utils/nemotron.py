@@ -206,7 +206,7 @@ def language_slot(
     slot = languages.index(language)
     if language in prompts and prompts[language] != slot:
         raise ValueError(
-            f"inference.languages: '{language}' is on line {slot}, but this Nemotron package "
+            f"inference.languages: '{language}' is on slot {slot}, but this Nemotron package "
             f"puts it on slot {prompts[language]}"
         )
     return slot
