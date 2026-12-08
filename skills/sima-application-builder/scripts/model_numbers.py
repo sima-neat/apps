@@ -78,6 +78,8 @@ def list_models(branch):
         done = subprocess.run(
             command, env=env, capture_output=True, text=True, timeout=SIMA_CLI_TIMEOUT_S
         )
+        if done.returncode:
+            raise ValueError  # reported below with sima-cli's output
         models = json.loads(done.stdout)["models"]
     except FileNotFoundError:
         fail("sima-cli is not installed. Install sima-cli 2.1.22 or newer.")
@@ -102,11 +104,11 @@ def model_result(registry, stage, fingerprint, builds):
     if not run_id:
         return None
     if builds:
-        # A promotion can replace the listed builds before the fingerprints refresh. sima-cli
-        # 2.1.24 lists the builds for 106 of its 258 entries, so only those get this check.
+        # A promotion can replace the listed builds before the fingerprints refresh. A
+        # speculative-decoding LLM's benchmark also measured its base model, so allow more.
         inputs = (registry.get(f"/v1/runs/{run_id}/provenance") or {}).get("inputs") or []
         measured = {(item.get("metadata") or {}).get("compile_run_id") for item in inputs}
-        if measured - {None} != set(builds):
+        if not set(builds) <= measured:
             return WITHHELD
     results = (registry.get(f"/v1/runs/{run_id}/test-results") or {}).get("test_results") or []
     models = [r for r in results if r.get("suite") == stage and r.get("name") == "model"]
@@ -117,7 +119,7 @@ def accuracy_text(summary, tasks):
     for dataset, values in ((summary or {}).get("datasets") or {}).items():
         metrics = values.get("metrics") or {}
         names = [MAIN_METRIC.get(task) for task in tasks] + LOWER_IS_BETTER
-        name = next((n for n in names if n in metrics), None)
+        name = next((n for n in names if isinstance(metrics.get(n), (int, float))), None)
         if name:
             text = f"{name} {metrics[name]:.3f}"
             text += ", lower is better" if name in LOWER_IS_BETTER else ""
@@ -168,7 +170,8 @@ def rows_of(registry, entry):
 
 def show(row):
     def number(key, digits, unit):
-        return f"{'-' if row.get(key) is None else f'{row[key]:.{digits}f}'} {unit}"
+        value = row.get(key)
+        return f"{f'{value:.{digits}f}' if isinstance(value, (int, float)) else '-'} {unit}"
 
     name = " ".join(str(row[key]) for key in ("model", "variant", "part") if row.get(key))
     if "ttft_ms" in row:

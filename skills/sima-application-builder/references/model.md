@@ -30,8 +30,10 @@ browser. It needs the network, sima-cli 2.1.22 or newer, and Python's standard l
   license and what its text restricts, such as AGPL-3.0's terms for software that is
   distributed or offered over a network. Do not judge whether the customer's use complies.
   `no download` means that sima-cli cannot download the model.
-- `numbers withheld` means that the registry's benchmark measured other builds than the ones
-  sima-cli lists. Measure that model on the DevKit.
+- `numbers withheld` means that the registry's benchmark did not measure a build that sima-cli
+  lists. Measure that model on the DevKit.
+- A speculative-decoding LLM, such as `qwen3_4b_dflash`, runs a draft model whose tokens its
+  base model checks. Its numbers cover both models. Its benchmark also ran the base model alone.
 - The script exits with status 2 and a message on stderr when a model or variant is missing,
   or when sima-cli or the registry fails. For a model the Model Browser lacks, follow
   [SKILL.md](../SKILL.md#keep-in-mind).

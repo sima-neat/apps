@@ -20,6 +20,29 @@
      "object_detection"
     ]
    }
+  },
+  {
+   "benchmark_component_run_ids": [
+    "3f61803f-17af-4243-a57a-fcf37367c658"
+   ],
+   "benchmark_fingerprints": {
+    "performance": "c8c4f06a159a63ea7ad10507ace1c57d1dc9aabf9c4ba19b2ae728867cc1ccb5"
+   },
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "qwen3_4b_dflash",
+    "variant_id": "w4a16",
+    "license": {
+     "redistribution": "allowed",
+     "spdx": "Apache-2.0"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "text_generation"
+    ]
+   }
   }
  ],
  "registry": {
@@ -153,6 +176,66 @@
         "evaluated_samples": 5000,
         "available_samples": 5000
        }
+      }
+     }
+    }
+   ]
+  },
+  "/v1/repositories/sima-neat/models/resolve?run_type=model_performance&fingerprint=c8c4f06a159a63ea7ad10507ace1c57d1dc9aabf9c4ba19b2ae728867cc1ccb5": {
+   "run": {
+    "id": "a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a"
+   }
+  },
+  "/v1/runs/a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a/provenance": {
+   "inputs": [
+    {
+     "name": "baseline-model-model",
+     "metadata": {
+      "compile_run_id": "1c52dd3b-3545-4c90-9ba3-dca1e945a7b3",
+      "model_id": "qwen3_4b"
+     }
+    },
+    {
+     "name": "compiled-model-model",
+     "metadata": {
+      "compile_run_id": "3f61803f-17af-4243-a57a-fcf37367c658",
+      "model_id": "qwen3_4b_dflash"
+     }
+    }
+   ]
+  },
+  "/v1/runs/a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a/test-results": {
+   "test_results": [
+    {
+     "suite": "performance",
+     "name": "model",
+     "status": "skipped",
+     "summary": {
+      "stage": "performance",
+      "workload": "Full dataset comparisons",
+      "generation": {
+       "status": "passed",
+       "workloads": [
+        {
+         "id": "dataset_gsm8k",
+         "metrics": {
+          "ttft_ms": {
+           "value": 132.22411742
+          },
+          "decode_tps": {
+           "value": 44.23601784396096
+          },
+          "prefill_tps": {
+           "value": 515.6396679391804
+          }
+         },
+         "telemetry": {
+          "power_som_watts": {
+           "mean": 12.60250488936661
+          }
+         }
+        }
+       ]
       }
      }
     }
