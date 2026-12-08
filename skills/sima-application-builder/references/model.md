@@ -42,8 +42,9 @@ Python's standard library.
 - Each rate and latency comes from the registry's benchmark workload for that row. The
   workload column names it, and `--json` gives its full text. Many image models ran one still
   image in a 1280x720 RGB frame, with no video decoding. Some workloads leave CPU work out,
-  such as tokenization or image preparation. The registry records no MLA clock. The plan
-  keeps a margin below these numbers, as [Plan](plan.md) says.
+  such as tokenization or image preparation. Others include CPU stages, such as a DETR
+  model's query selection, and the column tags them `CPU work included`. The registry records
+  no MLA clock. The plan keeps a margin below these numbers, as [Plan](plan.md) says.
 - A model with several parts, such as an image encoder and a text encoder, gets one row per
   part, each with its own numbers.
 - The rate is in the workload's units, such as frames for an image model and sentences for a

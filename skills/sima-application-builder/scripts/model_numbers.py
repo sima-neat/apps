@@ -200,10 +200,15 @@ def workload_tag(workload):
         return "-"
     text = workload.lower()
     tags = []
-    if "1280x720" in workload and ("rgb frame" in text or "letterboxed" in text):
+    still = ("rgb frame", "letterboxed", "rgb outdoor")
+    if "1280x720" in workload and any(word in text for word in still):
         tags.append("one still image in 1280x720")
+    if " pair " in text:
+        tags.append("one still image pair")
     if "excluded" in text:
         tags.append("some CPU work excluded")
+    elif "on the cpu" in text:
+        tags.append("CPU work included")
     if "pipelined" in text or "in flight" in text:
         tags.append("pipelined")
     if "accuracy uses a separate" in text:

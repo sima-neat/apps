@@ -89,7 +89,9 @@ def test_multi_component_model_reads_every_component() -> None:
     assert part["preprocess"] is not None
     assert "backbone.Preproc:EV74" in part["runs_on"]
     assert "decoder.ModelFragment:MLA" in part["runs_on"]
-    assert model_numbers.workload_tag(part["workload"]) == "one still image in 1280x720, pipelined"
+    assert model_numbers.workload_tag(part["workload"]) == (
+        "one still image in 1280x720, CPU work included, pipelined"
+    )
 
 
 def test_provenance_mismatch_withholds_the_numbers() -> None:
@@ -112,6 +114,29 @@ def test_workload_tag_on_a_prepared_input() -> None:
         "BoxDecode, top 10 above .25, NMS .7; CPU image preparation and prompt encoding excluded"
     )
     assert model_numbers.workload_tag(workload) == "some CPU work excluded"
+
+
+def test_workload_tag_on_cpu_stages() -> None:
+    workload = (
+        "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing stretched "
+        "to 640x640, backbone, top 300 queries on the CPU, and decoder, pipelined 4 frames deep"
+    )
+    assert model_numbers.workload_tag(workload) == (
+        "one still image in 1280x720, CPU work included, pipelined"
+    )
+
+
+def test_workload_tag_on_an_image_pair() -> None:
+    workload = (
+        "the yfcc100m-keypoints-val pair a.jpg and b.jpg, 512 keypoints each, on the tensor "
+        "route, then 20 Sinkhorn iterations and mutual-match extraction on the CPU"
+    )
+    assert model_numbers.workload_tag(workload) == "one still image pair, CPU work included"
+
+
+def test_workload_tag_on_a_scene_the_script_builds() -> None:
+    workload = "a fixed 1280x720 RGB outdoor scene the script builds, Neat preprocessing"
+    assert model_numbers.workload_tag(workload) == "one still image in 1280x720"
 
 
 def test_genai_power_is_per_workload() -> None:
