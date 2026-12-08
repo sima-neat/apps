@@ -195,11 +195,15 @@ run = graph.build(run_options)
 ```
 
 - Each decoder subgraph ends at `Output("detector_frame")`, the name of the detector's `Input`.
-- Every stream sharing the model needs the same frame size, and the same frame rate when a
-  branch declares a rate: `source_fps` (H.265), `dec_fps`, or the `CapsRaw` rate. A stream of
-  another size fails `build()` with `input spec mismatch for port 'in' (width)`. On Neat Core
-  0.6.2, another declared rate fails it with `branch output caps differ for framerate`. Read each
-  stream's size before building, as the example does with its RTSP probe.
+- Every stream sharing the model needs the same frame size. A stream of another size fails
+  `build()` with `input spec mismatch for port 'in' (width)`. Read each stream's size before
+  building, as the example does with its RTSP probe.
+- Streams of different frame rates share the model through their `RealtimeLatestByStream`
+  links, and no rate needs to be declared alike. When the branches' known rates differ, Core
+  keeps the fan-in segmented instead of fusing it. On a DevKit with Neat Core 0.6.2, a 25 FPS
+  and a 29.97 FPS stream fed one model and each kept its source rate. That held with no rate
+  declared and with 25 and 30 declared through `dec_fps`, the `CapsRaw` rate, or both. Leave
+  the rates undeclared, as the item on whole-number rates above says.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
 - `detector_link(index)` is a `GraphLinkOptions` with

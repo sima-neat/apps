@@ -44,6 +44,13 @@ files, or the link from a model to its `Output`.
 You do not need it when several live sources connect to the same input (live
 fan-in). Core then switches those links to `RealtimeLatestByStream` by itself.
 
+Live sources of different frame rates can share one input. When the branches'
+known rates differ, Core keeps the fan-in segmented instead of fusing it
+(`fuse_realtime_fan_in_segments` in `ExecutionGraphCompiler.cpp`, unit test
+"known heterogeneous branch framerates must fall back to segmented fan-in").
+On a DevKit with Core 0.6.2, a 25 FPS and a 29.97 FPS RTSP stream into one
+model each kept their source rate, with or without declared rates.
+
 ## Minimal example
 
 One live source split into a video branch and a model branch. Only the model

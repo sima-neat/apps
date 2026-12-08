@@ -246,6 +246,13 @@ throws on a write failure. Printing a `Telemetry` gives the same YAML.
   "Exact path timing requires MeasureOptions.include_message_latency=true".
   Fix: set `include_message_latency = true`. `include_edge_latency` alone gives
   only diagnostic totals.
+- **`end_to_end` stays empty for a source inside the graph.** It times only
+  frames the host pushes into an `Input` node (`RunMeasure.cpp`, `Run.cpp`).
+  With an RTSP source in the graph, `count` is 0 even with
+  `include_message_latency`. On a DevKit with Core 0.6.2, `frame_gap` stayed
+  empty too, pulled from Python. Fix: read `node_metrics`, turn on
+  `include_edge_latency`, time the results in the application, and measure the
+  model alone with `Model::benchmark`.
 - **`end_to_end` is queue time, not model time.** It runs from graph entry to
   your `pull()`. If you push many frames before you pull, it includes the wait
   in the queues. Fix: for per-frame latency, push one frame and pull it before

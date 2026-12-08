@@ -154,6 +154,15 @@ boxes that the mAP counts.
     carries none, `YoloV26` skips NMS and the other decoders suppress every overlapping box. The
     high-density example sets `0.60` for `YoloV26` explicitly. Set an explicit value, such as
     `0.45`, for any decoder that runs NMS.
+- **Classes:** box decoding has no class filter and no class-agnostic NMS. Neither
+  `Model::Options` nor `BoxDecodeOptions` (`pipeline/BoxDecodeOptions.h`) has an option for
+  them.
+  - To keep some classes, such as `person`, filter the decoded boxes by `class_id` on the host.
+    `top_k` caps the boxes of all classes before that filter, so size it for every class.
+  - NMS suppresses overlapping boxes of one class only. On a DevKit with Neat Core 0.6.2,
+    `YoloX` decoding returned one vehicle as both a `car` box and a `truck` box. When the
+    application merges classes, such as car, truck, and bus into one vehicle class, suppress
+    overlapping boxes again after the merge. Do it before a tracker or a counter sees them.
 - `decode_type_option` (`BoxDecodeTypeOption` in `pipeline/BoxDecodeType.h`) sets how the head
   tensors are arranged and whether class scores are logits or probabilities. The default,
   `Auto`, decides the score form only when the package's tensor names or score activation

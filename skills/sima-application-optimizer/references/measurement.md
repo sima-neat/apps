@@ -27,8 +27,19 @@ report, as step 1 of [Check measurements](../SKILL.md#check-measurements) says.
 ## Latency
 
 - **The application's latency:** `MeasureReport::end_to_end` runs from graph entry to your
-  `pull()`, so it includes the time frames wait in queues. Measured at the application's own
-  load, it is the latency the customer sees. Read `avg_ms` and `p99_ms`.
+  `pull()`, so it includes the time frames wait in queues. It times only frames that the host
+  pushes into an `Input` node. Measured at the application's own load, it is the latency the
+  customer sees. Read `avg_ms` and `p99_ms`.
+- **A source inside the graph,** such as RTSP or a camera: `end_to_end` stays empty, even with
+  `MeasureOptions::include_message_latency`. On a DevKit with Neat Core 0.6.2, `frame_gap`
+  stayed empty too, in a Python application. Measure with these instead:
+  - `node_metrics[].latency`, the time spent in each node that Core measured.
+  - `MeasureOptions::include_edge_latency = true`, which fills `edge_latency` with the time
+    frames wait between nodes.
+  - The interval between results of each stream, timed in the application. It shows the
+    pacing, not the latency.
+  - The model alone with `Model::benchmark(...)` on a tensor you build, as
+    [Model::benchmark](#modelbenchmark) says.
 - **Per-frame latency without queueing:** push one frame and pull its result before you push
   the next. With many frames pushed ahead, `end_to_end` grows with the queue, not with the
   model.
@@ -71,4 +82,27 @@ Do not quote its `fps` as the throughput of the finished application.
   them unset or equal to the image's size. Set both or neither.
 - Pass real frames in `inputs` when the model's cost depends on the data. A detector's
   decoding, for example, grows with the number of objects.
+- A route that takes NV12 has no synthetic input. `Model::benchmark` then throws
+  `planar image input specs are not supported by the synthetic benchmark`, so pass an NV12
+  tensor in `inputs`. In Python, `Tensor.from_numpy(..., image_format=NV12)` fails with
+  `map_nv12_read: missing Y/UV planes`. Build the planes yourself, in the layout Core uses. The
+  Y plane has `h` rows, and the interleaved UV plane after it has `h / 2` rows, each `w` bytes.
+
+  ```python
+  buf = np.empty((h * 3 // 2, w), np.uint8)  # fill: Y rows, then UV rows
+  tensor = pyneat.Tensor.from_numpy(buf, copy=True)
+  image = pyneat.ImageSpec()
+  image.format = pyneat.PixelFormat.NV12
+  semantic = tensor.semantic
+  semantic.image = image
+  tensor.semantic = semantic
+  y, uv = pyneat.Plane(), pyneat.Plane()
+  y.role, y.shape, y.strides_bytes, y.byte_offset = pyneat.PlaneRole.Y, [h, w], [w, 1], 0
+  uv.role, uv.shape, uv.strides_bytes = pyneat.PlaneRole.UV, [h // 2, w], [w, 1]
+  uv.byte_offset = w * h
+  tensor.shape, tensor.planes = [h, w], [y, uv]
+  options = pyneat.BenchmarkOptions()
+  options.inputs = [tensor]
+  report = model.benchmark(options)
+  ```
 - `report.save(path)` writes the whole report, as JSON for a `.json` path.
