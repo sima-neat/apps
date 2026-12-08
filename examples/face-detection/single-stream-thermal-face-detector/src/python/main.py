@@ -148,7 +148,6 @@ def send_faces(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     configured = RtspStreamInfo(
         config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")
     )

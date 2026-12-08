@@ -1,11 +1,12 @@
 // Unit tests for the single-stream object detector: the checks the application leaves to its
 // config. tests/python/test_unit.py runs the same checks against main.py's tables. This example
-// also holds the tests of the shared C++ Config::choice, its type errors, and require_set, since
-// support/ has no C++ test program.
+// also holds the tests of the shared C++ Config::choice, its type and unset-value errors, and
+// shipped_config, since support/ has no C++ test program.
 
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
 #include <fstream>
@@ -25,7 +26,7 @@ namespace {
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_names_a_supported_input_model_and_labels() {
   const fs::path common_dir = "examples/object-detection/single-stream-object-detector/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const std::string type = config.string("input.type");
   const std::string codec = config.string("input.codec");
   bool ok = expect_true(type == "rtsp" || type == "http" || type == "usb",
@@ -112,66 +113,118 @@ bool test_wrong_type_names_the_key_and_the_value() {
   return ok;
 }
 
-// Placeholders in a scalar, a list item, a longer value, and a list-of-mappings field.
+// Placeholders in a scalar, an integer key, a list item, a longer value, a list-of-mappings
+// field, a key the test does not read, and a comment, as in tests/scripts/test_config.py.
 const std::string kUnset =
     "model:\n  path: <model-path>   # Example: models/<model-pack>.tar.gz\n"
     "  labels: coco.txt\n"
-    "input:\n  source:\n    - rtsp://cam/1\n    - <rtsp-url-2>\n"
+    "input:\n  fps: <fps>\n  source:\n    - rtsp://cam/1\n    - <rtsp-url-2>\n"
     "  url: rtsp://<rtsp-source-ip>:<port>/<stream-name>\n"
-    "tracking:\n  - class: person\n  - class: <class-name>\n";
+    "tracking:\n  - class: person\n  - class: <class-name>\n"
+    "output:\n  host: <insight-host-ip>\n";
 
-// The message require_set(unread) throws, or "" when it does not throw.
-std::string unset_error(const std::string& text, const fs::path& path,
-                        const std::vector<std::string>& unread = {}) {
-  std::ofstream(path) << text;
+// The message `read` throws on kUnset, or "" when it does not throw.
+std::string unset_error(const std::function<void(const sima_examples::Config&)>& read,
+                        const fs::path& path) {
+  std::ofstream(path) << kUnset;
   const auto config = sima_examples::Config::load(path);
-  std::string error;
-  try {
-    config.require_set(unread);
-  } catch (const std::runtime_error& thrown) {
-    error = thrown.what();
-  }
   fs::remove(path);
-  return error;
+  try {
+    read(config);
+  } catch (const std::runtime_error& thrown) {
+    return thrown.what();
+  }
+  return "";
 }
 
-// One error lists every value that holds a placeholder, and the file, as in Python. load and the
-// getters keep the value, so tests read a shipped config.
-bool test_require_set_lists_every_unset_value_and_the_file() {
+// A getter that reads a placeholder lists it first, then every other one, then the file. The
+// text is the one tests/scripts/test_config.py expects from Python.
+bool test_a_read_placeholder_lists_every_unset_value_and_the_file() {
+  const fs::path path = fs::temp_directory_path() / "config.yaml";
+  const std::string error =
+      unset_error([](const auto& config) { (void)config.string("input.url"); }, path);
+  const std::string expected = "config.yaml has unset values:\n"
+                               "  input.url = rtsp://<rtsp-source-ip>:<port>/<stream-name>\n"
+                               "  model.path = <model-path>\n"
+                               "  input.fps = <fps>\n"
+                               "  input.source[1] = <rtsp-url-2>\n"
+                               "  tracking[1].class = <class-name>\n"
+                               "  output.host = <insight-host-ip>\n"
+                               "Set them in " +
+                               path.string() + ".";
+  return expect_true(error == expected, "the unset error matches Python's: " + error);
+}
+
+// Each getter lists the placeholder it reads first: a scalar, an integer key, a list item, and a
+// list-of-mappings field.
+bool test_each_getter_lists_the_placeholder_it_reads_first() {
+  using Read = std::function<void(const sima_examples::Config&)>;
+  const std::vector<std::pair<Read, std::string>> cases = {
+      {[](const auto& config) { (void)config.string("model.path"); }, "model.path = <model-path>"},
+      {[](const auto& config) { (void)config.integer("input.fps"); }, "input.fps = <fps>"},
+      {[](const auto& config) { (void)config.string_or("input.fps", ""); }, "input.fps = <fps>"},
+      {[](const auto& config) { (void)config.string_list("input.source"); },
+       "input.source[1] = <rtsp-url-2>"},
+      {[](const auto& config) { (void)config.mapping_list("tracking").at(1).string("class"); },
+       "tracking[1].class = <class-name>"},
+  };
   const fs::path path = fs::temp_directory_path() / "single-stream-unset-test.yaml";
-  std::ofstream(path) << kUnset;
-  bool ok = expect_true(sima_examples::Config::load(path).string("model.path") == "<model-path>",
-                        "load keeps the placeholder");
-  const std::string error = unset_error(kUnset, path);
-  for (const std::string key : {"model.path", "input.source[1]", "input.url", "tracking[1].class"}) {
-    ok &= expect_true(error.find(key) != std::string::npos, "the error names " + key);
-  }
-  ok &= expect_true(error.find(path.string()) != std::string::npos, "the error names the file");
-  for (const std::string key : {"model.labels", "input.source[0]", "tracking[0].class"}) {
-    ok &= expect_true(error.find(key) == std::string::npos, "a set value is not listed: " + key);
+  bool ok = true;
+  for (const auto& [read, first] : cases) {
+    const std::string error = unset_error(read, path);
+    const auto start = error.find('\n') + 1;
+    ok &= expect_true(error.compare(start, first.size() + 3, "  " + first + "\n") == 0,
+                      "the read placeholder comes first: " + error);
   }
   return ok;
 }
 
-// A placeholder only in a comment, or a value with a '<' that is not one, is set.
-bool test_require_set_passes_when_only_comments_hold_placeholders() {
+// A placeholder the example does not read, or one in a comment, does not throw.
+bool test_a_placeholder_that_is_not_read_does_not_throw() {
   const fs::path path = fs::temp_directory_path() / "single-stream-set-test.yaml";
-  const std::string error =
-      unset_error("model:\n  path: m.tar.gz   # Example: models/<model-pack>.tar.gz\n"
-                  "app:\n  rule: a<b and C<D>\n  count: 3\n",
-                  path);
-  return expect_true(error.empty(), "a set config passes: " + error);
+  bool ok =
+      expect_true(unset_error(
+                      [](const auto& config) {
+                        if (config.string("model.labels") != "coco.txt" ||
+                            config.mapping_list("tracking").at(0).string("class") != "person") {
+                          throw std::runtime_error("wrong values");
+                        }
+                      },
+                      path)
+                      .empty(),
+                  "unread placeholders do not throw");
+  std::ofstream(path) << "model:\n  path: m.tar.gz   # Example: models/<model-pack>.tar.gz\n"
+                         "app:\n  rule: a<b and C<D>\n";
+  const auto config = sima_examples::Config::load(path);
+  fs::remove(path);
+  ok &= expect_true(config.string("model.path") == "m.tar.gz" &&
+                        config.string("app.rule") == "a<b and C<D>",
+                    "a comment and a '<' that is not a placeholder are not unset");
+  return ok;
 }
 
-// The keys a mode leaves unread do not count, as in Python.
-bool test_require_set_skips_the_keys_a_mode_leaves_unread() {
-  const fs::path path = fs::temp_directory_path() / "single-stream-unread-test.yaml";
-  bool ok = expect_true(unset_error(kUnset, path, {"model", "input", "tracking"}).empty(),
-                        "unread keys pass");
-  const std::string error = unset_error(kUnset, path, {"model", "input.source"});
-  ok &= expect_true(error.find("input.url") != std::string::npos &&
-                        error.find("model.path") == std::string::npos,
-                    "only the read keys are listed: " + error);
+// shipped_config sets each placeholder to its test value and names one it has none for.
+bool test_shipped_config_sets_the_test_values() {
+  const fs::path path = fs::temp_directory_path() / "single-stream-shipped-test.yaml";
+  std::ofstream(path) << "input:\n  source:\n    - <rtsp-url-2>\n"
+                         "  url: rtsp://<rtsp-source-ip>:<port>/<stream-name>   # <not-a-value>\n"
+                         "output:\n  host: <insight-host-ip>\n";
+  const auto config = sima_examples::testing::shipped_config(path);
+  bool ok = expect_true(config.string_list("input.source") ==
+                                std::vector<std::string>{"rtsp://127.0.0.1/2"} &&
+                            config.string("input.url") == "rtsp://127.0.0.1:8554/stream" &&
+                            config.string("output.host") == "127.0.0.1",
+                        "shipped_config sets the test values");
+  std::ofstream(path) << "model:\n  path: <new-model-path>\n";
+  std::string error;
+  try {
+    (void)sima_examples::testing::shipped_config(path);
+  } catch (const std::runtime_error& thrown) {
+    error = thrown.what();
+  }
+  fs::remove(path);
+  ok &= expect_true(error.find("<new-model-path>, which has no test value") != std::string::npos,
+                    "shipped_config names a placeholder without a test value: " + error);
   return ok;
 }
 
@@ -181,8 +234,9 @@ int main() {
   bool ok = test_shipped_config_names_a_supported_input_model_and_labels();
   ok &= test_choice_names_the_key_and_the_value();
   ok &= test_wrong_type_names_the_key_and_the_value();
-  ok &= test_require_set_lists_every_unset_value_and_the_file();
-  ok &= test_require_set_passes_when_only_comments_hold_placeholders();
-  ok &= test_require_set_skips_the_keys_a_mode_leaves_unread();
+  ok &= test_a_read_placeholder_lists_every_unset_value_and_the_file();
+  ok &= test_each_getter_lists_the_placeholder_it_reads_first();
+  ok &= test_a_placeholder_that_is_not_read_does_not_throw();
+  ok &= test_shipped_config_sets_the_test_values();
   return ok ? 0 : 1;
 }

@@ -91,7 +91,6 @@ std::vector<classify::Prediction> classify_images(neat::Model& model,
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   const auto paths = sima_examples::image_paths(config.string("input.source"));
   const auto entries = config.mapping_list("model");
   if (entries.size() < 2) {

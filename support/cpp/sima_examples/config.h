@@ -31,6 +31,7 @@ const T& lookup(const std::string& key, const std::string& value,
 
 // The values of one config.yaml, read by dotted key such as "input.rtsp.tcp". A mapping_list()
 // entry is a Config too, whose getters take a field and whose errors name the entry.
+// Every getter throws when the value it reads is still a placeholder, such as <model-path>.
 class Config {
 public:
   static Config load(const std::filesystem::path& path);
@@ -59,13 +60,14 @@ public:
   }
   // A non-empty list of mappings, one Config per entry, such as model[1].
   [[nodiscard]] std::vector<Config> mapping_list(const std::string& key) const;
-  // On the loaded file: throws one error that lists each placeholder outside the unread keys.
-  void require_set(const std::vector<std::string>& unread = {}) const;
 
 private:
   friend struct ConfigLoader;
 
   std::string require_key(const std::string& key) const;
+  // Throws when the value at name, or an item of it, is still a placeholder: those first, then
+  // every other placeholder in the file. Mirrors Config._check_set in support/python.
+  void check_set(const std::string& name) const;
 
   std::filesystem::path path_;
   // "model[1]." for an entry of mapping_list("model"), "" for the file itself.

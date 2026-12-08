@@ -216,7 +216,6 @@ def segment_frames(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     # Check the prompt and the stream first: loading the two models takes about a minute.
     prompt = config.string("app.prompt")
     tokens = clip_tokenizer.prompt_tokens(clip_tokenizer.ClipTokenizer(), prompt, TEXT_TOKENS)

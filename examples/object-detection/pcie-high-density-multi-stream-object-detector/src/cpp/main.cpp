@@ -122,7 +122,6 @@ neat::RunOptions run_options() {
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   const int stream_count = static_cast<int>(config.string_list("input.source").size());
   const int pcie_queue = config.integer("input.pcie.queue");
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");

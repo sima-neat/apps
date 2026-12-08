@@ -131,43 +131,66 @@ def test_mapping_list_rejects_what_is_not_a_list_of_mappings(tmp_path, text, exp
     assert str(error.value) == expected.format(config=tmp_path / "config.yaml")
 
 
+# Placeholders in a scalar, an integer key, a list item, a longer value, a list-of-mappings field,
+# a key the test does not read, and a comment. The C++ copy is in the single-stream unit test.
 UNSET = (
     "model:\n  path: <model-path>   # Example: models/<model-pack>.tar.gz\n"
     "  labels: coco.txt\n"
-    "input:\n  source:\n    - rtsp://cam/1\n    - <rtsp-url-2>\n"
+    "input:\n  fps: <fps>\n  source:\n    - rtsp://cam/1\n    - <rtsp-url-2>\n"
     "  url: rtsp://<rtsp-source-ip>:<port>/<stream-name>\n"
     "tracking:\n  - class: person\n  - class: <class-name>\n"
+    "output:\n  host: <insight-host-ip>\n"
 )
 
 
-def test_require_set_lists_every_unset_value_and_the_file(tmp_path):
-    config = config_file(tmp_path, UNSET)
-    # load and the getters keep the value, so tests read a shipped config.
-    assert config.string("model.path") == "<model-path>"
+def unset_error(tmp_path: Path, read) -> str:
     with pytest.raises(ValueError) as error:
-        config.require_set()
-    message = str(error.value)
-    for key in ("model.path", "input.source[1]", "input.url", "tracking[1].class"):
-        assert key in message
-    assert str(tmp_path / "config.yaml") in message
-    for key in ("model.labels", "input.source[0]", "tracking[0].class"):
-        assert key not in message
+        read(config_file(tmp_path, UNSET))
+    return str(error.value)
 
 
-def test_require_set_passes_when_only_comments_hold_placeholders(tmp_path):
+def test_a_read_placeholder_lists_every_unset_value_and_the_file(tmp_path):
+    # The C++ Config throws the same text.
+    assert unset_error(tmp_path, lambda config: config.string("input.url")) == (
+        "config.yaml has unset values:\n"
+        "  input.url = rtsp://<rtsp-source-ip>:<port>/<stream-name>\n"
+        "  model.path = <model-path>\n"
+        "  input.fps = <fps>\n"
+        "  input.source[1] = <rtsp-url-2>\n"
+        "  tracking[1].class = <class-name>\n"
+        "  output.host = <insight-host-ip>\n"
+        f"Set them in {tmp_path / 'config.yaml'}."
+    )
+
+
+@pytest.mark.parametrize(
+    "read, first",
+    [
+        (lambda config: config.string("model.path"), "model.path = <model-path>"),
+        (lambda config: config.integer("input.fps"), "input.fps = <fps>"),
+        (lambda config: config.string_list("input.source"), "input.source[1] = <rtsp-url-2>"),
+        (
+            lambda config: config.mapping_list("tracking")[1].string("class"),
+            "tracking[1].class = <class-name>",
+        ),
+    ],
+    ids=["scalar", "integer", "list-item", "mapping-list-field"],
+)
+def test_each_getter_lists_the_placeholder_it_reads_first(tmp_path, read, first):
+    assert unset_error(tmp_path, read).splitlines()[1] == f"  {first}"
+
+
+def test_a_placeholder_the_example_does_not_read_does_not_raise(tmp_path):
+    config = config_file(tmp_path, UNSET)
+    assert config.string("model.labels") == "coco.txt"
+    assert config.mapping_list("tracking")[0].string("class") == "person"
+
+
+def test_a_placeholder_in_a_comment_is_not_a_value(tmp_path):
     config = config_file(
         tmp_path,
         "model:\n  path: m.tar.gz   # Example: models/<model-pack>.tar.gz\n"
-        "app:\n  rule: a<b and C<D>\n  count: 3\n",
+        "app:\n  rule: a<b and C<D>\n",
     )
-    config.require_set()
-
-
-def test_require_set_skips_the_keys_a_mode_leaves_unread(tmp_path):
-    config = config_file(tmp_path, UNSET)
-    config.require_set(unread=["model", "input", "tracking"])
-    with pytest.raises(ValueError) as error:
-        config.require_set(unread=["model", "input.source"])
-    assert "input.url" in str(error.value) and "model.path" not in str(error.value)
-    with pytest.raises(TypeError):
-        config.require_set(unread="input")
+    assert config.string("model.path") == "m.tar.gz"
+    assert config.string("app.rule") == "a<b and C<D>"

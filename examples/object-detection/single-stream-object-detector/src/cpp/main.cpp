@@ -244,7 +244,6 @@ int send_detections(neat::Run& run, neat::MetadataSender& metadata_sender,
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   const std::string input_type = config.string("input.type");
   std::string codec = config.choice("input.type", kInputCodecs);
   if (codec.empty()) {

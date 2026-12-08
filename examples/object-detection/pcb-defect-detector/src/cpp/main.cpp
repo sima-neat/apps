@@ -152,7 +152,6 @@ int annotate_images(neat::Model::Runner& runner, const std::vector<fs::path>& im
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   const auto labels = sima_examples::load_labels(config.string("model.labels"));
   const auto images = sima_examples::image_paths(config.string("input.source"));
   const fs::path output_dir = config.string("output.dir");

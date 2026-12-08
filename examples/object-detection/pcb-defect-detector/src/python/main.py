@@ -136,7 +136,6 @@ def annotate_images(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     labels = load_labels(Path(config.string("model.labels")))
     image_paths = image_folder.image_paths(Path(config.string("input.source")))
     output_dir = Path(config.string("output.dir"))

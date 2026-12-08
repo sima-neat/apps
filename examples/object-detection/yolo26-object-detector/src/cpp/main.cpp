@@ -93,7 +93,6 @@ void annotate_images(neat::Model::Runner& runner, const std::vector<fs::path>& p
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   // Used by both the model and the box decode.
   const int max_detections = config.integer("inference.max_detections");
   // YOLO26's class IDs index the labels directly.

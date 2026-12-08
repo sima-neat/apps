@@ -44,8 +44,6 @@ DECODE_TYPES = {
     "mjpeg": pyneat.SimaDecodeType.MJPEG,
 }
 INPUT_TYPES = ("rtsp", "image_dir")
-# The config keys each mode leaves unread, so a placeholder there does not stop it.
-UNREAD_KEYS = {"calibrate": ("input", "output"), "image_dir": ("output.insight",), "rtsp": ()}
 IMAGE_SUFFIXES = (".bmp", ".jpeg", ".jpg", ".png")
 BACKBONE = "wide_resnet50_2"
 TORCHVISION_WEIGHTS = "IMAGENET1K_V1"
@@ -347,17 +345,12 @@ def send_regions(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    # Calibration leaves `input` unread, so it does not read `input.type` either.
-    mode = "calibrate" if args.calibrate else config.choice(
-        "input.type", {name: name for name in INPUT_TYPES}
-    )
-    config.require_set(UNREAD_KEYS[mode])
     model_path = args.config.absolute().parent / config.string("model.path")
     if args.calibrate:
         calibrate(config, model_path)
         return 0
     bank, meta = load_bank(config, model_path)
-    if mode == "image_dir":
+    if config.choice("input.type", {name: name for name in INPUT_TYPES}) == "image_dir":
         score_images(config, model_path, bank, meta)
         return 0
 

@@ -269,7 +269,6 @@ int segment_frames(neat::Run& run, neat::Model::Runner& segmenter, const neat::T
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   // Check the prompt and the stream first: loading the two models takes about a minute.
   const std::string prompt = config.string("app.prompt");
   // The CLIP vocabulary ships in src/common/, next to the default config.

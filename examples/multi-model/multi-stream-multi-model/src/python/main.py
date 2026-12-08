@@ -338,7 +338,6 @@ def send_results(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     sources = config.string_list("input.source")
     # Read before the probe, so a wrong entry fails without waiting for the streams.
     entries = stream_models(config, len(sources))

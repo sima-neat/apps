@@ -8,16 +8,6 @@ from pathlib import Path
 
 import yaml
 
-# The helpers the examples share live in <apps root>/support/python.
-for apps_root in Path(__file__).resolve().parents:
-    if (apps_root / "support" / "python" / "sima_examples").is_dir():
-        sys.path.insert(0, str(apps_root / "support" / "python"))
-        break
-else:
-    raise SystemExit("support/python not found above this example; reinstall the Apps package")
-
-from sima_examples.config import Config
-
 
 def is_image(path: Path) -> bool:
     return path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
@@ -70,11 +60,6 @@ def main() -> int:
     default_config = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
     parser.add_argument("--config", type=Path, default=default_config, help="Path to YAML configuration")
     args = parser.parse_args()
-    try:
-        Config.load(args.config).require_set()
-    except (ValueError, TypeError, OSError, yaml.YAMLError) as error:
-        print(f"Error: {error}", file=sys.stderr)
-        return 1
 
     global cv2, np, pyneat
     import cv2

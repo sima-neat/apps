@@ -212,7 +212,6 @@ RegionCounts send_regions(neat::Run& run, neat::MetadataSender& metadata_sender,
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   const auto stream = sima_examples::probe_rtsp_stream_info(
       config.string("input.source"), config.boolean("input.rtsp.tcp"),
       {config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")});

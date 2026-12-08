@@ -211,7 +211,6 @@ FeatureCounts send_feature_points(neat::Run& run, neat::Model::Runner& runner,
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   // The stream's size and rate come from the probe for each value the config leaves at 0.
   const auto stream = sima_examples::probe_rtsp_stream_info(
       config.string("input.source"), config.boolean("input.rtsp.tcp"),

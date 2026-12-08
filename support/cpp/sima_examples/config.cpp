@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <iterator>
 #include <regex>
 #include <stdexcept>
 #include <vector>
@@ -104,6 +105,17 @@ void collect_unset(const YAML::Node& node, const std::string& key,
 
 // Fills a Config from a YAML node. It is a friend of Config, so config.h needs no yaml-cpp header.
 struct ConfigLoader {
+  // Every entry of a mapping_list() lists the whole file's placeholders in its errors too.
+  static void share_unset(Config& config,
+                          const std::vector<std::pair<std::string, std::string>>& unset) {
+    config.unset_ = unset;
+    for (auto& [key, entries] : config.mapping_lists_) {
+      for (auto& entry : entries) {
+        share_unset(entry, unset);
+      }
+    }
+  }
+
   // A list holding a mapping keeps one Config per mapping. A list holding a null or a list is
   // recorded as one string_list() rejects, as the Python reader does.
   static void add(Config& config, const std::string& key, const YAML::Node& node) {
@@ -171,33 +183,34 @@ Config Config::load(const std::filesystem::path& path) {
   }
   if (root.IsMap()) {
     ConfigLoader::add(config, "", root);
-    collect_unset(root, "", config.unset_);
+    std::vector<std::pair<std::string, std::string>> unset;
+    collect_unset(root, "", unset);
+    ConfigLoader::share_unset(config, unset);
   }
   return config;
 }
 
-void Config::require_set(const std::vector<std::string>& unread) const {
-  const auto is_unread = [&unread](const std::string& key) {
-    return std::any_of(unread.begin(), unread.end(), [&key](const std::string& name) {
-      return key == name || key.rfind(name + ".", 0) == 0 || key.rfind(name + "[", 0) == 0;
-    });
+void Config::check_set(const std::string& name) const {
+  const auto is_read = [&name](const std::pair<std::string, std::string>& item) {
+    return item.first == name || item.first.rfind(name + "[", 0) == 0;
   };
+  if (std::none_of(unset_.begin(), unset_.end(), is_read)) {
+    return;
+  }
+  std::vector<std::pair<std::string, std::string>> shown;
+  std::copy_if(unset_.begin(), unset_.end(), std::back_inserter(shown), is_read);
+  std::copy_if(unset_.begin(), unset_.end(), std::back_inserter(shown),
+               [&is_read](const auto& item) { return !is_read(item); });
   std::string lines;
-  for (const auto& [key, value] : unset_) {
-    if (is_unread(key)) {
-      continue;
-    }
+  for (auto [key, value] : shown) {
     // A block scalar's newlines would break the one-line-per-value list.
-    std::string shown = value;
-    for (auto at = shown.find('\n'); at != std::string::npos; at = shown.find('\n', at + 2)) {
-      shown.replace(at, 1, "\\n");
+    for (auto at = value.find('\n'); at != std::string::npos; at = value.find('\n', at + 2)) {
+      value.replace(at, 1, "\\n");
     }
-    lines += "  " + key + " = " + shown + "\n";
+    lines += "  " + key + " = " + value + "\n";
   }
-  if (!lines.empty()) {
-    throw std::runtime_error(path_.filename().string() + " has unset values:\n" + lines +
-                             "Set them in " + path_.string() + ".");
-  }
+  throw std::runtime_error(path_.filename().string() + " has unset values:\n" + lines +
+                           "Set them in " + path_.string() + ".");
 }
 
 std::optional<std::string> Config::string_value(const std::string& key) const {
@@ -205,6 +218,7 @@ std::optional<std::string> Config::string_value(const std::string& key) const {
   if (it == scalars_.end() || is_nullish(it->second)) {
     return std::nullopt;
   }
+  check_set(prefix_ + key);
   return it->second;
 }
 
@@ -237,6 +251,7 @@ std::string Config::require_key(const std::string& key) const {
   if (it == scalars_.end()) {
     throw std::runtime_error(path_.string() + " is missing " + prefix_ + key);
   }
+  check_set(prefix_ + key);
   return it->second;
 }
 
@@ -261,6 +276,7 @@ std::vector<std::string> Config::string_list(const std::string& key) const {
   if (it == lists_.end()) {
     return {require_key(key)}; // One value stands for a list of one.
   }
+  check_set(prefix_ + key);
   if (it->second.empty() || lists_with_non_strings_.count(prefix_ + key) > 0) {
     throw std::runtime_error(prefix_ + key + " must be a non-empty list of strings");
   }

@@ -4,7 +4,7 @@ such as one `model` entry per stream."""
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -70,7 +70,8 @@ def lookup(key: str, value: str, table: Mapping[str, T]) -> T:
 
 
 class Config:
-    """The values of one config file. Every key the example reads must be present.
+    """The values of one config file. Every key the example reads must be present, and a value
+    it reads that is still a placeholder, such as `<model-path>`, raises.
 
     An entry of `mapping_list` is a Config too: its getters take a field, such as `path`, and
     its errors name the entry, such as `model[1].path`.
@@ -98,20 +99,15 @@ class Config:
             raise TypeError(f"{path} must hold a mapping")
         return cls(path, _flatten(raw), unset=_unset_values(raw))
 
-    def require_set(self, unread: Sequence[str] = ()) -> None:
-        """On the loaded file: raise one error that lists each placeholder outside `unread`."""
-        # A bare string would be read as single-letter keys and skip far too much.
-        if isinstance(unread, str):
-            raise TypeError(f"require_set takes a list of keys, not the string {unread!r}")
-        unset = [
-            (key, value)
-            for key, value in self._unset
-            if not any(key == name or key.startswith((f"{name}.", f"{name}[")) for name in unread)
-        ]
-        if unset:
+    def _check_set(self, key: str) -> None:
+        """Raise when the value at `key`, or an item of it, is still a placeholder. The error lists
+        those first, then every other placeholder in the file, so one edit fixes them all."""
+        read = [item for item in self._unset if item[0] == key or item[0].startswith(f"{key}[")]
+        if read:
+            rest = [item for item in self._unset if item not in read]
             # A block scalar's newlines would break the one-line-per-value list.
-            shown = [(key, value.replace("\n", "\\n")) for key, value in unset]
-            lines = "".join(f"  {key} = {value}\n" for key, value in shown)
+            shown = [(name, value.replace("\n", "\\n")) for name, value in read + rest]
+            lines = "".join(f"  {name} = {value}\n" for name, value in shown)
             raise ValueError(
                 f"{self.path.name} has unset values:\n{lines}Set them in {self.path}."
             )
@@ -120,6 +116,7 @@ class Config:
         key = self._prefix + key
         if key not in self._values:
             raise ValueError(f"{self.path} is missing {key}")
+        self._check_set(key)
         value = self._values[key]
         # YAML reads `true` as a bool, and bool is a subclass of int.
         if not isinstance(value, kind) or (
@@ -171,5 +168,5 @@ class Config:
             entry = f"{key}[{index}]."
             if not isinstance(value, dict):
                 raise ValueError(f"{key}[{index}] must be a mapping, got {_shown(value)}")
-            entries.append(Config(self.path, _flatten(value, entry), entry))
+            entries.append(Config(self.path, _flatten(value, entry), entry, self._unset))
         return entries

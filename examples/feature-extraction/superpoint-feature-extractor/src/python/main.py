@@ -200,7 +200,6 @@ def send_feature_points(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     # The stream's size and rate come from the probe for each value the config leaves at 0.
     stream = probe_rtsp_stream_info(
         config.string("input.source"),

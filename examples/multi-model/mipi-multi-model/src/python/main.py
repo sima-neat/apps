@@ -252,7 +252,6 @@ def send_results(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     model_id = config.string("model.id")
     decode_type, result_type = config.choice("model.id", MODEL_IDS)
     camera = camera_options(config)

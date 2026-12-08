@@ -227,7 +227,6 @@ def send_faces(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     stream = probe_rtsp_stream_info(
         config.string("input.source"),
         config.boolean("input.rtsp.tcp"),

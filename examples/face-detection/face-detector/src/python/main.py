@@ -19,16 +19,6 @@ from typing import Any, NamedTuple
 
 import yaml
 
-# The helpers the examples share live in <apps root>/support/python.
-for apps_root in Path(__file__).resolve().parents:
-    if (apps_root / "support" / "python" / "sima_examples").is_dir():
-        sys.path.insert(0, str(apps_root / "support" / "python"))
-        break
-else:
-    raise SystemExit("support/python not found above this example; reinstall the Apps package")
-
-from sima_examples.config import Config
-
 
 VERBOSE = False
 logger = logging.getLogger(__name__)
@@ -473,11 +463,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="RetinaFace face detection folder example")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="Path to YAML configuration")
     args = parser.parse_args()
-    try:
-        Config.load(args.config).require_set()
-    except (ValueError, TypeError, OSError, yaml.YAMLError) as error:
-        print(f"Error: {error}", file=sys.stderr)
-        return 2
 
     global cv2, np, pyneat
     import cv2

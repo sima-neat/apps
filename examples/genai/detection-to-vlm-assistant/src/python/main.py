@@ -256,7 +256,6 @@ def send_tracks(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     input_type = config.choice("input.type", INPUT_TYPES)
     # A camera's size and rate are the mode it is opened in, so both come from the config.
     stream = RtspStreamInfo(

@@ -229,7 +229,6 @@ def send_detections(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
-    config.require_set()
     input_type = config.string("input.type")
     codec = config.choice("input.type", INPUT_CODECS) or config.string("input.codec")
     # Used by both the model and the box decode.

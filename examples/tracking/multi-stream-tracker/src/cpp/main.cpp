@@ -270,7 +270,6 @@ std::vector<int> send_tracks(neat::Run& run,
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   const auto sources = config.string_list("input.source");
   // Each stream's frame size and rate: the configured values, and a probe's for each 0.
   const auto streams = sima_examples::probe_rtsp_streams(

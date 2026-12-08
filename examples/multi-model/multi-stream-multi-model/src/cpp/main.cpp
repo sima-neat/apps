@@ -375,7 +375,6 @@ void send_results(neat::Run& run, std::vector<Stream>& streams, int max_detectio
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
-  config.require_set();
   const auto sources = config.string_list("input.source");
   // Read before the probe, so a wrong entry fails without waiting for the streams.
   const auto entries = stream_models(config, sources.size());
