@@ -9,21 +9,28 @@ setup belongs to the Insight documentation or the installed Insight skill.
 
 ## Insight
 
-- **Where it runs:** Insight usually runs in the Palette SDK on the host, as a service whose
-  page is `https://<host>:9900`. The application on the DevKit sends to the host's address.
+- **Where it runs:** Insight usually runs in the Palette SDK on the host, the PC that runs
+  the Palette SDK. The application on the DevKit sends to the host's address.
   - In a Palette SDK paired with DevKit Sync, `CONTAINER_HOST_IP` in `~/.devkit-sync.rc`
     holds that address.
   - Otherwise, `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which
     the DevKit sees your SSH connection.
-- **Ports:** the senders use UDP `video_port_base + channel` for video and
-  `metadata_port_base + channel` for metadata. The defaults are 9000 and 9100. Insight in the
-  Palette SDK listens on 9000 to 9079 and 9100 to 9179.
+- **Ports:** sima-cli 2.1.23 publishes Insight's ports on the host when it creates the Palette
+  SDK. It takes other host ports when the defaults are in use, so read them in the Palette SDK
+  from `~/.insight-config/neat-port-map.json`:
+  - `insightVideoChannels` is the number of channels, 4 unless the SDK was created with more.
+  - `videoUDP.hostStart` and `metadataUDP.hostStart` are the host ports of channel 0. Set
+    `video_port_base` and `metadata_port_base` to them. The senders use the base plus the
+    channel.
+  - `mainUI.host` is the port of the Insight page, `https://<host>:<port>`.
+  - More channels need the Palette SDK created again with
+    `sima-cli sdk setup --insight-video-channels <n>`, up to 80.
 - **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there, and an
   install needs the customer's agreement. To check, run
   `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
   `systemctl is-active`, which prints `inactive` for a unit that does not exist too.
-- **What it draws:** boxes (`object-detection`), tracks (`tracking`), poses
-  (`pose-estimation`), masks (`segmentation`), and up to three labels at the top left
+- **What it draws:** Insight 0.0.11 draws boxes (`object-detection`), tracks (`tracking`),
+  poses (`pose-estimation`), masks (`segmentation`), and up to three labels at the top left
   (`classification`). It draws no free lines or text panels. To show a counting line, send it
   as a thin box whose label carries the counts.
 
@@ -47,8 +54,9 @@ setup belongs to the Insight documentation or the installed Insight skill.
   `GraphLinkOptions`, whatever feeds it.
   - Why: a `RealtimeLatestByStream` link replaces its one pending frame, so a burst of frames
     loses some, and their metadata has no frame in Insight.
-  - Core 0.6.2's `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
-    a realtime link on this edge. Do not copy it.
+  - Neat Core 0.6.2's
+    `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets a realtime
+    link on this edge. Do not copy it.
   - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
     measurement.
 - **Encoded passthrough beside inference:** connect the `RtspEncodedInput` or
@@ -92,9 +100,9 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - On Platform 3.0 a nonzero count fails at graph build, as the cameras reference ("Capture
     buffers") says, so there is no capture-buffer lever. There, set a small
     `RunOptions::queue_depth` for a camera-fed `FromRaw` sender.
-  - On a DevKit with Platform 3.0, a 1920 × 1080 camera-fed `FromRaw` sender at the
-    `Realtime` default kept 30 fps beside a model that kept up with the camera. A lagging
-    network was not measured.
+  - On a DevKit with Platform 3.0, a 1920 × 1080 camera fed a `FromRaw` sender at the
+    `Realtime` default. Beside a model that kept up with the camera, the sender kept 30 FPS. A
+    lagging network was not measured.
   - Re-encode decoded video only when the source codec is one Insight cannot play.
 
 ## Metadata to Insight

@@ -28,8 +28,7 @@ Python's standard library.
   the Palette SDK first, as [SKILL.md](../SKILL.md#keep-in-mind) says.
 - `numbers withheld` means that the registry's benchmark measured other builds than the ones
   sima-cli lists. sima-cli withholds those numbers too. Measure that model on the DevKit.
-- Choose by the customer's KPIs. The required rate is the stream count times each stream's
-  frames per second. One model's rate is the DevKit's total for that model, as the
+- Choose by the customer's KPIs. Compare the rate a model needs with its rate, as the
   `sima-application-optimizer` skill's "The rate fits" says. Compare the variants of a model
   too, such as `w8a8`, `w8a16`, and `w16a16`, because each one trades accuracy for speed
   differently.
@@ -118,11 +117,11 @@ boxes that the mAP counts.
   The model's preprocessing then converts each NV12 frame on the EV74, so the decoder can hand
   it frames at the stream's own size.
 - **Images the application decodes itself,** such as an OpenCV `cv::Mat` or a NumPy array:
-  set `preprocess.kind = InputKind::Image`, `preprocess.color_convert.input_format` to the
-  image's pixel order (`BGR` for OpenCV), and the normalization the model was trained with,
-  through `preprocess.preset` (`COCO_YOLO` for YOLO detection and pose models, `ImageNet` for
-  ImageNet-trained models) or explicit values. For explicit values, set `normalize.mean`,
-  `stddev`, `normalize.enable = On` and `normalize.has_explicit_stats = true`, as Core's
+  set `preprocess.kind = InputKind::Image` and `preprocess.color_convert.input_format` to the
+  image's pixel order (`BGR` for OpenCV). Set the normalization the model was trained with in
+  `preprocess.preset`: `COCO_YOLO` for YOLO detection and pose models, `ImageNet` for
+  ImageNet-trained models. Or set explicit values: `normalize.mean`, `stddev`,
+  `normalize.enable = On` and `normalize.has_explicit_stats = true`, as Core's
   `docs/reference/nodes/preproc.mdx` does. With `enable` at `Auto` and no flag, normalize
   stays off. Neat never takes normalization from the model package, so without either setting
   the MLA receives raw pixel values. That gives no error, only lower accuracy, so confirm that
@@ -169,12 +168,15 @@ boxes that the mAP counts.
 - **Classes:** box decoding has no class filter and no class-agnostic NMS. Neither
   `Model::Options` nor `BoxDecodeOptions` (`pipeline/BoxDecodeOptions.h`) has an option for
   them.
-  - To keep some classes, such as `person`, filter the decoded boxes by `class_id` on the host.
-    `top_k` caps the boxes of all classes before that filter, so size it for every class.
-  - NMS suppresses overlapping boxes of one class only. On a DevKit with Neat Core 0.6.2,
-    `YoloX` decoding returned one vehicle as both a `car` box and a `truck` box. When the
-    application merges classes, such as car, truck, and bus into one vehicle class, suppress
-    overlapping boxes again after the merge. Do it before a tracker or a counter sees them.
+  - To keep some classes, such as `person`, filter the decoded boxes by `class_id` in the
+    application. `top_k` caps the boxes of all classes before that filter, so size it for every
+    class.
+  - With `YoloX` on Neat Core 0.6.2, NMS left one vehicle as both a `car` box and a `truck`
+    box. Neat Core 0.6.2 does not document how NMS treats classes. A later Core build documents
+    classwise NMS only for two SSD-Mobile decoders (`pipeline/BoxDecodeType.h`). Other decoders
+    were not checked. When the application merges classes, such as car, truck, and bus into one
+    vehicle class, suppress overlapping boxes again after the merge. Do it before a tracker or a
+    counter sees them.
 - `decode_type_option` (`BoxDecodeTypeOption` in `pipeline/BoxDecodeType.h`) sets how the head
   tensors are arranged and whether class scores are logits or probabilities. The default,
   `Auto`, decides the score form only when the package's tensor names or score activation

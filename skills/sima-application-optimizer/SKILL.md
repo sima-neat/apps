@@ -1,6 +1,6 @@
 ---
 name: sima-application-optimizer
-description: Review a written plan for a Neat application, and measure a running one against its KPIs and make it faster. Use when someone wants a plan, design, or pipeline reviewed before it is built. Use it when they ask why a running application is slow or drops frames. Use it when they want more FPS, more streams, lower latency, or lower power from a C++ or Python Neat application.
+description: Review a written plan for a Neat application, and measure a running one against its KPIs and make it faster. Use when someone wants a plan, design, or pipeline reviewed before it is built. Use it when they ask why a running application is slow or drops frames. Use it when they want more frames per second, more streams, lower latency, or lower power from a C++ or Python Neat application.
 ---
 
 # SiMa Application Optimizer
@@ -35,8 +35,8 @@ and a fix:
 - **Core does the work.** When a Neat decoder feeds an image model, its frames reach the
   model as NV12 with the model's preprocessing. The exceptions are the ones the builder's
   model reference ("Construct and configure") names, such as a model with one gray input
-  channel. No host conversion sits between stages. When Core has a `BoxDecodeType` for the
-  model's family, the route decodes the boxes.
+  channel. No conversion in the application sits between stages. When Core has a
+  `BoxDecodeType` for the model's family, the route decodes the boxes.
 - **Copies.** Count the frame copies before the model. Remove each one that
   [tuning](references/tuning.md) ("Remove copies") avoids.
 - **Streams share models.** Streams that run the same model share it in one graph. The
@@ -93,13 +93,12 @@ Done when every point is checked and each finding is given, or you state that th
    with what it measured: `20 streams, 27.4 FPS per stream, MLA 1 GHz`. Done when every kept
    change has its before and after measurement and its correctness comparison, and every other
    change is undone.
-
-5. **Report.** Give each KPI for the plan's Results, with its target and measured value.
-   Without a plan, give them to the customer. Add the MLA clock, the SoM, the Core version,
-   and the input. If a KPI is still missed and the model is the limit, list the options with
-   their numbers from the `sima-application-builder` skill's `scripts/model_numbers.py`. The
-   options are a smaller model, a lower-precision variant of the same model, a model graph
-   changed with the `sima-model-optimization` skill, or more DevKits. If the application is
-   the limit and no tuning change reaches the KPI, reread the Core source of the stages
+5. **Report.** Give each KPI for the plan's Results, with its target and measured value. Without
+   a plan, give them to the customer. Add the MLA clock, the SoM, the Core version, and the
+   input. If a KPI is still missed and the model is the limit, list the options with their
+   numbers from the `sima-application-builder` skill's `scripts/model_numbers.py`. The options
+   are a smaller model or a lower-precision variant of the same model. Others are a model graph
+   changed with the `sima-model-optimization` skill, or more DevKits. The application can be the
+   limit, with no tuning change that reaches the KPI. Then reread the Core source of the stages
    involved and list the options for the customer. Each option changes the confirmed plan, so
    the customer chooses. Done when every KPI has its values.

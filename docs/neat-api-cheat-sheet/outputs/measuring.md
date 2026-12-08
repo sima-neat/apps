@@ -153,7 +153,7 @@ The fields to read for latency and throughput:
 | `throughput_batches_per_s` | `outputs` divided by `elapsed_s` |
 | `throughput_inferences_per_s` | Batches per second times `logical_batch_size` |
 | `end_to_end` | Latency from graph entry to your `pull()`, as `MeasureLatencyStats`. It includes queue wait |
-| `frame_gap` | Time between two consecutive outputs, as `MeasureLatencyStats` |
+| `frame_gap` | Time between two consecutive outputs, as `MeasureLatencyStats`. Empty from `Graph::build` on Neat Core 0.6.2; see Pitfalls |
 | `counters` | `MeasureCounters`: `inputs_enqueued`, `inputs_pushed`, `outputs_ready`, `outputs_pulled`, `inputs_dropped`, `outputs_dropped`, all counted inside the window |
 | `node_metrics` | Time per node in the window. Always filled |
 | `edge_latency` | Time frames wait between nodes. Filled when edge or message latency is on |
@@ -247,12 +247,18 @@ throws on a write failure. Printing a `Telemetry` gives the same YAML.
   Fix: set `include_message_latency = true`. `include_edge_latency` alone gives
   only diagnostic totals.
 - **`end_to_end` stays empty for a source inside the graph.** It times only
-  frames the host pushes into an `Input` node (`RunMeasure.cpp`, `Run.cpp`).
-  With an RTSP source in the graph, `count` is 0 even with
-  `include_message_latency`. On a DevKit with Core 0.6.2, `frame_gap` stayed
-  empty too, pulled from Python. Fix: read `node_metrics`, turn on
-  `include_edge_latency`, time the results in the application, and measure the
-  model alone with `Model::benchmark`.
+  frames the application pushes into an `Input` node (`Run.cpp`,
+  `GraphSampleTiming.cpp`). With an RTSP source in the graph, `count` is 0
+  even with `include_message_latency`. Fix: read `node_metrics`, turn on
+  `include_edge_latency`, time the results in the application, and measure
+  the model alone with `Model::benchmark`. Do not add node and edge figures
+  into an end-to-end latency, because they are non-additive (`Run.h`).
+- **`frame_gap` stays empty.** On Neat Core 0.6.2, only the single-pipeline
+  run records output gaps (`Run.cpp:370-384`). `Graph::build` runs through
+  the graph executor, whose pulls record none (`RunPull.cpp:520-551`,
+  `:840-859`). On a DevKit, `count` was 0 for an `add()` chain and a
+  `connect()` graph, with an RTSP source and with pushed frames. Fix: time
+  the results in the application.
 - **`end_to_end` is queue time, not model time.** It runs from graph entry to
   your `pull()`. If you push many frames before you pull, it includes the wait
   in the queues. Fix: for per-frame latency, push one frame and pull it before

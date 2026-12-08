@@ -28,7 +28,7 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
   `VideoSender` directly, with no `graphs.branch` or `Input` node between them. Link it into the
   model with `RealtimeLatestByStream`, so the model works on the newest frame, and to the sender
   with a plain link, so the video keeps every frame. On a DevKit with a 1920 × 1080 camera at
-  30 fps, YOLO26n returned 30 results/s and Insight received 30 fps video.
+  30 FPS, YOLO26n returned 30 results/s and Insight received 30 FPS video.
 - **Camera modes above 1920 × 1080:** the model's preprocessing takes frames up to
   1920 × 1080 by default. For a larger mode, set `preprocess.input_max_width` and
   `input_max_height` to the mode's size.

@@ -276,11 +276,12 @@ use `input_specs()` to know what to send.
   with `preset = ImageNet` and otherwise the same options). SuperPoint without
   statistics kept only 20 % to 50 % of its keypoints. Fix: set a
   preset or explicit statistics, and check
-  `preprocess_plan().effective.normalize.enable` is `On`. On Core builds
-  after Neat Core 0.6.2 (core#1081), `resolved_preprocess_plan().warnings`
-  then holds `preprocess.normalize=Auto resolved Off: ...` for an image route.
-  Follow its advice to set `normalize.enable=On`, and also set
-  `has_explicit_stats = true`, as Core's `preproc.mdx` does.
+  `preprocess_plan().effective.normalize.enable` is `On`. Neat Core 0.6.2
+  gives no warning for this. A later Core build (core#1081) adds
+  `preprocess.normalize=Auto resolved Off: ...` to
+  `resolved_preprocess_plan().warnings` for an image route. Follow its advice
+  to set `normalize.enable=On`, and also set `has_explicit_stats = true`, as
+  Core's `preproc.mdx` does.
 - **Mean and stddev alone do not turn normalization on.** With
   `normalize.enable` at `Auto`, the planner turns normalization on only when
   `normalize.has_explicit_stats` is true or a preset is set. Setting only
@@ -312,8 +313,8 @@ use `input_specs()` to know what to send.
   applied, though the plan's `effective.resize.mode` shows it (core#1721).
   Fix: also set `resize.enable = On`. `Crop`, a target size and the
   `COCO_YOLO` preset turn the resize on too.
-- **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Core
-  0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
+- **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Neat
+  Core 0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
   `[misconfig.kernel_request] The kernel request violates its operation
   contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
   the same frames. Fix: letterbox or stretch NV12 frames.

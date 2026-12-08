@@ -68,11 +68,11 @@ option and show each default. Set only the options whose default does not fit. C
   reference covers them.
 
 The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
-its `Output`, which fixes the format handed to the model. When the caps name a size or rate, each
-stream must match them exactly: a stream of another size or rate, such as 29.97 FPS against 30,
-stops the graph with `not-negotiated`. `fps` is a whole number, so a fractional rate cannot be
-set. Take the caps from the stream, or require streams at exactly the configured size and
-whole-number rate.
+its `Output`, which fixes the format handed to the model. When the caps name a size, each stream
+must match it exactly, or the graph stops with `not-negotiated`. A named rate can fail the same
+way: on a Modalix PCIe Card, a stream at 29.97 FPS behind `CapsRaw` 30 stopped with
+`not-negotiated`. `fps` is a whole number, so a fractional rate cannot be set. Take the caps
+from the stream, or require streams at exactly the configured size and whole-number rate.
 
 ## Build the graph
 
@@ -200,9 +200,8 @@ run = graph.build(run_options)
 - Streams of different frame rates share the model through their `RealtimeLatestByStream`
   links, and no rate needs to be declared alike. When the branches' known rates differ, Core
   keeps the fan-in segmented instead of fusing it. On a DevKit with Neat Core 0.6.2, a 25 FPS
-  and a 29.97 FPS stream fed one model and each kept its source rate. That held with no rate
-  declared and with 25 and 30 declared through `dec_fps`, the `CapsRaw` rate, or both. Leave
-  the rates undeclared, as the item on whole-number rates above says.
+  and a 29.97 FPS stream with no rate declared fed one model, and each kept its source rate.
+  Leave the rates undeclared, as the item on whole-number rates above says.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
 - `detector_link(index)` is a `GraphLinkOptions` with

@@ -5,9 +5,9 @@ window, MLA clock, and SoM, as steps 1 and 3 of
 [Check measurements](../SKILL.md#check-measurements) say. Without a project rule, discard the
 first 10 seconds and measure the next 60 seconds.
 
-From the Palette SDK, deploy and run the application on the DevKit as the
-`sima-application-builder` skill's validation reference says, in "From the Palette SDK to the
-DevKit". Stop each process you started there by its PID when the measurement ends.
+From the Palette SDK, deploy, run, and stop the application on the DevKit as the
+`sima-application-builder` skill's validation reference says. Its section is "From the Palette
+SDK to the DevKit".
 
 ## A free DevKit
 
@@ -33,15 +33,21 @@ report, as step 1 of [Check measurements](../SKILL.md#check-measurements) says.
 ## Latency
 
 - **The application's latency:** `MeasureReport::end_to_end` runs from graph entry to your
-  `pull()`, so it includes the time frames wait in queues. It times only frames that the host
-  pushes into an `Input` node. Measured at the application's own load, it is the latency the
-  customer sees. Read `avg_ms` and `p99_ms`.
+  `pull()`, so it includes the time frames wait in queues. It times only frames that the
+  application pushes into an `Input` node. Measured at the application's own load, it is the
+  latency the customer sees. Read `avg_ms` and `p99_ms`.
 - **A source inside the graph,** such as RTSP or a camera: `end_to_end` stays empty, even with
-  `MeasureOptions::include_message_latency`. On a DevKit with Neat Core 0.6.2, `frame_gap`
-  stayed empty too, in a Python application. Measure with these instead:
-  - `node_metrics[].latency`, the time spent in each node that Core measured.
+  `MeasureOptions::include_message_latency`.
+- **`frame_gap`:** on a DevKit with Neat Core 0.6.2 it stayed empty in every graph measured.
+  That held for an `add()` chain and a `connect()` graph, with an RTSP source and with pushed
+  frames.
+- **Without `end_to_end`,** measure with these instead:
+  - `node_metrics[].latency`, the time spent in each node that Core measured. Few nodes may
+    carry samples: with an RTSP source on a DevKit, only the model's fragment had any.
   - `MeasureOptions::include_edge_latency = true`, which fills `edge_latency` with the time
     frames wait between nodes.
+  - These are per-node and per-edge figures. Do not add them up into an end-to-end latency,
+    because Core marks them non-additive.
   - The interval between results of each stream, timed in the application. It shows the
     pacing, not the latency.
   - The model alone with `Model::benchmark(...)` on a tensor you build, as
@@ -88,9 +94,9 @@ Do not quote its `fps` as the throughput of the finished application.
   them unset or equal to the image's size. Set both or neither.
 - Pass real frames in `inputs` when the model's cost depends on the data. A detector's
   decoding, for example, grows with the number of objects.
-- A route that takes NV12 has no synthetic input. `Model::benchmark` then throws
-  `planar image input specs are not supported by the synthetic benchmark`, so pass an NV12
-  tensor in `inputs`. In Python, `Tensor.from_numpy(..., image_format=NV12)` fails with
+- A route that takes NV12 has no synthetic input. `Model::benchmark` then throws `planar image
+  input specs are not supported by the synthetic benchmark`, so pass an NV12 tensor in `inputs`.
+  In Python on Neat Core 0.6.2, `Tensor.from_numpy(..., image_format=NV12)` fails with
   `map_nv12_read: missing Y/UV planes`. Build the planes yourself, in the layout Core uses. The
   Y plane has `h` rows, and the interleaved UV plane after it has `h / 2` rows, each `w` bytes.
 

@@ -5,7 +5,7 @@
 `Model::benchmark` measures how fast a loaded model runs on the board. A
 model here is a compiled model package (an MPK, `*_mpk.tar.gz`) loaded with
 `simaai::neat::Model`, and it runs on the MLA, the board's machine-learning
-accelerator. The call reports latency, throughput (FPS), power, energy and
+accelerator. The call reports latency, throughput (frames per second), power, energy and
 memory, and returns them as a `BenchmarkReport`.
 
 It runs two passes over the model's route, the chain of preprocessing,
@@ -28,8 +28,8 @@ It does not measure an application. Input decoding, video and metadata output,
 overlays and your own postprocessing are not in the numbers. To measure a
 complete pipeline, measure the running `Graph` (the application's pipeline of
 nodes) or the model runner instead (`Model::Runner::start_measurement`, see the
-`outputs/` pages). Do not quote
-`benchmark` FPS as the throughput of a finished application.
+`outputs/` pages). Do not quote the
+`benchmark` frames per second as the throughput of a finished application.
 
 ## Minimal example
 
@@ -152,10 +152,10 @@ any other ending. It creates missing directories and replaces an existing file.
   NV12 tensor in `inputs`. In Python, `Tensor.from_numpy(...,
   image_format=PixelFormat.NV12)` fails with `map_nv12_read: missing Y/UV
   planes`. Build the tensor from a `(h * 3 / 2, w)` uint8 array and set its
-  `shape` to `[h, w]` and its `semantic.image.format` to NV12. Set `planes`
-  to a Y `Plane` of `[h, w]` at 0 and a UV `Plane` of `[h / 2, w]` at
-  `w * h`, as `make_dummy_tensor` in `Model.cpp` does. On a DevKit with Core 0.6.2, yolo26m
-  w8a8 then ran at 354.6 inferences/s with a 720p NV12 tensor.
+  `shape` to `[h, w]` and its `semantic.image.format` to NV12. Set `planes` to
+  a Y `Plane` of `[h, w]` at 0 and a UV `Plane` of `[h / 2, w]` at `w * h`, as
+  `make_dummy_tensor` in `Model.cpp` does. On a DevKit with Neat Core 0.6.2,
+  yolo26m w8a8 then ran at 354.6 inferences/s with a 720p NV12 tensor.
 - **MLA timings need an idle board.** `include_mla_layer_stats` and
   `include_mla_stage_stats` need no other MLA workload. If collection fails,
   the benchmark numbers stay valid, a warning is printed, and the reason is in

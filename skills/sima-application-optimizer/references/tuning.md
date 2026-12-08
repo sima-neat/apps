@@ -24,7 +24,7 @@ processed, such as the link to a `VideoSender`.
   reference owns the sender's link.
 - When an application converts NV12 on the host, draws an overlay, and re-encodes for Insight,
   NV12 preprocessing and passthrough cut its CPU time from 146 s to 44 s: a Python application
-  on a DevKit, MLA 1 GHz, per 1080 frames of a 720x720, 30 fps H.264 stream.
+  on a DevKit, MLA 1 GHz, per 1080 frames of a 720x720, 30 FPS H.264 stream.
 - Connect an encoded source to its decoder with a plain `connect`, so Neat runs the source and
   decoder as one pipeline. A `graphs::Branch`, a decoder fed through `nodes::Input`, or a
   realtime link between source and decoder splits them into separate pipelines with a hand-off
@@ -53,10 +53,10 @@ matched no RTP frame of its stream within 1 ms.
 | 20 | `RealtimeLatestByStream` | 2.09 to 2.95% | 8.59% | 508 to 519 |
 | 20 | plain `connect` | 0% | 0% | 508 to 515 |
 
-- With 12 streams, every stream received 29.0 to 30.2 frames per second, and the model kept
+- With 12 streams, every stream received 29.0 to 30.2 FPS, and the model kept
   up.
-- With 20 streams, the network delivered 24.7 to 30.1 frames per second per stream. The median
-  stream received 29.2 to 29.9 frames per second and got 25.2 to 26.0 detections per second.
+- With 20 streams, the network delivered 24.7 to 30.1 FPS per stream. The median
+  stream received 29.2 to 29.9 FPS and got 25.2 to 26.0 detections per second.
   So the model limited detections, with either link.
 - With 20 streams, 6 to 11 of the 20 streams had a metadata gap over 1 s in each run, with
   either link. The longest gap in C++ was 3.23 s with the plain link and 2.22 s with the
@@ -77,8 +77,9 @@ matched no RTP frame of its stream within 1 ms.
 
 An antialiased resize costs much more on a large frame. On a DevKit, ResNet-50 fed 1920 × 1080
 NV12 camera frames with `resize.interpolation = BilinearAntialiased` returned about one result
-every 0.6 s; without it, the route kept up with the 30 fps camera. When the source is much larger than the model input, leave
-`interpolation` unset, or downscale the frames before the model.
+every 0.6 s; without it, the route kept up with the 30 FPS camera. When the source is much
+larger than the model input, leave `interpolation` unset, or downscale the frames before the
+model.
 
 ## Keep metadata small
 
@@ -108,9 +109,10 @@ share one model:
 - `queue_depth` on the link is reserved. A latest-by-stream link always keeps one pending frame
   per stream.
 
-When each stream feeds its own model, a slowed model slows only its own stream. On a DevKit with
-Neat Core 0.6.2, MLA at 1 GHz, and four 1280x720@30 H.264 streams, one model held to 10 or
-1 results/s left the other three at 30 results/s. An oversubscribed MLA was not measured.
+When each stream feeds its own model, a slowed model slows only its own stream. This was
+measured on a DevKit with Neat Core 0.6.2, MLA at 1 GHz, and four 1280x720@30 H.264 streams.
+One model held to 10 or 1 results/s left the other three at 30 results/s. An oversubscribed
+MLA was not measured.
 
 ## Several runs on one host thread
 

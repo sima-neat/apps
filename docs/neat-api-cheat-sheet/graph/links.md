@@ -46,10 +46,10 @@ fan-in). Core then switches those links to `RealtimeLatestByStream` by itself.
 
 Live sources of different frame rates can share one input. When the branches'
 known rates differ, Core keeps the fan-in segmented instead of fusing it
-(`fuse_realtime_fan_in_segments` in `ExecutionGraphCompiler.cpp`, unit test
-"known heterogeneous branch framerates must fall back to segmented fan-in").
-On a DevKit with Core 0.6.2, a 25 FPS and a 29.97 FPS RTSP stream into one
-model each kept their source rate, with or without declared rates.
+(`fuse_realtime_fan_in_segments` in `ExecutionGraphCompiler.cpp`). The unit
+test "known heterogeneous branch framerates must fall back to segmented
+fan-in" checks it. On a DevKit with Neat Core 0.6.2, a 25 FPS and a 29.97 FPS
+RTSP stream with no rate declared fed one model. Each kept its source rate.
 
 ## Minimal example
 
@@ -117,7 +117,7 @@ None. Python has every field and both policy values.
   lost encoded frame also breaks the video until the next keyframe. Fix: connect
   the sender with a plain `connect`, whatever feeds it. That is an encoded source
   for `Passthrough`, or raw frames from a camera, a decoder, or a push for
-  `FromRaw`. Core 0.6.2's
+  `FromRaw`. Neat Core 0.6.2's
   `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
   a realtime link on this edge.
   [core#1612](https://github.com/sima-neat/core/pull/1612) removes it.
@@ -126,7 +126,7 @@ None. Python has every field and both policy values.
     realtime link left 0.33 to 0.87% of metadata messages per run with no frame
     in Insight. With 20 streams, it left 2.09 to 2.95%. The plain link left
     none, at the same detection rate. With 20 streams, the network did not
-    deliver every stream at 30 frames per second. The optimizer skill's
+    deliver every stream at 30 FPS. The optimizer skill's
     [tuning reference](../../../skills/sima-application-optimizer/references/tuning.md#send-every-frame-to-the-videosender)
     gives the full measurement and its conditions.
 - **What a plain link to a `VideoSender` costs depends on fusion.** Core runs the
@@ -170,10 +170,10 @@ None. Python has every field and both policy values.
     `libcamerasrc` has no such property, so there is no capture-buffer lever
     (see [cameras](../inputs/cameras.md)). There, set a small
     `RunOptions::queue_depth` for a camera-fed `FromRaw` sender. At the
-    `Realtime` default, a 1920 × 1080 camera-fed sender kept 30 fps beside a
+    `Realtime` default, a 1920 × 1080 camera-fed sender kept 30 FPS beside a
     model that kept up with the camera. Beside a route whose preprocessing took
     about 0.6 s per frame, behind a `RealtimeLatestByStream` link, the sender's
-    video fell to 1.9 fps; the cause was not established. A lagging network was
+    video fell to 1.9 FPS; the cause was not established. A lagging network was
     not measured.
 
   Symptom: the model's rate drops when Insight or the network lags. Fix: check
@@ -195,7 +195,7 @@ None. Python has every field and both policy values.
   has spare throughput, and measure the rate again. Measured on Neat Core 0.6.2
   with the total unset: four and eight streams of one 720p H.264 URL at
   30000/1001 sharing `yolo26m` w8a8 each kept the source rate, and a total of
-  `4 × streams` changed nothing. Four H.264 streams at 25 and 30 fps sharing
+  `4 × streams` changed nothing. Four H.264 streams at 25 and 30 FPS sharing
   `yolo26m_pose` w8a8 also kept their source rates with both limits unset, the same
   as with 4 per stream and 16 in total. More streams, a slower model, or a faster
   source were not measured.
