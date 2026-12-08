@@ -85,15 +85,46 @@ def test_whisper_language_names_the_key_and_the_file_for_an_unknown_language(tmp
         main_module.whisper_language(_language_config(tmp_path, language))
 
 
-def test_whisper_clips_end_at_a_pause_after_5_s_or_at_30_s():
-    speech = _noise(65.0)
+def _noise_with_gaps(seconds: float, gap_ends: list[float]) -> np.ndarray:
+    """Noise with a silent 100 ms step ending at each of `gap_ends`, in seconds."""
+    audio = _noise(seconds)
+    for end in gap_ends:
+        audio[round((end - 0.1) * RATE) : round(end * RATE)] = 0
+    return audio
+
+
+def test_whisper_sends_audio_of_at_most_30_s_as_one_clip():
+    # A 1 s pause in the middle cuts nothing: audio of at most 30 s is one request.
+    speech = np.concatenate([_noise(8.0), np.zeros(RATE, np.float32), _noise(21.0)])
     clips = list(whisper.speech_clips(speech))
-    assert [len(clip) / RATE for clip in clips] == [30.0, 30.0, 5.0]
+    assert [len(clip) / RATE for clip in clips] == [30.0]
+    np.testing.assert_array_equal(clips[0], speech)
+
+
+def test_whisper_clips_end_at_the_silent_step_in_their_last_5_s():
+    speech = _noise_with_gaps(60.0, [27.5, 55.0])
+    clips = list(whisper.speech_clips(speech))
+    assert [len(clip) / RATE for clip in clips] == [27.5, 27.5, 5.0]
     np.testing.assert_array_equal(np.concatenate(clips), speech)
-    paused = np.concatenate([_noise(6.0), np.zeros(RATE, np.float32), _noise(3.0)])
-    clips = list(whisper.speech_clips(paused))
-    # The clip ends after 0.3 s of quiet; the rest of the pause goes with the next clip.
-    assert [len(clip) / RATE for clip in clips] == [6.3, 3.7]
+
+
+def test_whisper_clips_without_a_pause_end_at_the_quietest_step_in_their_last_5_s():
+    speech = _noise(40.0)
+    # A softer step, still above the quiet level, ending at 28.3 s.
+    speech[round(28.2 * RATE) : round(28.3 * RATE)] *= 0.3
+    clips = list(whisper.speech_clips(speech))
+    assert [len(clip) / RATE for clip in clips] == [28.3, 11.7]
+    np.testing.assert_array_equal(np.concatenate(clips), speech)
+
+
+def test_whisper_skips_a_clip_without_speech():
+    speech = np.concatenate([_noise(27.4), np.zeros(round(30.1 * RATE), np.float32), _noise(2.5)])
+    clips = list(whisper.speech_clips(speech))
+    # Of equally quiet steps, the first ends the clip: 27.5 s, then 52.6 s, which ends the
+    # silent clip in between.
+    assert [len(clip) / RATE for clip in clips] == [27.5, 7.4]
+    np.testing.assert_array_equal(clips[0], speech[: round(27.5 * RATE)])
+    np.testing.assert_array_equal(clips[1], speech[round(52.6 * RATE) :])
 
 
 class _CountingAsr:
@@ -150,7 +181,7 @@ def test_whisper_requests_carry_each_clip_the_language_label_and_the_task(
     tmp_path, monkeypatch, capfd, task, asr_task
 ):
     # jw is Whisper's own code for Javanese, which ISO spells jv.
-    model = _run_main(tmp_path, monkeypatch, _noise(40.0), "jw", task)
+    model = _run_main(tmp_path, monkeypatch, _noise_with_gaps(40.0, [30.0]), "jw", task)
     assert model.languages == ["jw", "jw"]
     assert model.tasks == [asr_task, asr_task]
     assert model.audio_samples == [30 * RATE, 10 * RATE]

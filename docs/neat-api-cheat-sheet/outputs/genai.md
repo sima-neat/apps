@@ -348,9 +348,12 @@ running.
   `ChatMessage`. Fix: set `images` or `use_cached_images` on the message.
 - **Whisper hears only the first 30 s.** A request whose `audio` is longer
   returns the text of its first 30 s and drops the rest without an error.
-  Fix: send longer audio as clips of at most 30 s that end at pauses, so no
-  word falls on a clip edge. Skip clips without speech: Whisper writes text
-  such as "you" for silence, and a 2 s request takes as long as a 30 s one.
+  Fix: send longer audio as clips of at most 30 s, and cut each clip at the
+  quietest 100 ms in its last 5 s, so long audio needs few cuts and a cut falls
+  between words when the speaker pauses. Skip clips without speech: Whisper
+  writes text such as "you" for silence. A request's time grows with the text
+  Whisper writes: on a DevKit, Whisper small took 0.28 s for 2 s of speech and
+  1.6 s for 30 s.
 - **Whisper large-v3-turbo does not translate.** It ignores
   `ASRTask::Translate` and returns the text in the spoken language without an
   error. Whisper small and medium return English. Fix: use small or medium to
@@ -370,7 +373,7 @@ running.
 ## Used in
 
 - [neat-genai-studio](../../../examples/genai/neat-genai-studio/) (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
-- [speech-transcriber](../../../examples/speech-recognition/speech-transcriber/) (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in 30 s clips, and whose `asr_task` is `Transcribe` or `Translate`; Python)
+- [speech-transcriber](../../../examples/speech-recognition/speech-transcriber/) (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in clips of at most 30 s, and whose `asr_task` is `Transcribe` or `Translate`; Python)
 - [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`GenAIServerOptions` with `host` and `port`, then `GenAIServer` with `add_model`, `start`, `stop`, in `src/python/genai_server.py`, Python)
 
 No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`, or the
