@@ -1,0 +1,4 @@
+interface:
+  display_name: "SiMa Application Containerizer"
+  short_description: "Run a Neat application in Docker on a DevKit"
+  default_prompt: "Use $sima-application-containerizer to package this Neat application as a Docker image and run it on the DevKit."

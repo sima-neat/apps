@@ -1,0 +1,54 @@
+# Run
+
+`dk container deploy` pulls the image onto the DevKit, checks that it is ARM64, and runs it with
+the Docker options that follow the image name. `dk container run` skips the pull for an image
+that is already on the DevKit. Everything after `--` goes to the application. `dk` replaces the
+SDK registry address in the image name with the DevKit's, so the short name `<image>:<tag>` is
+enough.
+
+## The command
+
+```bash
+dk container deploy <image>:<tag> --detach --name <name> \
+  --user <uid>:<gid> --network host --tmpfs /tmp:mode=1777 --stop-signal SIGINT \
+  --mount type=bind,src=/usr,dst=/usr,readonly \
+  --mount type=bind,src=/bin,dst=/bin,readonly \
+  --mount type=bind,src=/lib,dst=/lib,readonly \
+  --mount type=bind,src=/etc/ld.so.cache,dst=/etc/ld.so.cache,readonly \
+  --mount type=bind,src=/etc/alternatives,dst=/etc/alternatives,readonly \
+  --device /dev/mla --device /dev/cvu \
+  --device /dev/dma_heap/linux,cma --device /dev/dma_heap/simaai,dms \
+  --device /dev/allegroDecodeIP --device /dev/allegroIP
+```
+
+A Python application adds `--mount type=bind,src=<venv>,dst=<venv>,readonly`. `<uid>:<gid>` are
+the DevKit user's IDs, which `id -u` and `id -g` print on the DevKit.
+
+## Each setting and its reason
+
+| Setting | Reason |
+|---|---|
+| `--mount type=bind,src=P,dst=P,readonly` for `/usr`, `/bin`, `/lib`, `/etc/ld.so.cache`, and `/etc/alternatives` | The container runs the DevKit's own Neat, MLA runtime, GStreamer, Python, and system libraries, so the image holds none of them and the application runs the same Neat as a native run. `/bin` and `/lib` are the DevKit's links into `/usr`. `/etc/ld.so.cache` is the dynamic linker's library index. `/etc/alternatives` holds the links that some tools under `/usr/bin` point at. Read-only, so a container cannot change the DevKit's system. |
+| `--device` for `/dev/mla`, `/dev/cvu`, `/dev/dma_heap/linux,cma`, `/dev/dma_heap/simaai,dms`, `/dev/allegroDecodeIP`, and `/dev/allegroIP` | The accelerator, the computer vision unit, their DMA memory heaps, and the video decoder and encoder. `--device` adds the node to the container and allows opening it in the container's device cgroup. A bind mount of a `/dev` path makes the node visible, but the cgroup still denies the open. |
+| `--user <uid>:<gid>` | The DevKit user's group owns the device nodes, so a process in that group opens them, and the files the container writes on a mount belong to that user. No container runs as root. |
+| `--network host` | RTSP sources and Insight are reached through the DevKit's own interfaces, so no port is mapped, and older DevKit kernels have no NAT for Docker's bridge network. |
+| `--tmpfs /tmp:mode=1777` | A scratch image has no writable folder. Neat unpacks the model archive under `/tmp`, and GStreamer writes its cache under `HOME=/tmp`. Mode 1777 lets the non-root user write there. |
+| `--stop-signal SIGINT` | `docker stop` sends the container's stop signal, `SIGTERM` by default, and kills the container 10 seconds later. The application is PID 1 in the container, where a signal it has no handler for is ignored. An application that stops cleanly on Ctrl-C handles `SIGINT`, so `SIGINT` is the stop signal. |
+| `--mount type=bind,src=<venv>,dst=<venv>,readonly`, Python only | `pyneat` and the packages the application installed live in the DevKit's virtual environment, not under `/usr`. The mount uses the real path that `readlink -f ~/pyneat` prints, because the link in the home folder does not exist in the container and the environment's scripts hold the real path. |
+| `--detach --name <name>` | A long-running application runs in the background under a name that `logs`, `stop`, and `remove` take. |
+| `--rm` | A one-shot run removes its container when it exits. Without `--detach`, its output prints in the SDK shell. |
+
+## Several containers
+
+All containers share one MLA and one pool of device memory. The MLA runs one model at a time,
+so each application's frame rate depends on the combined model time of every running container.
+`resource.device_memory_exhausted` means that together the containers need fewer streams, a lower
+resolution, or less buffering. Start containers one at a time, and read each one's first log
+lines before you start the next.
+
+## Insight output
+
+An application that sends video and metadata to Insight sends UDP to the host and ports its
+config names, over the DevKit's network because of `--network host`. Insight on the DevKit itself
+is reached at `127.0.0.1`. When Insight runs in the SDK on macOS, Docker Desktop can fail to
+forward some of its UDP ports and channels stay blank, so run Insight on the DevKit.
