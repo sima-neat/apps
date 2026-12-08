@@ -152,26 +152,11 @@ def test_language_file_has_one_unique_label_per_nemotron_slot():
     )
 
 
-def _package_slot(label: str, labels: list[str]) -> int:
-    """The slot the package's dictionary gives the label: its own key, such as de or fr-CA, or,
-    for a language with no bare key, the one slot of its locales that are not labels of their
-    own, such as af-ZA for af, and zh-CN but not zh-TW for zh."""
-    if label in PACKAGE_PROMPTS:
-        return PACKAGE_PROMPTS[label]
-    slots = {
-        slot
-        for key, slot in PACKAGE_PROMPTS.items()
-        if key.split("-")[0] == label and key not in labels
-    }
-    assert len(slots) == 1, f"{label} names {len(slots)} slots of the package's dictionary"
-    return slots.pop()
-
-
 def test_each_language_label_sits_on_its_package_slot():
     labels = main_module.load_labels(LANGUAGES_FILE)
     for slot, label in enumerate(labels):
         if label != "N/A":
-            assert _package_slot(label, labels) == slot, label
+            assert nemotron.package_slot(label, labels, PACKAGE_PROMPTS) == slot, label
 
 
 def _language_config(tmp_path: Path, language: str) -> main_module.Config:
@@ -275,9 +260,11 @@ def test_nemotron_language_input_for_auto_is_slot_101():
 def test_nemotron_language_slot_is_the_label_line_the_package_agrees_with():
     labels = main_module.load_labels(LANGUAGES_FILE)
     assert nemotron.language_slot(labels, "de", 128, PACKAGE_PROMPTS) == 9
-    # fr-CA's line agrees with the package; zh is no key of the package, so its line stands.
     assert nemotron.language_slot(labels, "fr-CA", 128, PACKAGE_PROMPTS) == 100
+    # The package spells these as locales only: zh-CN, ja-JP, af-ZA.
     assert nemotron.language_slot(labels, "zh", 128, PACKAGE_PROMPTS) == 4
+    assert nemotron.language_slot(labels, "ja", 128, PACKAGE_PROMPTS) == 10
+    assert nemotron.language_slot(labels, "af", 128, PACKAGE_PROMPTS) == 54
 
 
 def test_nemotron_language_slot_rejects_labels_that_do_not_match_the_package():
@@ -294,6 +281,33 @@ def test_nemotron_language_slot_rejects_labels_that_do_not_match_the_package():
         r"slot 10",
     ):
         nemotron.language_slot(labels, "de", 128, moved)
+
+
+def test_nemotron_language_slot_rejects_swapped_locale_labels():
+    labels = main_module.load_labels(LANGUAGES_FILE)
+    en, zh = labels.index("en"), labels.index("zh")
+    labels[en], labels[zh] = "zh", "en"
+    with pytest.raises(
+        ValueError,
+        match=r"inference.languages: 'zh' is on slot 0, but this Nemotron package puts it on "
+        r"slot 4",
+    ):
+        nemotron.language_slot(labels, "zh", 128, PACKAGE_PROMPTS)
+    with pytest.raises(
+        ValueError,
+        match=r"inference.languages: 'en' is on slot 4, but this Nemotron package puts it on "
+        r"slot 0",
+    ):
+        nemotron.language_slot(labels, "en", 128, PACKAGE_PROMPTS)
+
+
+def test_nemotron_language_slot_rejects_a_label_the_package_has_no_slot_for():
+    labels = main_module.load_labels(LANGUAGES_FILE)
+    labels[labels.index("N/A")] = "xx"
+    with pytest.raises(
+        ValueError, match=r"inference.languages: this Nemotron package has no slot for 'xx'"
+    ):
+        nemotron.language_slot(labels, "xx", 128, PACKAGE_PROMPTS)
 
 
 def test_nemotron_feeds_each_state_output_back_to_its_input():

@@ -204,12 +204,34 @@ def language_slot(
             f"{slot_count} language slots"
         )
     slot = languages.index(language)
-    if language in prompts and prompts[language] != slot:
+    expected = package_slot(language, languages, prompts)
+    if expected != slot:
         raise ValueError(
             f"inference.languages: '{language}' is on slot {slot}, but this Nemotron package "
-            f"puts it on slot {prompts[language]}"
+            f"puts it on slot {expected}"
         )
     return slot
+
+
+def package_slot(language: str, languages: list[str], prompts: dict[str, int]) -> int:
+    """The slot the package's prompt dictionary gives `language`: its own key, such as de or
+    fr-CA, or else the one slot of its locales that are not labels of their own, such as af-ZA
+    for af, and zh-CN but not zh-TW for zh."""
+    if language in prompts:
+        return prompts[language]
+    slots = {
+        slot
+        for key, slot in prompts.items()
+        if key.split("-")[0] == language and key not in languages
+    }
+    if not slots:
+        raise ValueError(f"inference.languages: this Nemotron package has no slot for '{language}'")
+    if len(slots) > 1:
+        raise ValueError(
+            f"inference.languages: this Nemotron package puts '{language}' on slots "
+            f"{', '.join(map(str, sorted(slots)))}"
+        )
+    return slots.pop()
 
 
 def read_frontend(package: Path, settings: dict) -> Frontend:
