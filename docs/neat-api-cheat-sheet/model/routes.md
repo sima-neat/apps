@@ -275,7 +275,6 @@ change them.
   [Single-Stream Thermal Face Detector](../../../examples/face-detection/single-stream-thermal-face-detector/),
   [Face Recognizer](../../../examples/face-recognition/face-recognizer/)
 - `RouteOptions` passed to `build`:
-  [Depth Estimator](../../../examples/depth-estimation/depth-estimator/),
   [PCB Defect Detector](../../../examples/object-detection/pcb-defect-detector/),
   [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/),
   [EfficientSAM3 Promptable Segmenter](../../../examples/segmentation/efficientsam3-promptable-segmenter/)
