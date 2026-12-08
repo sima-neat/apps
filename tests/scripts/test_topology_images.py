@@ -317,3 +317,22 @@ def test_renderer_rejects_an_edge_label_that_is_not_a_string(tmp_path: Path) -> 
     )
     with pytest.raises(RENDER.SpecError, match="label must be one string"):
         RENDER.load_spec(spec)
+
+
+def test_build_holds_graph_owned_application_code_but_nothing_external(tmp_path: Path) -> None:
+    spec = tmp_path / "topology.json"
+    nodes = [
+        {"id": "model", "label": "Model", "kind": "neat", "row": 0, "col": 0},
+        {"id": "sink", "label": "Boxes back over PCIe", "kind": "app", "row": 1, "col": 0},
+        {"id": "insight", "label": "Insight", "kind": "external", "row": 2, "col": 0},
+    ]
+    spec.write_text(json.dumps({"nodes": nodes, "edges": [],
+                                "builds": [{"call": "graph.build()", "nodes": ["model", "sink"]}]}),
+                    encoding="utf-8")
+    RENDER.render(RENDER.load_spec(spec))
+
+    spec.write_text(json.dumps({"nodes": nodes, "edges": [],
+                                "builds": [{"call": "graph.build()", "nodes": ["model", "sink", "insight"]}]}),
+                    encoding="utf-8")
+    with pytest.raises(RENDER.SpecError, match="outside the application"):
+        RENDER.load_spec(spec)

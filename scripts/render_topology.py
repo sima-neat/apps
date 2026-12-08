@@ -157,7 +157,7 @@ class Edge:
 
 @dataclass
 class Build:
-    """The Neat APIs one build call starts, drawn as one outline labeled with the call."""
+    """The parts one build call starts, drawn as one outline labeled with the call."""
 
     call: str
     nodes: list[str]
@@ -269,8 +269,10 @@ def load_spec(path: Path) -> Spec:
         for node_id in build.nodes:
             if node_id not in nodes:
                 raise SpecError(f"{where}: unknown node {node_id!r}")
-            if nodes[node_id].kind != "neat":
-                raise SpecError(f"{where}: node {node_id!r} is not a Neat API")
+            # A build starts Neat APIs and any node the application adds to that graph, such as
+            # a custom result sink, but nothing outside the application.
+            if nodes[node_id].kind == "external":
+                raise SpecError(f"{where}: node {node_id!r} is outside the application")
             if node_id in owner:
                 raise SpecError(f"node {node_id!r} is in both {owner[node_id]!r} and {build.call!r}")
             owner[node_id] = build.call

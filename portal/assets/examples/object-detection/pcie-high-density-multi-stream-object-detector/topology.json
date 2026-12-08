@@ -24,6 +24,6 @@
     {"from": "rtp", "to": "insight", "label": "video"}
   ],
   "builds": [
-    {"call": "graph.build()", "nodes": ["pciesrc", "decode", "model"]}
+    {"call": "graph.build()", "nodes": ["pciesrc", "decode", "model", "sink"]}
   ]
 }

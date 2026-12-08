@@ -66,12 +66,13 @@ with a spec but no image in its README.
   folder the example reads, or the files it writes.
 - For many identical streams, draw one stream and put the count on every box that runs once
   per stream: `"count": "N"`.
-- **Builds:** one outline per call that starts Neat APIs, around the boxes it starts:
+- **Builds:** one outline per call that starts a graph or a model, around the boxes it starts:
   `graph.build()` around the graph's parts, `model.build()` around a `Model` the application
   pushes into and pulls from, and `model.run()` around a `Model` it runs one call at a time.
   Name the call this way whatever the variable is called. A `Model` added to a graph with
-  `model.graph()` sits inside `graph.build()`. A `MetadataSender` the code creates on its own
-  sits outside every outline.
+  `model.graph()` sits inside `graph.build()`, and so does a node the application writes and
+  adds to the graph, such as a custom result sink. A `MetadataSender` the code creates on its
+  own, and application code that pulls from the graph, sit outside every outline.
 
 - **An example that runs other examples**, such as `docker/parallel-apps`, has no `main` and
   no graph of its own. Its image shows how it deploys them instead: what builds and ships them,
