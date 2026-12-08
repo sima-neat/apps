@@ -102,7 +102,7 @@ The vision-language model runs in `genai_server.py`, a second process started be
 
 ![Tracked object describer preview](../../../portal/assets/examples/genai/tracked-object-describer/image.png)
 
-The preview is an earlier version of this example on a Modalix DevKit with a USB camera: Insight drawing a box and a label on each detected object, without the track IDs and the VLM descriptions this version adds.
+The preview is this example on a Modalix DevKit with a USB camera pointed at a screen showing a street: Insight drawing a box on each tracked person and car, labelled with its class, the VLM's description once it arrives, its track ID, and its score.
 
 ## Prerequisites
 
