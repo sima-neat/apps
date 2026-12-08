@@ -167,7 +167,7 @@ oriented boxes in application code or send them as metadata.
 
 ## Local display
 
-For a local window, check the selected GStreamer sink or OpenCV backend on the target. The
+For a local window, check the selected GStreamer sink or OpenCV backend on the DevKit. The
 installed platform documentation covers the display session, DRM, connector, and driver
 requirements. For an OpenCV window, handle the close button as well as keyboard exit: check
 `getWindowProperty(name, WND_PROP_VISIBLE) < 1` before the next `imshow` call, which would

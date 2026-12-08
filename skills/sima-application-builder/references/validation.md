@@ -1,7 +1,7 @@
 # Validation
 
 Choose the checks that establish the changed behavior in the available environment. A source
-read, a build, an import, and a run on the target each establish a different fact, so state
+read, a build, an import, and a run on the DevKit each establish a different fact, so state
 which ones you obtained.
 
 ## C++ build
@@ -70,7 +70,7 @@ error. Check them with a short script that builds the options and graph objects,
   the DevKit software. Reinstall Neat as a set rather than mixing packages.
 - Image, video, audio, configuration, and output paths exist, or the application creates them.
 
-## Run on the target
+## Run on the DevKit
 
 Run the application on the Modalix DevKit and inspect useful output against its contract:
 saved detections, metadata received in Insight, or a generated answer. A process that starts or
@@ -83,7 +83,7 @@ prerequisite.
 Choose failure cases from the changed behavior and the inputs the application exposes: missing
 model or input paths, timeouts and empty output, and user-supplied GenAI requests. When
 lifecycle behavior changes, exercise stop, cleanup, and restart. When a local window changes,
-check viewing and closing it on the target.
+check viewing and closing it on the DevKit.
 
 For a graph failure, read the structured diagnostics in this order: `error_code`, `repro_note`,
 the first terminal entry in `bus`, then `repro_gst_launch` to replay the pipeline. In C++ they
