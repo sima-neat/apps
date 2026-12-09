@@ -2,7 +2,7 @@
 # Checks the PCIe host before the job touches the card, and names every missing piece at once:
 # the distribution, the packages the host build and the e2e test need, the UDP receive buffer,
 # and the H.264 stream the e2e test reads. install_host_prereqs.sh installs the packages and
-# raises the buffer first. The Colo configuration belongs to the platform team.
+# raises the buffer first.
 set -euo pipefail
 
 # shellcheck source=scripts/ci/pcie/common.sh
@@ -34,10 +34,8 @@ fi
 
 url="${SIMANEAT_TEST_RTSP_H264_URL:-}"
 scope_errors="${TMPDIR}/pcie-scope.err"
-if [[ -z "${url}" && ! -e "${COLO_CONFIG}" ]]; then
-  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo step reads ${COLO_CONFIG}, which this host does not have, and the platform team provisions it")
-elif [[ -z "${url}" ]]; then
-  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo step exports nothing unless all four stream groups resolve, see its log")
+if [[ -z "${url}" ]]; then
+  problems+=("SIMANEAT_TEST_RTSP_H264_URL is not set: the Colo step read ${COLO_CONFIG} and exports nothing unless all four stream groups resolve, see its log")
 elif ! examples="$( (load_pcie_scope && printf '%s\n' "${PCIE_EXAMPLES[@]}") 2>"${scope_errors}")"; then
   problems+=("$(tr '\n' ' ' <"${scope_errors}")")
 elif command -v ffprobe >/dev/null 2>&1; then

@@ -144,7 +144,9 @@ Place each piece of code by the first question it answers yes to:
   fail to load on another Core's `libsima_neat`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
-  A test that needs a PCIe card sets the key `CONTRIBUTING.md` "Test Scope" names.
+  A test that needs a PCIe card sets the key `CONTRIBUTING.md` "Test Scope" names. Push runs
+  skip the PCIe job, so a pull request that changes such an example or `scripts/ci/pcie/`
+  records the PCIe run that section describes.
   A test that needs other hardware Apps CI lacks, such as a MIPI camera, is registered in the
   build that runs it. It is disabled in `test-scope.yaml` with that reason, and the pull
   request records its manual run. Register enabled C++ tests with CMake. `build.sh`,

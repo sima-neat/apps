@@ -204,18 +204,12 @@ needs_ubuntu = pytest.mark.skipif(
 
 
 @needs_ubuntu
-def test_host_check_names_the_colo_config_the_host_lacks(host):
+def test_host_check_names_a_missing_stream(host):
     tmp_path, env = host
     (tmp_path / "rmem").write_text(f"{NEEDED}\n")
-    missing = run(env, f"{PCIE}/check_host.sh")
-    assert missing.returncode == 1
-    assert f"the Colo step reads {tmp_path / 'colo-services.json'}, which this host does not have" in missing.stderr
-
-    (tmp_path / "colo-services.json").write_text("{}")
-    present = run(env, f"{PCIE}/check_host.sh")
-    assert present.returncode == 1
-    assert "colo-services.json" not in present.stderr
-    assert "the Colo step exports nothing unless all four stream groups resolve" in present.stderr
+    result = run(env, f"{PCIE}/check_host.sh")
+    assert result.returncode == 1
+    assert "SIMANEAT_TEST_RTSP_H264_URL is not set" in result.stderr
 
 
 def hold_device(tmp_path, folder, ignore_int=False):

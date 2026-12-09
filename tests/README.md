@@ -138,8 +138,15 @@ gates remain required. Matrix fail-fast cancellation is disabled.
 
 The C++ e2e suite of an example with a `src/host/` program needs an x86-64
 Ubuntu 22.04 or 24.04 host with a Modalix PCIe Card. It sets
-`e2e.cpp.requires_pcie_card`, as `CONTRIBUTING.md` "Test Scope" says. The
-`Check PCIe runner access` job runs
+`e2e.cpp.requires_pcie_card`, as `CONTRIBUTING.md` "Test Scope" says.
+
+The PCIe hosts are few and shared, so the PCIe jobs run only when Vulcan CI
+gets `pcie=true`. The Sunday nightly run sets it. For a manual run, start
+Vulcan CI with `nightly=true` and `pcie=true`, so it publishes nothing and a
+push does not cancel it. Vulcan artifact publication does not wait for the
+PCIe jobs.
+
+The `Check PCIe runner access` job runs
 first, on a hosted runner. It fails in seconds, naming the cause, when the
 repository cannot use the PCIe runner group, no online runner has the job's
 labels, or the repository does not get the PCIe job's secrets. Without it, the
@@ -155,8 +162,8 @@ runs on a runner with that hardware, from `scripts/ci/pcie/`:
    probes the Colo stream with `ffprobe`. The stream must be H.264 with no
    B-frames, and its size and whole frame rate must match the example's
    `config.yaml`. When the Colo step found no stream, this check reports it
-   with the rest, and names `/etc/colo-services.json` when the host lacks it.
-   Platform tooling provisions that file.
+   with the rest. The Colo step reads the media server each PCIe host runs,
+   on port 8088, through a configuration the job writes.
 3. `prepare_card.sh` waits for the card's SSH within a time limit. On the
    host, it stops the runner user's programs that run from the job folder,
    with SIGINT and then SIGKILL. It names every other program that holds the
@@ -192,8 +199,6 @@ checkout, which it removes at the end. The PCIe host package, the host
 packages, sima-cli, and the card's SSH key stay installed on the host. Core and
 sima-cli stay installed on the card. The raised `net.core.rmem_max` lasts until
 the host reboots.
-Vulcan artifact publication waits for this job as it waits for the DevKit
-shards, so a commit publishes only after its PCIe suites pass.
 
 CI caches URL-based model archives under
 `/media/nvme/kerrigan/neat-apps-model-cache/v1`, outside the cleaned checkout. NVMe must
@@ -453,10 +458,10 @@ only on the H.264 and H.265 streams.
   The published portal builds in its own job on branch pushes.
 - Stage 2 (Modalix runner): overlays the test bundle, runs
   `./tests/test.sh --all --strict`, and publishes only the runtime candidate after
-  every activated test passes.
-- Beside Stage 2, a PCIe host-and-card runner installs the same runtime
-  candidate on its card. It runs the suites that need a PCIe card, as "PCIe
-  host and card" says.
+  every DevKit test passes.
+- In runs with `pcie=true`, a PCIe host-and-card runner beside Stage 2
+  installs the same runtime candidate on its card. It runs the suites that need
+  a PCIe card, as "PCIe host and card" says.
 - Alongside both, an Ubuntu job runs the repository contract tests under
   `tests/scripts` against the source checkout, because they read `build.sh`, the
   workflows and the portal sources, which the test bundle does not carry. That
@@ -466,6 +471,8 @@ only on the H.264 and H.265 streams.
 
 At 03:00 UTC each day, `nightly-e2e.yml` dispatches Vulcan CI on the latest
 `develop` with `nightly=true`, then waits and reports its build/test result.
+On Sunday it also sets `pcie=true`, which adds the PCIe jobs. GitHub runs
+schedules from the copy of this workflow on `main`.
 The workflow can also be started manually with a source branch to rebuild;
 `develop` is the default. There is no scheduled `main` matrix entry.
 

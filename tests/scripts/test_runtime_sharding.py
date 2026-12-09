@@ -564,7 +564,7 @@ def test_release_and_portal_still_depend_on_all_shards():
     assert not any(key.startswith("SIMANEAT_TEST_") for key in run["env"])
     assert "test-runtime-shard" in jobs["test-runtime"]["needs"]
     assert "test-runtime" in jobs["publish-vulcan-artifacts"]["needs"]
-    assert "test-pcie-host" in jobs["publish-vulcan-artifacts"]["needs"]
+    assert "test-pcie-host" not in jobs["publish-vulcan-artifacts"]["needs"]
     assert "contract-tests" in jobs["publish-vulcan-artifacts"]["needs"]
     assert "test-runtime" in jobs["build-sysdoc-examples"]["needs"]
     gate = [s.get("name") for s in jobs["test-runtime"]["steps"]]

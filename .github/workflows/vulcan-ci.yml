@@ -20,6 +20,11 @@ on:
         required: false
         default: ""
         type: string
+      pcie:
+        description: Also run the PCIe host-and-card job.
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: write
@@ -217,7 +222,6 @@ jobs:
     needs:
       - resolve-vulcan-config
       - test-runtime
-      - test-pcie-host
       - contract-tests
     uses: sima-neat/.github/.github/workflows/vulcan-publish-artifacts.yml@main
     with:
@@ -555,8 +559,10 @@ jobs:
 
   # The PCIe host-and-card runners are not in the DevKit group. This check fails in seconds
   # when Apps cannot use them, where the test job would queue for up to 24 hours.
+  # The PCIe hosts are few and shared, so the PCIe jobs run only when a run asks for them.
   resolve-pcie-runner:
     name: Check PCIe runner access
+    if: ${{ inputs.pcie }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -622,8 +628,8 @@ jobs:
       SIMANEAT_APPS_PCIE_CARD_HOST: "10.0.0.2"
       APPS_PCIE_JOB_DIR: ${{ github.workspace }}/_pcie-job
       APPS_PCIE_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
-      # The Colo step reads it, and the host check names it when it is missing.
-      APPS_PCIE_COLO_CONFIG: /etc/colo-services.json
+      # The Colo step reads it, and the host check names it.
+      APPS_PCIE_COLO_CONFIG: ${{ github.workspace }}/_pcie-job/colo-services.json
 
     steps:
       - name: Checkout code
@@ -652,6 +658,12 @@ jobs:
         with:
           name: neat-apps-build
           path: ${{ env.APPS_PCIE_JOB_DIR }}/artifacts
+
+      # Each PCIe host runs its own media server, which the Colo step reads through this file.
+      - name: Point the Colo step at the host's media server
+        run: |
+          echo '{"schema_version": 1, "http": {"discovery_url": "http://127.0.0.1:8088/media-sources.json"}}' \
+            >"${APPS_PCIE_COLO_CONFIG}"
 
       # Without the stream URL this step exports, the host check reports it with every other gap.
       - name: Set up Colo media fixtures
