@@ -6,7 +6,7 @@
 | --- | --- |
 | Category | speech-recognition |
 | Difficulty | Intermediate |
-| Tags | speech, asr, streaming, microphone, parakeet, nemotron, onnxruntime |
+| Tags | speech, asr, streaming, microphone, parakeet, fluid-speech-pro, nemotron, onnxruntime |
 | Languages | Python |
 | Status | stable |
 | Binary Name | live-speech-transcriber |
@@ -108,11 +108,15 @@ The ZIP file holds a `model/` folder with the encoder package, `parakeet_tdt_0_6
 
 For Nemotron, replace `parakeet_tdt_0_6b_v3` with `nemotron_3_5_asr_streaming_0_6b_320ms` or `nemotron_3_5_asr_streaming_0_6b_80ms` in both commands. The 80 ms model returns text sooner, and the 320 ms model is more accurate.
 
+For Fluid Speech Pro, a Parakeet TDT 0.6B v3 fine-tune, replace `parakeet_tdt_0_6b_v3` with `fluid_speech_pro_verbatim` or `fluid_speech_pro_clean` in both commands, and keep `model.id: parakeet`. Verbatim writes every word, fillers and repeats included, and clean leaves them out.
+
 `model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
 
 | `model.id` | Model | `model.path` | Role |
 | --- | --- | --- | --- |
 | `parakeet` | `parakeet_tdt_0_6b_v3` (`w8a16`) | `../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz` | Default |
+| `parakeet` | `fluid_speech_pro_verbatim` (`w8a16`) | `../../../../../models/fluid_speech_pro_verbatim/w8a16/model/fluid_speech_pro_verbatim_w8a16_mpk.tar.gz` | Supported |
+| `parakeet` | `fluid_speech_pro_clean` (`w8a16`) | `../../../../../models/fluid_speech_pro_clean/w8a16/model/fluid_speech_pro_clean_w8a16_mpk.tar.gz` | Supported |
 | `nemotron` | `nemotron_3_5_asr_streaming_0_6b_320ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_320ms/w8a16/model/nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz` | Supported |
 | `nemotron` | `nemotron_3_5_asr_streaming_0_6b_80ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_80ms/w8a16/model/nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz` | Supported |
 
@@ -120,7 +124,7 @@ For Nemotron, replace `parakeet_tdt_0_6b_v3` with `nemotron_3_5_asr_streaming_0_
 
 Open `${APP_DIR}/src/common/config.yaml`.
 
-- `model.id`: `parakeet` or `nemotron`.
+- `model.id`: `parakeet` for Parakeet and Fluid Speech Pro, or `nemotron`.
 - `model.path`: the model's encoder package, with its runtime files beside it. The table above lists each.
 - `input.type`: `file` or `microphone`.
 - `input.source`: for `file`, a 16 kHz mono 16-bit PCM WAV file. The shipped `assets/datasets/speech/sample.wav` is 42 s of English speech. For `microphone`, a capture device name such as `plughw:CARD=I3000,DEV=0`. List the names on the DevKit:

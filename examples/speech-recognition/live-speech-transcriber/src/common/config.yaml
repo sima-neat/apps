@@ -1,6 +1,6 @@
 # Live speech transcription of a microphone or a WAV file with Parakeet or Nemotron.
 model:
-  id: parakeet                  # parakeet or nemotron.
+  id: parakeet                  # parakeet (Parakeet or Fluid Speech Pro) or nemotron.
   # The model's encoder package, with the runtime files beside it. A relative path starts at
   # this file.
   path: ../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz
