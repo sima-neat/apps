@@ -92,7 +92,7 @@ Complete flow: [mipi-multi-model](../../../examples/multi-model/mipi-multi-model
 Zero-copy means the next node reads the camera's frame memory directly,
 without a copy. SiMa memory is buffer memory that the board's processors can
 read directly. The MLA (Machine Learning Accelerator) runs the model. The DSP
-(EV74) is the board's vision processor that runs preprocessing.
+(EV74), the board's vision processor, runs preprocessing.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
@@ -138,7 +138,8 @@ reads one frame.
 
 `HttpMjpegDecodedInputOptions`
 
-The CPU (also called APU) is the board's general-purpose processor.
+The CPU (the Arm Cortex-A65 cores, also called APU) is the board's
+general-purpose processor.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
@@ -156,7 +157,7 @@ The CPU (also called APU) is the board's general-purpose processor.
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format the decoder outputs. With `decoder_raw_output = true` it must be `NV12`, `I420` or `NV16`; see [decode-and-caps](decode-and-caps.md) | Not changed in any shipped example; keep the default |
 | Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder node, also used as the name of its output buffer. Empty gives `n<index>_decoder` | `single-stream-object-detector` sets `"decoder"` |
 | Raw output | `decoder_raw_output` | `decoder_raw_output` | `true` | `true` keeps decoded frames in SiMa memory | Not changed in any shipped example; keep the default |
-| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. The legacy `CVU` and `APU` still work. Neat Core 0.6.2 takes only `CVU` and `APU` | Not changed in any shipped example; keep the default |
+| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. Neat Core 0.6.2 takes only the older `CVU` and `APU`, which still work | Not changed in any shipped example; keep the default |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | Not changed in any shipped example; keep the default |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Not changed in any shipped example; keep the default |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. Used when `source_fps` is not set | Use `source_fps` instead. Both together must be equal |

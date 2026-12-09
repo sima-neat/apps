@@ -22,8 +22,8 @@ All values are for the whole board, not for your application alone. The
 Terms used on this page:
 
 - **MLA**: the machine learning accelerator that runs the compiled model.
-- **DSP (EV74)**: the vector processor that does image preprocessing in front
-  of the MLA. Telemetry keeps the name `ev74` in its field names.
+- **DSP (EV74)**: the board's vision processor, which does image preprocessing
+  in front of the MLA. Telemetry keeps the name `ev74` in its field names.
 - **Power rail**: one supply line of the board. Sentinel reports power per
   rail and for the whole SoM.
 - **Die**: the silicon chip. Die sensors are temperature sensors on it.

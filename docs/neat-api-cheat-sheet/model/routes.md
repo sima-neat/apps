@@ -3,14 +3,14 @@
 ## What it is
 
 A model's route is the chain of stages a `Model` builds from its compiled
-package (an MPK, `*_mpk.tar.gz`; see [model.md](model.md)). A route has up to
-three portions: preprocessing, MLA inference, and postprocessing.
-Preprocessing runs on the DSP (EV74), the board's vision processor. It resizes,
-converts colors and normalizes, then quantizes to the INT8 numbers the MLA
-reads. For some models it also tessellates into the MLA's tile layout. MLA
-inference runs on the board's machine-learning accelerator. Postprocessing
-dequantizes back to float, or decodes boxes on the CPU, the board's Arm
-Cortex-A65. `Model::run` and `Model::build` hide the route from you.
+package (an MPK, `*_mpk.tar.gz`, see [model.md](model.md)). A route has up to
+three portions: preprocessing, MLA inference, and postprocessing. Preprocessing
+runs on the DSP (EV74), the board's vision processor. It resizes, converts
+colors and normalizes, then quantizes to the INT8 numbers the MLA reads. For
+some models it also tessellates into the MLA's tile layout. MLA inference runs
+on the board's machine-learning accelerator. Postprocessing dequantizes back to
+float, or decodes boxes on the CPU (the Arm Cortex-A65 cores, also called APU).
+`Model::run` and `Model::build` hide the route from you.
 
 `Model::graph()` hands you the route as a `Graph` fragment: a piece of a Neat
 pipeline you place inside your own `Graph`, next to a camera or video input,
@@ -122,9 +122,9 @@ and `MLA`:
 
 | Model and options | Preprocess | Inference | Postprocess |
 |---|---|---|---|
-| YOLO26n, default `Model::Options` | `Quant` on the EV74 | MLA | `Dequant` on the A65: six float32 head tensors |
-| YOLO26n, BGR image preprocessing with `COCO_YOLO` ([preprocessing.md](preprocessing.md)) and `decode_type = YoloV26` ([decoding.md](decoding.md)) | `Preproc` on the EV74: resize, color conversion, normalization and quantization in one kernel | MLA | `SimaBoxDecode` on the A65 |
-| ResNet-50, default `Model::Options` | `Quant` on the EV74 | MLA | `Dequant` on the A65: one `[1, 1000]` float32 tensor |
+| YOLO26n, default `Model::Options` | `Quant` on `EV74` | `MLA` | `Dequant` on `A65`: six float32 head tensors |
+| YOLO26n, BGR image preprocessing with `COCO_YOLO` ([preprocessing.md](preprocessing.md)) and `decode_type = YoloV26` ([decoding.md](decoding.md)) | `Preproc` on `EV74`: resize, color conversion, normalization and quantization in one kernel | `MLA` | `SimaBoxDecode` on `A65` |
+| ResNet-50, default `Model::Options` | `Quant` on `EV74` | `MLA` | `Dequant` on `A65`: one `[1, 1000]` float32 tensor |
 
 `describe()` on the fragment lists the same nodes. `include_input` added
 `Input` before them and `include_output` added `Output` after them; nothing

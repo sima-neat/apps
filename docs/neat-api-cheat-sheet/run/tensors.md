@@ -89,16 +89,15 @@ Placement for tensors you create that own their storage. C++ alias: `Memory`.
 | Value | C++ | Python | What it does | Why and when to change it |
 |---|---|---|---|---|
 | DSP | `TensorMemory::DSP` | `pyneat.TensorMemory.DSP` | DDR from the SiMa allocator that the DSP (EV74) can address. The default for new owning creators. | The right default for data headed into the accelerator. |
-| CPU | `TensorMemory::CPU` | `pyneat.TensorMemory.CPU` | Ordinary malloc-backed host memory. | A frame you are about to manipulate on the host, or a short-lived push buffer. The shipped examples use this for `cv::Mat`-derived input. |
+| CPU | `TensorMemory::CPU` | `pyneat.TensorMemory.CPU` | Ordinary malloc-backed host memory. | A frame you are about to manipulate on the host, or a short-lived push buffer. |
 | MLA | `TensorMemory::MLA` | `pyneat.TensorMemory.MLA` | DMS0-backed, when the runtime allocator is available. | Advanced placement for MLA-adjacent work. |
 | Auto | `TensorMemory::Auto` | `pyneat.TensorMemory.Auto` | Let the runtime choose. | When you have no reason to care. |
 | EV74 (deprecated) | `TensorMemory::EV74` | `pyneat.TensorMemory.EV74` | Deprecated alias of `DSP`, with the same value. | Never in new code. Use `DSP`. |
 | A65 (deprecated) | `TensorMemory::A65` | `pyneat.TensorMemory.A65` | Deprecated alias of `CPU`. Core places it as it places `CPU`. | Never in new code. Use `CPU`. |
 
-Note the enum order differs between the two languages' declarations — `DSP`
-is first in C++ and the numeric zero, while the Python binding lists `Auto`
-first. The names and their meanings are identical; do not rely on the integer
-value.
+The enum order differs between the languages. In C++, `DSP` is first and has
+the value zero. The Python binding lists `Auto` first. Do not rely on the
+integer value.
 
 ### `OutputMemory` (a `RunOptions` field)
 
@@ -119,7 +118,7 @@ value.
 | Copy payload bytes | `copy_payload_bytes()` | `copy_payload_bytes()` | — | Copies the payload including composite planes. | NV12 or I420 output you want as one block. |
 | Copy into your buffer | `copy_dense_bytes_tight_to(dst, n)`, `copy_payload_bytes_to(dst, n)` | not available | — | Same, into memory you own. | Avoiding an allocation per frame in C++. |
 | To numpy | not available | `to_numpy(copy=False)` | `copy=False` | Views the tensor as a numpy array through DLPack. The view holds the tensor's zero-copy loan for as long as any array sharing its memory lives, and `np.ascontiguousarray` or `astype(copy=False)` of an array that already has the layout and dtype returns that memory. | The idiomatic Python read. Pass `copy=True` when the array must outlive the tensor: a run whose outputs are still viewed stops delivering once its loan credits are used, with `zero-copy output loan credits are exhausted`, after six `Model.run` results with the default options. |
-| From numpy | not available | `Tensor.from_numpy(array, copy=False, layout=None, image_format=None, memory=None, byte_format=None)` | `copy=False` | Builds a tensor from an array. | The idiomatic Python push path. `copy=True` when the array is transient. `copy` matters only for `CPU`: `DSP`, the default for `memory=None`, and `MLA` always copy. |
+| From numpy | not available | `Tensor.from_numpy(array, copy=False, layout=None, image_format=None, memory=None, byte_format=None)` | `copy=False` | Builds a tensor from an array. | The idiomatic Python push path. `copy=True` with `memory=CPU` when the array is transient. `copy` matters only for `CPU`: `DSP`, the default for `memory=None`, and `MLA` always copy. |
 | From torch | not available | `Tensor.from_torch(...)` / `from_pytorch(...)`, `to_torch(...)` | `copy=False` | PyTorch interop through DLPack; a non-CPU torch tensor is moved to CPU first. | Feeding a model from an existing torch pipeline. |
 | From a Python list | not available | `Tensor.from_list(data, shape=None, dtype=None, ...)` | copies | Builds from a sequence, routed through `from_numpy`. Int lists become `int32`, since `int64` is not a device dtype. | Small hand-written inputs and tests. |
 | From a `cv::Mat` | `Tensor::from_cv_mat(mat, fmt, memory)` | not available | `fmt = BGR`, `memory = DSP` | Copies the matrix into `memory`. `from_cv_mat_view(mat, fmt)` wraps it on the CPU without a copy. | The C++ push path in the shipped examples. |
@@ -236,12 +235,10 @@ lists to `int32` for you, but `from_numpy` on an explicitly `int64` array does
 not. Cast before pushing.
 
 **The old placement names warn.** `TensorMemory::EV74`, `TensorMemory::A65`
-and `Tensor::cvu()` give a C++ deprecation warning at compile time. In Python,
-`TensorMemory.EV74`, `TensorMemory.A65`, `Tensor.cvu()` and the `memory=`
-strings `"ev74"`, `"cvu"`, `"sima_cvu"` and `"a65"` raise a
-`DeprecationWarning`. Use `DSP`, `CPU` and `dsp()`. Neat Core 0.6.2 has
+and `Tensor::cvu()` give a C++ deprecation warning at compile time. Python
+warns (`DeprecationWarning`) for `TensorMemory.EV74`, `TensorMemory.A65` and
+`Tensor.cvu()`. Use `DSP`, `CPU` and `dsp()`. Neat Core 0.6.2 has
 `TensorMemory::CPU` but not `DSP` or `dsp()`, so use `EV74` and `cvu()` there.
-The creators' default placement is the same in both.
 
 ## Used in
 

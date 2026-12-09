@@ -14,8 +14,8 @@ turns these fields into caps: the format, size and frame rate that the input
 announces to the next node. `InputOptions` also sets how much data may wait at
 the input and in which memory Core allocates the input buffers.
 `InputMemoryPolicy` names those memory targets: plain memory of the board's
-CPU, memory that the DSP can read, or DMS0. The DSP (EV74) is the board's
-vision processor that runs preprocessing. The MLA (Machine Learning
+CPU, memory that the DSP (EV74), the board's vision processor, can read, or
+DMS0. The DSP runs preprocessing. The MLA (Machine Learning
 Accelerator) runs the model, and DMS0 is the memory it reads its input from.
 
 `nodes::Input("name")` also gives the graph a named endpoint: an input that
