@@ -50,11 +50,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def ev74_tensor(array: np.ndarray) -> pyneat.Tensor:
-    """A model input in DSP memory, built from the array with copy=False."""
-    return pyneat.Tensor.from_numpy(
-        array, copy=False, memory=pyneat.TensorMemory.DSP, layout=pyneat.TensorLayout.HWC
-    )
+def model_input(array: np.ndarray) -> pyneat.Tensor:
+    """A model input copied from the array into DSP memory, Core's default."""
+    return pyneat.Tensor.from_numpy(array, layout=pyneat.TensorLayout.HWC)
 
 
 def text_features(text_encoder: pyneat.Model, tokens: np.ndarray) -> np.ndarray:
@@ -63,8 +61,8 @@ def text_features(text_encoder: pyneat.Model, tokens: np.ndarray) -> np.ndarray:
     # The MLA cannot look up token ids, so the text encoder takes them one-hot.
     one_hot = np.zeros((1, TEXT_TOKENS, VOCAB_SIZE), np.float32)
     one_hot[0, np.arange(TEXT_TOKENS), tokens] = 1.0
-    encoder = text_encoder.build([ev74_tensor(one_hot)])
-    encoder.push([ev74_tensor(one_hot)])
+    encoder = text_encoder.build([model_input(one_hot)])
+    encoder.push([model_input(one_hot)])
     features = encoder.pull().tensors[0].to_numpy(copy=True)
     encoder.close()
     text = np.zeros((1, TEXT_TOKENS + 1, TEXT_DIM), np.float32)
@@ -187,7 +185,7 @@ def segment_frames(
             if sample is not None:
                 image = images[pushed % len(images)]
                 efficientsam3.preprocess(nv12(sample.tensors[0]), image)
-                segmenter.push([ev74_tensor(image), text])
+                segmenter.push([model_input(image), text])
                 pushed += 1
                 in_flight.append(sample.pts_ns // 1_000_000)
                 continue
@@ -228,8 +226,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     model_path = args.config.absolute().parent / config.string("model.path")
     text_encoder = pyneat.Model(str(model_path.with_name(TEXT_ENCODER_PACKAGE)))
-    text = ev74_tensor(text_features(text_encoder, tokens))
-    image = ev74_tensor(
+    text = model_input(text_features(text_encoder, tokens))
+    image = model_input(
         np.zeros((efficientsam3.MODEL_SIZE, efficientsam3.MODEL_SIZE, 3), np.float32)
     )
     segmenter = pyneat.Model(str(model_path)).build(

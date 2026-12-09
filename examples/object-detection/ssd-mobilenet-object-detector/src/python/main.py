@@ -63,9 +63,7 @@ def model_options(config: Config, num_classes: int, max_detections: int) -> pyne
 
 def image_tensor(image: np.ndarray) -> pyneat.Tensor:
     """An OpenCV image as a BGR tensor in DSP memory, where the preprocessing reads it."""
-    return pyneat.Tensor.from_numpy(
-        image, copy=True, image_format=pyneat.PixelFormat.BGR, memory=pyneat.TensorMemory.DSP
-    )
+    return pyneat.Tensor.from_numpy(image, image_format=pyneat.PixelFormat.BGR)
 
 
 def detect(runner: pyneat.ModelRunner, image: np.ndarray, max_detections: int) -> list:

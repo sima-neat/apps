@@ -114,8 +114,7 @@ static simaai::neat::Tensor tensor_from_hwc_f32(const cv::Mat& hwc_f32) {
   std::vector<float> data(elems);
   std::memcpy(data.data(), hwc_f32.ptr<float>(), bytes);
 
-  simaai::neat::Tensor t =
-      simaai::neat::Tensor::from_vector(data, {h, w, c}, simaai::neat::TensorMemory::DSP);
+  simaai::neat::Tensor t = simaai::neat::Tensor::from_vector(data, {h, w, c});
   t.layout = simaai::neat::TensorLayout::HWC;
   t.shape = {h, w, c};
   t.strides_bytes = {static_cast<int64_t>(w * c * sizeof(float)),

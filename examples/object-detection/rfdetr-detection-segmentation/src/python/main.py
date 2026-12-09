@@ -162,11 +162,7 @@ def transformer_run_options() -> pyneat.RunOptions:
 def transformer_seed(transformer: pyneat.Model) -> list[pyneat.Tensor]:
     """Zero tensors shaped like the transformer's inputs, which the build runs once."""
     return [
-        pyneat.Tensor.from_numpy(
-            np.zeros(tuple(spec.shape), dtype=np.float32),
-            copy=True,
-            memory=pyneat.TensorMemory.DSP,
-        )
+        pyneat.Tensor.from_numpy(np.zeros(tuple(spec.shape), dtype=np.float32))
         for spec in transformer.input_specs()
     ]
 
@@ -201,9 +197,7 @@ def transformer_sample(
     sample.kind = pyneat.SampleKind.TensorSet
     sample.tensors = [
         feature,
-        pyneat.Tensor.from_numpy(
-            best.reshape(proposals_shape), copy=True, memory=pyneat.TensorMemory.DSP
-        ),
+        pyneat.Tensor.from_numpy(best.reshape(proposals_shape)),
     ]
     for name in FRAME_IDENTITY:
         setattr(sample, name, getattr(backbone_result, name))

@@ -128,7 +128,7 @@ neat::Tensor image_input(const cv::Mat& bgr) {
   cv::Mat resized, rgb;
   cv::resize(bgr, resized, cv::Size(kModelInputSide, kModelInputSide), 0, 0, cv::INTER_LINEAR);
   cv::cvtColor(resized, rgb, cv::COLOR_BGR2RGB);
-  return neat::Tensor::from_cv_mat(rgb, neat::ImageSpec::PixelFormat::RGB, neat::TensorMemory::DSP);
+  return neat::Tensor::from_cv_mat(rgb, neat::ImageSpec::PixelFormat::RGB);
 }
 
 std::vector<fs::path> image_paths(const fs::path& folder) {

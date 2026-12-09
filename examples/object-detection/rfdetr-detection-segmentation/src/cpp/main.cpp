@@ -168,8 +168,7 @@ neat::TensorList transformer_seed(neat::Model& transformer) {
     for (const auto dimension : spec.shape) {
       elements *= static_cast<std::size_t>(dimension);
     }
-    seed.push_back(neat::Tensor::from_vector(std::vector<float>(elements), spec.shape,
-                                             neat::TensorMemory::DSP));
+    seed.push_back(neat::Tensor::from_vector(std::vector<float>(elements), spec.shape));
   }
   return seed;
 }
@@ -211,8 +210,7 @@ neat::Sample transformer_sample(const neat::Sample& backbone_result,
                                           static_cast<int>(proposals_shape.at(1)));
   neat::Sample sample;
   sample.kind = neat::SampleKind::TensorSet;
-  sample.tensors = {feature,
-                    neat::Tensor::from_vector(best, proposals_shape, neat::TensorMemory::DSP)};
+  sample.tensors = {feature, neat::Tensor::from_vector(best, proposals_shape)};
   sample.frame_id = backbone_result.frame_id;
   sample.stream_id = backbone_result.stream_id;
   sample.stream_label = backbone_result.stream_label;

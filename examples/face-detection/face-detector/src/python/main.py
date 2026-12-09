@@ -76,10 +76,7 @@ def collect_tensors(sample: pyneat.Sample) -> list[pyneat.Tensor]:
 
 def tensor_from_hwc_f32(array: np.ndarray) -> pyneat.Tensor:
     return pyneat.Tensor.from_numpy(
-        np.ascontiguousarray(array, dtype=np.float32),
-        copy=True,
-        layout=pyneat.TensorLayout.HWC,
-        memory=pyneat.TensorMemory.DSP,
+        np.ascontiguousarray(array, dtype=np.float32), layout=pyneat.TensorLayout.HWC
     )
 
 
