@@ -659,11 +659,15 @@ jobs:
           name: neat-apps-build
           path: ${{ env.APPS_PCIE_JOB_DIR }}/artifacts
 
-      # Each PCIe host runs its own media server, which the Colo step reads through this file.
+      # Each PCIe host runs its own media server on its network address, not on loopback,
+      # and the Colo step reads it through this file.
       - name: Point the Colo step at the host's media server
         run: |
-          echo '{"schema_version": 1, "http": {"discovery_url": "http://127.0.0.1:8088/media-sources.json"}}' \
-            >"${APPS_PCIE_COLO_CONFIG}"
+          host_ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
+          [[ -n "${host_ip}" ]] || { echo "::error::Found no network address of this host."; exit 1; }
+          catalog="http://${host_ip}:8088/media-sources.json"
+          echo "Media catalog: ${catalog}"
+          printf '{"schema_version": 1, "http": {"discovery_url": "%s"}}\n' "${catalog}" >"${APPS_PCIE_COLO_CONFIG}"
 
       # Without the stream URL this step exports, the host check reports it with every other gap.
       - name: Set up Colo media fixtures
