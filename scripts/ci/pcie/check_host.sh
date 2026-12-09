@@ -39,17 +39,20 @@ if [[ -z "${url}" ]]; then
 elif ! examples="$( (load_pcie_scope && printf '%s\n' "${PCIE_EXAMPLES[@]}") 2>"${scope_errors}")"; then
   problems+=("$(tr '\n' ' ' <"${scope_errors}")")
 elif command -v ffprobe >/dev/null 2>&1; then
-  # The e2e tests run each example's config.yaml, so the stream must match its input.
+  # The e2e tests run each example's config.yaml at the stream's frame rate, which the Colo step
+  # exports, so the stream must match its size and that whole rate.
   while IFS= read -r example; do
     config="${APPS_ROOT}/examples/${example}/src/common/config.yaml"
     expected="$(python3 - "${config}" <<'PY'
+import os
 import sys
 
 import yaml
 
 with open(sys.argv[1], encoding="utf-8") as handle:
     stream = yaml.safe_load(handle)["input"]
-print(f"h264 {stream['width']}x{stream['height']} {stream['fps']} 0")
+fps = os.environ.get("SIMANEAT_TEST_RTSP_H264_FPS") or stream["fps"]
+print(f"h264 {stream['width']}x{stream['height']} {fps} 0")
 PY
     )" || {
       problems+=("${config} has no input.width, input.height and input.fps")

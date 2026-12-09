@@ -160,8 +160,10 @@ runs on a runner with that hardware, from `scripts/ci/pcie/`:
 2. `check_host.sh` names every missing host package from the same list, every
    missing GStreamer element, and a `net.core.rmem_max` below 8 MiB. It also
    probes the Colo stream with `ffprobe`. The stream must be H.264 with no
-   B-frames, and its size and whole frame rate must match the example's
-   `config.yaml`. When the Colo step found no stream, this check reports it
+   B-frames, its size must match the example's `config.yaml`, and its frame
+   rate must be the whole number the Colo step exports. The e2e test sets the
+   example's `input.fps` to that rate, because the card cannot probe the
+   stream. When the Colo step found no stream, this check reports it
    with the rest. The Colo step reads the media server each PCIe host runs,
    on port 8088, through a configuration the job writes.
 3. `prepare_card.sh` waits for the card's SSH within a time limit. On the
