@@ -4,12 +4,13 @@
 
 A model's route is the chain of stages a `Model` builds from its compiled
 package (an MPK, `*_mpk.tar.gz`; see [model.md](model.md)). A route has up to
-three portions: preprocessing (resize, color conversion and normalization on
-the DSP (EV74), the board's vision processor, then quantization to the INT8 numbers
-the MLA reads and, for some models, tessellation into the MLA's tile layout),
-MLA inference on the board's machine-learning accelerator, and
-postprocessing (dequantization back to float, or box decoding on the CPU, the
-board's Arm Cortex-A65). `Model::run` and `Model::build` hide the route from you.
+three portions: preprocessing, MLA inference, and postprocessing.
+Preprocessing runs on the DSP (EV74), the board's vision processor. It resizes,
+converts colors and normalizes, then quantizes to the INT8 numbers the MLA
+reads. For some models it also tessellates into the MLA's tile layout. MLA
+inference runs on the board's machine-learning accelerator. Postprocessing
+dequantizes back to float, or decodes boxes on the CPU, the board's Arm
+Cortex-A65. `Model::run` and `Model::build` hide the route from you.
 
 `Model::graph()` hands you the route as a `Graph` fragment: a piece of a Neat
 pipeline you place inside your own `Graph`, next to a camera or video input,
@@ -84,7 +85,7 @@ execution fields override `Model::Options` for this route only.
 | Name suffix | `name_suffix` | `name_suffix` | `""` | Appended to every element name the route generates: `quant_1` became `quant_cam0_2` on a DevKit. | Two routes of one model in one `Graph`, such as one per camera: give each its own suffix so element names, logs and diagnostics tell them apart. `Model::Options::name_suffix` does the same for every route of the model. |
 | Output and input name | `buffer_name` | `buffer_name` | `""`: the output endpoint is named after the model's unpacked folder | Names the route's aggregate output endpoint. With `include_input`, it also names the buffer of the added `Input` node. | Set a fixed name when another fragment connects to the model's output by name: the default name changes every run (see Pitfalls). The Core MIPI camera guide sets it to the camera's `buffer_name`, together with `upstream_name`. |
 | Build messages | `verbose` | not available | `VerboseOptions{}`: level `Production`, progress messages on | Which messages building the route prints, such as `[1/4] Initializing runtime...` to `[4/4] Graph ready`. It replaces the model's `verbose` for this route. | `VerboseOptions::quiet()` for a headless service whose log should hold only your own messages. In Python these lines cannot be switched off. |
-| Pre- and postprocess placement (coarse) | `processcvu_requested_run_target` | not available | `"AUTO"` | Where the model's pre- and postprocessing kernels run: `"AUTO"`, `"DSP"` or `"CPU"`. `AUTO` runs a stage on the DSP whenever the DSP can run it; only the conversion steps after the MLA, such as `Dequant` and `DetessDequant`, go to the CPU when the CPU can run them. `"EV74"`, `"CVU"` and `"A65"` are deprecated aliases since Core 0.7. | Prefer `advanced_execution.preprocess_target` and `postprocess_target`, which override it. Keep it only in older C++ code. |
+| Pre- and postprocess placement (coarse) | `processcvu_requested_run_target` | not available | `"AUTO"` | Where the model's pre- and postprocessing kernels run: `"AUTO"`, `"DSP"` or `"CPU"`. `AUTO` runs a stage on the DSP whenever the DSP can run it. Only the conversion steps after the MLA, such as `Dequant` and `DetessDequant`, go to the CPU when the CPU can run them. `"EV74"`, `"CVU"` and `"A65"` are deprecated aliases. | Prefer `advanced_execution.preprocess_target` and `postprocess_target`, which override it. Keep it only in older C++ code. |
 
 The other execution fields are the same structures as on `Model::Options`:
 `processcvu`, `processmla`, `prepared_runner` and `async_queue_depth` (C++

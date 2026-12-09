@@ -11,8 +11,8 @@ In Neat, `Model::Options::decode_type` (Python `pyneat.ModelOptions`) picks a
 `BoxDecodeType`, the decoder for one model family such as YOLO26, YOLOv8, SSD
 or DETR. The `Model` then adds a BoxDecode stage after the MLA (the board's
 machine-learning accelerator) to its route, the chain of stages it runs. On a
-DevKit this stage ran on the CPU, the board's Arm Cortex-A65. The route then returns
-one packed byte tensor instead of the raw heads. The `decode_*` helper
+DevKit this stage ran on the CPU, the board's Arm Cortex-A65. The route then
+returns one packed byte tensor instead of the raw heads. The `decode_*` helper
 functions read that tensor in your application and give you boxes, keypoints,
 masks or feature points.
 

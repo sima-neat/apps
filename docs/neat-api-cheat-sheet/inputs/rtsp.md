@@ -117,8 +117,8 @@ decoder frame rate. The fields below are its own, in header order.
 
 SiMa memory is buffer memory that the board's processors can read directly.
 Zero-copy output means the next node reads the decoder's frame memory
-directly, without a copy. The DSP (EV74, also called CVU) is the board's
-vision processor that runs preprocessing. The CPU (also called APU) is the
+directly, without a copy. The DSP (EV74) is the board's vision processor
+that runs preprocessing. The CPU (also called APU) is the
 board's general-purpose processor.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
@@ -127,7 +127,7 @@ board's general-purpose processor.
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format the decoder outputs. With `decoder_raw_output = true` it must be `NV12`, `I420`, or `NV16` for MJPEG; with `false` any raw format works. `I420` turns off zero-copy output, so each frame is copied before the next node gets it | The next node needs `I420`, or a 4:2:2 MJPEG camera should output `NV16` |
 | Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder node, also used as the name of its output buffer. Empty gives `n<index>_decoder` | You look up the decoder by name, for example in logs or in a graph description |
 | Raw output | `decoder_raw_output` | `decoder_raw_output` | `true` | `true` keeps decoded frames in SiMa memory. `false` outputs them in system memory | Not changed in any shipped example; keep the default |
-| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. `CVU` and `APU` are the legacy spellings, which Core 0.7 still accepts | `high-density-multi-stream-object-detector` sets `DSP` on its own `SimaDecode`. Otherwise keep the default |
+| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. The legacy `CVU` and `APU` still work. Neat Core 0.6.2 takes only `CVU` and `APU` | `high-density-multi-stream-object-detector` sets `DSP` on its own `SimaDecode`. Otherwise keep the default |
 | Videoconvert | `use_videoconvert` | `use_videoconvert` | `false` | Adds a format converter after the decoder | Not changed in any shipped example; keep the default |
 | Videoscale | `use_videoscale` | `use_videoscale` | `false` | Adds a scaler after the decoder | Not changed in any shipped example; keep the default |
 | Output caps | `output_caps` | `output_caps` | Off | Fixes the caps at the end of the group. See the `OutputCaps` table | The next node needs a fixed format, size and frame rate, for example a model input |

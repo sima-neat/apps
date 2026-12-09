@@ -27,9 +27,9 @@ fixed format, size or frame rate.
 
 Use `VideoScale` only for resizes outside a model. For a model input, use the
 model's preprocessing resize (`PreprocessOptions::resize`), which runs on the
-DSP. The DSP (EV74, also called CVU) is the board's vision processor that runs
-preprocessing. Use `VideoConvert` when the next node needs a pixel format that
-the decoder cannot output. Use `VideoRate` to lower the frame rate.
+DSP. The DSP (EV74) is the board's vision processor that runs preprocessing.
+Use `VideoConvert` when the next node needs a pixel format that the decoder
+cannot output. Use `VideoRate` to lower the frame rate.
 
 ## Minimal example
 
@@ -75,8 +75,8 @@ Complete flow: [multi-stream-object-detector](../../../examples/object-detection
 `SimaDecodeOptions`
 
 SiMa memory is buffer memory that the board's processors can read directly.
-The MLA (Machine Learning Accelerator) runs the model. APU is the application
-processor, the board's general-purpose CPU.
+The MLA (Machine Learning Accelerator) runs the model. The CPU (also called
+APU) is the board's general-purpose processor.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
@@ -85,7 +85,7 @@ processor, the board's general-purpose CPU.
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format of the decoded frames. With `raw_output = true`: `NV12`, `I420`, or `NV16` for JPEG and MJPEG. With `false`, any raw format. `I420` turns off zero-copy output | A 4:2:2 USB camera: `single-stream-object-detector` sets `usb_camera_info().decoded_format`, which can be `NV16` |
 | Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder, also used as the name of its output buffer. Empty names it `n<index>_decoder` | The examples set `"decoder"`, because a `Model` reads the buffer named by `Model::Options::upstream_name`, which is `"decoder"` by default |
 | Raw output | `raw_output` | `raw_output` | `true` | `true` outputs the decoder's frames in SiMa memory. `false` adds a format converter and outputs `out_format` in system memory | Not changed in any shipped example; keep the default |
-| Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. `CVU` and `APU` are the legacy spellings, which Core 0.7 still accepts | `high-density-multi-stream-object-detector` sets `DSP` for decoded frames that go to the model |
+| Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. The legacy `CVU` and `APU` still work. Neat Core 0.6.2 takes only `CVU` and `APU` | `high-density-multi-stream-object-detector` sets `DSP` for decoded frames that go to the model |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |
@@ -185,5 +185,5 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
 
 ## Source
 
-- C++ header: `include/nodes/sima/SimaDecode.h` (`SimaDecodeType`, `SimaDecodeOptions`, `SimaDecode`), `include/nodes/common/Caps.h` (`CapsRaw`, `CapsNV12SysMem`, `CapsI420`), `include/contracts/ContractTypes.h` (`CapsMemory`), `include/nodes/common/VideoConvert.h`, `include/nodes/common/VideoScale.h`, `include/nodes/common/VideoRate.h`, `include/builder/NextCpuPolicy.h` (APU)
+- C++ header: `include/nodes/sima/SimaDecode.h` (`SimaDecodeType`, `SimaDecodeOptions`, `SimaDecode`), `include/nodes/common/Caps.h` (`CapsRaw`, `CapsNV12SysMem`, `CapsI420`), `include/contracts/ContractTypes.h` (`CapsMemory`), `include/nodes/common/VideoConvert.h`, `include/nodes/common/VideoScale.h`, `include/nodes/common/VideoRate.h`, `include/builder/NextCpuPolicy.h` (`NextCpuDomain::CPU`)
 - Python binding: `python/src/module.cpp`, `SimaDecodeType`, `SimaDecodeOptions`, `CapsMemory`, `nodes.sima_decode`, `nodes.caps_raw`, `nodes.format_filter`, `nodes.caps_nv12_sys_mem`, `nodes.video_convert`, `nodes.video_scale`, `nodes.video_rate`

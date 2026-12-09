@@ -92,8 +92,8 @@ Placement for tensors you create that own their storage. C++ alias: `Memory`.
 | CPU | `TensorMemory::CPU` | `pyneat.TensorMemory.CPU` | Ordinary malloc-backed host memory. | A frame you are about to manipulate on the host, or a short-lived push buffer. The shipped examples use this for `cv::Mat`-derived input. |
 | MLA | `TensorMemory::MLA` | `pyneat.TensorMemory.MLA` | DMS0-backed, when the runtime allocator is available. | Advanced placement for MLA-adjacent work. |
 | Auto | `TensorMemory::Auto` | `pyneat.TensorMemory.Auto` | Let the runtime choose. | When you have no reason to care. |
-| EV74 (deprecated) | `TensorMemory::EV74` | `pyneat.TensorMemory.EV74` | Deprecated alias of `DSP` since Core 0.7, with the same value. | Never in new code. Use `DSP` |
-| A65 (deprecated) | `TensorMemory::A65` | `pyneat.TensorMemory.A65` | Deprecated alias of `CPU` since Core 0.7. Core places it as it places `CPU`. | Never in new code. Use `CPU` |
+| EV74 (deprecated) | `TensorMemory::EV74` | `pyneat.TensorMemory.EV74` | Deprecated alias of `DSP`, with the same value. | Never in new code. Use `DSP`. |
+| A65 (deprecated) | `TensorMemory::A65` | `pyneat.TensorMemory.A65` | Deprecated alias of `CPU`. Core places it as it places `CPU`. | Never in new code. Use `CPU`. |
 
 Note the enum order differs between the two languages' declarations — `DSP`
 is first in C++ and the numeric zero, while the Python binding lists `Auto`
@@ -124,7 +124,7 @@ value.
 | From a Python list | not available | `Tensor.from_list(data, shape=None, dtype=None, ...)` | copies | Builds from a sequence, routed through `from_numpy`. Int lists become `int32`, since `int64` is not a device dtype. | Small hand-written inputs and tests. |
 | From a `cv::Mat` | `Tensor::from_cv_mat(mat, fmt, memory)` | not available | `fmt = BGR`, `memory = DSP` | Copies the matrix into `memory`. `from_cv_mat_view(mat, fmt)` wraps it on the CPU without a copy. | The C++ push path in the shipped examples. |
 | `cv::Mat` views | `map_cv_mat_view(fmt)`, `to_cv_mat_copy(fmt)` | not available | — | Mapping bundled with a non-owning `cv::Mat`, or a copy. | C++ post-processing with OpenCV. |
-| Move across devices | `to(Device)`, `cpu()`, `dsp()`, `mla(force)`, `to_cpu_if_needed()` | `cpu()`, `dsp()`, `mla(force=False)`, `to_cpu_if_needed()` | `force=False` | Returns the tensor on another device. `dsp()` returns it in DSP-accessible memory. `cvu()` is its deprecated alias since Core 0.7. | `cpu()` is the explicit conversion out of device storage. `to(Device)` is C++ only. |
+| Move across devices | `to(Device)`, `cpu()`, `dsp()`, `mla(force)`, `to_cpu_if_needed()` | `cpu()`, `dsp()`, `mla(force=False)`, `to_cpu_if_needed()` | `force=False` | Returns the tensor on another device. `dsp()` returns it in DSP-accessible memory. `cvu()` is its deprecated alias. | `cpu()` is the explicit conversion out of device storage. `to(Device)` is C++ only. |
 | Normalise layout | `contiguous()`, `clone()` | `contiguous()`, `clone()` | — | Compact copy, or an independent copy. | `contiguous()` before handing bytes to code that assumes row-major; `clone()` to break a loan. |
 | Shape questions | `is_dense()`, `is_composite()`, `is_contiguous()`, `has_axis_semantics()`, `axis_semantics_match_shape()` | same | — | Predicates on the layout. | Guard a mapping with `is_contiguous()`, as the examples do. |
 | Image questions | `width()`, `height()`, `channels()`, `image_format()`, `is_nv12()`, `is_i420()` | same | — | Image-specific accessors. | Deciding how to convert a decoded frame. |
@@ -235,12 +235,13 @@ example a `.copy()` of only the plane you need.
 lists to `int32` for you, but `from_numpy` on an explicitly `int64` array does
 not. Cast before pushing.
 
-**The old placement names warn.** Since Core 0.7, `TensorMemory::EV74`,
-`TensorMemory::A65` and `Tensor::cvu()` give a C++ deprecation warning at
-compile time. In Python, `TensorMemory.EV74`, `TensorMemory.A65`,
-`Tensor.cvu()` and the `memory=` strings `"ev74"`, `"cvu"`, `"sima_cvu"` and
-`"a65"` raise a `DeprecationWarning`. Use `DSP` and `CPU`. Core 0.6.2 has only
-the old names.
+**The old placement names warn.** `TensorMemory::EV74`, `TensorMemory::A65`
+and `Tensor::cvu()` give a C++ deprecation warning at compile time. In Python,
+`TensorMemory.EV74`, `TensorMemory.A65`, `Tensor.cvu()` and the `memory=`
+strings `"ev74"`, `"cvu"`, `"sima_cvu"` and `"a65"` raise a
+`DeprecationWarning`. Use `DSP`, `CPU` and `dsp()`. Neat Core 0.6.2 has
+`TensorMemory::CPU` but not `DSP` or `dsp()`, so use `EV74` and `cvu()` there.
+The creators' default placement is the same in both.
 
 ## Used in
 
