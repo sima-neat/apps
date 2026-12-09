@@ -70,7 +70,7 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// A model input copied from the values into DSP memory, Core's default.
+// A model input tensor copied from the values.
 neat::Tensor model_input(const std::vector<float>& values, std::vector<int64_t> shape) {
   neat::Tensor tensor = neat::Tensor::from_vector(values, std::move(shape));
   tensor.layout = neat::TensorLayout::HWC;

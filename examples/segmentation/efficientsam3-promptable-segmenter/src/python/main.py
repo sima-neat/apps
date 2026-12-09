@@ -51,7 +51,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def model_input(array: np.ndarray) -> pyneat.Tensor:
-    """A model input copied from the array into DSP memory, Core's default."""
+    """A model input tensor copied from the array."""
     return pyneat.Tensor.from_numpy(array, layout=pyneat.TensorLayout.HWC)
 
 

@@ -63,8 +63,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """The DSP converts each NV12 frame to RGB, stretches it to the model input, and
-    normalizes it."""
+    """The DSP converts each NV12 frame to RGB, stretches it to the input, and normalizes it."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.input_max_width = stream.width

@@ -145,7 +145,7 @@ neat::RunOptions run_options() {
   return options;
 }
 
-// A gray image as the model's input tensor, copied into DSP memory, from_cv_mat's default.
+// A gray image as the model's input tensor.
 neat::Tensor gray_tensor(const cv::Mat& gray) {
   return neat::Tensor::from_cv_mat(gray, neat::ImageSpec::PixelFormat::GRAY8);
 }

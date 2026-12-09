@@ -62,7 +62,7 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// The DSP converts each NV12 frame to RGB, stretches it to the model input, and normalizes it.
+// The DSP converts each NV12 frame to RGB, stretches it to the input, and normalizes it.
 neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;

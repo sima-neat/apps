@@ -70,7 +70,7 @@ def run_options() -> pyneat.RunOptions:
 
 
 def bgr_tensor(image: np.ndarray) -> pyneat.Tensor:
-    """A BGR image as a tensor in the memory the model's preprocessing reads."""
+    """An OpenCV image as a BGR tensor."""
     return pyneat.Tensor.from_numpy(image, image_format=pyneat.PixelFormat.BGR)
 
 
