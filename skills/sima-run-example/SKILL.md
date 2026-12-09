@@ -1,6 +1,6 @@
 ---
 name: sima-run-example
-description: Run a Neat Apps example on a Modalix DevKit from one request. Use when the user asks to run, try, or demo an Apps example, such as single-stream-object-detector or yolo26-object-detector, from the Neat SDK or on the DevKit. It shows one plan and waits for the user's yes, then gets the model and the input, starts the RTSP stream in Insight, sets config.yaml, runs the example, checks the output, and prints the Insight link or the output folder.
+description: Run a Neat Apps example on a Modalix DevKit from one request. Use when the user asks to run, try, or demo an Apps example, such as single-stream-object-detector or yolo26-object-detector, from the Palette SDK or on the DevKit. It shows one plan and waits for the user's yes, then gets the model and the input, starts the RTSP stream in Insight, sets config.yaml, runs the example, checks the output, and prints the Insight link or the output folder.
 ---
 
 # SiMa Run Example
@@ -8,7 +8,7 @@ description: Run a Neat Apps example on a Modalix DevKit from one request. Use w
 Run one Apps example the way its README says, without asking the user anything the README,
 the config, or the environment answers. Work out the whole run first, show it to the user as
 one plan, and after one yes carry it out to a checked result. The example runs on the DevKit.
-The agent may work in the Neat SDK container that is paired with the DevKit, or on the DevKit.
+The agent may work in the Palette SDK container that is paired with the DevKit, or on the DevKit.
 
 Two kinds of example do not fit these steps. Tell the user, and follow the example's README
 with them instead:

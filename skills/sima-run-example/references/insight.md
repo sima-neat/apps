@@ -16,11 +16,14 @@ Check these places in order, and use the first Insight that answers
    with `insight-admin restart`. Trust the answer, not
    `insight.serviceState` of `neat --json`, because that field can read `Stopped` while
    Insight answers. The agent reaches it at `https://127.0.0.1:9900`. The DevKit
-   reaches it at the SDK host's address, which `curl -k -s "${INSIGHT}/api/server-ip"`
-   returns, and at the host ports of `exposedPorts` in `neat --json`.
+   reaches it at the SDK host's address, `NFS_SERVER_HOST_IP` in the SDK, which
+   `CONTAINER_HOST_IP` in `~/.devkit-sync.rc` copies, and at the host ports of the SDK's port
+   map, as the [ports table](#ports-the-devkit-uses) says.
 2. **On the DevKit.** Call `https://127.0.0.1:9900/api/envinfo` on the DevKit, through
    `dk shell` from the SDK. Insight runs there when it answers. The example then reaches it
-   at `127.0.0.1` and the default ports. If `neat --json` on the DevKit lists
+   at `127.0.0.1` and the default ports of the [ports table](#ports-the-devkit-uses), even
+   when a port map is there: DevKit Sync copies the SDK's map to the DevKit, and Insight on the
+   DevKit reads it, so the URLs it returns can carry the SDK's ports. If `neat --json` on the DevKit lists
    `components.insight.version` but nothing answers, Insight is installed and stopped. After
    the user approved the plan, start it in the background with
    `cd ~ || exit 1; setsid nohup ~/.simaai/neat-insight/venv/bin/neat-insight --port 9900 > /tmp/neat-insight.log 2>&1 < /dev/null &`,
@@ -40,16 +43,18 @@ DevKit, and ask before installing it.
 
 ## Ports the DevKit uses
 
-| Name in `exposedPorts` | Default | The example uses it for |
+| Port map entry | Default | The example uses it for |
 |---|---|---|
-| `rtsp.tcp` | TCP `8554` | the RTSP URL of a source slot, `rtsp://<host>:<port>/src<N>` |
-| `videoUDP` | UDP `9000` | `output.insight.video_port_base`. Channel `N` uses this port plus `N`. |
-| `metadataUDP` | UDP `9100` | `output.insight.metadata_port_base`. Channel `N` uses this port plus `N`. |
-| `mainUI` | TCP `9900` | the API and the main page the user opens |
-| `videoUI` | TCP `8081` | the viewer page the user opens |
+| `rtsp.tcp.host` | TCP `8554` | the RTSP URL of a source slot, `rtsp://<host>:<port>/src<N>` |
+| `videoUDP.hostStart` | UDP `9000` | `output.insight.video_port_base`. Channel `N` uses this port plus `N`. |
+| `metadataUDP.hostStart` | UDP `9100` | `output.insight.metadata_port_base`. Channel `N` uses this port plus `N`. |
+| `mainUI.host` | TCP `9900` | the API and the main page the user opens |
+| `videoUI.host` | TCP `8081` | the viewer page the user opens |
 
-Outside the SDK, the defaults apply. In the SDK, `hostPortStart` of each entry is the port the
-DevKit uses, because the SDK may publish other ports when the defaults are taken.
+When Insight runs outside the SDK, the defaults apply. When it runs in the SDK, read the port
+the DevKit uses from the entry in `~/.insight-config/neat-port-map.json`, because the SDK
+publishes other ports when the defaults are taken. The file is in the SDK, and DevKit Sync
+copies it to the same path on the DevKit.
 
 Choose the first channel that no other program sends to:
 `curl -k -s "${INSIGHT}/api/ingest/stats"` lists the channels that received data in the last
@@ -58,10 +63,14 @@ streams sends stream `i` to channel `first + i`, so choose a first channel with 
 channels after it. Set the two port keys to the base port plus the first channel.
 
 In the SDK, also check that both `videoUDP` and `metadataUDP` publish every channel the run
-needs: the last channel, `first + streams - 1`, plus `hostPortStart` must not pass the entry's
-`hostPortEnd`. The default mapping can publish fewer channels than a high-density profile
-sends. When the range is too small, stop and tell the user to publish a wider range for
-Insight or to run Insight outside the SDK, and do not start the run.
+needs: the last channel, `first + streams - 1`, plus `hostStart` must not pass the entry's
+`hostEnd`. `insightVideoChannels` in the port map is the number of channels, 4 unless the SDK
+was created with more, so a high-density profile can send to more channels than it publishes.
+When the range is too small, stop and do not start the run. Tell the user that the Palette SDK
+must be created again with more channels, up to 80, or that Insight can run outside the SDK.
+The user runs `sima-cli sdk setup --devkit <DevKit address> --insight-video-channels <n>` on
+the host PC, not in the SDK. It removes the SDK container and creates it again, and without
+`--devkit` the new container is not paired with the DevKit.
 
 ## Choose a catalog video
 
@@ -128,9 +137,9 @@ for different videos.
 
 5. **Read the URL.** Read the slot's `urls.rtsp` from `/api/mediasrc`. It names the host the
    API was called on, and the port Insight listens on. Replace that host with the Insight host
-   the DevKit reaches. On the DevKit, the port is already the one the DevKit uses. In the SDK,
-   the URL carries the container's port, `8554`, so replace it with `hostPortStart` of
-   `rtsp.tcp` in `exposedPorts`, as the [ports table](#ports-the-devkit-uses) says.
+   the DevKit reaches. Check the port against the [ports table](#ports-the-devkit-uses): in
+   the SDK, it must be `rtsp.tcp.host` from the port map, and for Insight on the DevKit,
+   `8554`. Replace it when it differs.
 
 The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
 5 once per slot. Keep the list of slots you started, because step 11 of the skill prints how
@@ -165,7 +174,9 @@ List every channel the example sends to, one per stream: `n` is the number of
 
 The `url` field holds the link, on the `videoUI` port. It names the host the API was called
 on. Replace that host with one the user's browser reaches: in the SDK, the host of
-`insight.webUiUrl` from `neat --json`. On the DevKit, use the address the user or `dk status`
-gave for it, because the user's computer reached the DevKit there. If you have no such
+`insight.webUiUrl` from `neat --json`. For Insight on the DevKit, use the address the user or
+`dk status` gave for the DevKit, because the user's computer reached the DevKit there. For
+Insight in an SDK that the agent reaches from the DevKit, use the SDK host's address the user
+gave. If you have no such
 address, print the link once per address that `hostname -I` lists. Also print the main page,
 `https://<host>:<mainUI port>`, where the user can open the same channels.

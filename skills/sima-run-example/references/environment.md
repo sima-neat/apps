@@ -8,7 +8,7 @@ Run `neat --json` and read `environment.mode`:
 
 | `environment.mode` | The agent runs | The example runs |
 |---|---|---|
-| `elxr-sdk` | in the Neat SDK container | on the paired DevKit, through `dk` |
+| `elxr-sdk` | in the Palette SDK container | on the paired DevKit, through `dk` |
 | `modalix-board` | on the DevKit | in the same shell |
 
 If `neat` is missing, the agent runs on another computer. Ask the user for the DevKit address,
@@ -102,9 +102,23 @@ dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL 
 
 `stdbuf -oL -eL` writes each line to the log when the program prints it. Without it, a C++
 example's output to a file stays in its buffer until the program exits, so the startup lines
-that `Expected Result` shows are missing while it runs. Keep the printed process ID. To stop the run, send it `SIGINT` with `kill -INT <pid>`, as
-Ctrl-C does. An example that promises lines at exit, such as `processed=`, prints them then,
-so read the log after it exits.
+that `Expected Result` shows are missing while it runs. Keep the printed process ID (PID).
+
+Stop only that process, never by name with `pkill -f`, which can stop another program. Check
+that the PID still runs the example, then send it `SIGTERM`, which every example that runs until
+stopped handles as it does Ctrl-C. The stop command you print for the user carries the same check. Name the binary, `main.py`,
+or the launcher script, such as `run.sh`. On the DevKit, drop the `dk shell` wrapper:
+
+```bash
+dk shell "ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -TERM <pid>"
+```
+
+A command that sends nothing means that the process has already exited, or that the PID now
+belongs to another program.
+
+If it still runs after about 10 seconds, read its log before you send `SIGKILL` to that PID.
+An example that promises lines at exit, such as `processed=`, prints them then, so read the
+log after it exits.
 
 Python buffers its own output when it writes to a file, and `stdbuf` does not change that.
 Start a Python example in the background with `python3 -u`, or with `PYTHONUNBUFFERED=1` set
