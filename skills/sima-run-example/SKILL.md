@@ -34,7 +34,12 @@ with them instead:
    answers, and the bundle's Core matches the DevKit's, or the mismatch is noted for the plan.
 
 3. **Read the requirements.** Read the example's `README.md` from `Prerequisites` to
-   `Troubleshooting`, and its `src/common/config.yaml` with its comments. Write down, as
+   `Troubleshooting`. Then choose the config the README's `Run` command reads: the packaged
+   `src/common/config.yaml`, unless the user named another config or profile that the README
+   lists, or the README says its setup writes another file that the run then reads, such as
+   `config.local.yaml`. For such a file, read the config the setup writes it from until it
+   exists. Read the chosen config with its comments, and use it in every later step: the
+   inputs, slots, and channels to plan, the keys to change, and the checks. Write down, as
    [requirements](references/requirements.md) says:
    - each model the config names and the commands that download it
    - each other `Prepare` section that makes a file or folder the run reads, such as
@@ -45,7 +50,8 @@ with them instead:
    - each key the `Configure` section names, and the value it needs
    - the run command, and the lines and files `Expected Result` promises
 
-   Done when every item has a value or a named source that the next steps supply.
+   Done when the config is chosen and every item has a value or a named source that the next
+   steps supply.
 
 4. **Find Insight.** Skip this step when the example neither sends to Insight, nor reads RTSP,
    nor has the user open an Insight page, such as the GenAI tab the `neat-genai-studio` README
@@ -97,10 +103,8 @@ with them instead:
    with `ffprobe` from the DevKit, run that check. Done when every input the config needs
    exists and each RTSP stream's Insight slot is `playing`.
 
-8. **Set config.yaml.** Use the config the README's `Run` command reads: the packaged
-   `src/common/config.yaml`, unless the README says its setup writes another file that the
-   run then reads, such as `config.local.yaml`, or the user named another config or profile
-   that the README lists. Copy it to `<name>.orig` next to it once,
+8. **Set config.yaml.** Use the config that step 3 chose. Copy it to `<name>.orig` next to
+   it once,
    then change only the keys the plan listed. Replace each value on its own line and keep the
    line's comment. Keep a relative path relative to the place the config comment names. If the README's `Run` section sets
    shell variables, such as `CONFIG`, set them in the same command as the run, and keep only

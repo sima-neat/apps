@@ -8,8 +8,8 @@ run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepar
 
 ## The input kind
 
-Read `input`, or `io` when there is no `input`, in `config.yaml`. Its comments list the other
-input types and the keys each reads.
+Read `input`, or `io` when there is no `input`, in the config that step 3 of the skill chose.
+Its comments list the other input types and the keys each reads.
 
 | The config has | The input kind is | The input comes from |
 |---|---|---|
