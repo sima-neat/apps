@@ -11,8 +11,9 @@ setup belongs to the Insight documentation or the installed Insight skill.
 
 - **Where it runs:** Insight usually runs in the Palette SDK on the host PC. The application
   on the DevKit sends to the host's address. Find that address yourself:
-  - In the Palette SDK, start with `NFS_SERVER_HOST_IP`. `CONTAINER_HOST_IP` in
-    `~/.devkit-sync.rc` is a copy.
+  - In the Palette SDK, read `CONTAINER_HOST_IP` from `~/.devkit-sync.rc`. Pairing with
+    another DevKit updates it, but `NFS_SERVER_HOST_IP` keeps the address the Palette SDK was
+    created with. `dk status` prints the address at which the DevKit reached Insight.
   - Without it, use the host address that the DevKit can reach, and check it from the DevKit.
     `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which the DevKit
     sees your SSH connection.
