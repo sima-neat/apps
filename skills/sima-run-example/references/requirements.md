@@ -63,7 +63,9 @@ in the sky, ask the user for a video or an RTSP URL.
 `Expected Result` lists the lines the run prints and the files it writes. Check each one:
 
 - Each line the README shows appears in the output, with the README's values or values of the
-  same kind. A `processed=` or `Done:` count is above zero.
+  same kind. A `processed=` or `Done:` count is above zero. For a run you stop, a line that
+  the README shows at exit can be missing, as
+  [environment](environment.md#run-on-the-devkit) says.
 - For a folder of images, `output.dir` or `io.output_dir` holds the files `Expected Result`
   names. When it promises one file per input image, count both folders and check the file
   name pattern. When it names one file for the whole run, such as a CSV report, check that

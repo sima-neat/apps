@@ -23,6 +23,11 @@ shells load that file. In an agent's shell, start each command that uses `dk` wi
 reports no DevKit, tell the user to pair one with `sima-cli sdk setup --devkit <ip>`, and stop.
 The SDK maps `/workspace` to a folder on the DevKit, so the bundle must be under `/workspace`.
 
+`dk status` does not show how fast that share is. Over a slow network, `dk` commands can
+hang and the example can run far below its rate, because it reads its files over the share.
+When that happens, tell the user, and with their consent copy the bundle to a folder on the
+DevKit's own disk and run it there with `dk shell`.
+
 ## Find the example
 
 Look for an installed bundle in this order, and use the first that holds the example:
@@ -118,7 +123,9 @@ belongs to another program.
 
 If it still runs after about 10 seconds, read its log before you send `SIGKILL` to that PID.
 An example that promises lines at exit, such as `processed=`, prints them then, so read the
-log after it exits.
+log after it exits. Core forwards a program's output through its own thread, and a line still
+in that thread at exit can be lost. A missing line at exit fails no check when the Insight
+counters rose while it ran.
 
 Python buffers its own output when it writes to a file, and `stdbuf` does not change that.
 Start a Python example in the background with `python3 -u`, or with `PYTHONUNBUFFERED=1` set

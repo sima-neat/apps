@@ -16,9 +16,11 @@ Check these places in order, and use the first Insight that answers
    with `insight-admin restart`. Trust the answer, not
    `insight.serviceState` of `neat --json`, because that field can read `Stopped` while
    Insight answers. The agent reaches it at `https://127.0.0.1:9900`. The DevKit
-   reaches it at the SDK host's address, `NFS_SERVER_HOST_IP` in the SDK, which
-   `CONTAINER_HOST_IP` in `~/.devkit-sync.rc` copies, and at the host ports of the SDK's port
-   map, as the [ports table](#ports-the-devkit-uses) says.
+   reaches it at the SDK host's address and at the host ports of the SDK's port map, as the
+   [ports table](#ports-the-devkit-uses) says. Take the address from `CONTAINER_HOST_IP` in
+   `~/.devkit-sync.rc`, which DevKit Sync writes each time it pairs. Use the container's
+   `NFS_SERVER_HOST_IP` only when that file sets none, because the container keeps the value
+   it was created with after a pairing with another DevKit.
 2. **On the DevKit.** Call `https://127.0.0.1:9900/api/envinfo` on the DevKit, through
    `dk shell` from the SDK. Insight runs there when it answers. The example then reaches it
    at `127.0.0.1` and the default ports of the [ports table](#ports-the-devkit-uses), even
