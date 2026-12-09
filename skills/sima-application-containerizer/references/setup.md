@@ -18,11 +18,17 @@ addresses in every SDK shell:
 - `--no-container-registry` skips the registry. It does not stop or remove an existing one.
 - The registry uses plain HTTP and is reachable only on the host's loopback and on the
   DevKit-facing network path. The first `dk container deploy` or `dk container pull` writes the
-  DevKit address into `insecure-registries` in the DevKit's `/etc/docker/daemon.json`, and
-  restarts Docker there when that setting changed.
+  DevKit address into `insecure-registries` in the DevKit's `/etc/docker/daemon.json` with
+  `sudo -n`, so the DevKit user needs passwordless sudo, and restarts Docker there when that
+  setting changed, which stops every container that runs. Deploy once before other containers
+  start.
 - If `dk container` reports that the registry is not configured, or the host's address changed
   since setup, run `sima-cli sdk setup --devkit <devkit-ip>` again and open a new SDK shell. Ask
-  the user first, because setup changes their SDK.
+  the user first, because setup changes their SDK and their DevKit: it removes and recreates the
+  SDK container, and it installs the SDK's own Core on the DevKit. A DevKit that ran a newer or
+  pinned Core loses it, and a binary built against that Core then fails with
+  `libsima_neat.so.<N>: cannot open shared object file`. After setup, read `neat --json` on the
+  DevKit, and install the Core the application needs before you deploy.
 
 The sima-cli [SDK setup guide](https://github.com/sima-neat/sima-cli/blob/main/docs/sima-cli/guides/sdk-setup.md)
 describes the registry and its network rules on macOS.
@@ -59,9 +65,13 @@ things have to agree:
   `/proc/device-tree`, which Docker hides, and every application exits with
   `closed owned platform capability unavailable`.
 - A C++ binary is built against that same Core. In the SDK shell, `/etc/sdk-release` names the
-  Core the sysroot holds. On the DevKit, `neat --json` names the installed Core under
-  `components.core`. A binary built against one Core can fail to load on another Core's
-  `libsima_neat`.
+  Core the sysroot holds, which is the Core of a binary built in this SDK. On the DevKit,
+  `neat --json` names the installed Core under `components.core`. A binary built against one
+  Core can fail to load on another Core's `libsima_neat`.
+- A binary the SDK did not build, such as the pre-built one in the installed Apps bundle, is
+  checked by its library, not by `/etc/sdk-release`: in the SDK shell,
+  `readelf -d <binary> | grep NEEDED` prints the `libsima_neat.so.<N>` it needs, and on the
+  DevKit `ls /usr/lib/libsima_neat.so.*` shows whether the DevKit provides it.
 - A Python application needs no build. Its `pyneat` lives in the DevKit's virtual environment,
   which the Neat install on the DevKit keeps at the DevKit's Core, and the container mounts
   that environment.

@@ -22,30 +22,36 @@ time, through the mounts in [run](run.md).
 
 ## C++
 
+The template keeps the layout of the installed Apps bundle: `WORKDIR /apps` mirrors the bundle
+root, so `model.labels`, read from the working directory, resolves as in a native run, and the
+config keeps its depth under `examples/`, so its `model.path` climbs to `/apps/models`.
+`<example>` is the example's folder under `examples/`, such as
+`object-detection/single-stream-object-detector`, and `<model>` the model's folder under
+`models/`.
+
 ```dockerfile
 FROM scratch
 # GStreamer keeps its plugin cache under HOME. /tmp is the container's writable tmpfs.
 ENV PATH=/usr/bin:/bin HOME=/tmp
-# The config's relative paths start here.
-WORKDIR /app
-COPY <binary> /app/<binary-name>
-COPY <config> /app/config.yaml
-COPY <labels-folder>/ /app/labels/
-COPY <model-folder>/ /app/models/
-ENTRYPOINT ["/app/<binary-name>", "--config", "/app/config.yaml"]
+# The bundle root: the config's working-directory paths start here.
+WORKDIR /apps
+COPY examples/<example>/src/cpp/pre-built/<binary> examples/<example>/src/cpp/pre-built/<binary>
+COPY examples/<example>/src/common/config.yaml examples/<example>/src/common/config.yaml
+COPY support/labels/ support/labels/
+COPY models/<model>/ models/<model>/
+ENTRYPOINT ["/apps/examples/<example>/src/cpp/pre-built/<binary>", "--config", "/apps/examples/<example>/src/common/config.yaml"]
 ```
 
 Check that the binary is ARM64 before the build: `file <binary>` prints `aarch64`. The binary
-comes from an SDK whose Core matches the DevKit's, as [setup](setup.md) says.
+needs the Core library the DevKit provides, as [setup](setup.md) says.
 
-An Apps example keeps the layout of the installed bundle, so its config's relative paths resolve
-as they do in a native run. The `docker/parallel-apps` example's
+An application with a layout of its own chooses `WORKDIR` as the folder its config's relative
+paths start from and copies each file where the config expects it. A flat layout, with the
+binary, the config, the labels, and the model under one folder, needs `model.path` and
+`model.labels` in the copied config changed to match. The `docker/parallel-apps` example's
 [Dockerfile](https://github.com/sima-neat/apps/blob/main/examples/docker/parallel-apps/src/common/Dockerfile)
 and [`parallel-apps.sh`](https://github.com/sima-neat/apps/blob/main/examples/docker/parallel-apps/src/common/parallel-apps.sh)
-show it: `WORKDIR /apps` mirrors the bundle root, the binary goes to `/app`,
-`examples/<example>/src/common/`, `support/labels/`, and the model folder keep their bundle
-paths, and the config is copied to a fixed path at an example config's depth, so its
-`model.path` reaches `/apps/models`.
+build the bundle layout for several examples at once.
 
 ## Python
 
@@ -56,14 +62,17 @@ prints the virtual environment's real path, written `<venv>` below.
 
 ```dockerfile
 FROM scratch
-ENV PATH=/usr/bin:/bin HOME=/tmp
-WORKDIR /app
-COPY src/ /app/src/
-COPY <shared-modules>/ /app/<shared-modules>/
-COPY <config> /app/config.yaml
-COPY <labels-folder>/ /app/labels/
-COPY <model-folder>/ /app/models/
-ENTRYPOINT ["<venv>/bin/python3", "/app/src/main.py", "--config", "/app/config.yaml"]
+# PYTHONUNBUFFERED: the container's stdout is a pipe, which Python block-buffers, so without it
+# `docker logs` shows nothing until the application exits.
+ENV PATH=/usr/bin:/bin HOME=/tmp PYTHONUNBUFFERED=1
+WORKDIR /apps
+COPY examples/<example>/src/python/ examples/<example>/src/python/
+COPY examples/<example>/src/common/config.yaml examples/<example>/src/common/config.yaml
+# The shared modules, which the entry point finds in a folder above itself.
+COPY support/python/ support/python/
+COPY support/labels/ support/labels/
+COPY models/<model>/ models/<model>/
+ENTRYPOINT ["<venv>/bin/python3", "/apps/examples/<example>/src/python/main.py", "--config", "/apps/examples/<example>/src/common/config.yaml"]
 ```
 
 - The entry point names the virtual environment's interpreter, so the run mounts `<venv>` at the
@@ -71,11 +80,12 @@ ENTRYPOINT ["<venv>/bin/python3", "/app/src/main.py", "--config", "/app/config.y
   `/usr` mount provides, and the environment sees the DevKit's system packages, such as `numpy`.
 - Packages the application needs beyond `pyneat`, such as `opencv-python` or `pyyaml`, are
   installed into the virtual environment on the DevKit before the first run, with
-  `source ~/pyneat/bin/activate` and `pip install -r requirements.txt` there. The image
-  installs nothing.
+  `source ~/pyneat/bin/activate` and `pip install -r requirements.txt` there. On the DevKit,
+  `<venv>/bin/python3 -c "import cv2, yaml"`, with the modules the application imports, shows
+  whether they are installed already. The image installs nothing.
 - An Apps example finds `support/python` in a folder above its entry point, so the image copies
-  `support/python/` and keeps the example's path under the bundle root, as in the C++ layout
-  above.
+  `support/python/` to the bundle root and keeps the example's path under it, as the template
+  does. A `support/python` copied next to the entry point is not found.
 
 ## The model
 
@@ -96,7 +106,14 @@ docker buildx build --platform linux/arm64 \
   --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .
 ```
 
-Run it in the SDK shell from the folder that holds the files, because `COPY` paths are
-relative to that folder. `--push` sends the image to the SDK's registry, and the DevKit pulls it
-from there. `curl -s "http://$SIMA_CONTAINER_REGISTRY/v2/<image>/tags/list"` lists the pushed
-tags. An image name holds lowercase letters, digits, and separators only.
+Stage the files the `Dockerfile` copies in a folder of their own, in the layout the `COPY`
+lines name, and run the build in the SDK shell from that folder: `COPY` paths are relative to
+it, and the build sends the whole folder to Docker, so a bundle root, with every model and
+example, is the wrong place. `--push` sends the image to the SDK's registry, and the DevKit
+pulls it from there. The build log ends with
+`pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. To list the pushed tags,
+query the registry's API, `/v2/<image>/tags/list`. From the SDK shell, `localhost` is the
+shell's own container, so on macOS the registry is reached as
+`curl -s http://host.docker.internal:<port>/v2/<image>/tags/list`, with the port from
+`$SIMA_CONTAINER_REGISTRY`. An image name holds lowercase letters, digits, and separators
+only.

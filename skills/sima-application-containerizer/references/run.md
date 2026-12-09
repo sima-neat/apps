@@ -9,7 +9,7 @@ enough.
 ## The command
 
 ```bash
-dk container deploy <image>:<tag> --detach --name <name> \
+dk container deploy <image>:<tag> --detach --name <name> --tty \
   --user <uid>:<gid> --network host --tmpfs /tmp:mode=1777 --stop-signal SIGINT \
   --mount type=bind,src=/usr,dst=/usr,readonly \
   --mount type=bind,src=/bin,dst=/bin,readonly \
@@ -22,7 +22,10 @@ dk container deploy <image>:<tag> --detach --name <name> \
 ```
 
 A Python application adds `--mount type=bind,src=<venv>,dst=<venv>,readonly`. `<uid>:<gid>` are
-the DevKit user's IDs, which `id -u` and `id -g` print on the DevKit.
+the DevKit user's IDs, which `id -u` and `id -g` print on the DevKit. The mounts and devices are
+the ones the Apps `docker/parallel-apps` example runs its examples with, for RTSP input, the
+hardware decoder, the MLA, and Insight output over UDP. `ls /dev/dma_heap` on the DevKit lists
+its memory heaps.
 
 ## Each setting and its reason
 
@@ -33,6 +36,7 @@ the DevKit user's IDs, which `id -u` and `id -g` print on the DevKit.
 | `--user <uid>:<gid>` | The DevKit user's group owns the device nodes, so a process in that group opens them, and the files the container writes on a mount belong to that user. No container runs as root. |
 | `--network host` | RTSP sources and Insight are reached through the DevKit's own interfaces, so no port is mapped, and older DevKit kernels have no NAT for Docker's bridge network. |
 | `--tmpfs /tmp:mode=1777` | A scratch image has no writable folder. Neat unpacks the model archive under `/tmp`, and GStreamer writes its cache under `HOME=/tmp`. Mode 1777 lets the non-root user write there. |
+| `--tty` | The container's stdout is a pipe, which C and Python block-buffer, so `docker logs` would show a line only when the buffer fills or the application exits. A terminal makes stdout line-buffered, so each line appears as the application prints it. |
 | `--stop-signal SIGINT` | `docker stop` sends the container's stop signal, `SIGTERM` by default, and kills the container 10 seconds later. The application is PID 1 in the container, where a signal it has no handler for is ignored. An application that stops cleanly on Ctrl-C handles `SIGINT`, so `SIGINT` is the stop signal. |
 | `--mount type=bind,src=<venv>,dst=<venv>,readonly`, Python only | `pyneat` and the packages the application installed live in the DevKit's virtual environment, not under `/usr`. The mount uses the real path that `readlink -f ~/pyneat` prints, because the link in the home folder does not exist in the container and the environment's scripts hold the real path. |
 | `--detach --name <name>` | A long-running application runs in the background under a name that `logs`, `stop`, and `remove` take. |
@@ -51,4 +55,6 @@ lines before you start the next.
 An application that sends video and metadata to Insight sends UDP to the host and ports its
 config names, over the DevKit's network because of `--network host`. Insight on the DevKit itself
 is reached at `127.0.0.1`. When Insight runs in the SDK on macOS, Docker Desktop can fail to
-forward some of its UDP ports and channels stay blank, so run Insight on the DevKit.
+forward some of its UDP ports and channels stay blank, so run Insight on the DevKit. A native
+run with the same Insight host and ports shows whether the channels fill before a container is
+involved.

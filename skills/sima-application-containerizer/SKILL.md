@@ -23,9 +23,12 @@ work can be done on the DevKit with plain `docker`, as [operate](references/oper
    the SDK pushes to and the address the DevKit pulls from. `dk container list` shows whether
    Docker runs on the DevKit. When it is missing, `dk container setup` installs it. Setup
    changes the board's packages and needs internet access, so ask the user before you run it.
-   Read the DevKit's Core with `neat --json` on the DevKit, and compare it with the Core the
-   binary was built against. Done when both registry addresses are set, Docker answers on the
-   DevKit, and the DevKit's Core is 0.6.0 or newer and matches the build.
+   Read the DevKit's Core with `neat --json` on the DevKit. A binary built in this SDK needs the
+   Core that `/etc/sdk-release` names in the SDK shell. A pre-built binary, such as one from the
+   installed Apps bundle, needs the `libsima_neat.so.<N>` that `readelf -d <binary> | grep NEEDED`
+   prints, and the DevKit's `/usr/lib` has to hold it. Done when both registry addresses are
+   set, Docker answers on the DevKit, and the DevKit's Core is 0.6.0 or newer and provides the
+   Core library the binary needs.
 
 2. **Lay out the image.** Read [image](references/image.md). List the files the application
    reads at run time: the binary, or the Python entry point and the modules it imports, the
@@ -37,10 +40,11 @@ work can be done on the DevKit with plain `docker`, as [operate](references/oper
    provide.
 
 3. **Build and push.** Write the `Dockerfile` from the template in [image](references/image.md).
-   In the SDK shell, from the folder that holds the files, run
-   `docker buildx build --platform linux/arm64 --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .`.
-   Done when the build ended with the pushed digest and
-   `curl -s "http://$SIMA_CONTAINER_REGISTRY/v2/<image>/tags/list"` lists the tag.
+   Stage the files it copies in a folder of their own, because the build sends that whole folder
+   to Docker, and in the SDK shell run
+   `docker buildx build --platform linux/arm64 --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .`
+   from it. Done when the build log ends with
+   `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`.
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
    `dk container deploy <image>:<tag> --detach --name <name> <settings>` pulls the image onto
@@ -67,8 +71,9 @@ Return the Dockerfile, the commands, and the output you observed.
   container mounts the DevKit's, so it never runs a Neat other than the DevKit's.
 - Run the container as the DevKit user, never as root, and pass each device with `--device`.
 - Ask before `dk container setup`, before `sima-cli sdk setup`, and before installing or
-  updating Neat on the DevKit, because each changes the user's machine. Stop every container
-  before a Neat install or update on the DevKit.
+  updating Neat on the DevKit, because each changes the user's machine: setup installs the SDK's
+  own Core on the DevKit and recreates the SDK container. Stop every container before a Neat
+  install or update on the DevKit.
 - Build and deploy again after a config change, because the config is copied into the image.
 
 ## Related work

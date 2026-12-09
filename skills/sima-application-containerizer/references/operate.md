@@ -2,7 +2,9 @@
 
 ## From the SDK shell
 
-`dk container` runs each command on the DevKit over SSH:
+`dk container` runs each command on the DevKit over SSH. `dk` is a shell function of the SDK
+shell, not a program, so `timeout`, `xargs`, `env`, and `sudo` cannot call it: a `dk` command
+stands alone on its line.
 
 | Command | Does |
 |---|---|
@@ -46,7 +48,9 @@ is required in a container, as [setup](setup.md) says.
 | Every application exits with `closed owned platform capability unavailable` | The DevKit's Core predates container support. Update Core on the DevKit and in the SDK to 0.6.0 or newer. |
 | The application runs natively but cannot open the MLA in a container | A device is missing from `--device`, `--user` is not the DevKit user, or a `/dev` path was bind-mounted instead of passed with `--device`. When the settings are right, update the DevKit with `sima-cli update`. |
 | The container exits at startup | Read `dk container logs <name>`. Configuration and model errors read as in a native run. A path that resolves outside the image after a config edit is the usual cause: check `WORKDIR` and the config's relative paths. |
-| `error while loading shared libraries`, or `libsima_neat.so` cannot be opened | A mount is missing, `/usr`, `/lib`, or `/etc/ld.so.cache`, or the binary was built against another Core than the DevKit runs. |
+| `error while loading shared libraries`, or `libsima_neat.so.<N>` cannot be opened | A mount is missing, `/usr`, `/lib`, or `/etc/ld.so.cache`, or the binary needs a `libsima_neat.so.<N>` the DevKit lacks: compare `readelf -d <binary> \| grep NEEDED` in the SDK shell with `ls /usr/lib/libsima_neat.so.*` on the DevKit, and install the matching Core on the DevKit or build the binary against the DevKit's. |
+| `dk container logs <name>` shows nothing while the container runs | The application's stdout is block-buffered on a pipe. Run with `--tty`, as [run](run.md) does, and set `PYTHONUNBUFFERED=1` in a Python image. |
+| `Container registry setup requires passwordless sudo on the DevKit` | The first deploy writes the DevKit's `insecure-registries` with `sudo -n`. Give the DevKit user passwordless sudo, which `sima-cli sdk setup` offers, or add `<devkit-registry>` to `/etc/docker/daemon.json` on the DevKit yourself and restart Docker there. |
 | `Image <image> is for amd64, not ARM64` | The build ran without `--platform linux/arm64`. Build and push again. |
 | `docker buildx build` reports a missing file | Run the build from the folder that holds the files, because `COPY` paths are relative to it. |
 | `The local container registry is not configured for this SDK shell` | Run `sima-cli sdk setup --devkit <devkit-ip>` and open a new SDK shell. |
