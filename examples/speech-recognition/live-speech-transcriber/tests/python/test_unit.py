@@ -355,6 +355,19 @@ def _blocks(audio: np.ndarray, size: int) -> list[np.ndarray]:
     return [audio[start : start + size] for start in range(0, len(audio), size)]
 
 
+def test_the_80_ms_second_window_reads_zeros_before_the_audio():
+    # With 80 ms chunks the first call reads 1 mel frame, so the second window starts 96 samples
+    # before sample 0, where the centered STFT pads with zeros.
+    runtime = {**NEMOTRON, "first_mel_frames": 1, "mel_frames": 8, "chunk_frames": 1}
+    start, size = nemotron.audio_window(runtime, NEMOTRON_FRONTEND, 1)
+    assert start == -96
+    audio = np.arange(1, 2001, dtype=np.float32)
+    received = audio_source.ReceivedAudio([audio])
+    received.read_until(start + size)
+    expected = np.concatenate([np.zeros(96, np.float32), audio[: size - 96]])
+    np.testing.assert_array_equal(received.samples(start, start + size), expected)
+
+
 # Block sizes that split chunks and windows at every offset, and one block larger than a window.
 @pytest.mark.parametrize("size", [1234, audio_source.BLOCK_SAMPLES, 20 * RATE])
 def test_chunks_and_windows_do_not_depend_on_the_block_size(size):

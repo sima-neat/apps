@@ -26,10 +26,15 @@ MODELS = {
         "parakeet",
         "parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz",
     ),
-    "nemotron": (
+    "nemotron_320ms": (
         "nemotron",
-        "nemotron_3_5_asr_streaming_0_6b/w8a16/model/"
-        "nemotron_3_5_asr_streaming_0_6b_w8a16_mpk.tar.gz",
+        "nemotron_3_5_asr_streaming_0_6b_320ms/w8a16/model/"
+        "nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz",
+    ),
+    "nemotron_80ms": (
+        "nemotron",
+        "nemotron_3_5_asr_streaming_0_6b_80ms/w8a16/model/"
+        "nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz",
     ),
 }
 # Words every model gets right in the sample.

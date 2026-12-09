@@ -79,7 +79,10 @@ class ReceivedAudio:
         return self.start + len(self.audio)
 
     def samples(self, start: int, end: int) -> np.ndarray:
-        return self.audio[start - self.start : end - self.start]
+        """The received samples from `start` to `end`, with zeros for positions before the audio."""
+        leading_zeros = max(-start, 0)
+        received = self.audio[start + leading_zeros - self.start : end - self.start]
+        return np.pad(received, (leading_zeros, 0))
 
     def drop_before(self, position: int) -> None:
         """Forget the samples before `position`, which no later window reads."""

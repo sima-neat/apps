@@ -63,7 +63,7 @@ How does audio move through live-speech-transcriber?
 - `model.id` picks the model's class, and each class holds that model's whole Neat flow: `ParakeetTdt_0_6b_v3` in `utils/parakeet.py` and `Nemotron_3_5_AsrStreaming_0_6b` in `utils/nemotron.py`. Each model splits the audio, carries state, and decodes in its own way, so `main.py` only reads the config, picks the audio source, and prints the words each step adds.
 - `input.type` picks the audio source in `utils/audio_source.py`: `file_blocks` reads the WAV file, and `microphone_blocks` records from the microphone with `arecord`. Both hand the model 100 ms blocks, and each model's class collects them until a chunk or a window is complete. A thread reads `arecord`, so the microphone loses no audio while a model loads or decodes.
 - Both models run their encoder MPK on the MLA through a `Graph` built from `model.inference()` with `mla_only`. The application converts the inputs to BF16 itself, so the encoder takes them without a cast stage, sends them as one tensor list in the MPK's input order, and reads the encoded rows back as float32 for the decoder.
-- Parakeet reads a 14 s window every 2 s, 10 s before the new audio and 2 s after it, and keeps no state. Nemotron reads the audio in 560 ms chunks, and each call's state outputs go back in as inputs on the next call.
+- Parakeet reads a 14 s window every 2 s, 10 s before the new audio and 2 s after it, and keeps no state. Nemotron reads the audio in 320 ms or 80 ms chunks, depending on the model you download, and each call's state outputs go back in as inputs on the next call.
 - The predictor and the joiner of each package decode the encoded rows on the CPU with ONNX Runtime: greedy RNN-T for Nemotron, greedy token-and-duration (TDT) for Parakeet.
 
 ## Preview
@@ -106,14 +106,15 @@ unzip -o models/parakeet_tdt_0_6b_v3/w8a16/parakeet_tdt_0_6b_v3_w8a16_default.zi
 
 The ZIP file holds a `model/` folder with the encoder package, `parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz`, and the runtime files the application reads beside it: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder, `predictor_cpu_int8.onnx` and `joiner_cpu_int8.onnx`. Keep them in one folder.
 
-For Nemotron, replace `parakeet_tdt_0_6b_v3` with `nemotron_3_5_asr_streaming_0_6b` in both commands.
+For Nemotron, replace `parakeet_tdt_0_6b_v3` with `nemotron_3_5_asr_streaming_0_6b_320ms` or `nemotron_3_5_asr_streaming_0_6b_80ms` in both commands. The 80 ms model returns text sooner, and the 320 ms model is more accurate.
 
 `model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
 
 | `model.id` | Model | `model.path` | Role |
 | --- | --- | --- | --- |
 | `parakeet` | `parakeet_tdt_0_6b_v3` (`w8a16`) | `../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz` | Default |
-| `nemotron` | `nemotron_3_5_asr_streaming_0_6b` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b/w8a16/model/nemotron_3_5_asr_streaming_0_6b_w8a16_mpk.tar.gz` | Supported |
+| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_320ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_320ms/w8a16/model/nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz` | Supported |
+| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_80ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_80ms/w8a16/model/nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz` | Supported |
 
 ## Configure
 
@@ -154,7 +155,7 @@ transcribed in <seconds> s
 
 The recording says: "Severe weather is the generic term for any dangerous weather phenomenon with the potential to cause damage, serious social disruption, or loss of human life. High winds, hail, excessive precipitation, and wildfires are forms and effects of severe weather, as are thunderstorms, tornadoes, waterspouts, and cyclones. Aristotle, a philosopher, theorised that everything is made up of a mixture of one or more of four elements. They were earth, water, air, and fire. People have known about basic chemical elements such as gold, silver, and copper from antiquity, as these can all be discovered in nature in native form and are relatively simple to mine with primitive tools." Each model writes spelling and punctuation its own way.
 
-Parakeet adds words after each encoder call, every 2 s of audio, and Nemotron every 560 ms. The first call waits for the encoder to load, which took 17 s for Parakeet on a DevKit. From a microphone, Nemotron's text follows the speech by about 0.6 s, and Parakeet's by about 4 s.
+Parakeet adds words after each encoder call, every 2 s of audio, and Nemotron every 320 ms or 80 ms. The first call waits for the encoder to load, which took 17 s for Parakeet on a DevKit. From a microphone, Parakeet's text follows the speech by about 4 s.
 
 ## Troubleshooting
 

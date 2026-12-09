@@ -1,6 +1,6 @@
-"""Nemotron 3.5 ASR Streaming 0.6B: the encoder MPK on the MLA reads 560 ms chunks of audio, each
-with the encoder state the chunks before it left, and a greedy RNN-T decoder turns each chunk's
-rows into text on the CPU.
+"""Nemotron 3.5 ASR Streaming 0.6B: the encoder MPK on the MLA reads 320 ms or 80 ms chunks of
+audio, each with the encoder state the chunks before it left, and a greedy RNN-T decoder turns
+each chunk's rows into text on the CPU.
 
 Every size comes from runtime_config.json, processor_config.json, and frontend.npz, which sit
 beside the encoder MPK.
