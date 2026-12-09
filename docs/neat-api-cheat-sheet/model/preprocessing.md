@@ -300,7 +300,9 @@ use `input_specs()` to know what to send.
   `input_max_height` unset, a 2560 × 1440 frame fails with
   `[misconfig.input_capacity] Run::push: input width 2560 exceeds configured
   capacity 1920`. Other sizes within the capacity work: a
-  700 × 577 and a 1280 × 720 frame ran on the same ResNet-50 model. Fix: set
+  700 × 577 and a 1280 × 720 frame ran on the same ResNet-50 model. Each axis
+  is checked on its own: on a DevKit, a portrait 1080 × 1920 photo failed with
+  `input height 1920 exceeds configured capacity 1080`. Fix: set
   `input_max_width` and `input_max_height` to your largest source.
 - **An unset resize letterboxes with black padding.** On Neat Core 0.6.2,
   with `kind = Image` and the resize left off, the image is still fitted to
@@ -347,6 +349,28 @@ use `input_specs()` to know what to send.
   space, rounded down, and the right or bottom padding takes the rest. A
   1000x563 frame in a 640x640 input fills 361 rows, with 139 rows above and 140
   below.
+- **`output_format = Auto` can give RGB to a BGR model.** On a DevKit, the
+  RetinaFace package (`retinaface_mobilenet25_mod_0_mpk`) with BGR input and
+  `output_format` left at `Auto` received RGB, the same as with `RGB` set.
+  Fix: for a model trained on BGR, set `output_format = BGR`.
+- **With BGR output, Neat seems to apply the mean in RGB order.** On a
+  DevKit, RetinaFace with `output_format = BGR` ran on one 640 × 640 COCO
+  image (`000000129492.jpg`), and its outputs were compared with those for the
+  same image normalized on the host as `pixel - {104, 117, 123}` in BGR order.
+  The mean absolute difference of the outputs was 0.50 with the mean given as
+  `{104, 117, 123}`, 0.25 with the reversed `{123, 117, 104}`, and 0.019 with
+  the reversed mean and fixed source arithmetic (`rescale_factor = 1`). The
+  host tensor sent through the same `model.run` gave 0.0. The values of the
+  separate channels were not measured. Fix: for a BGR model, give the mean in
+  reversed order, as the Face Detector example does, and compare its outputs
+  with a reference.
+- **Fixed source arithmetic needs an FP32 sampler.** With `rescale_factor`
+  set and `resize.interpolation` left unset, the route failed on a DevKit
+  with `FP32 transforms require Identity, Nearest or
+  BilinearAntialiased sampling`. With `floating_conversion = NearestEven` on an
+  INT8 model it failed with `nearest-even floating conversion requires BF16 or
+  FP16 output`. Fix: set `resize.interpolation`, such as `BilinearAntialiased`,
+  and keep `Legacy` for an INT8 model.
 
 ## Used in
 
@@ -358,6 +382,7 @@ use `input_specs()` to know what to send.
 - [FastFlow Anomaly Detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/): explicit mean on NV12 frames, `Stretch` with `resize.enable = On`
 - [Image Classification Explorer](../../../examples/classification/image-classification-explorer/): BGR images of any size within the default capacity, `Crop` with `shorter_side = 256` and `BilinearAntialiased` for the ImageNet "resize 256, crop 224" recipe, `ImageNet` preset
 - [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/): NV12 camera input with input capacity set to the camera mode; `COCO_YOLO` with the default `Letterbox` for YOLO26, `Stretch` with `resize.enable = On` and mean and stddev 0.5 for SSD
+- [Face Detector](../../../examples/face-detection/face-detector/): BGR images of any size within the default capacity, `output_format = BGR` set explicitly, `Letterbox` with `pad_value = 114` and `resize.enable = On`, and fixed source arithmetic for RetinaFace's BGR mean in pixel values: `rescale_factor = 1`, `quantization_step` read from the package, `BilinearAntialiased`, `Legacy`, mean `{123, 117, 104}` and stddev `{1, 1, 1}` marked explicit
 - [Face Recognizer](../../../examples/face-recognition/face-recognizer/): NV12 video frames, `Letterbox` with `pad_value = 0` and `resize.enable = On`, and the default statistics marked explicit for SCRFD
 - [SuperPoint Feature Extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `GRAY8` input from the decoder's Y plane, `Stretch` with `resize.enable = On`, and the default statistics marked explicit
 - [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/): NV12 frames to RGB, `Stretch` with `resize.enable = On`, `ImageNet` preset

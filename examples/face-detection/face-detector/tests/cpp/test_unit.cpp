@@ -1,6 +1,8 @@
-// Unit test for face-detector: the RetinaFace decode, and CLI arg handling.
-// tests/python/test_unit.py runs the same RetinaFace decode checks in Python.
+// Unit test for face-detector: the RetinaFace decode, the way back to the image, and CLI arg
+// handling. tests/python/test_unit.py runs the same RetinaFace decode and to_frame checks in
+// Python.
 #include "../../src/cpp/utils/retinaface.h"
+#include "sima_examples/letterbox.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_process.h"
 
@@ -115,6 +117,42 @@ bool test_kept_faces_come_best_first_within_top_k_and_keep_top_k() {
                      "kept faces come best first, within top_k and keep_top_k");
 }
 
+retinaface::Detection frame(float x1, float y1, float x2, float y2, int width, int height) {
+  const std::array<float, 10> lm = {x1, y1, x2, y2, x1, y1, x2, y2, x1, y1};
+  return retinaface::to_frame({x1, y1, x2, y2, 0.9F, lm},
+                              sima_examples::letterbox(width, height, 640, 640));
+}
+
+bool box_is(const retinaface::Detection& d, float x1, float y1, float x2, float y2) {
+  return near(d.x1, x1, 1e-3F) && near(d.y1, y1, 1e-3F) && near(d.x2, x2, 1e-3F) &&
+         near(d.y2, y2, 1e-3F);
+}
+
+// A 1920x1080 frame fills 640x360 of the input, 140 rows below the top.
+bool test_the_letterboxed_image_spans_a_wide_frame() {
+  return expect_true(box_is(frame(0.0F, 140.0F / 640, 1.0F, 500.0F / 640, 1920, 1080), 0, 0,
+                            1920, 1080),
+                     "the letterboxed image spans a 1920x1080 frame");
+}
+
+// A 563x1000 frame fills 361x640 of the input, 139 columns from the left.
+bool test_the_letterboxed_image_spans_a_tall_frame() {
+  return expect_true(box_is(frame(139.0F / 640, 0.0F, 500.0F / 640, 1.0F, 563, 1000), 0, 0, 563,
+                            1000),
+                     "the letterboxed image spans a 563x1000 frame");
+}
+
+bool test_landmarks_move_as_the_box_corners_do() {
+  const retinaface::Detection d = frame(0.25F, 0.3F, 0.5F, 0.6F, 1000, 563);
+  bool same = d.landmarks.has_value() && d.score == 0.9F;
+  if (same) {
+    const auto& lm = *d.landmarks;
+    same = lm[0] == d.x1 && lm[1] == d.y1 && lm[2] == d.x2 && lm[3] == d.y2 && lm[4] == d.x1 &&
+           lm[5] == d.y1 && lm[6] == d.x2 && lm[7] == d.y2 && lm[8] == d.x1 && lm[9] == d.y1;
+  }
+  return expect_true(same, "landmarks move as the box corners do, and the score stays");
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -134,6 +172,9 @@ int main(int argc, char** argv) {
   decode_ok &= test_nms_keeps_two_touching_faces();
   decode_ok &= test_nms_drops_the_weaker_of_two_overlapping_faces();
   decode_ok &= test_kept_faces_come_best_first_within_top_k_and_keep_top_k();
+  decode_ok &= test_the_letterboxed_image_spans_a_wide_frame();
+  decode_ok &= test_the_letterboxed_image_spans_a_tall_frame();
+  decode_ok &= test_landmarks_move_as_the_box_corners_do();
   if (!decode_ok) {
     ++failures;
   }

@@ -1,9 +1,12 @@
-// RetinaFace decode on the host: the priors, the box and landmark decode, and NMS.
+// RetinaFace decode on the host: the priors, the box and landmark decode, NMS, and the way back
+// from the model input to the image.
 // Core gap: Neat has no BoxDecodeType for RetinaFace, so the host decodes its raw outputs.
-// src/python/utils/retinaface.py does the same in Python. NMS is the shared sima_examples one.
+// src/python/utils/retinaface.py does the same in Python. NMS and the letterbox geometry are the
+// shared sima_examples ones.
 #pragma once
 
 #include "neat.h"
+#include "sima_examples/letterbox.h"
 #include "sima_examples/nms.h"
 
 #include <algorithm>
@@ -30,15 +33,6 @@ constexpr std::array<float, 2> kVariance = {0.1f, 0.2f};
 
 // The highest-scoring candidates that go into NMS.
 constexpr int kTopK = 5000;
-
-struct PreprocMeta {
-  int orig_h = 0;
-  int orig_w = 0;
-  int padded_h = 0;
-  int padded_w = 0;
-  int pad_top = 0;
-  int pad_left = 0;
-};
 
 struct Detection {
   float x1 = 0;
@@ -144,6 +138,32 @@ inline std::vector<size_t> kept_faces(const std::vector<Candidate>& cands, float
   return kept;
 }
 
+// A face normalized to the model input, in image pixels. `fit` is where Neat's letterbox placed
+// the image in the input.
+inline Detection to_frame(const Candidate& c, const sima_examples::Letterbox& fit) {
+  const auto x = [&](float v) {
+    return (v * static_cast<float>(kInferW) - static_cast<float>(fit.pad_left)) / fit.scale_x;
+  };
+  const auto y = [&](float v) {
+    return (v * static_cast<float>(kInferH) - static_cast<float>(fit.pad_top)) / fit.scale_y;
+  };
+  Detection d;
+  d.score = c.score;
+  d.x1 = x(c.x1);
+  d.y1 = y(c.y1);
+  d.x2 = x(c.x2);
+  d.y2 = y(c.y2);
+  if (c.landm.has_value()) {
+    std::array<float, 10> lm = *c.landm;
+    for (size_t j = 0; j < lm.size(); j += 2) {
+      lm[j] = x(lm[j]);
+      lm[j + 1] = y(lm[j + 1]);
+    }
+    d.landmarks = lm;
+  }
+  return d;
+}
+
 inline std::vector<float> tensor_to_f32(const simaai::neat::Tensor& t) {
   if (t.dtype != simaai::neat::TensorDType::Float32)
     throw std::runtime_error("expected Float32 tensor");
@@ -245,7 +265,8 @@ inline void append_rows_python_style(const simaai::neat::Tensor& tensor, int gro
 }
 
 inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
-                           std::vector<Detection>& out, const PreprocMeta& meta, float conf_thr,
+                           std::vector<Detection>& out, const sima_examples::Letterbox& fit,
+                           float conf_thr,
                            float nms_iou, int keep_top_k) {
   if (tensors.size() != 9) {
     throw std::runtime_error("expected exactly 9 tensors for RetinaFace (got " +
@@ -307,35 +328,9 @@ inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
     cands.push_back(cand);
   }
 
-  std::vector<Candidate> kept;
-  for (const size_t i : kept_faces(cands, nms_iou, kTopK, keep_top_k)) {
-    kept.push_back(cands[i]);
-  }
-
-  // Scale boxes from normalized model coords -> padded -> original
   out.clear();
-  out.reserve(kept.size());
-  for (const auto& k : kept) {
-    Detection d;
-    d.score = k.score;
-    d.x1 = k.x1 * static_cast<float>(meta.padded_w) - static_cast<float>(meta.pad_left);
-    d.x2 = k.x2 * static_cast<float>(meta.padded_w) - static_cast<float>(meta.pad_left);
-    d.y1 = k.y1 * static_cast<float>(meta.padded_h) - static_cast<float>(meta.pad_top);
-    d.y2 = k.y2 * static_cast<float>(meta.padded_h) - static_cast<float>(meta.pad_top);
-
-    if (k.landm.has_value()) {
-      std::array<float, 10> lm = *k.landm;
-      for (int i = 0; i < 10; i += 2) {
-        lm[static_cast<size_t>(i)] =
-            lm[static_cast<size_t>(i)] * static_cast<float>(meta.padded_w) -
-            static_cast<float>(meta.pad_left);
-        lm[static_cast<size_t>(i + 1)] =
-            lm[static_cast<size_t>(i + 1)] * static_cast<float>(meta.padded_h) -
-            static_cast<float>(meta.pad_top);
-      }
-      d.landmarks = lm;
-    }
-    out.push_back(d);
+  for (const size_t i : kept_faces(cands, nms_iou, kTopK, keep_top_k)) {
+    out.push_back(to_frame(cands[i], fit));
   }
 }
 

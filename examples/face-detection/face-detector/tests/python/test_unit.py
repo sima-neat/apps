@@ -1,5 +1,10 @@
 """Unit tests for face-detector (Python). tests/cpp/test_unit.cpp runs the same RetinaFace
-decode checks in C++."""
+decode and to_frame checks in C++.
+
+The decode tests load utils/retinaface.py alone, so they need numpy but no pyneat. The CLI and
+model_options tests run main.py, which needs pyneat and OpenCV.
+"""
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -11,9 +16,16 @@ from tests.utils.config_cases import load_example_main
 
 EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
+APPS_ROOT = EXAMPLE_DIR.parents[2]
 
-main_module = load_example_main(EXAMPLE_DIR, "face_detector_main")
-retinaface = main_module.retinaface
+sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
+from sima_examples.letterbox import letterbox  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location(
+    "face_detector_retinaface", EXAMPLE_DIR / "src" / "python" / "utils" / "retinaface.py"
+)
+retinaface = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(retinaface)
 
 
 @pytest.mark.unit
@@ -122,3 +134,60 @@ class TestRetinaFaceDecode:
         assert self.kept(boxes, scores) == [1, 2, 0]
         assert self.kept(boxes, scores, top_k=2) == [1, 2]
         assert self.kept(boxes, scores, keep_top_k=1) == [1]
+
+
+@pytest.mark.unit
+class TestToFrame:
+    """A face normalized to the 640x640 input comes back in image pixels through Neat's
+    letterbox."""
+
+    @staticmethod
+    def frame(box, landmarks, width, height):
+        return retinaface.to_frame(
+            np.array([box], dtype=np.float32),
+            np.array([landmarks], dtype=np.float32),
+            letterbox(width, height, 640, 640),
+        )
+
+    def test_the_letterboxed_image_spans_a_wide_frame(self):
+        """A 1920x1080 frame fills 640x360 of the input, 140 rows below the top."""
+        boxes, _ = self.frame([0, 140 / 640, 1, 500 / 640], [0.5] * 10, 1920, 1080)
+        np.testing.assert_allclose(boxes, [[0, 0, 1920, 1080]], atol=1e-3)
+
+    def test_the_letterboxed_image_spans_a_tall_frame(self):
+        """A 563x1000 frame fills 361x640 of the input, 139 columns from the left."""
+        boxes, _ = self.frame([139 / 640, 0, 500 / 640, 1], [0.5] * 10, 563, 1000)
+        np.testing.assert_allclose(boxes, [[0, 0, 563, 1000]], atol=1e-3)
+
+    def test_landmarks_move_as_the_box_corners_do(self):
+        box = [0.25, 0.3, 0.5, 0.6]
+        boxes, landmarks = self.frame(box, box * 2 + box[:2], 1000, 563)
+        np.testing.assert_allclose(landmarks[0, :4], boxes[0], rtol=1e-6)
+        np.testing.assert_allclose(landmarks[0, 4:8], boxes[0], rtol=1e-6)
+        np.testing.assert_allclose(landmarks[0, 8:], boxes[0, :2], rtol=1e-6)
+
+
+@pytest.mark.unit
+def test_model_options_letterbox_and_subtract_the_bgr_mean():
+    """Neat preprocesses the image as RetinaFace was trained: BGR, a centered letterbox with gray
+    bars, and pixel - (104, 117, 123) in fixed source arithmetic, with the mean reversed because
+    Core seems to apply it in RGB order. Loads main.py, so it needs pyneat."""
+    main_module = load_example_main(EXAMPLE_DIR, "face_detector_main")
+    pyneat = main_module.pyneat
+    # The step of the shipped RetinaFace package, whose input scale is 255 / 274.
+    step = 274 / 255
+    preprocess = main_module.model_options(step).preprocess
+    assert preprocess.kind == pyneat.InputKind.Image
+    assert preprocess.color_convert.input_format == pyneat.PreprocessColorFormat.BGR
+    assert preprocess.color_convert.output_format == pyneat.PreprocessColorFormat.BGR
+    assert preprocess.resize.mode == pyneat.ResizeMode.Letterbox
+    assert preprocess.resize.placement == pyneat.LetterboxPlacement.Center
+    assert preprocess.resize.pad_value == 114
+    assert preprocess.resize.enable == pyneat.AutoFlag.On
+    assert preprocess.resize.interpolation == pyneat.ResizeInterpolation.BilinearAntialiased
+    assert preprocess.rescale_factor == 1.0
+    assert preprocess.quantization_step == pytest.approx(step)
+    assert preprocess.floating_conversion == pyneat.PreprocFloatingConversion.Legacy
+    assert list(preprocess.normalize.mean) == pytest.approx([123, 117, 104])
+    assert list(preprocess.normalize.stddev) == pytest.approx([1, 1, 1])
+    assert preprocess.normalize.has_explicit_stats

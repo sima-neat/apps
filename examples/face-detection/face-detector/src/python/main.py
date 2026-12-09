@@ -1,21 +1,19 @@
-"""RetinaFace face detection example using a compiled NEAT model.
+"""Find the faces in every image in a folder with RetinaFace, and save annotated copies.
 
-This script performs an end-to-end folder-based RetinaFace pipeline:
-  - Preprocesses the input image for the model (mean subtraction + pad + resize)
-  - Runs inference through a NEAT Graph
-  - Decodes RetinaFace outputs into face boxes, confidence scores, and landmarks
-  - Applies confidence filtering and NMS
-  - Optionally writes an annotated output image
+Neat letterboxes each image to the model input, subtracts RetinaFace's BGR mean, and runs the
+model. The application decodes the faces and their five landmarks on the host.
 """
 
 from __future__ import annotations
 
 import argparse
-import logging
 import sys
 from pathlib import Path
 from typing import Any
 
+import cv2
+import numpy as np
+import pyneat
 import yaml
 
 # The helpers the examples share live in <apps root>/support/python.
@@ -26,110 +24,90 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
+from sima_examples.letterbox import letterbox
 from utils import retinaface
-
-
-VERBOSE = False
-logger = logging.getLogger(__name__)
-
-
-def _log(msg: str) -> None:
-    if VERBOSE:
-        print(f"[retinaface-debug] {msg}", flush=True)
-
 
 DEFAULT_MODEL_PATH = "models/retinaface_mobilenet25_mod_0_mpk.tar.gz"
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
-INFER_WIDTH = retinaface.INFER_WIDTH
-INFER_HEIGHT = retinaface.INFER_HEIGHT
-PreprocMeta = retinaface.PreprocMeta
+# RetinaFace's per-channel BGR mean, in pixel values.
+BGR_MEAN = (104.0, 117.0, 123.0)
+# The gray of the letterbox bars, in pixel values. RetinaFace was given 0 after the mean was
+# subtracted, which is about this gray before it.
+PAD_VALUE = 114
 
 
 def is_image(path: Path) -> bool:
     return path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
 
 
-def tensor_to_numpy(t: pyneat.Tensor) -> np.ndarray:
-    return np.asarray(t.to_numpy(copy=True))
+def quantization_step(model_path: Path) -> float:
+    """The INT8 step of the model's input, 1 / the scale the package quantizes it with."""
+    scale = pyneat.Model(str(model_path)).resolved_preprocess_plan().effective.quantize.scale
+    if not scale > 0:
+        raise RuntimeError(f"{model_path}: the package gives no input quantization scale")
+    return 1.0 / scale
 
 
-def iter_tensors(sample: pyneat.Sample):
-    if sample.kind == pyneat.SampleKind.Tensor and sample.tensor is not None:
-        yield sample.tensor
-    elif sample.kind == pyneat.SampleKind.TensorSet:
-        yield from sample.tensors
-    for field in sample.fields:
-        yield from iter_tensors(field)
+def model_options(step: float) -> pyneat.ModelOptions:
+    """BGR images of any size within the default capacity: letterboxed to the model input with
+    gray bars, minus RetinaFace's BGR mean, in pixel values. `step` is quantization_step()."""
+    options = pyneat.ModelOptions()
+    options.preprocess.kind = pyneat.InputKind.Image
+    options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.BGR
+    # RetinaFace was trained on BGR, so the channels stay in that order. Auto gives RGB for this
+    # package.
+    options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.BGR
+    options.preprocess.resize.mode = pyneat.ResizeMode.Letterbox
+    options.preprocess.resize.placement = pyneat.LetterboxPlacement.Center
+    options.preprocess.resize.pad_value = PAD_VALUE
+    # The mode and the pad do not turn the resize on by themselves.
+    options.preprocess.resize.enable = pyneat.AutoFlag.On
+    # Fixed source arithmetic subtracts the mean from the pixel values themselves, with no
+    # / 255, so the model gets pixel - mean, as RetinaFace was trained. It needs the source
+    # multiplier, the package's INT8 step, and an FP32 sampler: BilinearAntialiased.
+    options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.BilinearAntialiased
+    options.preprocess.rescale_factor = 1.0
+    options.preprocess.quantization_step = step
+    options.preprocess.floating_conversion = pyneat.PreprocFloatingConversion.Legacy
+    # Core gap: with BGR output, Neat seems to apply the mean in RGB order. On a DevKit the
+    # outputs differed from those for pixel - (104, 117, 123) computed on the host by 0.50 on
+    # average with the mean in BGR order, 0.25 reversed, and 0.019 reversed with the fixed
+    # arithmetic above.
+    options.preprocess.normalize.mean = list(reversed(BGR_MEAN))
+    options.preprocess.normalize.stddev = [1.0, 1.0, 1.0]
+    options.preprocess.normalize.has_explicit_stats = True
+    return options
 
 
-def collect_tensors(sample: pyneat.Sample) -> list[pyneat.Tensor]:
-    return list(iter_tensors(sample))
+def image_tensor(bgr: np.ndarray) -> pyneat.Tensor:
+    return pyneat.Tensor.from_numpy(bgr, copy=True, image_format=pyneat.PixelFormat.BGR)
 
 
-def tensor_from_hwc_f32(array: np.ndarray) -> pyneat.Tensor:
-    return pyneat.Tensor.from_numpy(
-        np.ascontiguousarray(array, dtype=np.float32),
-        copy=True,
-        layout=pyneat.TensorLayout.HWC,
-        memory=pyneat.TensorMemory.EV74,
+def detect_faces(
+    model: pyneat.Model,
+    bgr: np.ndarray,
+    *,
+    confidence_threshold: float,
+    nms_threshold: float,
+    keep_top_k: int,
+) -> list[dict[str, Any]]:
+    """The faces in `bgr`, best first, with boxes and landmarks in image pixels."""
+    outputs = []
+    for tensor in model.run([image_tensor(bgr)]):
+        if tensor.dtype != pyneat.TensorDType.Float32:
+            raise RuntimeError("Expected Float32 tensor output")
+        outputs.append(np.asarray(tensor.to_numpy(copy=True)))
+    bboxes, scores, landmarks = retinaface.parse_retinaface_outputs(outputs)
+    fit = letterbox(bgr.shape[1], bgr.shape[0], retinaface.INFER_WIDTH, retinaface.INFER_HEIGHT)
+    return retinaface.postprocess_retinaface(
+        bboxes,
+        scores,
+        landmarks,
+        fit,
+        confidence_threshold=confidence_threshold,
+        nms_threshold=nms_threshold,
+        keep_top_k=keep_top_k,
     )
-
-
-def tensor_numpy_outputs(tensors: list[pyneat.Tensor]) -> list[np.ndarray]:
-    return [tensor_to_numpy(t) for t in tensors]
-
-
-def pad_image_bgr(
-    image_bgr: np.ndarray,
-    orig_h: int,
-    orig_w: int,
-    target_w: int,
-    target_h: int,
-) -> tuple[np.ndarray, PreprocMeta]:
-    """Pad image to target aspect ratio using black borders, preserving content."""
-    aspect_ratio = orig_w / float(orig_h)
-    target_ratio = target_w / float(target_h)
-
-    if aspect_ratio > target_ratio:
-        # Image is wider than target, pad height
-        new_h = int(orig_w / target_ratio)
-        pad_top = (new_h - orig_h) // 2
-        pad_bottom = new_h - orig_h - pad_top
-        pad_left = 0
-        padded = cv2.copyMakeBorder(
-            image_bgr,
-            pad_top,
-            pad_bottom,
-            0,
-            0,
-            cv2.BORDER_CONSTANT,
-            value=[0, 0, 0],
-        )
-    else:
-        # Image is taller than target, pad width
-        new_w = int(orig_h * target_ratio)
-        pad_left = (new_w - orig_w) // 2
-        pad_right = new_w - orig_w - pad_left
-        pad_top = 0
-        padded = cv2.copyMakeBorder(
-            image_bgr,
-            0,
-            0,
-            pad_left,
-            pad_right,
-            cv2.BORDER_CONSTANT,
-            value=[0, 0, 0],
-        )
-
-    meta = PreprocMeta(
-        orig_h=orig_h,
-        orig_w=orig_w,
-        padded_h=padded.shape[0],
-        padded_w=padded.shape[1],
-        pad_top=pad_top,
-        pad_left=pad_left,
-    )
-    return padded, meta
 
 
 def draw_detections(image_bgr: np.ndarray, detections: list[dict[str, Any]]) -> np.ndarray:
@@ -156,93 +134,16 @@ def draw_detections(image_bgr: np.ndarray, detections: list[dict[str, Any]]) -> 
     return out
 
 
-def build_retinaface_runner(model_path: Path) -> Any:
-    _log("Configuring pyneat.ModelOptions for tensor input (FP32)")
-    opt = pyneat.ModelOptions()
-    opt.preprocess.kind = pyneat.InputKind.Tensor
-    opt.preprocess.input_max_width = INFER_WIDTH
-    opt.preprocess.input_max_height = INFER_HEIGHT
-    opt.preprocess.input_max_depth = 3
-
-    _log("Creating pyneat.Model")
-    model = pyneat.Model(str(model_path), opt)
-
-    _log("Building Graph pipeline: input -> quant_tess -> infer(MLA) -> detess_dequant -> output")
-    graph = pyneat.Graph()
-    graph.add(pyneat.nodes.input(model.input_appsrc_options(True)))
-    graph.add(pyneat.nodes.quant_tess(pyneat.QuantTessOptions(model)))
-    graph.add(pyneat.groups.mla(model))
-    graph.add(pyneat.nodes.detess_dequant(pyneat.DetessDequantOptions(model)))
-    graph.add(pyneat.nodes.output())
-    _log(f"Graph backend description:\n{graph.describe_backend()}")
-
-    _log("Building Graph run with dummy frame")
-    dummy = tensor_from_hwc_f32(np.zeros((INFER_HEIGHT, INFER_WIDTH, 3), dtype=np.float32))
-    return graph.build([dummy])
-
-
-def prepare_retinaface_frame(image_path: Path) -> tuple[pyneat.Tensor, np.ndarray, PreprocMeta]:
-    _log(f"Preparing frame. image_path={image_path}")
-    if not image_path.is_file():
-        raise FileNotFoundError(f"Input image does not exist: {image_path}")
-
-    _log("Reading input image with OpenCV")
-    bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
-    if bgr is None:
-        raise RuntimeError(f"Failed to read image: {image_path}")
-
-    orig_h, orig_w = bgr.shape[:2]
-
-    _log("Applying BGR mean subtraction")
-    img = bgr.astype(np.float32) - np.array([104.0, 117.0, 123.0], dtype=np.float32)
-
-    _log("Padding image to target aspect ratio before resize")
-    padded, meta = pad_image_bgr(img, orig_h, orig_w, INFER_WIDTH, INFER_HEIGHT)
-
-    _log("Resizing padded image to model input size (640x640)")
-    img = cv2.resize(padded, (INFER_WIDTH, INFER_HEIGHT), interpolation=cv2.INTER_LINEAR)
-    resized = np.ascontiguousarray(img, dtype=np.float32)
-
-    return tensor_from_hwc_f32(resized), bgr, meta
-
-
-def run_retinaface_inference(
-    run: Any,
-    image_path: Path,
-) -> tuple[list[pyneat.Tensor], np.ndarray, PreprocMeta]:
-    _log(f"Starting inference. image_path={image_path}")
-    input_tensor, bgr, meta = prepare_retinaface_frame(image_path)
-
-    _log("Pushing preprocessed frame into Graph")
-    if not run.push([input_tensor]):
-        raise RuntimeError("Failed to push frame into Graph pipeline")
-
-    _log("Pulling output sample from Graph")
-    sample = run.pull()
-    if sample is None:
-        raise RuntimeError("Graph.pull() returned None")
-
-    _log(f"Inference complete. Original image size: {meta.orig_w}x{meta.orig_h}")
-
-    return collect_tensors(sample), bgr, meta
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="RetinaFace face detection folder example")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="Path to YAML configuration")
     args = parser.parse_args()
-
-    global cv2, np, pyneat
-    import cv2
-    import numpy as np
-    import pyneat
 
     with args.config.open("r", encoding="utf-8") as handle:
         raw = yaml.safe_load(handle) or {}
     model_cfg = raw.get("model", {})
     io_cfg = raw.get("io", {})
     decode_cfg = raw.get("decode", {})
-    runtime_cfg = raw.get("runtime", {})
 
     model_path = Path(model_cfg.get("path", DEFAULT_MODEL_PATH))
     input_dir = Path(io_cfg.get("input_dir", "assets/datasets/coco"))
@@ -250,13 +151,7 @@ def main() -> int:
     confidence_threshold = float(decode_cfg.get("confidence_threshold", 0.4))
     nms_threshold = float(decode_cfg.get("nms_iou", 0.4))
     keep_top_k = int(decode_cfg.get("keep_top_k", 750))
-    max_draw = int(decode_cfg.get("max_draw", 50))
 
-    global VERBOSE
-    VERBOSE = bool(runtime_cfg.get("verbose", False))
-    _log("Parsing command-line arguments")
-
-    _log(f"Using model_path={model_path}")
     if not model_path.is_file():
         print(f"Model file does not exist: {model_path}", file=sys.stderr)
         return 2
@@ -270,50 +165,35 @@ def main() -> int:
         return 3
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    processed = 0
     try:
-        run = build_retinaface_runner(model_path)
+        model = pyneat.Model(str(model_path), model_options(quantization_step(model_path)))
     except Exception as e:
-        print(f"Error during graph preparation: {e}", file=sys.stderr)
+        print(f"Error loading the model: {e}", file=sys.stderr)
         return 3
 
-    try:
-        for image_path in image_paths:
-            _log("Invoking run_retinaface_inference()")
-            try:
-                tensors, orig_bgr, meta = run_retinaface_inference(run, image_path)
-            except Exception as e:
-                print(f"Error during inference for {image_path}: {e}", file=sys.stderr)
-                return 3
-
-            _log("Collecting tensors from output samples")
-            if not tensors:
-                print(f"No tensors found in model output for {image_path}", file=sys.stderr)
-                return 4
-
-            np_outs = tensor_numpy_outputs(tensors)
-            _log("Running RetinaFace postprocessing")
-            bboxes, scores, landmarks = retinaface.parse_retinaface_outputs(np_outs)
-            detections = retinaface.postprocess_retinaface(
-                bboxes,
-                scores,
-                landmarks,
-                meta,
+    processed = 0
+    for image_path in image_paths:
+        bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
+        if bgr is None:
+            print(f"Failed to read image: {image_path}", file=sys.stderr)
+            return 3
+        try:
+            detections = detect_faces(
+                model,
+                bgr,
                 confidence_threshold=confidence_threshold,
                 nms_threshold=nms_threshold,
                 keep_top_k=keep_top_k,
             )
+        except Exception as e:
+            print(f"Error during inference for {image_path}: {e}", file=sys.stderr)
+            return 3
 
-            out_img = draw_detections(orig_bgr, detections)
-            output_path = output_dir / f"{image_path.stem}_retinaface.png"
-            cv2.imwrite(str(output_path), out_img)
-            processed += 1
-            print(f"[{processed}/{len(image_paths)}] {image_path.name}: {len(detections)} detections -> {output_path.name}")
-    finally:
-        try:
-            run.close()
-        except Exception as exc:
-            logger.debug("Failed to close RetinaFace graph run cleanly", exc_info=exc)
+        out_img = draw_detections(bgr, detections)
+        output_path = output_dir / f"{image_path.stem}_retinaface.png"
+        cv2.imwrite(str(output_path), out_img)
+        processed += 1
+        print(f"[{processed}/{len(image_paths)}] {image_path.name}: {len(detections)} detections -> {output_path.name}")
 
     print(f"Done: {processed} images processed")
     return 0

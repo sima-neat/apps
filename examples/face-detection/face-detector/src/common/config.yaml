@@ -10,6 +10,3 @@ decode:                      # RetinaFace decode settings.
   nms_iou: 0.40              # Overlap threshold for NMS.
   keep_top_k: 750            # Candidate boxes after NMS.
   max_draw: 50               # Max faces to draw per image.
-
-runtime:                     # Runtime settings.
-  verbose: false             # Print verbose runtime output.

@@ -1,14 +1,17 @@
-"""RetinaFace decode on the host: the priors, the box and landmark decode, and NMS.
+"""RetinaFace decode on the host: the priors, the box and landmark decode, NMS, and the way back
+from the model input to the image.
 
 Core gap: Neat has no BoxDecodeType for RetinaFace, so the host decodes its raw outputs.
-Mirrors utils/retinaface.h in the C++ implementation. NMS is the shared sima_examples one.
+Mirrors utils/retinaface.h in the C++ implementation. NMS and the letterbox geometry are the
+shared sima_examples ones.
 """
 
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import Any
 
 import numpy as np
+from sima_examples.letterbox import Letterbox
 from sima_examples.nms import keep_after_nms
 
 # The priors assume a 640x640 input: feature maps of 80, 40, and 20 cells.
@@ -25,15 +28,6 @@ CFG_MNET = {
 
 # The highest-scoring candidates that go into NMS.
 TOP_K = 5000
-
-
-class PreprocMeta(NamedTuple):
-    orig_h: int
-    orig_w: int
-    padded_h: int
-    padded_w: int
-    pad_top: int
-    pad_left: int
 
 
 def prior_boxes(image_height: int, image_width: int) -> np.ndarray:
@@ -94,6 +88,19 @@ def kept_faces(
         return order
     max_detections = keep_top_k if keep_top_k > 0 else len(order)
     return order[keep_after_nms(boxes[order], scores[order], nms_iou, max_detections)]
+
+
+def to_frame(
+    boxes: np.ndarray, landmarks: np.ndarray, fit: Letterbox
+) -> tuple[np.ndarray, np.ndarray]:
+    """Boxes x1, y1, x2, y2 and landmarks as five x, y pairs, normalized to the model input, in
+    image pixels. `fit` is where Neat's letterbox placed the image in the input."""
+    size = np.array([INFER_WIDTH, INFER_HEIGHT], dtype=np.float32)
+    padding = np.array([fit.pad_left, fit.pad_top], dtype=np.float32)
+    scale = np.array([fit.scale_x, fit.scale_y], dtype=np.float32)
+    points = (np.asarray(landmarks, np.float32).reshape(-1, 5, 2) * size - padding) / scale
+    corners = (np.asarray(boxes, np.float32).reshape(-1, 2, 2) * size - padding) / scale
+    return corners.reshape(-1, 4), points.reshape(-1, 10)
 
 
 def process_landmark_outputs(landmark_0: np.ndarray, landmark_1: np.ndarray, landmark_2: np.ndarray) -> np.ndarray:
@@ -166,7 +173,7 @@ def postprocess_retinaface(
     bboxes: np.ndarray,
     scores: np.ndarray,
     landmarks: np.ndarray,
-    meta: PreprocMeta,
+    fit: Letterbox,
     *,
     confidence_threshold: float,
     nms_threshold: float,
@@ -191,31 +198,8 @@ def postprocess_retinaface(
     keep = kept_faces(
         decoded_boxes, face_scores, nms_iou=nms_threshold, top_k=TOP_K, keep_top_k=keep_top_k
     )
-    dets = np.hstack((decoded_boxes[keep], face_scores[keep, np.newaxis]))
-    dets = dets.astype(np.float32, copy=False)
-    decoded_landms = decoded_landms[keep]
-
-    # Scale from model space -> padded image space -> original image space
-    boxes = dets[:, :4].copy()
-    boxes[:, 0] *= meta.padded_w
-    boxes[:, 2] *= meta.padded_w
-    boxes[:, 1] *= meta.padded_h
-    boxes[:, 3] *= meta.padded_h
-    boxes[:, 0] -= meta.pad_left
-    boxes[:, 2] -= meta.pad_left
-    boxes[:, 1] -= meta.pad_top
-    boxes[:, 3] -= meta.pad_top
-
-    output: list[dict[str, Any]] = []
-    for i in range(boxes.shape[0]):
-        item: dict[str, Any] = {
-            "box": boxes[i],
-            "score": float(dets[i, 4]),
-        }
-        landm = decoded_landms[i].copy()
-        for j in range(0, 10, 2):
-            landm[j] = landm[j] * meta.padded_w - meta.pad_left
-            landm[j + 1] = landm[j + 1] * meta.padded_h - meta.pad_top
-        item["landmarks"] = landm
-        output.append(item)
-    return output
+    boxes, points = to_frame(decoded_boxes[keep], decoded_landms[keep], fit)
+    return [
+        {"box": box, "score": float(score), "landmarks": landmarks}
+        for box, score, landmarks in zip(boxes, face_scores[keep], points)
+    ]

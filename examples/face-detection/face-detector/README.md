@@ -16,7 +16,10 @@
 
 Finds faces in a folder of images with RetinaFace, then saves annotated results with confidence scores and five facial landmarks.
 
-The application decodes the model output, removes weak and duplicate detections, and writes annotated images.
+- The application reads each image as BGR and sends it with `model.run`, which sends one image and waits for its outputs.
+- Neat prepares the image on the DSP as RetinaFace expects. It keeps the channels in BGR order, scales the image to fit 640 x 640 pixels, keeping its aspect ratio, and centers it between gray bars (pixel value 114). It then subtracts RetinaFace's BGR mean (104, 117, 123) from the pixel values, with no scaling to 0–1, and runs the model on the MLA.
+- Neat has no decoder for RetinaFace, so the application decodes the model's boxes, scores, and five landmarks per face, removes weak and duplicate faces, and maps the rest back through the letterbox to image pixels.
+- The application then writes an annotated copy of each image.
 
 ## Preview
 
@@ -60,7 +63,7 @@ Set `model.path` in the config to the downloaded package.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml` and set `model.path`, `io.input_dir`, and `io.output_dir`. You can also change the confidence threshold.
+Open `${APP_DIR}/src/common/config.yaml` and set `model.path`, `io.input_dir`, and `io.output_dir`. Each image may be up to 1920 pixels wide and 1080 pixels high, which fits a landscape 1920 x 1080 photo. A portrait 1080 x 1920 photo exceeds the height; see Troubleshooting. You can also change the confidence threshold.
 
 ## Run
 
@@ -107,6 +110,7 @@ failing on the tensor count.
 
 ## Troubleshooting
 
+- An error that contains `input height 1920 exceeds configured capacity 1080` (a portrait 1080 x 1920 photo) or `input width 4032 exceeds configured capacity 1920` (a 4032 x 3024 phone photo): the image is larger than Neat accepts by default, which is 1920 pixels wide and 1080 high, each checked on its own. Shrink the image, or raise the capacity in `model_options()` to your largest width and height: `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in Python, the same fields of `Model::Options` in C++.
 - Verify `model.path` if model loading fails.
 - Lower `decode.confidence_threshold` if expected faces are missing.
 - Adjust `decode.nms_iou` if duplicate boxes remain.
@@ -117,6 +121,7 @@ failing on the tensor count.
 - C++ reference source: `src/cpp/main.cpp`, with the RetinaFace decode in `src/cpp/utils/retinaface.h`
 - Python source: `src/python/main.py`, with the RetinaFace decode in `src/python/utils/retinaface.py`
 - Shared config: `src/common/config.yaml`
+- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
 

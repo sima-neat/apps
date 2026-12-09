@@ -1,28 +1,26 @@
 /**
  * @example face-detector.cpp
- * Minimal RetinaFace pipeline (tensor input): run inference on a folder and decode
- * boxes/landmarks.
+ * Finds the faces in every image in a folder with RetinaFace, and saves annotated copies.
+ * Neat letterboxes each image to the model input, subtracts RetinaFace's BGR mean, and runs the
+ * model. The application decodes the faces and their five landmarks on the host.
  *
  * Usage: face-detector [--config <path>]
  */
 #include "neat.h"
 #include "sima_examples/example_utils.h"
 #include "sima_examples/config.h"
+#include "sima_examples/letterbox.h"
 #include "utils/retinaface.h"
 
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cctype>
-#include <cstdint>
-#include <cstring>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -34,93 +32,52 @@ namespace {
 using retinaface::Detection;
 using retinaface::kInferH;
 using retinaface::kInferW;
-using retinaface::PreprocMeta;
 
-static void bgr_mean_subtract_inplace(cv::Mat& bgr_f32) {
-  CV_Assert(bgr_f32.type() == CV_32FC3);
-  const cv::Scalar mean(104.0, 117.0, 123.0);
-  bgr_f32 -= mean;
+// RetinaFace's per-channel BGR mean, in pixel values.
+constexpr float kBgrMean[3] = {104.0f, 117.0f, 123.0f};
+// The gray of the letterbox bars, in pixel values. RetinaFace was given 0 after the mean was
+// subtracted, which is about this gray before it.
+constexpr int kPadValue = 114;
+
+// The INT8 step of the model's input, 1 / the scale the package quantizes it with.
+float quantization_step(const std::string& model_path) {
+  simaai::neat::Model probe(model_path);
+  const float scale = probe.resolved_preprocess_plan().effective.quantize.scale;
+  if (!(scale > 0.0f)) {
+    throw std::runtime_error(model_path + ": the package gives no input quantization scale");
+  }
+  return 1.0f / scale;
 }
 
-static std::pair<cv::Mat, PreprocMeta> pad_to_aspect(const cv::Mat& img, int target_w,
-                                                     int target_h) {
-  if (img.empty())
-    throw std::runtime_error("pad_to_aspect: empty image");
-  const int orig_h = img.rows;
-  const int orig_w = img.cols;
-  const float aspect = static_cast<float>(orig_w) / static_cast<float>(orig_h);
-  const float target = static_cast<float>(target_w) / static_cast<float>(target_h);
-
-  PreprocMeta meta;
-  meta.orig_h = orig_h;
-  meta.orig_w = orig_w;
-
-  cv::Mat padded;
-  if (aspect > target) {
-    const int new_h = static_cast<int>(orig_w / target);
-    const int pad_top = (new_h - orig_h) / 2;
-    const int pad_bottom = new_h - orig_h - pad_top;
-    cv::copyMakeBorder(img, padded, pad_top, pad_bottom, 0, 0, cv::BORDER_CONSTANT,
-                       cv::Scalar(0, 0, 0));
-    meta.pad_top = pad_top;
-    meta.pad_left = 0;
-  } else {
-    const int new_w = static_cast<int>(orig_h * target);
-    const int pad_left = (new_w - orig_w) / 2;
-    const int pad_right = new_w - orig_w - pad_left;
-    cv::copyMakeBorder(img, padded, 0, 0, pad_left, pad_right, cv::BORDER_CONSTANT,
-                       cv::Scalar(0, 0, 0));
-    meta.pad_top = 0;
-    meta.pad_left = pad_left;
-  }
-
-  meta.padded_h = padded.rows;
-  meta.padded_w = padded.cols;
-  return {padded, meta};
-}
-
-static simaai::neat::Tensor tensor_from_hwc_f32(const cv::Mat& hwc_f32) {
-  if (hwc_f32.empty())
-    throw std::runtime_error("tensor_from_hwc_f32: empty mat");
-  if (hwc_f32.type() != CV_32FC3)
-    throw std::runtime_error("tensor_from_hwc_f32: expected CV_32FC3");
-
-  const int h = hwc_f32.rows;
-  const int w = hwc_f32.cols;
-  const int c = 3;
-  const size_t elems = static_cast<size_t>(h) * static_cast<size_t>(w) * static_cast<size_t>(c);
-  const size_t bytes = elems * sizeof(float);
-
-  std::vector<float> data(elems);
-  std::memcpy(data.data(), hwc_f32.ptr<float>(), bytes);
-
-  simaai::neat::Tensor t =
-      simaai::neat::Tensor::from_vector(data, {h, w, c}, simaai::neat::TensorMemory::EV74);
-  t.layout = simaai::neat::TensorLayout::HWC;
-  t.shape = {h, w, c};
-  t.strides_bytes = {static_cast<int64_t>(w * c * sizeof(float)),
-                     static_cast<int64_t>(c * sizeof(float)), static_cast<int64_t>(sizeof(float))};
-  return t;
-}
-
-static std::vector<simaai::neat::Tensor> collect_tensors(const simaai::neat::Sample& sample) {
-  if (sample.kind == simaai::neat::SampleKind::Tensor) {
-    if (!sample.tensor.has_value())
-      throw std::runtime_error("tensor sample missing payload");
-    return {*sample.tensor};
-  }
-  if (sample.kind == simaai::neat::SampleKind::TensorSet) {
-    return sample.tensors;
-  }
-  if (sample.kind == simaai::neat::SampleKind::Bundle) {
-    std::vector<simaai::neat::Tensor> out;
-    for (const auto& field : sample.fields) {
-      auto child = collect_tensors(field);
-      out.insert(out.end(), child.begin(), child.end());
-    }
-    return out;
-  }
-  throw std::runtime_error("unexpected sample kind");
+// BGR images of any size within the default capacity: letterboxed to the model input with gray
+// bars, minus RetinaFace's BGR mean, in pixel values. `step` is quantization_step().
+simaai::neat::Model::Options model_options(float step) {
+  simaai::neat::Model::Options options;
+  options.preprocess.kind = simaai::neat::InputKind::Image;
+  options.preprocess.color_convert.input_format = simaai::neat::PreprocessColorFormat::BGR;
+  // RetinaFace was trained on BGR, so the channels stay in that order. Auto gives RGB for this
+  // package.
+  options.preprocess.color_convert.output_format = simaai::neat::PreprocessColorFormat::BGR;
+  options.preprocess.resize.mode = simaai::neat::ResizeMode::Letterbox;
+  options.preprocess.resize.placement = simaai::neat::LetterboxPlacement::Center;
+  options.preprocess.resize.pad_value = kPadValue;
+  // The mode and the pad do not turn the resize on by themselves.
+  options.preprocess.resize.enable = simaai::neat::AutoFlag::On;
+  // Fixed source arithmetic subtracts the mean from the pixel values themselves, with no / 255,
+  // so the model gets pixel - mean, as RetinaFace was trained. It needs the source
+  // multiplier, the package's INT8 step, and an FP32 sampler: BilinearAntialiased.
+  options.preprocess.resize.interpolation = simaai::neat::ResizeInterpolation::BilinearAntialiased;
+  options.preprocess.rescale_factor = 1.0f;
+  options.preprocess.quantization_step = step;
+  options.preprocess.floating_conversion = simaai::neat::PreprocFloatingConversion::Legacy;
+  // Core gap: with BGR output, Neat seems to apply the mean in RGB order. On a DevKit the
+  // outputs differed from those for pixel - (104, 117, 123) computed on the host by 0.50 on
+  // average with the mean in BGR order, 0.25 reversed, and 0.019 reversed with the fixed
+  // arithmetic above.
+  options.preprocess.normalize.mean = {kBgrMean[2], kBgrMean[1], kBgrMean[0]};
+  options.preprocess.normalize.stddev = {1.0f, 1.0f, 1.0f};
+  options.preprocess.normalize.has_explicit_stats = true;
+  return options;
 }
 
 static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets, int max_draw) {
@@ -246,24 +203,7 @@ int main(int argc, char** argv) {
       throw std::runtime_error("no images found in: " + args.input_dir.string());
     }
 
-    simaai::neat::Model::Options model_opt;
-    model_opt.preprocess.kind = simaai::neat::InputKind::Tensor;
-    model_opt.preprocess.input_max_width = kInferW;
-    model_opt.preprocess.input_max_height = kInferH;
-    model_opt.preprocess.input_max_depth = 3;
-
-    simaai::neat::Model model(args.model, model_opt);
-
-    simaai::neat::Graph graph;
-    graph.add(simaai::neat::nodes::Input(model.input_appsrc_options(true)));
-    graph.add(simaai::neat::nodes::QuantTess(simaai::neat::QuantTessOptions(model)));
-    graph.add(simaai::neat::nodes::groups::MLA(model));
-    graph.add(simaai::neat::nodes::DetessDequant(simaai::neat::DetessDequantOptions(model)));
-    graph.add(simaai::neat::nodes::Output());
-
-    cv::Mat dummy(kInferH, kInferW, CV_32FC3, cv::Scalar(0, 0, 0));
-    simaai::neat::Tensor dummy_t = tensor_from_hwc_f32(dummy);
-    auto run = graph.build(simaai::neat::TensorList{dummy_t});
+    simaai::neat::Model model(args.model, model_options(quantization_step(args.model)));
 
     std::vector<Detection> dets;
 
@@ -274,24 +214,10 @@ int main(int argc, char** argv) {
       if (bgr_u8.empty()) {
         throw std::runtime_error("failed to read image: " + image_path.string());
       }
-      cv::Mat bgr_f32;
-      bgr_u8.convertTo(bgr_f32, CV_32FC3);
-      bgr_mean_subtract_inplace(bgr_f32);
-      auto [padded, meta] = pad_to_aspect(bgr_f32, kInferW, kInferH);
-      cv::Mat resized;
-      cv::resize(padded, resized, cv::Size(kInferW, kInferH), 0, 0, cv::INTER_LINEAR);
-      simaai::neat::Tensor input_t = tensor_from_hwc_f32(resized);
-
-      if (!run.push(simaai::neat::TensorList{input_t})) {
-        throw std::runtime_error("run.push failed");
-      }
-
-      auto out_sample = run.pull();
-      if (!out_sample.has_value()) {
-        throw std::runtime_error("run.pull returned no sample");
-      }
-
-      const std::vector<simaai::neat::Tensor> out_tensors = collect_tensors(*out_sample);
+      const simaai::neat::TensorList out_tensors = model.run(simaai::neat::TensorList{
+          simaai::neat::Tensor::from_cv_mat(bgr_u8, simaai::neat::ImageSpec::PixelFormat::BGR)});
+      const sima_examples::Letterbox fit =
+          sima_examples::letterbox(bgr_u8.cols, bgr_u8.rows, kInferW, kInferH);
       std::cout << "Model produced " << out_tensors.size() << " tensor(s)\n";
       for (size_t i = 0; i < out_tensors.size(); ++i) {
         const auto& t = out_tensors[i];
@@ -302,7 +228,7 @@ int main(int argc, char** argv) {
         std::cout << "]\n";
       }
 
-      retinaface::decode_outputs(out_tensors, dets, meta, args.conf, args.nms, args.keep_top_k);
+      retinaface::decode_outputs(out_tensors, dets, fit, args.conf, args.nms, args.keep_top_k);
 
       std::cout << "Detections: " << dets.size() << "\n";
       for (size_t i = 0; i < std::min<size_t>(dets.size(), 20); ++i) {
@@ -324,8 +250,6 @@ int main(int argc, char** argv) {
                 << output_path.filename().string() << "\n";
     }
     std::cout << "Done: " << processed << " images processed\n";
-
-    run.close();
     return 0;
   } catch (const std::exception& e) {
     std::cerr << "Error: " << e.what() << "\n";

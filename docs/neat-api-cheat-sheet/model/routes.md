@@ -158,12 +158,8 @@ pass that undoes the tile layout and converts INT8 back to float. Both are
 Neat places on the EV74 or the A65 (see `advanced_execution` on
 [model.md](model.md#options)).
 
-The [Face Detector](../../../examples/face-detection/face-detector/) loads
-its RetinaFace model with `preprocess.kind = InputKind::Tensor` and builds
-this chain by hand
-([`main.cpp`](../../../examples/face-detection/face-detector/src/cpp/main.cpp)
-lines 258–262, [`main.py`](../../../examples/face-detection/face-detector/src/python/main.py)
-lines 172–176):
+An application that loads a model with
+`preprocess.kind = InputKind::Tensor` can build this chain by hand:
 
 | Node | C++ | Python |
 |---|---|---|
@@ -280,8 +276,8 @@ change them.
   [EfficientSAM3 Promptable Segmenter](../../../examples/segmentation/efficientsam3-promptable-segmenter/)
   (C++),
   [Neat GenAI Studio](../../../examples/genai/neat-genai-studio/) (Python)
-- `groups::MLA`, `QuantTess` and `DetessDequant`:
-  [Face Detector](../../../examples/face-detection/face-detector/)
+- `groups::MLA`, `QuantTess` and `DetessDequant`: no example builds this route
+  by hand
 
 ## Source
 
