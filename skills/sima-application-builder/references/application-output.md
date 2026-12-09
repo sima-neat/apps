@@ -17,14 +17,16 @@ setup belongs to the Insight documentation or the installed Insight skill.
     `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which the DevKit
     sees your SSH connection.
   - Ask the customer only when neither works.
-- **Ports:** sima-cli 2.1.22 and newer publish Insight on other host ports when the defaults
-  are in use. Read them in the Palette SDK from `~/.insight-config/neat-port-map.json`. DevKit
-  Sync copies that file to the same path on the DevKit.
+- **Ports:** sima-cli publishes Insight on other host ports when the defaults are in use.
+  Read them in the Palette SDK from `~/.insight-config/neat-port-map.json`. DevKit Sync
+  copies that file to the same path on the DevKit.
   - Set `video_port_base` and `metadata_port_base` to `videoUDP.hostStart` and
     `metadataUDP.hostStart`. The senders use the base plus the channel.
   - `insightVideoChannels` is the number of channels, 4 unless the SDK was created with more.
     More channels need the Palette SDK created again, up to 80. The customer runs this on the
-    host PC, not in the Palette SDK: `sima-cli sdk setup --insight-video-channels <n>`.
+    host PC, not in the Palette SDK, and lets it remove the old container:
+    `sima-cli sdk setup --devkit <devkit-ip> --insight-video-channels <n>`. Without `--devkit`,
+    the new Palette SDK is not paired with the DevKit.
   - Before a run, check that `hostEnd` of `videoUDP` and of `metadataUDP` reaches the base
     plus the last channel the run sends to. Otherwise the host never receives the later channels.
   - The `sima-use-neat-insight` skill, when it is installed, covers the other ports and
@@ -33,6 +35,8 @@ setup belongs to the Insight documentation or the installed Insight skill.
   install needs the customer's agreement. To check, run
   `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
   `systemctl is-active`, which prints `inactive` for a unit that does not exist too.
+  - It reads the port map DevKit Sync copied there. So its RTSP and viewer URLs can name the
+    Palette SDK's ports, not 8554 and 8081.
 - **What it draws:** the metadata types that the `sima-use-neat-insight` skill lists. None
   draws a free line or a text panel. To show a counting line, send it as a thin box whose
   label carries the counts.
