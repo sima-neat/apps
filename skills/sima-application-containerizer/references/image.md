@@ -39,7 +39,10 @@ COPY examples/<example>/src/cpp/pre-built/<binary> examples/<example>/src/cpp/pr
 COPY examples/<example>/src/common/config.yaml examples/<example>/src/common/config.yaml
 COPY support/labels/ support/labels/
 COPY models/<model>/ models/<model>/
-ENTRYPOINT ["/apps/examples/<example>/src/cpp/pre-built/<binary>", "--config", "/apps/examples/<example>/src/common/config.yaml"]
+# stdbuf -oL: Core redirects the application's stdout into a pipe at init, so a line printed
+# without a flush would wait in the buffer until exit. The DevKit's coreutils provides stdbuf
+# through the /usr mount.
+ENTRYPOINT ["/usr/bin/stdbuf", "-oL", "/apps/examples/<example>/src/cpp/pre-built/<binary>", "--config", "/apps/examples/<example>/src/common/config.yaml"]
 ```
 
 Check that the binary is ARM64 before the build: `file <binary>` prints `aarch64`. The binary
@@ -62,8 +65,8 @@ prints the virtual environment's real path, written `<venv>` below.
 
 ```dockerfile
 FROM scratch
-# PYTHONUNBUFFERED: the container's stdout is a pipe, which Python block-buffers, so without it
-# `docker logs` shows nothing until the application exits.
+# PYTHONUNBUFFERED: in a detached container stdout is a pipe, which Python block-buffers, so
+# without it `docker logs` shows the application's lines only when it exits.
 ENV PATH=/usr/bin:/bin HOME=/tmp PYTHONUNBUFFERED=1
 WORKDIR /apps
 COPY examples/<example>/src/python/ examples/<example>/src/python/

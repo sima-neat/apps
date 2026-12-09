@@ -9,7 +9,7 @@ enough.
 ## The command
 
 ```bash
-dk container deploy <image>:<tag> --detach --name <name> --tty \
+dk container deploy <image>:<tag> --detach --name <name> \
   --user <uid>:<gid> --network host --tmpfs /tmp:mode=1777 --stop-signal SIGINT \
   --mount type=bind,src=/usr,dst=/usr,readonly \
   --mount type=bind,src=/bin,dst=/bin,readonly \
@@ -36,11 +36,24 @@ its memory heaps.
 | `--user <uid>:<gid>` | The DevKit user's group owns the device nodes, so a process in that group opens them, and the files the container writes on a mount belong to that user. No container runs as root. |
 | `--network host` | RTSP sources and Insight are reached through the DevKit's own interfaces, so no port is mapped, and older DevKit kernels have no NAT for Docker's bridge network. |
 | `--tmpfs /tmp:mode=1777` | A scratch image has no writable folder. Neat unpacks the model archive under `/tmp`, and GStreamer writes its cache under `HOME=/tmp`. Mode 1777 lets the non-root user write there. |
-| `--tty` | The container's stdout is a pipe, which C and Python block-buffer, so `docker logs` would show a line only when the buffer fills or the application exits. A terminal makes stdout line-buffered, so each line appears as the application prints it. |
 | `--stop-signal SIGINT` | `docker stop` sends the container's stop signal, `SIGTERM` by default, and kills the container 10 seconds later. The application is PID 1 in the container, where a signal it has no handler for is ignored. An application that stops cleanly on Ctrl-C handles `SIGINT`, so `SIGINT` is the stop signal. |
 | `--mount type=bind,src=<venv>,dst=<venv>,readonly`, Python only | `pyneat` and the packages the application installed live in the DevKit's virtual environment, not under `/usr`. The mount uses the real path that `readlink -f ~/pyneat` prints, because the link in the home folder does not exist in the container and the environment's scripts hold the real path. |
 | `--detach --name <name>` | A long-running application runs in the background under a name that `logs`, `stop`, and `remove` take. |
 | `--rm` | A one-shot run removes its container when it exits. Without `--detach`, its output prints in the SDK shell. |
+
+## The log
+
+`docker logs` holds what the application and Core print. Core redirects the application's
+stdout and stderr into a pipe at init and forwards them, so a terminal (`--tty`) changes
+nothing, and a C++ line printed without a flush waits in the buffer until exit. The C++ entry
+point in [image](image.md) runs the binary through `stdbuf -oL`, and the Python image sets
+`PYTHONUNBUFFERED=1`, so each line appears when it is printed. Core's lines come through its own
+reader, so an application line can appear before or after a Core line printed at the same time.
+Three lines are expected in every container and harmless: GStreamer's
+`External plugin loader failed`, because its plugin scanner helper is not run,
+`Fontconfig error: Cannot load default config file`, because the image has no font
+configuration, and `WARN:kernel-driver implies arch: Modalix`, because Docker hides
+`/proc/device-tree` and Core identifies the board from the kernel driver instead.
 
 ## Several containers
 

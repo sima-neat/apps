@@ -17,13 +17,17 @@ addresses in every SDK shell:
   changes.
 - `--no-container-registry` skips the registry. It does not stop or remove an existing one.
 - The registry uses plain HTTP and is reachable only on the host's loopback and on the
-  DevKit-facing network path. The first `dk container deploy` or `dk container pull` writes the
+  DevKit-facing network path. The first `dk container deploy` or `dk container pull` puts the
   DevKit address into `insecure-registries` in the DevKit's `/etc/docker/daemon.json` with
-  `sudo -n`, so the DevKit user needs passwordless sudo, and restarts Docker there when that
-  setting changed, which stops every container that runs. Deploy once before other containers
-  start.
+  `sudo -n`, so the DevKit user needs passwordless sudo. It replaces the address an earlier
+  deploy wrote and keeps other entries, and it restarts Docker there when the setting changed,
+  which stops every container that runs. Deploy once before other containers start.
 - If `dk container` reports that the registry is not configured, or the host's address changed
-  since setup, run `sima-cli sdk setup --devkit <devkit-ip>` again and open a new SDK shell. Ask
+  since setup, run `sima-cli sdk setup --devkit <devkit-ip>` again and open a new SDK shell.
+  When the registry already answers on the host's new address, the SDK shell can be moved for
+  one session instead: `export DEVKIT_SYNC_DEVKIT_IP=<devkit-ip> SIMA_DEVKIT_CONTAINER_REGISTRY=<host-ip>:<port>`,
+  and `ssh-keyscan -H <devkit-ip> >> ~/.ssh/known_hosts` so that `dk` accepts the DevKit's key
+  at the new address. Before you rerun setup, ask
   the user first, because setup changes their SDK and their DevKit: it removes and recreates the
   SDK container, and it installs the SDK's own Core on the DevKit. A DevKit that ran a newer or
   pinned Core loses it, and a binary built against that Core then fails with

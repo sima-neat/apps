@@ -52,8 +52,8 @@ work can be done on the DevKit with plain `docker`, as [operate](references/oper
    gets `--detach --name <name>`. A one-shot run gets `--rm` and no `--detach`, and its output
    prints in the SDK shell. `dk container run` starts an image that is already on the DevKit
    without pulling it again. Done when `dk container list` shows the container `Up` and
-   `dk container logs <name>` shows the application's first output line, or the one-shot run
-   ended with its output and exit code 0.
+   `dk container logs <name>` shows Core's `[4/4] Graph ready` line and the application's first
+   output line, or the one-shot run ended with its output and exit code 0.
 
 5. **Read the logs and stop.** Read [operate](references/operate.md).
    `dk container logs <name> --follow` follows the log. `dk container stop <name>` sends the
