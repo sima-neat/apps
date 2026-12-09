@@ -290,7 +290,7 @@ payload stores whole pixels, so the floats have no fractional part.
   long as the object stays weak, rather than riding the dip out. Fix: keep
   `score_threshold` at or below the lowest matching threshold of every tracked
   class, and assert it in the example's unit test, because nothing at runtime
-  reports the mismatch. `detection-to-vlm-assistant` and
+  reports the mismatch. `tracked-object-describer` and
   `multi-stream-tracker` both set `inference.min_score` to `0.10` for class
   thresholds that reach `0.10`.
 - **SuperPoint keypoints are in model-input pixels** (sima-neat/core#1328).
@@ -369,7 +369,7 @@ payload stores whole pixels, so the floats have no fractional part.
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/),
   [Multi-Stream Tracker](../../../examples/tracking/multi-stream-tracker/),
   [YOLO26 Tiny Drone Tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/),
-  [Detection to VLM Assistant](../../../examples/genai/detection-to-vlm-assistant/),
+  [Tracked Object Describer](../../../examples/genai/tracked-object-describer/),
   [Multi-Stream BlazePose 3D](../../../examples/pose-estimation/multi-stream-blazepose3d/)
   (person detector)
 - `YoloV26`, `YoloV26Pose`, `YoloV26Seg` and `Ssd`, read with

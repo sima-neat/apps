@@ -1,0 +1,36 @@
+{
+  "title": "How does a frame move through tracked-object-describer?",
+  "note": "Drawn for input.type mipi, the default",
+  "nodes": [
+    {"id": "input", "label": "CameraInput", "kind": "neat", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 3},
+    {"id": "branch", "label": "Branch", "kind": "neat", "detail": "decoded", "row": 1, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "YOLO26", "row": 2, "col": 0},
+    {"id": "output", "label": "Output", "kind": "neat", "detail": "detections", "row": 3, "col": 0},
+    {"id": "combine", "label": "Combine", "kind": "neat", "detail": "tracked", "row": 4, "col": 1},
+    {"id": "boxes", "label": "Boxes from the tensor", "kind": "app", "row": 5, "col": 0},
+    {"id": "track", "label": "Track objects", "kind": "app", "row": 6, "col": 0},
+    {"id": "describe", "label": "Describe new tracks", "kind": "app", "row": 6, "col": 1},
+    {"id": "server", "label": "VLM server process", "kind": "app", "row": 6, "col": 2},
+    {"id": "meta", "label": "MetadataSender", "kind": "neat", "row": 7, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 7, "col": 3}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "NV12 frames"},
+    {"from": "input", "to": "branch", "label": "NV12 frames"},
+    {"from": "branch", "to": "model", "label": "NV12 frames"},
+    {"from": "model", "to": "output", "label": "box tensors"},
+    {"from": "output", "to": "combine", "label": "box tensors"},
+    {"from": "branch", "to": "combine", "label": "NV12 frames"},
+    {"from": "combine", "to": "boxes", "label": "pull, frame and box tensors"},
+    {"from": "boxes", "to": "track", "label": "boxes"},
+    {"from": "track", "to": "describe", "label": "new tracks' crops"},
+    {"from": "describe", "to": "server", "label": "crop, prompts"},
+    {"from": "track", "to": "meta", "label": "push, tracks and descriptions"},
+    {"from": "meta", "to": "insight", "label": "tracks as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "branch", "model", "output", "combine"]}
+  ]
+}
