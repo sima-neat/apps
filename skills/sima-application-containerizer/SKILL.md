@@ -13,16 +13,19 @@ a native run, so the binary must be built against the Core the DevKit runs. Buil
 the application belongs to the `sima-application-builder` skill.
 
 Work in the Neat SDK shell that `sima-cli sdk setup --devkit` paired with the DevKit. The
-image is built and pushed there, and `dk container` runs every DevKit command over SSH. The same
-work can be done on the DevKit with plain `docker`, as [operate](references/operate.md) says.
+build and the push run there, and `dk container` runs every DevKit command over SSH. Plain
+`docker` on the DevKit does the same work, as [operate](references/operate.md) says.
 
 ## Steps
 
 1. **Check the registry, Docker, and the Core.** Read [setup](references/setup.md). In the SDK
    shell, `echo "$SIMA_CONTAINER_REGISTRY $SIMA_DEVKIT_CONTAINER_REGISTRY"` prints the address
    the SDK pushes to and the address the DevKit pulls from. `dk container list` shows whether
-   Docker runs on the DevKit. When it is missing, `dk container setup` installs it. Setup
-   changes the board's packages and needs internet access, so ask the user before you run it.
+   Docker runs on the DevKit. On a DevKit without Docker, that command itself asks
+   `Set up Docker on the DevKit now? [y/N]`, or without a terminal prints
+   `Docker is not ready on the DevKit.` and names `dk container setup --yes`. Answer `N` and ask
+   the user, because the install changes the board's packages and needs internet access there.
+   Run `dk container setup --yes` only after they agreed.
    Read the DevKit's Core with `neat --json` on the DevKit. A binary built in this SDK needs the
    Core that `/etc/sdk-release` names in the SDK shell. A pre-built binary, such as one from the
    installed Apps bundle, needs the `libsima_neat.so.<N>` that `readelf -d <binary> | grep NEEDED`
@@ -33,9 +36,10 @@ work can be done on the DevKit with plain `docker`, as [operate](references/oper
 2. **Lay out the image.** Read [image](references/image.md). List the files the application
    reads at run time: the binary, or the Python entry point and the modules it imports, the
    config, the model archive, and the label files. Choose `WORKDIR` as the folder the config's
-   relative paths start from, and copy each file to the path the config expects under it. A
-   Python application also copies the shared library folder its entry point finds above itself,
-   and leaves the DevKit's pyneat virtual environment outside the image. Done when every path
+   relative paths start from, and copy each file to the path the config expects under it. If
+   the entry point imports modules from a folder above itself, such as an Apps example's
+   `support/python`, copy that folder at the same place relative to the entry point. The DevKit's
+   pyneat virtual environment stays outside the image. Done when every path
    the config or the code reads resolves to a file in the image, or to a mount the run settings
    provide.
 
@@ -48,12 +52,13 @@ work can be done on the DevKit with plain `docker`, as [operate](references/oper
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
    `dk container deploy <image>:<tag> --detach --name <name> <settings>` pulls the image onto
-   the DevKit, checks that it is ARM64, and starts it. An application that runs until stopped
+   the DevKit and starts it. An application that runs until stopped
    gets `--detach --name <name>`. A one-shot run gets `--rm` and no `--detach`, and its output
    prints in the SDK shell. `dk container run` starts an image that is already on the DevKit
    without pulling it again. Done when `dk container list` shows the container `Up` and
    `dk container logs <name>` shows Core's `[4/4] Graph ready` line and the application's first
-   output line, or the one-shot run ended with its output and exit code 0.
+   output line, or the one-shot run ended with its output and exit code 0. An application that
+   quiets Core's build messages through `RouteOptions::verbose` shows its own first line only.
 
 5. **Read the logs and stop.** Read [operate](references/operate.md).
    `dk container logs <name> --follow` follows the log. `dk container stop <name>` sends the

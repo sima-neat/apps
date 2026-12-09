@@ -13,7 +13,7 @@ time, through the mounts in [run](run.md).
   the config at the same depth as in a native run.
 - `ENV HOME=/tmp`: GStreamer writes its plugin cache under `HOME`, and `/tmp` is the
   container's writable tmpfs.
-- `ENV PATH=/usr/bin:/bin`: the DevKit's tools, mounted at run time.
+- `ENV PATH=/usr/bin:/bin` finds the DevKit's tools, which the run mounts.
 - `ENTRYPOINT` runs the application with its config. Arguments after `--` in
   `dk container deploy` or `dk container run` are appended to it.
 - The config is copied, so a config change needs a new build and deploy. To change it without a
@@ -22,7 +22,7 @@ time, through the mounts in [run](run.md).
 
 ## C++
 
-The template keeps the layout of the installed Apps bundle: `WORKDIR /apps` mirrors the bundle
+The template is for an Apps example and keeps the layout of the installed bundle: `WORKDIR /apps` mirrors the bundle
 root, so `model.labels`, read from the working directory, resolves as in a native run, and the
 config keeps its depth under `examples/`, so its `model.path` climbs to `/apps/models`.
 `<example>` is the example's folder under `examples/`, such as
@@ -39,9 +39,8 @@ COPY examples/<example>/src/cpp/pre-built/<binary> examples/<example>/src/cpp/pr
 COPY examples/<example>/src/common/config.yaml examples/<example>/src/common/config.yaml
 COPY support/labels/ support/labels/
 COPY models/<model>/ models/<model>/
-# stdbuf -oL: Core redirects the application's stdout into a pipe at init, so a line printed
-# without a flush would wait in the buffer until exit. The DevKit's coreutils provides stdbuf
-# through the /usr mount.
+# stdbuf -oL makes stdout line-buffered, so each line reaches the log when it is printed.
+# run.md explains why. The DevKit's coreutils provides stdbuf through the /usr mount.
 ENTRYPOINT ["/usr/bin/stdbuf", "-oL", "/apps/examples/<example>/src/cpp/pre-built/<binary>", "--config", "/apps/examples/<example>/src/common/config.yaml"]
 ```
 
@@ -61,12 +60,13 @@ build the bundle layout for several examples at once.
 A Python application runs with the DevKit's Python and the DevKit's pyneat virtual
 environment, both mounted at run time. The image holds the Python files, the shared modules
 they import, the config, the labels, and the model. On the DevKit, `readlink -f ~/pyneat`
-prints the virtual environment's real path, written `<venv>` below.
+prints the virtual environment's real path, written `<venv>` below. The template keeps the Apps
+bundle layout, as the C++ one does.
 
 ```dockerfile
 FROM scratch
-# PYTHONUNBUFFERED: in a detached container stdout is a pipe, which Python block-buffers, so
-# without it `docker logs` shows the application's lines only when it exits.
+# PYTHONUNBUFFERED=1 makes stdout unbuffered, so each line reaches the log when it is printed.
+# run.md explains why.
 ENV PATH=/usr/bin:/bin HOME=/tmp PYTHONUNBUFFERED=1
 WORKDIR /apps
 COPY examples/<example>/src/python/ examples/<example>/src/python/
@@ -81,8 +81,8 @@ ENTRYPOINT ["<venv>/bin/python3", "/apps/examples/<example>/src/python/main.py",
 - The entry point names the virtual environment's interpreter, so the run mounts `<venv>` at the
   same path, as [run](run.md) says. Its `python3` is a link to `/usr/bin/python3`, which the
   `/usr` mount provides, and the environment sees the DevKit's system packages, such as `numpy`.
-- Packages the application needs beyond `pyneat`, such as `opencv-python` or `pyyaml`, are
-  installed into the virtual environment on the DevKit before the first run, with
+- The user installs the packages the application needs beyond `pyneat`, such as `opencv-python`
+  or `pyyaml`, into the virtual environment on the DevKit before the first run, with
   `source ~/pyneat/bin/activate` and `pip install -r requirements.txt` there. On the DevKit,
   `<venv>/bin/python3 -c "import cv2, yaml"`, with the modules the application imports, shows
   whether they are installed already. The image installs nothing.
@@ -92,15 +92,16 @@ ENTRYPOINT ["<venv>/bin/python3", "/apps/examples/<example>/src/python/main.py",
 
 ## The model
 
-The model archive, `*_mpk.tar.gz`, is copied to the path the config names. Each container
+The image holds the model archive, `*_mpk.tar.gz`, at the path the config names. Each container
 unpacks it at startup into `SIMA_MPK_EXTRACT_ROOT` when that variable is set, and the load
 fails when that folder is not writable. Otherwise it unpacks into the first writable of a
 mounted NVMe filesystem, `/data`, `TMPDIR` (`/tmp` when unset), and the working directory, as
 Core's [environment variables](https://github.com/sima-neat/core/blob/main/docs/reference/environment-variables/index.md)
 page says. A scratch container has only the `/tmp` tmpfs, so the unpacked model takes RAM in
-every container, and more than the archive's size. To keep the image small, or to share one copy
-between containers, mount the model folder from the DevKit read-only at the path the config
-names instead of copying it.
+every container, and more than the archive's size. The `SIMA_MPK_EXTRACT_ROOT` settings in
+[run](run.md) move the unpacked model to a DevKit folder. To keep the image small, mount the
+model folder from the DevKit read-only at the path the config names instead of copying it. Each
+container still unpacks it.
 
 ## Build and push
 

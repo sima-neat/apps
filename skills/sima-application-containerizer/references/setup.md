@@ -3,18 +3,19 @@
 ## The SDK's container registry
 
 `sima-cli sdk setup --devkit <devkit-ip>` pairs the Neat SDK with the DevKit. On an SDK 3.0 or
-newer it also creates the `sima-sdk-registry` container on the host: a small registry that keeps
-its images when the SDK container is replaced. The registry starts on port 5050. If that port is
-in use, setup takes the next free port and prints the address it chose. Setup exports two
-addresses in every SDK shell:
+newer it also offers to create the `sima-sdk-registry` container on the host: a small registry
+that keeps its images when the SDK container is replaced. A declined or skipped registry is why
+`dk container` later reports `The local container registry is not configured for this SDK shell`.
+The registry starts on port 5050. If that port is in use, setup takes the next free port and
+prints the address it chose. Setup exports two addresses in every SDK shell:
 
 | Variable | Holds | Used by |
 |---|---|---|
 | `SIMA_CONTAINER_REGISTRY` | The address the SDK pushes to, such as `localhost:5050` | `docker buildx build --push` in the SDK shell |
 | `SIMA_DEVKIT_CONTAINER_REGISTRY` | The address the DevKit pulls from: the host's address on the network path to the DevKit, with the same port | `dk container deploy` and `dk container pull`, which replace the SDK address in an image name with this one |
 
-- `--container-registry-port <port>` chooses the port. Stored images are kept when the port
-  changes.
+- `--container-registry-port <port>` chooses the port. The registry keeps its stored images
+  when the port changes.
 - `--no-container-registry` skips the registry. It does not stop or remove an existing one.
 - The registry uses plain HTTP and is reachable only on the host's loopback and on the
   DevKit-facing network path. The first `dk container deploy` or `dk container pull` puts the
@@ -23,30 +24,36 @@ addresses in every SDK shell:
   deploy wrote and keeps other entries, and it restarts Docker there when the setting changed,
   which stops every container that runs. Deploy once before other containers start.
 - If `dk container` reports that the registry is not configured, or the host's address changed
-  since setup, run `sima-cli sdk setup --devkit <devkit-ip>` again and open a new SDK shell.
-  When the registry already answers on the host's new address, the SDK shell can be moved for
-  one session instead: `export DEVKIT_SYNC_DEVKIT_IP=<devkit-ip> SIMA_DEVKIT_CONTAINER_REGISTRY=<host-ip>:<port>`,
+  since setup, rerun `sima-cli sdk setup --devkit <devkit-ip>` and open a new SDK shell. When
+  the registry already answers on the host's new address, move the SDK shell for one session
+  instead: `export DEVKIT_SYNC_DEVKIT_IP=<devkit-ip> SIMA_DEVKIT_CONTAINER_REGISTRY=<host-ip>:<port>`,
   and `ssh-keyscan -H <devkit-ip> >> ~/.ssh/known_hosts` so that `dk` accepts the DevKit's key
-  at the new address. Before you rerun setup, ask
-  the user first, because setup changes their SDK and their DevKit: it removes and recreates the
-  SDK container, and it installs the SDK's own Core on the DevKit. A DevKit that ran a newer or
-  pinned Core loses it, and a binary built against that Core then fails with
-  `libsima_neat.so.<N>: cannot open shared object file`. After setup, read `neat --json` on the
-  DevKit, and install the Core the application needs before you deploy.
+  at the new address.
+- Ask the user before you rerun setup, because it changes their SDK and their DevKit: it removes
+  and recreates the SDK container, and it installs the SDK's own Core on the DevKit. A DevKit
+  that ran a newer or pinned Core loses it, and a binary built against that Core then fails with
+  `libsima_neat.so.<N>: cannot open shared object file`. The pairing script skips that install
+  when `DEVKIT_NEAT_SYNC=OFF` is set, which the DevKit workspace guide below documents, but
+  `sima-cli sdk setup` passes only the DevKit password into the SDK container, so a setup rerun
+  installs the SDK's Core regardless. After setup, read `neat --json` on the DevKit, and install
+  the Core the application needs before you deploy.
 
 The sima-cli [SDK setup guide](https://github.com/sima-neat/sima-cli/blob/main/docs/sima-cli/guides/sdk-setup.md)
 describes the registry and its network rules on macOS.
 
 ## Docker on the DevKit
 
-`sima-cli sdk setup` does not touch Docker on the DevKit. The first `dk container` command
-checks for it and offers to install it, and `dk container setup` does the same on request.
-Setup installs Docker CE from Docker's Debian repository, stores Docker and containerd data
-under `/data`, enables the services, adds the DevKit user to group `docker`, and configures the
-registry above. It needs internet access on the DevKit and passwordless `sudo` for the DevKit
-user, which `sima-cli sdk setup` configures. `dk container setup --yes` runs it without the
-question, for a user who approved it. After setup, a user who wants plain `docker` on the
-DevKit logs out and in once, so the new group applies.
+`sima-cli sdk setup` does not touch Docker on the DevKit. On a DevKit without Docker, the first
+`dk container` command, `dk container list` included, asks
+`Set up Docker on the DevKit now? [y/N]`. Without a terminal it prints
+`Docker is not ready on the DevKit.` and `Run 'dk container setup --yes' to approve Modalix Docker setup.`
+and exits. Answer `N` and ask the user first. `dk container setup --yes` runs the install for a
+user who agreed. The install puts Docker CE from Docker's Debian repository on the board, stores
+Docker and containerd data under `/data`, enables the services, adds the DevKit user to group
+`docker`, and configures the registry above. It needs internet access on the DevKit and
+passwordless `sudo` for the DevKit user, which `sima-cli sdk setup` configures. After the
+install, a user who wants plain `docker` on the DevKit logs out and in once, so the new group
+applies.
 
 Without the SDK, the same installer runs on the DevKit:
 
@@ -72,8 +79,8 @@ things have to agree:
   Core the sysroot holds, which is the Core of a binary built in this SDK. On the DevKit,
   `neat --json` names the installed Core under `components.core`. A binary built against one
   Core can fail to load on another Core's `libsima_neat`.
-- A binary the SDK did not build, such as the pre-built one in the installed Apps bundle, is
-  checked by its library, not by `/etc/sdk-release`: in the SDK shell,
+- For a binary the SDK did not build, such as the pre-built one in the installed Apps bundle,
+  the library it needs is the check, not `/etc/sdk-release`: in the SDK shell,
   `readelf -d <binary> | grep NEEDED` prints the `libsima_neat.so.<N>` it needs, and on the
   DevKit `ls /usr/lib/libsima_neat.so.*` shows whether the DevKit provides it.
 - A Python application needs no build. Its `pyneat` lives in the DevKit's virtual environment,
