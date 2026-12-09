@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "sima_examples/letterbox.h"
 #include "sima_examples/nms.h"
 
 #include <opencv2/core.hpp>
@@ -42,39 +43,11 @@ struct Face {
   int class_id = -1;
 };
 
-// Where a frame lands in the model input: scaled to `width` x `height` pixels at `pad_left`,
-// `pad_top`. Frame pixels times `scale_x` and `scale_y` are model-input pixels.
-struct Letterbox {
-  int width = 0;
-  int height = 0;
-  int pad_left = 0;
-  int pad_top = 0;
-  float scale_x = 1.0f;
-  float scale_y = 1.0f;
-};
-
-// The letterbox of a `width` x `height` frame, centered as Neat Core 0.6.2 places it: the long
-// side fills the input, and the short side rounds up in float32.
-inline Letterbox letterbox(int width, int height) {
-  Letterbox fit;
-  fit.width = kInputSize;
-  fit.height = kInputSize;
-  if (height < width) {
-    fit.height = static_cast<int>(std::ceil(float(height * kInputSize) / float(width)));
-  } else {
-    fit.width = static_cast<int>(std::ceil(float(width * kInputSize) / float(height)));
-  }
-  fit.pad_left = (kInputSize - fit.width) / 2;
-  fit.pad_top = (kInputSize - fit.height) / 2;
-  fit.scale_x = static_cast<float>(fit.width) / static_cast<float>(width);
-  fit.scale_y = static_cast<float>(fit.height) / static_cast<float>(height);
-  return fit;
-}
-
 // An RGB photo as the model input, preprocessed as the graph's frames are: letterboxed with black
 // bars, float32 in [0, 1].
-inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& rgb) {
-  const Letterbox fit = letterbox(rgb.cols, rgb.rows);
+inline std::pair<cv::Mat, sima_examples::Letterbox> photo_input(const cv::Mat& rgb) {
+  const sima_examples::Letterbox fit =
+      sima_examples::letterbox(rgb.cols, rgb.rows, kInputSize, kInputSize);
   cv::Mat scaled;
   cv::resize(rgb, scaled, cv::Size(fit.width, fit.height), 0, 0, cv::INTER_LINEAR);
   cv::Mat canvas(kInputSize, kInputSize, CV_32FC3, cv::Scalar::all(0));
@@ -86,7 +59,8 @@ inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& rgb) {
 // The faces in SCRFD's nine outputs, best first: the score logits, the boxes, and the landmarks
 // at strides 8, 16, and 32. Boxes and landmarks come back in frame pixels.
 inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
-                                const Letterbox& fit, float min_score, int max_faces) {
+                                const sima_examples::Letterbox& fit, float min_score,
+                                int max_faces) {
   if (outputs.size() != 9) {
     throw std::runtime_error("expected 9 SCRFD outputs, got " + std::to_string(outputs.size()));
   }

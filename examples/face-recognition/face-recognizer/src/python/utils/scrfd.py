@@ -5,11 +5,11 @@ Mirrors utils/scrfd.h in the C++ implementation.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import cv2
 import numpy as np
+from sima_examples.letterbox import Letterbox, letterbox
 from sima_examples.nms import keep_after_nms
 
 # Core gap: Neat Core 0.6.2 has no BoxDecodeType for SCRFD, so the host decodes its raw outputs.
@@ -35,34 +35,10 @@ class Face:
     class_id: int = -1
 
 
-@dataclass(frozen=True)
-class Letterbox:
-    """Where a frame lands in the model input: scaled to `width` x `height` pixels at
-    `pad_left`, `pad_top`. Frame pixels times `scale_x` and `scale_y` are model-input pixels."""
-
-    width: int
-    height: int
-    pad_left: int
-    pad_top: int
-    scale_x: float
-    scale_y: float
-
-
-def letterbox(width: int, height: int) -> Letterbox:
-    """The letterbox of a `width` x `height` frame, centered as Neat Core 0.6.2 places it: the
-    long side fills the input, and the short side rounds up in float32."""
-    if height < width:
-        fit = (INPUT_SIZE, math.ceil(np.float32(height * INPUT_SIZE) / np.float32(width)))
-    else:
-        fit = (math.ceil(np.float32(width * INPUT_SIZE) / np.float32(height)), INPUT_SIZE)
-    pads = ((INPUT_SIZE - fit[0]) // 2, (INPUT_SIZE - fit[1]) // 2)
-    return Letterbox(*fit, *pads, fit[0] / width, fit[1] / height)
-
-
 def photo_input(rgb: np.ndarray) -> tuple[np.ndarray, Letterbox]:
     """An RGB photo as the model input, preprocessed as the graph's frames are: letterboxed with
     black bars, float32 in [0, 1]."""
-    fit = letterbox(rgb.shape[1], rgb.shape[0])
+    fit = letterbox(rgb.shape[1], rgb.shape[0], INPUT_SIZE, INPUT_SIZE)
     canvas = np.zeros((INPUT_SIZE, INPUT_SIZE, 3), dtype=np.float32)
     scaled = cv2.resize(rgb, (fit.width, fit.height), interpolation=cv2.INTER_LINEAR)
     canvas[fit.pad_top : fit.pad_top + fit.height, fit.pad_left : fit.pad_left + fit.width] = (
