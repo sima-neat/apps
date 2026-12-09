@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import cv2
 import numpy as np
+from sima_examples.nms import keep_after_nms
 
 # Core gap: Neat Core 0.6.2 has no BoxDecodeType for SCRFD, so the host decodes its raw outputs.
 # scrfd_2.5g_bnkps: a 640x640 input, three strides, and two anchors per cell.
@@ -70,15 +71,6 @@ def photo_input(rgb: np.ndarray) -> tuple[np.ndarray, Letterbox]:
     return canvas, fit
 
 
-def overlap(a: Face, b: Face) -> float:
-    """Intersection over union of two faces' boxes."""
-    width = max(0.0, min(a.x2, b.x2) - max(a.x1, b.x1))
-    height = max(0.0, min(a.y2, b.y2) - max(a.y1, b.y1))
-    intersection = width * height
-    union = (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - intersection
-    return intersection / union if union > 0.0 else 0.0
-
-
 def decode(
     outputs: list[np.ndarray], fit: Letterbox, min_score: float, max_faces: int
 ) -> list[Face]:
@@ -113,10 +105,7 @@ def decode(
             for box, score, points_xy in zip(boxes, scores, landmarks)
         ]
 
-    faces: list[Face] = []
-    for candidate in sorted(candidates, key=lambda face: face.score, reverse=True):
-        if len(faces) == max_faces:
-            break
-        if all(overlap(candidate, face) <= NMS_IOU for face in faces):
-            faces.append(candidate)
-    return faces
+    boxes = np.array([[face.x1, face.y1, face.x2, face.y2] for face in candidates], np.float32)
+    scores = np.array([face.score for face in candidates], np.float32)
+    keep = keep_after_nms(boxes.reshape(-1, 4), scores, NMS_IOU, max_faces)
+    return [candidates[i] for i in keep]

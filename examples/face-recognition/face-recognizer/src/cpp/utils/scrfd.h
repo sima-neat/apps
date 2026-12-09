@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "sima_examples/nms.h"
+
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 
@@ -81,16 +83,6 @@ inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& rgb) {
   return {canvas, fit};
 }
 
-// Intersection over union of two faces' boxes.
-inline float overlap(const Face& a, const Face& b) {
-  const float width = std::max(0.0f, std::min(a.x2, b.x2) - std::max(a.x1, b.x1));
-  const float height = std::max(0.0f, std::min(a.y2, b.y2) - std::max(a.y1, b.y1));
-  const float intersection = width * height;
-  const float area_union =
-      (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - intersection;
-  return area_union > 0.0f ? intersection / area_union : 0.0f;
-}
-
 // The faces in SCRFD's nine outputs, best first: the score logits, the boxes, and the landmarks
 // at strides 8, 16, and 32. Boxes and landmarks come back in frame pixels.
 inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
@@ -140,17 +132,20 @@ inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
     }
   }
 
-  std::stable_sort(candidates.begin(), candidates.end(),
-                   [](const Face& a, const Face& b) { return a.score > b.score; });
+  std::vector<sima_examples::Box> boxes;
+  std::vector<float> scores;
+  boxes.reserve(candidates.size());
+  scores.reserve(candidates.size());
+  for (const Face& candidate : candidates) {
+    boxes.push_back({candidate.x1, candidate.y1, candidate.x2, candidate.y2});
+    scores.push_back(candidate.score);
+  }
+  const std::vector<std::size_t> keep =
+      sima_examples::keep_after_nms(boxes, scores, kNmsIou, max_faces);
   std::vector<Face> faces;
-  for (const auto& candidate : candidates) {
-    if (static_cast<int>(faces.size()) == max_faces) {
-      break;
-    }
-    if (std::all_of(faces.begin(), faces.end(),
-                    [&](const Face& face) { return overlap(candidate, face) <= kNmsIou; })) {
-      faces.push_back(candidate);
-    }
+  faces.reserve(keep.size());
+  for (const std::size_t i : keep) {
+    faces.push_back(candidates[i]);
   }
   return faces;
 }
