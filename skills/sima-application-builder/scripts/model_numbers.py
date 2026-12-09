@@ -65,6 +65,11 @@ class Registry:
             if error.code == 404:
                 return None
             self.failed = f"The registry failed: {url}: HTTP {error.code}"
+            # sima-cli reads both as the registry limiting requests.
+            cdn_block = error.code == 403 and error.headers.get("X-Cache", "").lower() == (
+                "error from cloudfront")
+            if error.code == 429 or cdn_block:
+                self.failed += ". It may be limiting requests: wait a few minutes and run again"
         except Exception as error:  # a timeout, no network, or an unreadable answer
             self.failed = f"The registry failed: {url}: {getattr(error, 'reason', error)}"
         raise RegistryError(self.failed)
@@ -97,7 +102,9 @@ def tasks_of(entry):
 
 
 def model_result(registry, stage, fingerprint, builds):
-    """The newest model summary for a benchmark fingerprint, read as sima-cli reads it."""
+    """The newest model summary for a benchmark fingerprint, or WITHHELD when its benchmark
+    did not measure every listed build. sima-cli also hides a benchmark that measured more
+    builds, such as a speculative-decoding LLM's, which this function keeps."""
     params = {"run_type": "model_" + stage, "fingerprint": fingerprint}
     resolved = (fingerprint and registry.get(REPOSITORY + "/resolve", params)) or {}
     run_id = (resolved.get("run") or {}).get("id")
@@ -185,7 +192,7 @@ def show(row):
         print(f"  workload: {row['workload']}")
 
 
-def main():
+def numbers():
     parser = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
         epilog=__doc__.split("\n", 2)[2],
@@ -226,6 +233,13 @@ def main():
     for message in messages:
         print(message, file=sys.stderr)
     return FAILED if messages else 0
+
+
+def main():
+    try:
+        return numbers()
+    except (KeyError, TypeError, AttributeError) as error:
+        fail(f"sima-cli or the registry answered in an unexpected form: {error!r}")
 
 
 if __name__ == "__main__":

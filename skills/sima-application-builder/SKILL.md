@@ -1,6 +1,6 @@
 ---
 name: sima-application-builder
-description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams. Also use it for an application that runs an LLM, VLM, or speech model. Use it when they ask which model to use, or how many streams or what frame rate one DevKit can handle. Use it when they ask whether a model meets their frame rate, latency, accuracy, or power targets. Use it when they want to change a Neat application. Use it to deploy and run an application on the DevKit from the Palette SDK.
+description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams. Also use it for an application that runs an LLM, VLM, or speech model. Use it when they ask which model to use, or how many streams or what frame rate one DevKit can handle. Use it when they ask whether a model meets their frame rate, latency, accuracy, or power targets. Use it when they want to change a Neat application. Use it to deploy and run an application on the DevKit from the Palette SDK. To run an Apps example as it is, use the sima-run-example skill instead.
 ---
 
 # SiMa Application Builder

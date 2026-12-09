@@ -25,6 +25,8 @@ setup belongs to the Insight documentation or the installed Insight skill.
   - `insightVideoChannels` is the number of channels, 4 unless the SDK was created with more.
     More channels need the Palette SDK created again, up to 80. The customer runs this on the
     host PC, not in the Palette SDK: `sima-cli sdk setup --insight-video-channels <n>`.
+  - Before a run, check that `hostEnd` of `videoUDP` and of `metadataUDP` reaches the base
+    plus the last channel the run sends to. Otherwise the host never receives the later channels.
   - The `sima-use-neat-insight` skill, when it is installed, covers the other ports and
     Insight's API.
 - **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there, and an

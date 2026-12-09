@@ -110,3 +110,7 @@ def old_sima_cli(monkeypatch):
 def test_a_failure_exits_with_status_2(monkeypatch, failure) -> None:
     failure(monkeypatch)
     assert status() == 2
+
+
+def test_an_answer_of_an_unexpected_form_fails_with_status_2(monkeypatch) -> None:
+    assert run(monkeypatch, "--model", "yolo26n", models=[{"metadata": {}}]) == 2

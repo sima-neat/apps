@@ -86,10 +86,20 @@ pairs the two and shares a folder between them.
 - **Install nothing on the DevKit** without the customer's consent, and record each install in
   the plan. A Python application runs with the DevKit's `~/pyneat`, which holds PyNeat, NumPy,
   and Python's standard library, and no PyYAML. Write the configuration in JSON, or ask the
-  customer to install the example's `requirements.txt`.
+  customer to install the example's `requirements.txt`. `.neat-apps/` in the working folder is
+  not such an install: it only holds the examples to read.
 - **Run it in the background, and keep its process ID (PID)** in a file such as `run.pid`. For
   Insight output, the application sends to the host, as
-  [Application output](application-output.md#insight) says.
+  [Application output](application-output.md#insight) says. Over SSH, end the `cd` with `||`
+  and `;`, not `&&`. After an `&&` list, `&` keeps the SSH session open, and the command does
+  not return:
+
+  ```bash
+  ssh <user>@<devkit> 'cd <folder> || exit 1; setsid nohup stdbuf -oL -eL <command> > run.log 2>&1 < /dev/null & echo $! > run.pid'
+  ```
+
+  `stdbuf -oL -eL` writes each line of a C++ application to the log as it prints it. For
+  Python, run `python3 -u` instead, because `stdbuf` does not change Python's own buffering.
 - **Bound a timed run with `timeout`,** such as `timeout -k 10 -s TERM <seconds> <command>`.
   Exit status 124 means that the time ran out.
 - **Stop only that process,** never by name with `pkill -f`, which can stop another
