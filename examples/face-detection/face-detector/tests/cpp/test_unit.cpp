@@ -88,8 +88,8 @@ retinaface::Candidate face(float x1, float y1, float x2, float y2, float score) 
 }
 
 std::vector<size_t> kept(const std::vector<retinaface::Candidate>& faces, int top_k = 5000,
-                         int keep_top_k = 750) {
-  return retinaface::kept_faces(faces, 0.4F, top_k, keep_top_k);
+                         int max_detections = 750) {
+  return retinaface::kept_faces(faces, 0.4F, top_k, max_detections);
 }
 
 // Two 32-pixel faces side by side on the 640 input touch but do not overlap.
@@ -107,14 +107,14 @@ bool test_nms_drops_the_weaker_of_two_overlapping_faces() {
                      "NMS drops the weaker of two overlapping faces");
 }
 
-bool test_kept_faces_come_best_first_within_top_k_and_keep_top_k() {
+bool test_kept_faces_come_best_first_within_top_k_and_max_detections() {
   const std::vector<retinaface::Candidate> faces = {face(0.1F, 0.1F, 0.2F, 0.2F, 0.5F),
                                                     face(0.3F, 0.3F, 0.4F, 0.4F, 0.9F),
                                                     face(0.5F, 0.5F, 0.6F, 0.6F, 0.7F)};
   return expect_true(kept(faces) == std::vector<size_t>{1, 2, 0} &&
                          kept(faces, 2) == std::vector<size_t>{1, 2} &&
                          kept(faces, 5000, 1) == std::vector<size_t>{1},
-                     "kept faces come best first, within top_k and keep_top_k");
+                     "kept faces come best first, within top_k and max_detections");
 }
 
 retinaface::Detection frame(float x1, float y1, float x2, float y2, int width, int height) {
@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
   decode_ok &= test_zero_landmark_offsets_decode_to_the_prior_center();
   decode_ok &= test_nms_keeps_two_touching_faces();
   decode_ok &= test_nms_drops_the_weaker_of_two_overlapping_faces();
-  decode_ok &= test_kept_faces_come_best_first_within_top_k_and_keep_top_k();
+  decode_ok &= test_kept_faces_come_best_first_within_top_k_and_max_detections();
   decode_ok &= test_the_letterboxed_image_spans_a_wide_frame();
   decode_ok &= test_the_letterboxed_image_spans_a_tall_frame();
   decode_ok &= test_landmarks_move_as_the_box_corners_do();

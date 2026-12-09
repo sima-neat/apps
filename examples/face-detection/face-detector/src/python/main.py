@@ -14,7 +14,6 @@ from typing import Any
 import cv2
 import numpy as np
 import pyneat
-import yaml
 
 # The helpers the examples share live in <apps root>/support/python.
 for apps_root in Path(__file__).resolve().parents:
@@ -24,20 +23,17 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
+from sima_examples.config import Config
+from sima_examples.image_folder import image_paths
 from sima_examples.letterbox import letterbox
 from utils import retinaface
 
-DEFAULT_MODEL_PATH = "models/retinaface_mobilenet25_mod_0_mpk.tar.gz"
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 # RetinaFace's per-channel BGR mean, in pixel values.
 BGR_MEAN = (104.0, 117.0, 123.0)
 # The gray of the letterbox bars, in pixel values. RetinaFace was given 0 after the mean was
 # subtracted, which is about this gray before it.
 PAD_VALUE = 114
-
-
-def is_image(path: Path) -> bool:
-    return path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp"}
 
 
 def quantization_step(model_path: Path) -> float:
@@ -87,9 +83,9 @@ def detect_faces(
     model: pyneat.Model,
     bgr: np.ndarray,
     *,
-    confidence_threshold: float,
-    nms_threshold: float,
-    keep_top_k: int,
+    min_score: float,
+    nms_iou: float,
+    max_detections: int,
 ) -> list[dict[str, Any]]:
     """The faces in `bgr`, best first, with boxes and landmarks in image pixels."""
     outputs = []
@@ -104,9 +100,9 @@ def detect_faces(
         scores,
         landmarks,
         fit,
-        confidence_threshold=confidence_threshold,
-        nms_threshold=nms_threshold,
-        keep_top_k=keep_top_k,
+        min_score=min_score,
+        nms_iou=nms_iou,
+        max_detections=max_detections,
     )
 
 
@@ -139,30 +135,21 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="Path to YAML configuration")
     args = parser.parse_args()
 
-    with args.config.open("r", encoding="utf-8") as handle:
-        raw = yaml.safe_load(handle) or {}
-    model_cfg = raw.get("model", {})
-    io_cfg = raw.get("io", {})
-    decode_cfg = raw.get("decode", {})
-
-    model_path = Path(model_cfg.get("path", DEFAULT_MODEL_PATH))
-    input_dir = Path(io_cfg.get("input_dir", "assets/datasets/coco"))
-    output_dir = Path(io_cfg.get("output_dir", "sandbox/face-detector"))
-    confidence_threshold = float(decode_cfg.get("confidence_threshold", 0.4))
-    nms_threshold = float(decode_cfg.get("nms_iou", 0.4))
-    keep_top_k = int(decode_cfg.get("keep_top_k", 750))
-
+    try:
+        config = Config.load(args.config)
+        # A relative model.path starts at the config file.
+        model_path = args.config.absolute().parent / config.string("model.path")
+        output_dir = Path(config.string("output.dir"))
+        min_score = config.number("inference.min_score")
+        nms_iou = config.number("inference.nms_iou")
+        max_detections = config.integer("inference.max_detections")
+        paths = image_paths(Path(config.string("input.source")))
+    except (OSError, TypeError, ValueError) as e:
+        print(e, file=sys.stderr)
+        return 2
     if not model_path.is_file():
         print(f"Model file does not exist: {model_path}", file=sys.stderr)
         return 2
-    if not input_dir.is_dir():
-        print(f"Input directory does not exist: {input_dir}", file=sys.stderr)
-        return 2
-
-    image_paths = sorted(path for path in input_dir.iterdir() if path.is_file() and is_image(path))
-    if not image_paths:
-        print(f"No images found in {input_dir}", file=sys.stderr)
-        return 3
 
     output_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -172,7 +159,7 @@ def main() -> int:
         return 3
 
     processed = 0
-    for image_path in image_paths:
+    for image_path in paths:
         bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
         if bgr is None:
             print(f"Failed to read image: {image_path}", file=sys.stderr)
@@ -181,9 +168,9 @@ def main() -> int:
             detections = detect_faces(
                 model,
                 bgr,
-                confidence_threshold=confidence_threshold,
-                nms_threshold=nms_threshold,
-                keep_top_k=keep_top_k,
+                min_score=min_score,
+                nms_iou=nms_iou,
+                max_detections=max_detections,
             )
         except Exception as e:
             print(f"Error during inference for {image_path}: {e}", file=sys.stderr)
@@ -193,7 +180,7 @@ def main() -> int:
         output_path = output_dir / f"{image_path.stem}_retinaface.png"
         cv2.imwrite(str(output_path), out_img)
         processed += 1
-        print(f"[{processed}/{len(image_paths)}] {image_path.name}: {len(detections)} detections -> {output_path.name}")
+        print(f"[{processed}/{len(paths)}] {image_path.name}: {len(detections)} detections -> {output_path.name}")
 
     print(f"Done: {processed} images processed")
     return 0

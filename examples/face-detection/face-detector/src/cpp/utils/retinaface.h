@@ -108,10 +108,10 @@ inline std::array<float, 10> decode_landmarks(const Prior& p, const float* landm
 }
 
 // The indices of the faces NMS keeps, best first. The `top_k` best go into NMS, and NMS stops at
-// `keep_top_k`; a limit of 0 or below keeps all. The boxes stay normalized, because the padded
+// `max_detections`; a limit of 0 or below keeps all. The boxes stay normalized, because the padded
 // square scales both axes alike.
 inline std::vector<size_t> kept_faces(const std::vector<Candidate>& cands, float nms_iou,
-                                      int top_k, int keep_top_k) {
+                                      int top_k, int max_detections) {
   std::vector<size_t> order(cands.size());
   std::iota(order.begin(), order.end(), size_t{0});
   std::stable_sort(order.begin(), order.end(),
@@ -130,9 +130,9 @@ inline std::vector<size_t> kept_faces(const std::vector<Candidate>& cands, float
     boxes.push_back({cands[i].x1, cands[i].y1, cands[i].x2, cands[i].y2});
     scores.push_back(cands[i].score);
   }
-  const int max_detections = keep_top_k > 0 ? keep_top_k : static_cast<int>(order.size());
+  const int limit = max_detections > 0 ? max_detections : static_cast<int>(order.size());
   std::vector<size_t> kept;
-  for (const size_t k : sima_examples::keep_after_nms(boxes, scores, nms_iou, max_detections)) {
+  for (const size_t k : sima_examples::keep_after_nms(boxes, scores, nms_iou, limit)) {
     kept.push_back(order[k]);
   }
   return kept;
@@ -266,8 +266,7 @@ inline void append_rows_python_style(const simaai::neat::Tensor& tensor, int gro
 
 inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
                            std::vector<Detection>& out, const sima_examples::Letterbox& fit,
-                           float conf_thr,
-                           float nms_iou, int keep_top_k) {
+                           float min_score, float nms_iou, int max_detections) {
   if (tensors.size() != 9) {
     throw std::runtime_error("expected exactly 9 tensors for RetinaFace (got " +
                              std::to_string(tensors.size()) + ")");
@@ -311,7 +310,7 @@ inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
   cands.reserve(2048);
   for (size_t i = 0; i < num_rows; ++i) {
     const float prob = face_probability(cls_rows[i * 2 + 0], cls_rows[i * 2 + 1]);
-    if (!(prob > conf_thr)) {
+    if (!(prob > min_score)) {
       continue;
     }
 
@@ -329,7 +328,7 @@ inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
   }
 
   out.clear();
-  for (const size_t i : kept_faces(cands, nms_iou, kTopK, keep_top_k)) {
+  for (const size_t i : kept_faces(cands, nms_iou, kTopK, max_detections)) {
     out.push_back(to_frame(cands[i], fit));
   }
 }

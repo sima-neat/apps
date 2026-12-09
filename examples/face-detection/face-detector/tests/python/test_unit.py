@@ -1,7 +1,8 @@
 """Unit tests for face-detector (Python). tests/cpp/test_unit.cpp runs the same RetinaFace
 decode and to_frame checks in C++.
 
-The decode tests load utils/retinaface.py alone, so they need numpy but no pyneat. The CLI and
+The shipped config test reads the config with the shared Config, and the decode tests load
+utils/retinaface.py alone, so they need PyYAML and numpy but no pyneat. The CLI and
 model_options tests run main.py, which needs pyneat and OpenCV.
 """
 import importlib.util
@@ -16,9 +17,11 @@ from tests.utils.config_cases import load_example_main
 
 EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
+COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 
 sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
+from sima_examples.config import Config  # noqa: E402
 from sima_examples.letterbox import letterbox  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
@@ -26,6 +29,21 @@ _spec = importlib.util.spec_from_file_location(
 )
 retinaface = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(retinaface)
+
+
+@pytest.mark.unit
+def test_shipped_config_loads_and_its_values_are_usable():
+    """The checks the application leaves to its config: every path it names resolves from where
+    main reads it, and the decode settings are in range."""
+    config = Config.load(COMMON_DIR / "config.yaml")
+    # The packaged path reaches prebuilt-apps/models from the config file.
+    model_path = (COMMON_DIR / config.string("model.path")).resolve()
+    assert model_path.is_relative_to(APPS_ROOT / "models")
+    assert (APPS_ROOT / config.string("input.source")).is_dir()
+    assert config.string("output.dir")
+    assert 0.0 <= config.number("inference.min_score") <= 1.0
+    assert 0.0 <= config.number("inference.nms_iou") <= 1.0
+    assert config.integer("inference.max_detections") >= 1
 
 
 @pytest.mark.unit
@@ -108,13 +126,13 @@ class TestRetinaFaceDecode:
         np.testing.assert_array_equal(landmarks, np.tile(self.priors[:, :2], 5))
 
     @staticmethod
-    def kept(boxes, scores, top_k=5000, keep_top_k=750) -> list[int]:
+    def kept(boxes, scores, top_k=5000, max_detections=750) -> list[int]:
         return retinaface.kept_faces(
             np.array(boxes, dtype=np.float32),
             np.array(scores, dtype=np.float32),
             nms_iou=0.4,
             top_k=top_k,
-            keep_top_k=keep_top_k,
+            max_detections=max_detections,
         ).tolist()
 
     def test_nms_keeps_two_touching_faces(self):
@@ -128,12 +146,12 @@ class TestRetinaFaceDecode:
         boxes = [[0.30, 0.30, 0.35, 0.35], [0.31, 0.30, 0.36, 0.35]]
         assert self.kept(boxes, [0.9, 0.8]) == [0]
 
-    def test_kept_faces_come_best_first_within_top_k_and_keep_top_k(self):
+    def test_kept_faces_come_best_first_within_top_k_and_max_detections(self):
         boxes = [[0.1, 0.1, 0.2, 0.2], [0.3, 0.3, 0.4, 0.4], [0.5, 0.5, 0.6, 0.6]]
         scores = [0.5, 0.9, 0.7]
         assert self.kept(boxes, scores) == [1, 2, 0]
         assert self.kept(boxes, scores, top_k=2) == [1, 2]
-        assert self.kept(boxes, scores, keep_top_k=1) == [1]
+        assert self.kept(boxes, scores, max_detections=1) == [1]
 
 
 @pytest.mark.unit

@@ -76,18 +76,18 @@ def decode_landm(pre: np.ndarray, priors: np.ndarray, variances: list[float]) ->
 
 
 def kept_faces(
-    boxes: np.ndarray, scores: np.ndarray, *, nms_iou: float, top_k: int, keep_top_k: int
+    boxes: np.ndarray, scores: np.ndarray, *, nms_iou: float, top_k: int, max_detections: int
 ) -> np.ndarray:
     """The indices of the faces NMS keeps, best first. The `top_k` best go into NMS, and NMS stops
-    at `keep_top_k`; a limit of 0 or below keeps all. The boxes stay normalized, because the
+    at `max_detections`; a limit of 0 or below keeps all. The boxes stay normalized, because the
     padded square scales both axes alike."""
     order = np.argsort(-scores, kind="stable")
     if 0 < top_k < len(order):
         order = order[:top_k]
     if len(order) == 0:
         return order
-    max_detections = keep_top_k if keep_top_k > 0 else len(order)
-    return order[keep_after_nms(boxes[order], scores[order], nms_iou, max_detections)]
+    limit = max_detections if max_detections > 0 else len(order)
+    return order[keep_after_nms(boxes[order], scores[order], nms_iou, limit)]
 
 
 def to_frame(
@@ -175,9 +175,9 @@ def postprocess_retinaface(
     landmarks: np.ndarray,
     fit: Letterbox,
     *,
-    confidence_threshold: float,
-    nms_threshold: float,
-    keep_top_k: int,
+    min_score: float,
+    nms_iou: float,
+    max_detections: int,
 ) -> list[dict[str, Any]]:
     priors = prior_boxes(INFER_HEIGHT, INFER_WIDTH)
     decoded_boxes = decode(bboxes.squeeze(0), priors, CFG_MNET["variance"])
@@ -187,7 +187,7 @@ def postprocess_retinaface(
     decoded_landms = decode_landm(landmarks.squeeze(0), priors, CFG_MNET["variance"])
 
     # Filter by confidence
-    inds = np.where(face_scores > confidence_threshold)[0]
+    inds = np.where(face_scores > min_score)[0]
     if len(inds) == 0:
         return []
 
@@ -196,7 +196,7 @@ def postprocess_retinaface(
     decoded_landms = decoded_landms[inds]
 
     keep = kept_faces(
-        decoded_boxes, face_scores, nms_iou=nms_threshold, top_k=TOP_K, keep_top_k=keep_top_k
+        decoded_boxes, face_scores, nms_iou=nms_iou, top_k=TOP_K, max_detections=max_detections
     )
     boxes, points = to_frame(decoded_boxes[keep], decoded_landms[keep], fit)
     return [

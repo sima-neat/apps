@@ -59,11 +59,18 @@ sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/mod
 cd ..
 ```
 
-Set `model.path` in the config to the downloaded package.
+The shipped config reads this package from `models/`.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml` and set `model.path`, `io.input_dir`, and `io.output_dir`. Each image may be up to 1920 pixels wide and 1080 pixels high, which fits a landscape 1920 x 1080 photo. A portrait 1080 x 1920 photo exceeds the height; see Troubleshooting. You can also change the confidence threshold.
+Open `${APP_DIR}/src/common/config.yaml`. Set:
+
+- `model.path`: the model package, `../../../../../models/retinaface_mobilenet25_mod_0_mpk.tar.gz` as shipped. A relative path starts at the config file.
+- `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, and `.bmp` images, `assets/datasets/coco` as shipped. Each image may be up to 1920 pixels wide and 1080 pixels high, which fits a landscape 1920 x 1080 photo. A portrait 1080 x 1920 photo exceeds the height; see Troubleshooting.
+- `output.dir`: the folder for the annotated PNGs, `sandbox/face-detector` as shipped.
+- `inference.min_score`: the lowest score a face needs, `0.40` as shipped.
+
+A relative `input.source` or `output.dir` starts at the working directory.
 
 ## Run
 
@@ -94,7 +101,7 @@ file it wrote:
 [3/21] 000000129492.jpg: 2 detections -> 000000129492_retinaface.png
 ```
 
-`io.output_dir` (default `sandbox/face-detector`) then holds one annotated PNG
+`output.dir` (`sandbox/face-detector` as shipped) then holds one annotated PNG
 per input image; with the packaged `assets/datasets/coco` folder that is 21
 files. The C++ binary is much more verbose per image: alongside each of these it
 prints `Model produced N tensor(s)`, a shape line per output tensor, a
@@ -104,17 +111,19 @@ normal; Python prints only the one line per image shown above.
 Counts vary a lot between images. These are general COCO photographs rather than
 a face dataset, and many contain no people, so `0 detections` on a given image is
 normal. A run where every image reports `0 detections` is the case worth investigating;
-`decode.confidence_threshold` is the usual cause. A wrong `model.path` does not
+`inference.min_score` is the usual cause. A wrong `model.path` does not
 produce this — it stops the run outright, either reporting the missing file or
 failing on the tensor count.
 
 ## Troubleshooting
 
 - An error that contains `input height 1920 exceeds configured capacity 1080` (a portrait 1080 x 1920 photo) or `input width 4032 exceeds configured capacity 1920` (a 4032 x 3024 phone photo): the image is larger than Neat accepts by default, which is 1920 pixels wide and 1080 high, each checked on its own. Shrink the image, or raise the capacity in `model_options()` to your largest width and height: `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in Python, the same fields of `Model::Options` in C++.
-- Verify `model.path` if model loading fails.
-- Lower `decode.confidence_threshold` if expected faces are missing.
-- Adjust `decode.nms_iou` if duplicate boxes remain.
-- Confirm `io.output_dir` can be created.
+- `image folder does not exist: <folder>`: `input.source` names no folder. A relative path starts at the working directory, so run from `prebuilt-apps/`.
+- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: the folder holds no image in these formats. Add one, or set `input.source` to another folder.
+- Verify `model.path` if model loading fails. A relative path starts at the config file.
+- Lower `inference.min_score` if expected faces are missing.
+- Lower `inference.nms_iou` if duplicate boxes remain.
+- Confirm `output.dir` can be created.
 
 ## Source Files
 

@@ -9,6 +9,7 @@
 #include "neat.h"
 #include "sima_examples/example_utils.h"
 #include "sima_examples/config.h"
+#include "sima_examples/image_folder.h"
 #include "sima_examples/letterbox.h"
 #include "utils/retinaface.h"
 
@@ -17,7 +18,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -80,10 +80,8 @@ simaai::neat::Model::Options model_options(float step) {
   return options;
 }
 
-static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets, int max_draw) {
-  const size_t limit =
-      (max_draw > 0) ? std::min(dets.size(), static_cast<size_t>(max_draw)) : dets.size();
-  for (size_t i = 0; i < limit; ++i) {
+static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets) {
+  for (size_t i = 0; i < dets.size(); ++i) {
     const auto& d = dets[i];
     if (!std::isfinite(d.x1) || !std::isfinite(d.y1) || !std::isfinite(d.x2) ||
         !std::isfinite(d.y2)) {
@@ -114,57 +112,7 @@ static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets, in
   }
 }
 
-struct Config {
-  fs::path input_dir;
-  std::string model = "models/retinaface_mobilenet25_mod_0_mpk.tar.gz";
-  fs::path output_dir;
-  float conf = 0.4f;
-  float nms = 0.4f;
-  int keep_top_k = 750;
-  int max_draw = 50;
-};
-
-static bool is_image_file(const fs::path& path) {
-  std::string ext = path.extension().string();
-  std::transform(ext.begin(), ext.end(), ext.begin(),
-                 [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-  return ext == ".jpg" || ext == ".jpeg" || ext == ".png" || ext == ".bmp";
-}
-
-static std::vector<fs::path> image_paths_in_dir(const fs::path& input_dir) {
-  std::vector<fs::path> images;
-  for (const auto& entry : fs::directory_iterator(input_dir)) {
-    if (entry.is_regular_file() && is_image_file(entry.path())) {
-      images.push_back(entry.path());
-    }
-  }
-  std::sort(images.begin(), images.end());
-  return images;
-}
-
-static Config load_config(const fs::path& path) {
-  const auto raw = sima_examples::Config::load(path);
-  Config cfg;
-  cfg.model = raw.string_or("model.path", "models/retinaface_mobilenet25_mod_0_mpk.tar.gz");
-  cfg.input_dir = raw.string_or("io.input_dir", "assets/datasets/coco");
-  cfg.output_dir = raw.string_or("io.output_dir", "sandbox/face-detector");
-  cfg.conf = static_cast<float>(raw.double_or("decode.confidence_threshold", 0.4));
-  cfg.nms = static_cast<float>(raw.double_or("decode.nms_iou", 0.4));
-  cfg.keep_top_k = raw.int_or("decode.keep_top_k", 750);
-  cfg.max_draw = raw.int_or("decode.max_draw", 50);
-  if (cfg.conf < 0.0f || cfg.conf > 1.0f) {
-    throw std::runtime_error("decode.confidence_threshold must be in [0.0, 1.0]");
-  }
-  if (cfg.nms < 0.0f || cfg.nms > 1.0f) {
-    throw std::runtime_error("decode.nms_iou must be in [0.0, 1.0]");
-  }
-  if (cfg.keep_top_k < 1 || cfg.max_draw < 0) {
-    throw std::runtime_error("decode top/max values must be valid");
-  }
-  return cfg;
-}
-
-static Config parse_config(int argc, char** argv) {
+static fs::path config_path_from_args(int argc, char** argv) {
   fs::path config_path = sima_examples::default_config_path(SIMANEAT_APPS_EXAMPLE_SOURCE_DIR);
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
@@ -180,7 +128,7 @@ static Config parse_config(int argc, char** argv) {
       throw std::runtime_error("unknown argument: " + arg);
     }
   }
-  return load_config(config_path);
+  return config_path;
 }
 
 } // namespace
@@ -190,24 +138,26 @@ int main(int argc, char** argv) {
   std::cerr.setf(std::ios::unitbuf);
 
   try {
-    const Config args = parse_config(argc, argv);
-    if (!fs::is_directory(args.input_dir)) {
-      throw std::runtime_error("input_dir does not exist: " + args.input_dir.string());
-    }
-    if (!fs::exists(args.model)) {
-      throw std::runtime_error("model does not exist: " + args.model);
+    const fs::path config_path = config_path_from_args(argc, argv);
+    const auto config = sima_examples::Config::load(config_path);
+    // A relative model.path starts at the config file.
+    const std::string model_path =
+        (fs::absolute(config_path).parent_path() / config.string("model.path")).string();
+    const fs::path output_dir = config.string("output.dir");
+    const auto min_score = static_cast<float>(config.number("inference.min_score"));
+    const auto nms_iou = static_cast<float>(config.number("inference.nms_iou"));
+    const int max_detections = config.integer("inference.max_detections");
+    const std::vector<fs::path> image_paths =
+        sima_examples::image_paths(config.string("input.source"));
+    if (!fs::exists(model_path)) {
+      throw std::runtime_error("model does not exist: " + model_path);
     }
 
-    const std::vector<fs::path> image_paths = image_paths_in_dir(args.input_dir);
-    if (image_paths.empty()) {
-      throw std::runtime_error("no images found in: " + args.input_dir.string());
-    }
-
-    simaai::neat::Model model(args.model, model_options(quantization_step(args.model)));
+    simaai::neat::Model model(model_path, model_options(quantization_step(model_path)));
 
     std::vector<Detection> dets;
 
-    fs::create_directories(args.output_dir);
+    fs::create_directories(output_dir);
     int processed = 0;
     for (const fs::path& image_path : image_paths) {
       cv::Mat bgr_u8 = cv::imread(image_path.string(), cv::IMREAD_COLOR);
@@ -228,7 +178,7 @@ int main(int argc, char** argv) {
         std::cout << "]\n";
       }
 
-      retinaface::decode_outputs(out_tensors, dets, fit, args.conf, args.nms, args.keep_top_k);
+      retinaface::decode_outputs(out_tensors, dets, fit, min_score, nms_iou, max_detections);
 
       std::cout << "Detections: " << dets.size() << "\n";
       for (size_t i = 0; i < std::min<size_t>(dets.size(), 20); ++i) {
@@ -238,9 +188,8 @@ int main(int argc, char** argv) {
       }
 
       cv::Mat overlay = bgr_u8.clone();
-      draw_detections(overlay, dets, args.max_draw);
-      const fs::path output_path =
-          args.output_dir / (image_path.stem().string() + "_retinaface.png");
+      draw_detections(overlay, dets);
+      const fs::path output_path = output_dir / (image_path.stem().string() + "_retinaface.png");
       if (!cv::imwrite(output_path.string(), overlay)) {
         throw std::runtime_error("failed to write: " + output_path.string());
       }
