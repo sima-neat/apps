@@ -33,8 +33,8 @@ processed, such as the link to a `VideoSender`.
   topologies reference ("Output memory") says when a result needs it, and its model reference
   ("Read outputs") says how to read a result once.
 - A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
-  `TensorMemory` its first stage runs on: the default `DSP` for a model with preprocessing,
-  `MLA` for direct model input, `CPU` for CPU work.
+  `TensorMemory` its first stage runs on. Keep the default placement for a model with
+  preprocessing, `MLA` for direct model input, `CPU` for CPU work.
 
 ## Send every frame to the VideoSender
 
@@ -142,7 +142,7 @@ Change these only after a measurement points at them, one at a time:
 |---|---|
 | `OutputOptions::EveryFrame(n)`, `max_buffers` | Results waiting on a named `Output` for the application to pull |
 | `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. The high-density example keeps it equal to its `EveryFrame(n)`. A graph with no named `Input` or `Output` can leave it unset: on a Modalix PCIe Card, a graph from `PCIeSrc` back to the PCIe host ran 20 and 60 streams at the same rate with 4 and 16 |
-| `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the pre- and postprocessing (`processcvu`), MLA, and decode stages, so model stages overlap. Unset, live fan-in keeps one chain with no stage queues, and on a linear graph the queues Neat inserts hold 5 frames. On live fan-in at 1, the MLA stage takes one frame at a time, so the model runs at most one frame per MLA stage time, host work and device time together. Use 2 when the streams' total frame rate is close to that limit: on a Modalix DevKit, YOLO26n's MLA stage took about 1.66 ms per frame, so 20 streams of 720p30 lost frames at 1 and kept up at 2 |
+| `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the pre- and postprocessing (`processcvu`), MLA, and decode stages. Model stages then overlap. Unset, live fan-in keeps one chain with no stage queues, and on a linear graph the queues Neat inserts hold 5 frames. On live fan-in at 1, the MLA stage takes one frame at a time, so the model runs at most one frame per MLA stage time, host work and device time together. Use 2 when the streams' total frame rate is close to that limit: on a Modalix DevKit, YOLO26n's MLA stage took about 1.66 ms per frame, so 20 streams of 720p30 lost frames at 1 and kept up at 2 |
 | `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
 | `SimaDecodeOptions::num_buffers`, `input_buffers` | Decoded frames and encoded input buffers each decoder keeps. The high-density example uses `input_buffers = 2` |
