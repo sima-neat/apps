@@ -197,6 +197,8 @@ e2e:
 The first entry under `models` is the model the suite runs with; every entry is
 downloaded. `variants` are exercised only when `SIMANEAT_APPS_TEST_MODEL_VARIANTS=1`,
 which the nightly workflow sets, so a pull request run stays at one model per suite.
+A `source: huggingface` entry records a LLiMa model and its `repo`. The harness does not
+download it, so no suite lists it under its own `models`.
 
 A C++ e2e suite that runs from a `src/host/` build with a Modalix PCIe Card
 sets `e2e.cpp.requires_pcie_card: true`, and no other language accepts the key.

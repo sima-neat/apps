@@ -68,6 +68,17 @@ person in view, whom every COCO model labels `person`. CI has no camera, so the 
 `tests/test-scope.yaml` sets `enabled: false` with that reason for both languages, and the pull
 request records an end-to-end run by hand on a DevKit with the scene in view.
 
+## When the example needs a GenAI model
+
+The test harness downloads no LLiMa model: `scripts/download_models.sh` fails on a
+`source: huggingface` entry. Name the model and its `repo` under `models` in
+`tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
+that needs the model skips, with `skip_unless_e2e_ready`, unless the GenAI server the shipped
+config names answers, and the pull request records its run by hand on a DevKit with the server
+running. A second end-to-end test runs the example with the client set to a closed port and
+asserts what the README promises for a server that is not running, because that needs no
+model.
+
 ## Where other checks live
 
 - The shared config reader's missing and mistyped keys and unknown table values are tested

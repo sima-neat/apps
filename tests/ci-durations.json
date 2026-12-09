@@ -78,7 +78,7 @@
     "python:unit:face-detection/face-detector": 4.12,
     "python:unit:face-detection/single-stream-thermal-face-detector": 4.68,
     "python:unit:feature-extraction/superpoint-feature-extractor": 2.71,
-    "python:unit:genai/detection-to-vlm-assistant": 1.48,
+    "python:unit:genai/tracked-object-describer": 1.48,
     "python:unit:genai/neat-genai-studio": 27.98,
     "python:unit:harness": 23.33,
     "python:unit:multi-model/mipi-multi-model": 3.45,
