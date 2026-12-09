@@ -36,7 +36,8 @@ const std::map<std::string, std::string> kPlaceholderTestValues = {
     {"rtsp-source-ip", "127.0.0.1"},
     {"port", "8554"},
     {"stream-name", "stream"},
-    {"model-path", "model_mpk.tar.gz"}};
+    {"model-path", "model_mpk.tar.gz"},
+    {"llima-model-dir", "llima-model"}};
 
 std::string placeholder_test_value(const std::string& name, const fs::path& path) {
   static const std::regex rtsp_url("rtsp-url-([0-9]+)");

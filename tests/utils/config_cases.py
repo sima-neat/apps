@@ -35,6 +35,7 @@ PLACEHOLDER_TEST_VALUES = {
     "port": "8554",
     "stream-name": "stream",
     "model-path": "model_mpk.tar.gz",
+    "llima-model-dir": "llima-model",
 }
 _RTSP_URL = re.compile(r"rtsp-url-([0-9]+)")
 _COMMENT = re.compile(r"(^|\s)#")
