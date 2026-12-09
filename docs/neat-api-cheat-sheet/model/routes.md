@@ -162,8 +162,8 @@ The [Face Detector](../../../examples/face-detection/face-detector/) loads
 its RetinaFace model with `preprocess.kind = InputKind::Tensor` and builds
 this chain by hand
 ([`main.cpp`](../../../examples/face-detection/face-detector/src/cpp/main.cpp)
-lines 270–274, [`main.py`](../../../examples/face-detection/face-detector/src/python/main.py)
-lines 173–177):
+lines 258–262, [`main.py`](../../../examples/face-detection/face-detector/src/python/main.py)
+lines 172–176):
 
 | Node | C++ | Python |
 |---|---|---|

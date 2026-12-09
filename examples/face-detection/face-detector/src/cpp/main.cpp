@@ -15,7 +15,6 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cctype>
 #include <cstdint>
@@ -164,12 +163,8 @@ struct Config {
   fs::path output_dir;
   float conf = 0.4f;
   float nms = 0.4f;
-  int top_k = 5000;
   int keep_top_k = 750;
   int max_draw = 50;
-  bool landmarks = true;
-  bool profile = false;
-  int num_runs = 100;
 };
 
 static bool is_image_file(const fs::path& path) {
@@ -198,23 +193,16 @@ static Config load_config(const fs::path& path) {
   cfg.output_dir = raw.string_or("io.output_dir", "sandbox/face-detector");
   cfg.conf = static_cast<float>(raw.double_or("decode.confidence_threshold", 0.4));
   cfg.nms = static_cast<float>(raw.double_or("decode.nms_iou", 0.4));
-  cfg.top_k = raw.int_or("decode.top_k", 5000);
   cfg.keep_top_k = raw.int_or("decode.keep_top_k", 750);
   cfg.max_draw = raw.int_or("decode.max_draw", 50);
-  cfg.landmarks = raw.bool_or("decode.landmarks", true);
-  cfg.profile = raw.bool_or("runtime.profile", false);
-  cfg.num_runs = raw.int_or("runtime.num_runs", 100);
   if (cfg.conf < 0.0f || cfg.conf > 1.0f) {
     throw std::runtime_error("decode.confidence_threshold must be in [0.0, 1.0]");
   }
   if (cfg.nms < 0.0f || cfg.nms > 1.0f) {
     throw std::runtime_error("decode.nms_iou must be in [0.0, 1.0]");
   }
-  if (cfg.top_k < 1 || cfg.keep_top_k < 1 || cfg.max_draw < 0) {
+  if (cfg.keep_top_k < 1 || cfg.max_draw < 0) {
     throw std::runtime_error("decode top/max values must be valid");
-  }
-  if (cfg.num_runs < 1) {
-    throw std::runtime_error("runtime.num_runs must be >= 1");
   }
   return cfg;
 }
@@ -279,8 +267,9 @@ int main(int argc, char** argv) {
 
     std::vector<Detection> dets;
 
-    if (args.profile) {
-      const fs::path& image_path = image_paths.front();
+    fs::create_directories(args.output_dir);
+    int processed = 0;
+    for (const fs::path& image_path : image_paths) {
       cv::Mat bgr_u8 = cv::imread(image_path.string(), cv::IMREAD_COLOR);
       if (bgr_u8.empty()) {
         throw std::runtime_error("failed to read image: " + image_path.string());
@@ -293,141 +282,48 @@ int main(int argc, char** argv) {
       cv::resize(padded, resized, cv::Size(kInferW, kInferH), 0, 0, cv::INTER_LINEAR);
       simaai::neat::Tensor input_t = tensor_from_hwc_f32(resized);
 
-      const int runs = std::max(1, args.num_runs);
-      std::vector<double> graph_times;
-      std::vector<double> post_times;
-      graph_times.reserve(runs);
-      post_times.reserve(runs);
-
-      for (int i = 0; i < runs; ++i) {
-        const auto t0 = std::chrono::steady_clock::now();
-        if (!run.push(simaai::neat::TensorList{input_t})) {
-          throw std::runtime_error("run.push failed during profiling");
-        }
-        auto out_sample = run.pull();
-        const auto t1 = std::chrono::steady_clock::now();
-        if (!out_sample.has_value()) {
-          throw std::runtime_error("run.pull returned no sample during profiling");
-        }
-
-        const auto t2 = std::chrono::steady_clock::now();
-        const std::vector<simaai::neat::Tensor> out_tensors = collect_tensors(*out_sample);
-        dets.clear();
-        retinaface::decode_outputs(out_tensors, dets, meta, args.conf, args.nms, args.top_k,
-                                   args.keep_top_k, args.landmarks);
-        const auto t3 = std::chrono::steady_clock::now();
-
-        const std::chrono::duration<double> dt_graph = t1 - t0;
-        const std::chrono::duration<double> dt_post = t3 - t2;
-        graph_times.push_back(dt_graph.count());
-        post_times.push_back(dt_post.count());
+      if (!run.push(simaai::neat::TensorList{input_t})) {
+        throw std::runtime_error("run.push failed");
       }
 
-      const auto stats = [](const std::vector<double>& v) {
-        struct S {
-          double mean;
-          double min;
-          double max;
-          double sum;
-        };
-        S s{0.0, v.empty() ? 0.0 : v[0], v.empty() ? 0.0 : v[0], 0.0};
-        for (double x : v) {
-          s.sum += x;
-          s.min = std::min(s.min, x);
-          s.max = std::max(s.max, x);
+      auto out_sample = run.pull();
+      if (!out_sample.has_value()) {
+        throw std::runtime_error("run.pull returned no sample");
+      }
+
+      const std::vector<simaai::neat::Tensor> out_tensors = collect_tensors(*out_sample);
+      std::cout << "Model produced " << out_tensors.size() << " tensor(s)\n";
+      for (size_t i = 0; i < out_tensors.size(); ++i) {
+        const auto& t = out_tensors[i];
+        std::cout << "  [" << i << "] dtype=" << static_cast<int>(t.dtype) << " shape=[";
+        for (size_t d = 0; d < t.shape.size(); ++d) {
+          std::cout << t.shape[d] << (d + 1 < t.shape.size() ? "," : "");
         }
-        if (!v.empty()) {
-          s.mean = s.sum / static_cast<double>(v.size());
-        }
-        return s;
-      };
+        std::cout << "]\n";
+      }
 
-      const auto graph_stats = stats(graph_times);
-      const auto post = stats(post_times);
+      retinaface::decode_outputs(out_tensors, dets, meta, args.conf, args.nms, args.keep_top_k);
 
-      const double runs_d = static_cast<double>(graph_times.size());
-      const double fps_graph = runs_d / graph_stats.sum;
-      const double fps_post = runs_d / post.sum;
-      const double total_sum = graph_stats.sum + post.sum;
-      const double fps_overall = runs_d / total_sum;
-
-      std::cout << "Profiling over " << graph_times.size() << " runs (image='"
-                << image_path.string() << "'):\n";
-      std::cout << "  Graph run (push+pull): mean=" << graph_stats.mean
-                << "s, min=" << graph_stats.min << "s, max=" << graph_stats.max
-                << "s, FPS=" << fps_graph << "\n";
-      std::cout << "  Postprocessing (decode+NMS): mean=" << post.mean << "s, min=" << post.min
-                << "s, max=" << post.max << "s, FPS=" << fps_post << "\n";
-      std::cout << "  Overall (graph + post): mean=" << (total_sum / runs_d)
-                << "s, min=" << (graph_stats.min + post.min)
-                << "s, max=" << (graph_stats.max + post.max) << "s, FPS=" << fps_overall << "\n";
-
-      std::cout << "Last run detections: " << dets.size() << "\n";
+      std::cout << "Detections: " << dets.size() << "\n";
       for (size_t i = 0; i < std::min<size_t>(dets.size(), 20); ++i) {
         const auto& d = dets[i];
         std::cout << "  [" << i << "] score=" << d.score << " box=[" << d.x1 << "," << d.y1 << ","
                   << d.x2 << "," << d.y2 << "]\n";
       }
-    } else {
-      fs::create_directories(args.output_dir);
-      int processed = 0;
-      for (const fs::path& image_path : image_paths) {
-        cv::Mat bgr_u8 = cv::imread(image_path.string(), cv::IMREAD_COLOR);
-        if (bgr_u8.empty()) {
-          throw std::runtime_error("failed to read image: " + image_path.string());
-        }
-        cv::Mat bgr_f32;
-        bgr_u8.convertTo(bgr_f32, CV_32FC3);
-        bgr_mean_subtract_inplace(bgr_f32);
-        auto [padded, meta] = pad_to_aspect(bgr_f32, kInferW, kInferH);
-        cv::Mat resized;
-        cv::resize(padded, resized, cv::Size(kInferW, kInferH), 0, 0, cv::INTER_LINEAR);
-        simaai::neat::Tensor input_t = tensor_from_hwc_f32(resized);
 
-        if (!run.push(simaai::neat::TensorList{input_t})) {
-          throw std::runtime_error("run.push failed");
-        }
-
-        auto out_sample = run.pull();
-        if (!out_sample.has_value()) {
-          throw std::runtime_error("run.pull returned no sample");
-        }
-
-        const std::vector<simaai::neat::Tensor> out_tensors = collect_tensors(*out_sample);
-        std::cout << "Model produced " << out_tensors.size() << " tensor(s)\n";
-        for (size_t i = 0; i < out_tensors.size(); ++i) {
-          const auto& t = out_tensors[i];
-          std::cout << "  [" << i << "] dtype=" << static_cast<int>(t.dtype) << " shape=[";
-          for (size_t d = 0; d < t.shape.size(); ++d) {
-            std::cout << t.shape[d] << (d + 1 < t.shape.size() ? "," : "");
-          }
-          std::cout << "]\n";
-        }
-
-        retinaface::decode_outputs(out_tensors, dets, meta, args.conf, args.nms, args.top_k,
-                                   args.keep_top_k, args.landmarks);
-
-        std::cout << "Detections: " << dets.size() << "\n";
-        for (size_t i = 0; i < std::min<size_t>(dets.size(), 20); ++i) {
-          const auto& d = dets[i];
-          std::cout << "  [" << i << "] score=" << d.score << " box=[" << d.x1 << "," << d.y1 << ","
-                    << d.x2 << "," << d.y2 << "]\n";
-        }
-
-        cv::Mat overlay = bgr_u8.clone();
-        draw_detections(overlay, dets, args.max_draw);
-        const fs::path output_path =
-            args.output_dir / (image_path.stem().string() + "_retinaface.png");
-        if (!cv::imwrite(output_path.string(), overlay)) {
-          throw std::runtime_error("failed to write: " + output_path.string());
-        }
-        ++processed;
-        std::cout << "[" << processed << "/" << image_paths.size() << "] "
-                  << image_path.filename().string() << ": " << dets.size() << " detections -> "
-                  << output_path.filename().string() << "\n";
+      cv::Mat overlay = bgr_u8.clone();
+      draw_detections(overlay, dets, args.max_draw);
+      const fs::path output_path =
+          args.output_dir / (image_path.stem().string() + "_retinaface.png");
+      if (!cv::imwrite(output_path.string(), overlay)) {
+        throw std::runtime_error("failed to write: " + output_path.string());
       }
-      std::cout << "Done: " << processed << " images processed\n";
+      ++processed;
+      std::cout << "[" << processed << "/" << image_paths.size() << "] "
+                << image_path.filename().string() << ": " << dets.size() << " detections -> "
+                << output_path.filename().string() << "\n";
     }
+    std::cout << "Done: " << processed << " images processed\n";
 
     run.close();
     return 0;

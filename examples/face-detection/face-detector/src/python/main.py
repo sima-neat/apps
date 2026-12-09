@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -250,11 +249,8 @@ def main() -> int:
     output_dir = Path(io_cfg.get("output_dir", "sandbox/face-detector"))
     confidence_threshold = float(decode_cfg.get("confidence_threshold", 0.4))
     nms_threshold = float(decode_cfg.get("nms_iou", 0.4))
-    top_k = int(decode_cfg.get("top_k", 5000))
     keep_top_k = int(decode_cfg.get("keep_top_k", 750))
     max_draw = int(decode_cfg.get("max_draw", 50))
-    profile = bool(runtime_cfg.get("profile", False))
-    num_runs = int(runtime_cfg.get("num_runs", 100))
 
     global VERBOSE
     VERBOSE = bool(runtime_cfg.get("verbose", False))
@@ -272,105 +268,6 @@ def main() -> int:
     if not image_paths:
         print(f"No images found in {input_dir}", file=sys.stderr)
         return 3
-
-    # Profiling mode: reuse a single graph run and frame, and profile graph vs postprocessing.
-    if profile:
-        image_path = image_paths[0]
-        try:
-            run = build_retinaface_runner(model_path)
-            input_tensor, orig_bgr, meta = prepare_retinaface_frame(image_path)
-        except Exception as e:
-            print(f"Error during graph preparation: {e}", file=sys.stderr)
-            return 3
-
-        graph_times: list[float] = []
-        post_times: list[float] = []
-        total_runs = num_runs
-        last_detections: list[dict[str, Any]] = []
-
-        for i in range(total_runs):
-            t0 = time.perf_counter()
-            if not run.push([input_tensor]):
-                print(f"Run {i}: failed to push frame into Graph pipeline", file=sys.stderr)
-                break
-            sample = run.pull()
-            t1 = time.perf_counter()
-            if sample is None:
-                print(f"Run {i}: Graph.pull() returned None", file=sys.stderr)
-                break
-
-            tensors = collect_tensors(sample)
-            np_outs = tensor_numpy_outputs(tensors)
-            bboxes, scores, landmarks = retinaface.parse_retinaface_outputs(np_outs)
-            t2 = time.perf_counter()
-
-            detections = retinaface.postprocess_retinaface(
-                bboxes,
-                scores,
-                landmarks,
-                meta,
-                confidence_threshold=confidence_threshold,
-                nms_threshold=nms_threshold,
-                top_k=top_k,
-                keep_top_k=keep_top_k,
-                with_landmarks=landmarks is not None,
-            )
-            t3 = time.perf_counter()
-
-            graph_times.append(t1 - t0)
-            post_times.append(t3 - t2)
-            last_detections = detections
-
-        try:
-            run.close()
-        except Exception as e:
-            print(f"Error while closing graph run: {e}", file=sys.stderr)
-
-        if not graph_times:
-            print("Profiling aborted: no successful runs", file=sys.stderr)
-            return 4
-
-        graph_arr = np.array(graph_times, dtype=np.float64)
-        post_arr = np.array(post_times, dtype=np.float64)
-        total_arr = graph_arr + post_arr
-
-        runs = float(len(graph_times))
-        graph_fps = runs / graph_arr.sum()
-        post_fps = runs / post_arr.sum()
-        overall_fps = runs / total_arr.sum()
-
-        print(f"Profiling over {len(graph_times)} runs (image='{image_path}'):")
-        print(
-            f"  Graph run (push+pull): "
-            f"mean={graph_arr.mean():.6f}s, "
-            f"min={graph_arr.min():.6f}s, "
-            f"max={graph_arr.max():.6f}s, "
-            f"FPS={graph_fps:.2f}"
-        )
-        print(
-            f"  Postprocessing (parse+decode+NMS): "
-            f"mean={post_arr.mean():.6f}s, "
-            f"min={post_arr.min():.6f}s, "
-            f"max={post_arr.max():.6f}s, "
-            f"FPS={post_fps:.2f}"
-        )
-        print(
-            f"  Overall (graph + post): "
-            f"mean={total_arr.mean():.6f}s, "
-            f"min={total_arr.min():.6f}s, "
-            f"max={total_arr.max():.6f}s, "
-            f"FPS={overall_fps:.2f}"
-        )
-
-        print(f"Last run detections: {len(last_detections)}")
-        for i, det in enumerate(last_detections[:20]):
-            box = det["box"]
-            print(
-                f"  [{i}] score={det['score']:.4f} "
-                f"box=[{box[0]:.1f},{box[1]:.1f},{box[2]:.1f},{box[3]:.1f}]"
-            )
-        # Intentionally do NOT write an output image in profiling mode.
-        return 0
 
     output_dir.mkdir(parents=True, exist_ok=True)
     processed = 0
@@ -404,9 +301,7 @@ def main() -> int:
                 meta,
                 confidence_threshold=confidence_threshold,
                 nms_threshold=nms_threshold,
-                top_k=top_k,
                 keep_top_k=keep_top_k,
-                with_landmarks=landmarks is not None,
             )
 
             out_img = draw_detections(orig_bgr, detections)

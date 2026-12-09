@@ -46,8 +46,7 @@ int main(int argc, char** argv) {
   write_e2e_config("face-detector", config_path,
                    {{"model.path", model_path},
                     {"io.input_dir", input_dir},
-                    {"io.output_dir", out_dir},
-                    {"runtime.num_runs", "1"}});
+                    {"io.output_dir", out_dir}});
 
   int timeout = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 30000);
 

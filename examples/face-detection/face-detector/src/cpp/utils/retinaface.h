@@ -28,6 +28,9 @@ constexpr std::array<std::array<int, 2>, 3> kMinSizes = {{{16, 32}, {64, 128}, {
 constexpr std::array<int, 3> kSteps = {8, 16, 32};
 constexpr std::array<float, 2> kVariance = {0.1f, 0.2f};
 
+// The highest-scoring candidates that go into NMS.
+constexpr int kTopK = 5000;
+
 struct PreprocMeta {
   int orig_h = 0;
   int orig_w = 0;
@@ -243,7 +246,7 @@ inline void append_rows_python_style(const simaai::neat::Tensor& tensor, int gro
 
 inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
                            std::vector<Detection>& out, const PreprocMeta& meta, float conf_thr,
-                           float nms_iou, int top_k, int keep_top_k, bool with_landmarks) {
+                           float nms_iou, int keep_top_k) {
   if (tensors.size() != 9) {
     throw std::runtime_error("expected exactly 9 tensors for RetinaFace (got " +
                              std::to_string(tensors.size()) + ")");
@@ -300,15 +303,12 @@ inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
     cand.x2 = box[2];
     cand.y2 = box[3];
     cand.score = prob;
-
-    if (with_landmarks) {
-      cand.landm = decode_landmarks(p, &land_rows[i * 10]);
-    }
+    cand.landm = decode_landmarks(p, &land_rows[i * 10]);
     cands.push_back(cand);
   }
 
   std::vector<Candidate> kept;
-  for (const size_t i : kept_faces(cands, nms_iou, top_k, keep_top_k)) {
+  for (const size_t i : kept_faces(cands, nms_iou, kTopK, keep_top_k)) {
     kept.push_back(cands[i]);
   }
 

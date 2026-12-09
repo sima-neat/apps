@@ -23,6 +23,9 @@ CFG_MNET = {
     "clip": False,
 }
 
+# The highest-scoring candidates that go into NMS.
+TOP_K = 5000
+
 
 class PreprocMeta(NamedTuple):
     orig_h: int
@@ -167,19 +170,14 @@ def postprocess_retinaface(
     *,
     confidence_threshold: float,
     nms_threshold: float,
-    top_k: int,
     keep_top_k: int,
-    with_landmarks: bool,
 ) -> list[dict[str, Any]]:
     priors = prior_boxes(INFER_HEIGHT, INFER_WIDTH)
     decoded_boxes = decode(bboxes.squeeze(0), priors, CFG_MNET["variance"])
 
     # scores: (1, N, 2) -> face prob
     face_scores = scores.squeeze(0)[:, 1]
-    if with_landmarks:
-        decoded_landms = decode_landm(landmarks.squeeze(0), priors, CFG_MNET["variance"])
-    else:
-        decoded_landms = None
+    decoded_landms = decode_landm(landmarks.squeeze(0), priors, CFG_MNET["variance"])
 
     # Filter by confidence
     inds = np.where(face_scores > confidence_threshold)[0]
@@ -188,16 +186,14 @@ def postprocess_retinaface(
 
     decoded_boxes = decoded_boxes[inds]
     face_scores = face_scores[inds]
-    if decoded_landms is not None:
-        decoded_landms = decoded_landms[inds]
+    decoded_landms = decoded_landms[inds]
 
     keep = kept_faces(
-        decoded_boxes, face_scores, nms_iou=nms_threshold, top_k=top_k, keep_top_k=keep_top_k
+        decoded_boxes, face_scores, nms_iou=nms_threshold, top_k=TOP_K, keep_top_k=keep_top_k
     )
     dets = np.hstack((decoded_boxes[keep], face_scores[keep, np.newaxis]))
     dets = dets.astype(np.float32, copy=False)
-    if decoded_landms is not None:
-        decoded_landms = decoded_landms[keep]
+    decoded_landms = decoded_landms[keep]
 
     # Scale from model space -> padded image space -> original image space
     boxes = dets[:, :4].copy()
@@ -216,11 +212,10 @@ def postprocess_retinaface(
             "box": boxes[i],
             "score": float(dets[i, 4]),
         }
-        if decoded_landms is not None:
-            landm = decoded_landms[i].copy()
-            for j in range(0, 10, 2):
-                landm[j] = landm[j] * meta.padded_w - meta.pad_left
-                landm[j + 1] = landm[j + 1] * meta.padded_h - meta.pad_top
-            item["landmarks"] = landm
+        landm = decoded_landms[i].copy()
+        for j in range(0, 10, 2):
+            landm[j] = landm[j] * meta.padded_w - meta.pad_left
+            landm[j + 1] = landm[j + 1] * meta.padded_h - meta.pad_top
+        item["landmarks"] = landm
         output.append(item)
     return output

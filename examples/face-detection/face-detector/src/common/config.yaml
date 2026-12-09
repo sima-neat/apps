@@ -8,12 +8,8 @@ io:                          # Input and output paths.
 decode:                      # RetinaFace decode settings.
   confidence_threshold: 0.40 # Minimum face confidence.
   nms_iou: 0.40              # Overlap threshold for NMS.
-  top_k: 5000                # Candidate boxes before NMS.
   keep_top_k: 750            # Candidate boxes after NMS.
   max_draw: 50               # Max faces to draw per image.
-  landmarks: true            # Draw five facial landmarks.
 
 runtime:                     # Runtime settings.
-  profile: false             # Print profiling summaries.
-  num_runs: 100              # Number of repeated runs for profiling.
   verbose: false             # Print verbose runtime output.

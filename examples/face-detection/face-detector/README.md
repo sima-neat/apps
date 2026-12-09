@@ -60,7 +60,7 @@ Set `model.path` in the config to the downloaded package.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml` and set `model.path`, `io.input_dir`, and `io.output_dir`. You can also change the confidence threshold or turn facial landmarks off.
+Open `${APP_DIR}/src/common/config.yaml` and set `model.path`, `io.input_dir`, and `io.output_dir`. You can also change the confidence threshold.
 
 ## Run
 
@@ -109,7 +109,7 @@ failing on the tensor count.
 
 - Verify `model.path` if model loading fails.
 - Lower `decode.confidence_threshold` if expected faces are missing.
-- Adjust `decode.nms_iou` or `decode.top_k` if duplicate boxes remain.
+- Adjust `decode.nms_iou` if duplicate boxes remain.
 - Confirm `io.output_dir` can be created.
 
 ## Source Files
