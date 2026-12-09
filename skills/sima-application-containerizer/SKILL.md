@@ -19,19 +19,22 @@ build and the push run there, and `dk container` runs every DevKit command over 
 ## Steps
 
 1. **Check the registry, Docker, and the Core.** Read [setup](references/setup.md). In the SDK
-   shell, `echo "$SIMA_CONTAINER_REGISTRY $SIMA_DEVKIT_CONTAINER_REGISTRY"` prints the address
-   the SDK pushes to and the address the DevKit pulls from. `dk container list` shows whether
-   Docker runs on the DevKit. On a DevKit without Docker, that command itself asks
+   shell, `echo "$SIMA_CONTAINER_REGISTRY $SIMA_DEVKIT_CONTAINER_REGISTRY $DEVKIT_SYNC_DEVKIT_IP"`
+   prints the address the SDK pushes to, the address the DevKit pulls from, and the DevKit's
+   address. They have to name the DevKit as it is reachable now and the host as the DevKit
+   reaches it: when either changed address since setup, move the shell for one session first,
+   as setup says. `dk container list` shows whether Docker runs on the DevKit. On a DevKit without Docker, that command itself asks
    `Set up Docker on the DevKit now? [y/N]`, or without a terminal prints
    `Docker is not ready on the DevKit.` and names `dk container setup --yes`. Answer `N` and ask
    the user, because the install changes the board's packages and needs internet access there.
    Run `dk container setup --yes` only after they agreed.
-   Read the DevKit's Core with `neat --json` on the DevKit. A binary built in this SDK needs the
-   Core that `/etc/sdk-release` names in the SDK shell. A pre-built binary, such as one from the
-   installed Apps bundle, needs the `libsima_neat.so.<N>` that `readelf -d <binary> | grep NEEDED`
-   prints, and the DevKit's `/usr/lib` has to hold it. Done when both registry addresses are
-   set, Docker answers on the DevKit, and the DevKit's Core is 0.6.0 or newer and provides the
-   Core library the binary needs.
+   Read the DevKit's Core with `neat --json` on the DevKit: `components.core.tag` names its
+   build. A C++ binary has to be built against that same build. For a binary built in this SDK,
+   `/etc/sdk-release` in the SDK shell names its Core. For the pre-built binary of an installed
+   Apps bundle, `deps/neat-core.json` in the bundle root names it under `spec`. A binary built
+   against another build of the same `libsima_neat.so.<N>` loads and runs and can still abort,
+   as setup explains. Done when the three addresses are current, Docker answers on the DevKit,
+   the DevKit's Core is 0.6.0 or newer, and the binary's Core build is the DevKit's.
 
 2. **Lay out the image.** Read [image](references/image.md). List the files the application
    reads at run time: the binary, or the Python entry point and the modules it imports, the
@@ -42,6 +45,7 @@ build and the push run there, and `dk container` runs every DevKit command over 
    pyneat virtual environment stays outside the image. Done when every path
    the config or the code reads resolves to a file in the image, or to a mount the run settings
    provide.
+   A build with the local output that image describes lists the files before any push.
 
 3. **Build and push.** Write the `Dockerfile` from the template in [image](references/image.md).
    Stage the files it copies in a folder of their own, because the build sends that whole folder

@@ -22,13 +22,17 @@ prints the address it chose. Setup exports two addresses in every SDK shell:
   DevKit address into `insecure-registries` in the DevKit's `/etc/docker/daemon.json` with
   `sudo -n`, so the DevKit user needs passwordless sudo. It replaces the address an earlier
   deploy wrote and keeps other entries, and it restarts Docker there when the setting changed,
-  which stops every container that runs. Deploy once before other containers start.
+  which stops every container that runs. Deploy once before other containers start. Every
+  deploy prints `The DevKit can now download images from <host>:<port>.`, and one that finds
+  the entry in place restarts nothing.
 - If `dk container` reports that the registry is not configured, or the host's address changed
   since setup, rerun `sima-cli sdk setup --devkit <devkit-ip>` and open a new SDK shell. When
   the registry already answers on the host's new address, move the SDK shell for one session
   instead: `export DEVKIT_SYNC_DEVKIT_IP=<devkit-ip> SIMA_DEVKIT_CONTAINER_REGISTRY=<host-ip>:<port>`,
   and `ssh-keyscan -H <devkit-ip> >> ~/.ssh/known_hosts` so that `dk` accepts the DevKit's key
   at the new address.
+  Each new shell needs the exports again, and so does each command an agent runs in a shell of
+  its own.
 - Ask the user before you rerun setup, because it changes their SDK and their DevKit: it removes
   and recreates the SDK container, and it installs the SDK's own Core on the DevKit. A DevKit
   that ran a newer or pinned Core loses it, and a binary built against that Core then fails with
@@ -75,14 +79,18 @@ things have to agree:
 - The DevKit's Core is 0.6.0 or newer. An older Core identifies the board from
   `/proc/device-tree`, which Docker hides, and every application exits with
   `closed owned platform capability unavailable`.
-- A C++ binary is built against that same Core. In the SDK shell, `/etc/sdk-release` names the
-  Core the sysroot holds, which is the Core of a binary built in this SDK. On the DevKit,
-  `neat --json` names the installed Core under `components.core`. A binary built against one
-  Core can fail to load on another Core's `libsima_neat`.
-- For a binary the SDK did not build, such as the pre-built one in the installed Apps bundle,
-  the library it needs is the check, not `/etc/sdk-release`: in the SDK shell,
-  `readelf -d <binary> | grep NEEDED` prints the `libsima_neat.so.<N>` it needs, and on the
-  DevKit `ls /usr/lib/libsima_neat.so.*` shows whether the DevKit provides it.
+- A C++ binary is built against that same Core build. On the DevKit, `neat --json` names the
+  installed Core under `components.core`, and `tag` names its build. In the SDK shell,
+  `/etc/sdk-release` names the Core the sysroot holds, which is the Core of a binary built in
+  this SDK. An installed Apps bundle names the Core its pre-built binaries were built against in
+  `deps/neat-core.json`, under `spec`. Compare the build, not the library name alone: a binary
+  built against another build of the same `libsima_neat.so.<N>`, the name that
+  `readelf -d <binary> | grep NEEDED` prints, loads and runs and can still abort, at stop for
+  example, with `double free or corruption` and no shutdown line, natively as in a container.
+  A binary that needs a `libsima_neat.so.<N>` the DevKit's `/usr/lib` lacks does not load.
+  When the builds differ, build the binary against the DevKit's Core or install that Core on
+  the DevKit before you containerize. Running the application natively once and stopping it
+  shows a mismatch before any image is built.
 - A Python application needs no build. Its `pyneat` lives in the DevKit's virtual environment,
   which the Neat install on the DevKit keeps at the DevKit's Core, and the container mounts
   that environment.

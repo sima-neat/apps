@@ -25,10 +25,13 @@ A Python application adds `--mount type=bind,src=<venv>,dst=<venv>,readonly`. `<
 the DevKit user's IDs, which `id -u` and `id -g` print on the DevKit. The mounts and devices are
 the ones the Apps `docker/parallel-apps` example runs its examples with, for RTSP input, the
 hardware decoder, the MLA, and Insight output over UDP. `ls /dev/dma_heap` on the DevKit lists
-its memory heaps. A model whose unpacked size does not fit the `/tmp` tmpfs adds
+more heaps than the two the command passes, and those two are enough: the MLA, the decoder, and
+Insight output ran with no other. Start without `SIMA_MPK_EXTRACT_ROOT`: Core prints
+`package storage: tmpfs` when the unpacked model fits the `/tmp` tmpfs. A model that does not
+fit fails with `output_storage_unavailable` and adds
 `--env SIMA_MPK_EXTRACT_ROOT=<devkit-folder> --mount type=bind,src=<devkit-folder>,dst=<devkit-folder>`,
 without `readonly`, for a folder the DevKit user can write, such as one under the DevKit's NVMe
-filesystem.
+filesystem. Core then prints `package storage: NVMe`.
 
 ## Each setting and its reason
 
@@ -53,14 +56,17 @@ buffering at its first write, which comes after that redirect, so a line printed
 waits in the buffer until exit, and a terminal (`--tty`) changes nothing for it. Python chooses
 at interpreter start, so it block-buffers whenever the container has no terminal, as a detached
 one does. The C++ entry point in [image](image.md) runs the binary through `stdbuf -oL`, and the
-Python image sets `PYTHONUNBUFFERED=1`, so each line appears when it is printed. Core's lines
-come through its own reader, so an application line can appear before or after a Core line
-printed at the same time.
-Three lines are expected in every container and harmless: GStreamer's
+Python image sets `PYTHONUNBUFFERED=1`, so each line appears when it is printed. The
+application's stdout and Core's stderr are two streams. `dk container logs <name>` and
+`ssh <devkit> docker logs <name>` carry them apart, so the merged output lists every stdout line
+first, and the application's first line stands above Core's `[1/4]`. `--follow` keeps the order
+of time, and so does `docker logs <name> 2>&1` run on the DevKit itself.
+Four kinds of line are expected in every container and harmless: GStreamer's
 `External plugin loader failed`, because its plugin scanner helper is not run,
 `Fontconfig error: Cannot load default config file`, because the image has no font
-configuration, and `WARN:kernel-driver implies arch: Modalix`, because Docker hides
-`/proc/device-tree` and Core identifies the board from the kernel driver instead.
+configuration, `WARN:kernel-driver implies arch: Modalix`, which a native run prints too, and
+Core's own `[WARN]` advisories, such as the model preprocess planner's, which read as in a
+native run.
 
 ## Several containers
 

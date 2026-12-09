@@ -26,8 +26,8 @@ The template is for an Apps example and keeps the layout of the installed bundle
 root, so `model.labels`, read from the working directory, resolves as in a native run, and the
 config keeps its depth under `examples/`, so its `model.path` climbs to `/apps/models`.
 `<example>` is the example's folder under `examples/`, such as
-`object-detection/single-stream-object-detector`, and `<model>` the model's folder under
-`models/`.
+`object-detection/single-stream-object-detector`, and `<model>` the model's top folder under
+`models/`, such as `yolo26m`, so the `COPY` takes every variant under it.
 
 ```dockerfile
 FROM scratch
@@ -84,8 +84,8 @@ ENTRYPOINT ["<venv>/bin/python3", "/apps/examples/<example>/src/python/main.py",
 - The user installs the packages the application needs beyond `pyneat`, such as `opencv-python`
   or `pyyaml`, into the virtual environment on the DevKit before the first run, with
   `source ~/pyneat/bin/activate` and `pip install -r requirements.txt` there. On the DevKit,
-  `<venv>/bin/python3 -c "import cv2, yaml"`, with the modules the application imports, shows
-  whether they are installed already. The image installs nothing.
+  `<venv>/bin/python3 -c "import cv2, yaml"`, with every module the application and its
+  shared modules import, shows whether they are installed already. The image installs nothing.
 - An Apps example finds `support/python` in a folder above its entry point, so the image copies
   `support/python/` to the bundle root and keeps the example's path under it, as the template
   does. A `support/python` copied next to the entry point is not found.
@@ -114,7 +114,9 @@ Stage the files the `Dockerfile` copies in a folder of their own, in the layout 
 lines name, and run the build in the SDK shell from that folder: `COPY` paths are relative to
 it, and the build sends the whole folder to Docker, so a bundle root, with every model and
 example, is the wrong place. `--push` sends the image to the SDK's registry, and the DevKit
-pulls it from there. The build log ends with
+pulls it from there. To check the paths of step 2 before a push, run the same build once with
+`--output type=local,dest=<folder>` in place of `--push`, and read that folder: it holds the
+image's files. The build log of a push ends with
 `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. To list the pushed tags,
 query the registry's API, `/v2/<image>/tags/list`. From the SDK shell, `localhost` is the
 shell's own container, so on macOS the registry is reached as
