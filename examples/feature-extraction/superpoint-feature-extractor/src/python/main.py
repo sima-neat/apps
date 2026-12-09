@@ -116,7 +116,6 @@ def run_options() -> pyneat.RunOptions:
 
 
 def gray_tensor(gray: np.ndarray) -> pyneat.Tensor:
-    """A gray image as the model's input tensor."""
     return pyneat.Tensor.from_numpy(gray, image_format=pyneat.PixelFormat.GRAY8)
 
 

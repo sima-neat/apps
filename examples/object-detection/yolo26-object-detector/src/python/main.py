@@ -49,7 +49,6 @@ def model_options(config: Config, max_detections: int) -> pyneat.ModelOptions:
 
 
 def image_tensor(image: np.ndarray) -> pyneat.Tensor:
-    """An OpenCV image as a BGR tensor."""
     return pyneat.Tensor.from_numpy(image, image_format=pyneat.PixelFormat.BGR)
 
 
