@@ -22,7 +22,9 @@ SUDO_PASSWORD="${HOST_SUDO_PASSWORD}" \
   --install-dir "${JOB_DIR}/pciehost" "${host_package}" </dev/null 2>&1 | tee "${install_log}"
 # A failed install leaves an earlier package on the host, so check what sima-cli printed.
 sima_cli_installed "${install_log}" || die "sima-cli did not complete the install of ${host_package}"
-gst-inspect-1.0 --exists neatpciehost ||
+# neatpciehost names a plugin, not an element, so --exists cannot find it. Core's PCIe job
+# checks it the same way.
+gst-inspect-1.0 neatpciehost >/dev/null 2>&1 ||
   die "${host_package} installed, but GStreamer cannot find neatpciehost"
 
 card_home="$(card_home)"
