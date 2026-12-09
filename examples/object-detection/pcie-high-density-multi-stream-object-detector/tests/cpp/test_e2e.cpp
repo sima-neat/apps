@@ -1,5 +1,5 @@
 // Runs on the PCIe host with the card attached: run.sh starts both programs as the README does, and
-// each stream's boxes, and its video when enabled, reach its Insight channel at the profile's rate.
+// each stream's boxes, and its video when enabled, reach its Insight channel at the stream's rate.
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/metadata_json_listener.h"

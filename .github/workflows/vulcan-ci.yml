@@ -624,9 +624,8 @@ jobs:
     env:
       SIMA_CLI_CHECK_FOR_UPDATE: "0"
       NEAT_VULCAN_ENV: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
-      # The card's address. The repository variable of the same name sets it for a host whose card
-      # has another address. 10.0.0.2 is card 0's default in Core's PCIe host API and the
-      # example's launcher.
+      # Card 0's address, 10.0.0.2 by default in Core's PCIe host API and the example's launcher.
+      # The repository variable of the same name replaces it on every PCIe host. The job tests card 0.
       SIMANEAT_APPS_PCIE_CARD_HOST: ${{ vars.SIMANEAT_APPS_PCIE_CARD_HOST || '10.0.0.2' }}
       APPS_PCIE_JOB_DIR: ${{ github.workspace }}/_pcie-job
       APPS_PCIE_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
@@ -665,6 +664,7 @@ jobs:
       # and the Colo step reads it through this file.
       - name: Point the Colo step at the host's media server
         run: |
+          # The route lookup sends no packet. It prints the default route's source address.
           host_ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
           [[ -n "${host_ip}" ]] || { echo "::error::Found no network address of this host."; exit 1; }
           catalog="http://${host_ip}:8088/media-sources.json"

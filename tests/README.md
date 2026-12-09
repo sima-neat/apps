@@ -160,7 +160,7 @@ runs on a runner with that hardware, from `scripts/ci/pcie/`:
 2. `check_host.sh` names every missing host package from the same list, every
    missing GStreamer element, and a `net.core.rmem_max` below 8 MiB. It also
    probes the Colo stream with `ffprobe`. The stream must be H.264 with no
-   B-frames, its size must match the example's `config.yaml`, and its frame
+   B-frames, and its size must match the example's `config.yaml`. Its frame
    rate must be the whole number the Colo step exports. The e2e test sets the
    example's `input.fps` to that rate, because the card cannot probe the
    stream. When the Colo step found no stream, this check reports it
@@ -195,8 +195,9 @@ runs on a runner with that hardware, from `scripts/ci/pcie/`:
    interrupted package install on the card and the host, so the next job, often
    Core's, finds both usable.
 
-Every call to the card has a time limit. The workflow sets the card's address,
-10.0.0.2 unless the repository variable `SIMANEAT_APPS_PCIE_CARD_HOST` names another.
+Every call to the card has a time limit. The job tests card 0. The workflow sets
+its address, 10.0.0.2 unless the repository variable `SIMANEAT_APPS_PCIE_CARD_HOST`
+names another.
 The job's downloads, build, and logs on the host stay in `_pcie-job/` of its
 checkout, which it removes at the end. The PCIe host package, the host
 packages, sima-cli, and the card's SSH key stay installed on the host. Core and
@@ -402,6 +403,7 @@ python3 -m pytest \
 - `SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS` (`1` writes per-example command/stdout/stderr logs, default: `1`)
 - `SIMANEAT_TEST_RTSP_H264_URL` (single RTSP H.264 stream URL)
 - `SIMANEAT_TEST_RTSP_H264_URLS` (comma-separated RTSP H.264 URLs)
+- `SIMANEAT_TEST_RTSP_H264_FPS` (whole frame rate of the first H.264 stream. The PCIe high-density e2e sets `input.fps` to it.)
 - `SIMANEAT_TEST_RTSP_H265_URL` (single RTSP H.265 stream URL)
 - `SIMANEAT_TEST_RTSP_H265_URLS` (comma-separated RTSP H.265 URLs)
 - `SIMANEAT_TEST_RTSP_MJPEG_URL` (single RTSP MJPEG stream URL)

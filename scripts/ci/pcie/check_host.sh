@@ -39,8 +39,8 @@ if [[ -z "${url}" ]]; then
 elif ! examples="$( (load_pcie_scope && printf '%s\n' "${PCIE_EXAMPLES[@]}") 2>"${scope_errors}")"; then
   problems+=("$(tr '\n' ' ' <"${scope_errors}")")
 elif command -v ffprobe >/dev/null 2>&1; then
-  # The e2e tests run each example's config.yaml at the stream's frame rate, which the Colo step
-  # exports, so the stream must match its size and that whole rate.
+  # The PCIe high-density e2e test runs config.yaml at the whole frame rate the Colo step exports,
+  # so the stream must match its size and that rate.
   while IFS= read -r example; do
     config="${APPS_ROOT}/examples/${example}/src/common/config.yaml"
     expected="$(python3 - "${config}" <<'PY'
