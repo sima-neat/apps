@@ -71,7 +71,8 @@ with them instead:
    - each model and dataset to download, each other `Prepare` section to run, and each
      file or folder that is already there
    - the input: the catalog video with its FPS and why you chose it, the Insight slots to
-     start, and the channels the output shows on; or the image folder or camera
+     start, and the channels the output shows on; or the RTSP URL the user gave, with no
+     slot; or the image folder or camera
    - each `config.yaml` key to change, with its current and its new value
    - the run command, whether it runs in the foreground or the background, and how to stop it
    - each service to start, such as a stopped Insight, and anything that needs the user, such
@@ -98,10 +99,13 @@ with them instead:
    the README names under `assets/datasets/`. For RTSP, import the catalog video the README
    names, or the plan chose, into Insight, check again that the plan's slots and channels are
    still free, start the stream at the README's FPS, and read its RTSP URL, as
-   [Insight](references/insight.md#start-the-input-stream) says. For a camera, find it as the
+   [Insight](references/insight.md#start-the-input-stream) says. When the user gave an RTSP
+   URL instead, keep it: start no slot for it, and check from the DevKit that it answers, with
+   `ffprobe` when the DevKit has it, otherwise by the source and frame size the example prints
+   when it starts in step 9. The Insight output still needs its free channels. For a camera, find it as the
    README's `Configure` section says. If the README tells you to verify a source, such as
    with `ffprobe` from the DevKit, run that check. Done when every input the config needs
-   exists and each RTSP stream's Insight slot is `playing`.
+   exists, and each RTSP stream's Insight slot is `playing` or the URL the user gave answers.
 
 8. **Set config.yaml.** Use the config that step 3 chose. Copy it to `<name>.orig` next to
    it once,

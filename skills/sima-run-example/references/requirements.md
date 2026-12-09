@@ -45,7 +45,8 @@ in the sky, ask the user for a video or an RTSP URL.
 
 `Configure` names each key the user edits, one bullet each. Set those keys and no others:
 
-- An RTSP `input.source` gets the URL of the Insight stream, as the DevKit reaches it. When
+- An RTSP `input.source` gets the URL the user gave, unchanged, or else the URL of the
+  Insight stream, as the DevKit reaches it. When
   Insight runs on the DevKit, that host is `127.0.0.1`. A README's advice against `localhost`
   is for an Insight on another machine.
 - `input.codec` gets the codec of the stream: `h264`, `h265`, or `mjpeg`. Insight's
