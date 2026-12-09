@@ -27,12 +27,12 @@ bool test_shipped_config_names_the_model_and_usable_values() {
   const fs::path common_dir = "examples/feature-extraction/superpoint-feature-extractor/src/common";
   const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const fs::path model_path = common_dir / config.string("model.path");
-  bool ok = expect_true(model_path.filename() == "superpoint_w8a8_mpk.tar.gz",
-                        "model.path names the SuperPoint w8a8 package");
-  // The packaged path reaches prebuilt-apps/models/superpoint/w8a8/ from the config file.
+  bool ok = expect_true(model_path.filename() == "superpoint_w16a16_mpk.tar.gz",
+                        "model.path names the SuperPoint w16a16 package");
+  // The packaged path reaches prebuilt-apps/models/superpoint/w16a16/ from the config file.
   ok &= expect_true(fs::absolute(model_path).lexically_normal() ==
-                        fs::absolute("models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz"),
-                    "model.path reaches models/superpoint/w8a8/ from the config file");
+                        fs::absolute("models/superpoint/w16a16/superpoint_w16a16_mpk.tar.gz"),
+                    "model.path reaches models/superpoint/w16a16/ from the config file");
   ok &= expect_true(config.string("input.source").rfind("rtsp://", 0) == 0,
                     "input.source is an RTSP URL");
   for (const std::string key :

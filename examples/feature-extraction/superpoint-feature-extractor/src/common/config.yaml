@@ -1,7 +1,7 @@
 # SuperPoint feature points of one H.264 RTSP stream, shown in Insight.
 model:
   # Compiled model package; a relative path starts at this file.
-  path: ../../../../../models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz
+  path: ../../../../../models/superpoint/w16a16/superpoint_w16a16_mpk.tar.gz
 
 input:
   source: rtsp://<rtsp-source-ip>:<port>/<stream-name>  # The H.264 RTSP URL.
