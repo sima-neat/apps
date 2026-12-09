@@ -62,7 +62,7 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// EV74 converts each NV12 frame to RGB, stretches it to the model input, and normalizes it.
+// The DSP converts each NV12 frame to RGB, stretches it to the model input, and normalizes it.
 neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
@@ -74,15 +74,15 @@ neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& strea
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.color_convert.output_format = neat::PreprocessColorFormat::RGB;
   options.preprocess.preset = neat::NormalizePreset::ImageNet;
-  options.processcvu.pre_run_target = "EV74";
-  options.processcvu.post_run_target = "A65";
+  options.processcvu.pre_run_target = "DSP";
+  options.processcvu.post_run_target = "CPU";
   return options;
 }
 
 neat::Model::Options transformer_options() {
   neat::Model::Options options;
-  options.processcvu.pre_run_target = "A65";
-  options.processcvu.post_run_target = "A65";
+  options.processcvu.pre_run_target = "CPU";
+  options.processcvu.post_run_target = "CPU";
   return options;
 }
 
@@ -169,7 +169,7 @@ neat::TensorList transformer_seed(neat::Model& transformer) {
       elements *= static_cast<std::size_t>(dimension);
     }
     seed.push_back(neat::Tensor::from_vector(std::vector<float>(elements), spec.shape,
-                                             neat::TensorMemory::EV74));
+                                             neat::TensorMemory::DSP));
   }
   return seed;
 }
@@ -204,7 +204,7 @@ neat::Sample transformer_sample(const neat::Sample& backbone_result,
                           feature.storage->kind == neat::StorageKind::CpuExternal)) {
     // The transformer reads its features from device memory; a device-backed feature map
     // passes without a copy.
-    feature = feature.cvu();
+    feature = feature.dsp();
   }
   const auto best = rfdetr::top_proposals(float_values(backbone_result.tensors.at(1)),
                                           float_values(backbone_result.tensors.at(2)),
@@ -212,7 +212,7 @@ neat::Sample transformer_sample(const neat::Sample& backbone_result,
   neat::Sample sample;
   sample.kind = neat::SampleKind::TensorSet;
   sample.tensors = {feature,
-                    neat::Tensor::from_vector(best, proposals_shape, neat::TensorMemory::EV74)};
+                    neat::Tensor::from_vector(best, proposals_shape, neat::TensorMemory::DSP)};
   sample.frame_id = backbone_result.frame_id;
   sample.stream_id = backbone_result.stream_id;
   sample.stream_label = backbone_result.stream_label;

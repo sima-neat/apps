@@ -63,7 +63,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """EV74 converts each NV12 frame to RGB, stretches it to the model input, and normalizes it."""
+    """The DSP converts each NV12 frame to RGB, stretches it to the model input, and
+    normalizes it."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.input_max_width = stream.width
@@ -74,15 +75,15 @@ def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.RGB
     options.preprocess.preset = pyneat.NormalizePreset.ImageNet
-    options.processcvu.pre_run_target = "EV74"
-    options.processcvu.post_run_target = "A65"
+    options.processcvu.pre_run_target = "DSP"
+    options.processcvu.post_run_target = "CPU"
     return options
 
 
 def transformer_options() -> pyneat.ModelOptions:
     options = pyneat.ModelOptions()
-    options.processcvu.pre_run_target = "A65"
-    options.processcvu.post_run_target = "A65"
+    options.processcvu.pre_run_target = "CPU"
+    options.processcvu.post_run_target = "CPU"
     return options
 
 
@@ -164,7 +165,7 @@ def transformer_seed(transformer: pyneat.Model) -> list[pyneat.Tensor]:
         pyneat.Tensor.from_numpy(
             np.zeros(tuple(spec.shape), dtype=np.float32),
             copy=True,
-            memory=pyneat.TensorMemory.EV74,
+            memory=pyneat.TensorMemory.DSP,
         )
         for spec in transformer.input_specs()
     ]
@@ -192,7 +193,7 @@ def transformer_sample(
     ):
         # The transformer reads its features from device memory; a device-backed feature map
         # passes without a copy.
-        feature = feature.cvu()
+        feature = feature.dsp()
     best = postprocess.top_proposals(
         scores.to_numpy(copy=False), proposals.to_numpy(copy=False), proposals_shape[1]
     )
@@ -201,7 +202,7 @@ def transformer_sample(
     sample.tensors = [
         feature,
         pyneat.Tensor.from_numpy(
-            best.reshape(proposals_shape), copy=True, memory=pyneat.TensorMemory.EV74
+            best.reshape(proposals_shape), copy=True, memory=pyneat.TensorMemory.DSP
         ),
     ]
     for name in FRAME_IDENTITY:

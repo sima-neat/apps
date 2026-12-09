@@ -93,7 +93,7 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode = pyneat.SimaDecodeOptions()
     decode.type = config.choice("input.codec", DECODE_TYPES)
     decode.decoder_name = "decoder"
-    decode.next_element = "CVU"
+    decode.next_element = "DSP"
     decode.dec_width = stream.width
     decode.dec_height = stream.height
     decode.dec_fps = stream.fps

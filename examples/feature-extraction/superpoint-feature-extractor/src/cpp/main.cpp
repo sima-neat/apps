@@ -145,13 +145,13 @@ neat::RunOptions run_options() {
   return options;
 }
 
-// A gray image as the model's input tensor, copied into EV74 memory, from_cv_mat's default.
+// A gray image as the model's input tensor, copied into DSP memory, from_cv_mat's default.
 neat::Tensor gray_tensor(const cv::Mat& gray) {
   return neat::Tensor::from_cv_mat(gray, neat::ImageSpec::PixelFormat::GRAY8);
 }
 
 // The Y plane of a decoded NV12 frame: the gray image SuperPoint reads. The only copy is the one
-// into EV74 memory, made from a view of the mapped frame while the mapping lives.
+// into DSP memory, made from a view of the mapped frame while the mapping lives.
 neat::Tensor luma(const neat::Sample& sample, const sima_examples::RtspStreamInfo& stream) {
   // Core candidate: Preproc converts no YUV format to gray, and a VideoConvert before the model
   // drops the frame metadata Preproc needs, so the host hands the model the Y plane.

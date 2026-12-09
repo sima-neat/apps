@@ -75,7 +75,7 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// SCRFD on the decoded frames: the EV74 letterboxes each NV12 frame to RGB in [0, 1].
+// SCRFD on the decoded frames: the DSP letterboxes each NV12 frame to RGB in [0, 1].
 neat::Model::Options detector_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;

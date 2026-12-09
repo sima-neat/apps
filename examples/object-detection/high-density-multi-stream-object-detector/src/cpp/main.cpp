@@ -120,7 +120,7 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   neat::SimaDecodeOptions decode;
   decode.type = config.choice("input.codec", kDecodeTypes);
   decode.decoder_name = "decoder";
-  decode.next_element = "CVU";
+  decode.next_element = "DSP";
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
   decode.dec_fps = stream.fps;

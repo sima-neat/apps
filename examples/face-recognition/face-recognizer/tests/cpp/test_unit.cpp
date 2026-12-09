@@ -160,7 +160,7 @@ bool test_letterbox_rounds_the_short_side_up_as_core_does() {
   return ok;
 }
 
-// A photo goes through the preprocessing the EV74 gives the frames, so a person's photo and the
+// A photo goes through the preprocessing the DSP gives the frames, so a person's photo and the
 // same person in the stream give comparable embeddings.
 bool test_photo_input_matches_the_graph_preprocessing() {
   const cv::Mat red(100, 200, CV_8UC3, cv::Scalar(255, 0, 0));

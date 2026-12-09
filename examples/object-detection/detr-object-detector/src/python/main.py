@@ -60,9 +60,9 @@ def model_options(
 
 
 def image_tensor(image: np.ndarray) -> pyneat.Tensor:
-    """An OpenCV image as a BGR tensor in EV74 memory, where the preprocessing reads it."""
+    """An OpenCV image as a BGR tensor in DSP memory, where the preprocessing reads it."""
     return pyneat.Tensor.from_numpy(
-        image, copy=True, image_format=pyneat.PixelFormat.BGR, memory=pyneat.TensorMemory.EV74
+        image, copy=True, image_format=pyneat.PixelFormat.BGR, memory=pyneat.TensorMemory.DSP
     )
 
 

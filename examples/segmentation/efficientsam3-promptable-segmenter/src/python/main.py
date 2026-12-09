@@ -51,9 +51,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def ev74_tensor(array: np.ndarray) -> pyneat.Tensor:
-    """A model input in EV74 memory, built from the array with copy=False."""
+    """A model input in DSP memory, built from the array with copy=False."""
     return pyneat.Tensor.from_numpy(
-        array, copy=False, memory=pyneat.TensorMemory.EV74, layout=pyneat.TensorLayout.HWC
+        array, copy=False, memory=pyneat.TensorMemory.DSP, layout=pyneat.TensorLayout.HWC
     )
 
 

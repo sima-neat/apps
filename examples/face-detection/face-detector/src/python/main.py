@@ -79,7 +79,7 @@ def tensor_from_hwc_f32(array: np.ndarray) -> pyneat.Tensor:
         np.ascontiguousarray(array, dtype=np.float32),
         copy=True,
         layout=pyneat.TensorLayout.HWC,
-        memory=pyneat.TensorMemory.EV74,
+        memory=pyneat.TensorMemory.DSP,
     )
 
 

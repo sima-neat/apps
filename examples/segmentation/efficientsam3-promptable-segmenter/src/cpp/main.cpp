@@ -70,10 +70,10 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// A model input in EV74 memory, copied from the values.
+// A model input in DSP memory, copied from the values.
 neat::Tensor ev74_tensor(const std::vector<float>& values, std::vector<int64_t> shape) {
   neat::Tensor tensor =
-      neat::Tensor::from_vector(values, std::move(shape), neat::TensorMemory::EV74);
+      neat::Tensor::from_vector(values, std::move(shape), neat::TensorMemory::DSP);
   tensor.layout = neat::TensorLayout::HWC;
   return tensor;
 }

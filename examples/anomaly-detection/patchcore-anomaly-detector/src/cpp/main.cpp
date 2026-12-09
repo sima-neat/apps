@@ -110,8 +110,8 @@ neat::Model::Options image_model_options() {
   return options;
 }
 
-// EV74 converts each NV12 frame, stretches it to the model input as image_input does on the host,
-// and normalizes it as ImageNet, so the bank's images and the stream match.
+// The DSP converts each NV12 frame, stretches it to the model input as image_input does on the
+// host, and normalizes it as ImageNet, so the bank's images and the stream match.
 neat::Model::Options stream_model_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
@@ -128,8 +128,7 @@ neat::Tensor image_input(const cv::Mat& bgr) {
   cv::Mat resized, rgb;
   cv::resize(bgr, resized, cv::Size(kModelInputSide, kModelInputSide), 0, 0, cv::INTER_LINEAR);
   cv::cvtColor(resized, rgb, cv::COLOR_BGR2RGB);
-  return neat::Tensor::from_cv_mat(rgb, neat::ImageSpec::PixelFormat::RGB,
-                                   neat::TensorMemory::EV74);
+  return neat::Tensor::from_cv_mat(rgb, neat::ImageSpec::PixelFormat::RGB, neat::TensorMemory::DSP);
 }
 
 std::vector<fs::path> image_paths(const fs::path& folder) {

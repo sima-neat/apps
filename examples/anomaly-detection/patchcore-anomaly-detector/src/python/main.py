@@ -79,7 +79,7 @@ def image_model_options() -> pyneat.ModelOptions:
 
 
 def stream_model_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """EV74 converts each NV12 frame, stretches it to the model input as image_input does on the
+    """The DSP converts each NV12 frame, stretches it to the model input as image_input does on the
     host, and normalizes it as ImageNet, so the bank's images and the stream match."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
