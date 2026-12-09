@@ -190,3 +190,16 @@ def test_tracking_message_holds_the_track_entries():
     tracks = [Track(10.0, 20.0, 40.0, 60.0, 0.75, 0, track_id=7)]
     message = json.loads(detection_egress.serialize_tracks(tracks, LABELS, 640, 480, FRAME))
     assert message["data"] == {"tracks": detection_egress.track_entries(tracks, LABELS, 640, 480)}
+
+
+def test_a_description_follows_the_label_of_its_own_track():
+    """Insight draws one line per box, so a description reads as part of the label. A track
+    the map omits, or gives no text for, keeps its plain label."""
+    tracks = [Track(10.0, 20.0, 40.0, 60.0, 0.75, 0, track_id=track_id) for track_id in (7, 8, 9)]
+    descriptions = {7: "red jacket", 9: ""}
+    entries = detection_egress.track_entries(tracks, LABELS, 640, 480, descriptions)
+    assert [entry["label"] for entry in entries] == [f"{LABELS[0]}: red jacket", LABELS[0], LABELS[0]]
+    message = json.loads(
+        detection_egress.serialize_tracks(tracks, LABELS, 640, 480, FRAME, descriptions)
+    )
+    assert message["data"] == {"tracks": entries}

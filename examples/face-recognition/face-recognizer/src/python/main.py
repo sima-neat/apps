@@ -11,7 +11,6 @@ import threading
 import time
 from pathlib import Path
 
-import cv2
 import numpy as np
 import pyneat
 
@@ -28,7 +27,7 @@ else:
 from sima_examples import detection_egress
 from sima_examples.config import Config, lookup
 from sima_examples.letterbox import letterbox
-from sima_examples.nv12 import nv12_planes
+from sima_examples.nv12 import nv12_to_rgb
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
 from sima_examples.stop_signals import stop_on_signals
 from utils import recognition, scrfd
@@ -149,11 +148,6 @@ def field_tensors(sample: pyneat.Sample, label: str) -> list[pyneat.Tensor]:
     return [field.tensor] if field.kind == pyneat.SampleKind.Tensor else list(field.tensors)
 
 
-def frame_rgb(frame: pyneat.Tensor) -> np.ndarray:
-    """A decoded NV12 frame as an RGB image."""
-    return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2RGB_NV12)
-
-
 def embed_face(arcface: pyneat.Model, rgb: np.ndarray, face: scrfd.Face) -> np.ndarray:
     """The unit-length ArcFace embedding of one face of `rgb`."""
     output = run_model(arcface, "ArcFace", recognition.aligned_face(rgb, face.landmarks))
@@ -206,7 +200,7 @@ def send_faces(
             continue
         faces = scrfd.decode(arrays(field_tensors(sample, "detections")), fit, min_score, MAX_FACES)
         if faces:
-            rgb = frame_rgb(field_tensors(sample, "frame")[0])
+            rgb = nv12_to_rgb(field_tensors(sample, "frame")[0])
             for face in faces:
                 face.class_id = recognition.match(
                     embed_face(arcface, rgb, face), gallery, threshold, margin

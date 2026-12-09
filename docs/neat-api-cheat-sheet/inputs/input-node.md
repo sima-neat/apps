@@ -182,6 +182,7 @@ does.
 ## Used in
 
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (default options, named after the `Branch` output that feeds the model)
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (default options, named after the `Branch` output that feeds the model, Python)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`model.input_appsrc_options(false)`, one input per model)
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`model.input_appsrc_options(false)` as the shared model's input)
 

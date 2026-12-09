@@ -197,6 +197,14 @@ limit, six for `Model.run` with the default options. A Python
 mapping tightly and copy out what you need to keep. If you must keep tensors,
 use `OutputMemory::Owned`, `clone()` them, or in Python `to_numpy(copy=True)`.
 
+**A Python loop variable holds the previous sample across the next `pull`.**
+`sample = run.pull(...)` rebinds `sample` only after `pull` returns, so under
+`ZeroCopy` the previous sample's buffers stay loaned while the loop waits. A
+sample that carries a camera frame then slows the camera: on a Modalix DevKit,
+MLA 1 GHz, a 1920 × 1080 camera at 30 fps on a `RealtimeLatestByStream` link
+gave 20 results per second. Fix: `del sample` at the end of each iteration,
+which gave 30.
+
 **`strides_bytes` being empty does not mean "contiguous unknown".** It means
 compact row-major derived from `shape` and `dtype`. Code that checks
 `strides_bytes.empty()` to decide whether strides matter will read a padded
@@ -232,6 +240,7 @@ not. Cast before pushing.
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — `map_read()` with a copy fallback, `ZeroCopy` output
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/) — the Y plane of a pulled NV12 frame (C++ a `cv::Mat` view over `map_nv12_read()`, Python `planes` and `copy_payload_bytes`) as a `GRAY8` tensor in the default `TensorMemory::EV74`
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) — an NV12 frame converted to RGB from a `map_nv12_read()` view in C++ and from strided views of `copy_payload_bytes()` in Python, and C++ `copy_dense_bytes_tight_to` on the model outputs
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/): an NV16 frame's two planes read as strided views of `copy_payload_bytes()` and converted to RGB, Python
 - [image-classification-explorer](../../../examples/classification/image-classification-explorer/) — Python `to_numpy(copy=True)` and C++ `copy_dense_bytes_tight_to` (through `sima_examples::tensor_to_floats`) on the class scores `Model::run` returns
 
 ## Source
