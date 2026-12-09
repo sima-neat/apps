@@ -50,11 +50,12 @@ belongs to the `sima-application-builder` skill.
    - Count results where they arrive. A count of results the application sent overstates the
      rate when a nonblocking `MetadataSender` drops messages.
    - `Model::execution_plan(...)` takes the same arguments as `build(...)` and builds on the
-     device. Its `to_json()` lists each node with the processor it runs on (A65, EV74, or MLA),
-     its kernel, the resolved Preproc and SimaBoxDecode settings, and the tensors between
-     nodes. Look for work on the A65 that the EV74 could do and for CPU conversions between
-     stages. Core's `docs/develop-apps/advanced-concepts/data-model-contracts/memory_model.md`
-     describes where buffers live between stages.
+     device. Its `to_json()` lists each node with the processor it runs on (`A65` for the CPU,
+     `EV74` for the DSP, or `MLA`), its kernel, the resolved Preproc and SimaBoxDecode
+     settings, and the tensors between nodes. Look for work on the CPU that the DSP could do
+     and for CPU conversions between stages. Core's
+     `docs/develop-apps/advanced-concepts/data-model-contracts/memory_model.md` describes
+     where buffers live between stages.
    - Read per-thread CPU use with `top -H` to find CPU work on every frame.
 
 3. **Change one thing** from [tuning](references/tuning.md) that addresses that limit, then

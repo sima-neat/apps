@@ -58,8 +58,10 @@ option and show each default. Set only the options whose default does not fit. C
   `dec_height` to the stream's own size. The model's preprocessing resizes later. Leave `dec_fps`
   at its default for a stream that announces its rate, as the item on whole-number rates above
   says. Some examples still set it from the probed rate.
-- `next_element` selects the decoder's downstream consumer, `"CVU"` or `"APU"`. The
-  high-density example sets `"CVU"`, where its frames go to the model's EV74 preprocessing.
+- `next_element` selects the decoder's downstream consumer, `"DSP"` or `"CPU"`, in upper
+  case, from Neat Core 0.7. Earlier Cores take `"CVU"` or `"APU"`, which Core 0.7 still
+  accepts. The high-density example sets `"DSP"`, where its frames go to the model's DSP
+  preprocessing.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
   buffer named by `Model::Options::upstream_name`, `"decoder"` by default.
 - `num_buffers`, `input_buffers`, `decoder_tuning`, and `memory_opt` trade memory for
@@ -152,13 +154,15 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
 - **Two models with host work between them:** the RF-DETR example shows the pattern.
   - The first model runs in the `Graph` and ends at `Output("backbone")`. The second runs as a
     `Model::Runner`, built with a seed of zero tensors shaped by `input_specs()` in
-    `TensorMemory::EV74` and with `RunOptions::output_memory = OutputMemory::Owned`.
+    `TensorMemory::DSP` (Neat Core 0.7 and later; `TensorMemory::EV74` before) and with
+    `RunOptions::output_memory = OutputMemory::Owned`.
   - A feeder thread pulls each first-model result from the `Run`, computes on the host, and
     pushes a new `Sample` of kind `TensorSet` to the runner. Copy the frame identity from the
     pulled `Sample` to the pushed one: `frame_id`, `stream_id`, `stream_label`, `input_seq`,
     `orig_input_seq`, `pts_ns`, `dts_ns`, `duration_ns`, and `attributes`.
   - A tensor passed on from the first model may sit in CPU storage (`StorageKind::CpuOwned` or
-    `CpuExternal`). Move it with `cvu()` before pushing it to a model that reads device memory.
+    `CpuExternal`). Move it with `dsp()` (Neat Core 0.7 and later; `cvu()` before)
+    before pushing it to a model that reads device memory.
     A device tensor passes without a copy.
   - The main thread pulls the runner's results. To stop, set the stop flag, call the runner's
     `close_input()` to release a push that is waiting, join the feeder, then close the runner

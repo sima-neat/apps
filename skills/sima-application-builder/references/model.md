@@ -27,8 +27,8 @@ When the user names a model, look for a compiled package in the
   Leave `preprocess.enable` and the color and normalize `enable` flags at `Auto`
   (sima-neat/core#1283). These settings turn the color and normalize steps on. `COCO_YOLO`
   also turns the resize on.
-  The model's preprocessing then converts each NV12 frame on the EV74, so the decoder can hand
-  it frames at the stream's own size.
+  The model's preprocessing then converts each NV12 frame on the DSP (EV74), so the decoder
+  can hand it frames at the stream's own size.
 - **Images the application decodes itself,** such as an OpenCV `cv::Mat` or a NumPy array:
   set `preprocess.kind = InputKind::Image`, `preprocess.color_convert.input_format` to the
   image's pixel order (`BGR` for OpenCV), and the normalization the model was trained with,
