@@ -195,7 +195,8 @@ runs on a runner with that hardware, from `scripts/ci/pcie/`:
    interrupted package install on the card and the host, so the next job, often
    Core's, finds both usable.
 
-Every call to the card has a time limit. The workflow sets the card's address.
+Every call to the card has a time limit. The workflow sets the card's address,
+10.0.0.2 unless the repository variable `SIMANEAT_APPS_PCIE_CARD_HOST` names another.
 The job's downloads, build, and logs on the host stay in `_pcie-job/` of its
 checkout, which it removes at the end. The PCIe host package, the host
 packages, sima-cli, and the card's SSH key stay installed on the host. Core and

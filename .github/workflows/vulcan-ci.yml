@@ -624,8 +624,10 @@ jobs:
     env:
       SIMA_CLI_CHECK_FOR_UPDATE: "0"
       NEAT_VULCAN_ENV: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
-      # The card's address, the default of the example's launcher and e2e test too.
-      SIMANEAT_APPS_PCIE_CARD_HOST: "10.0.0.2"
+      # The card's address. The repository variable of the same name sets it for a host whose card
+      # has another address. 10.0.0.2 is card 0's default in Core's PCIe host API and the
+      # example's launcher.
+      SIMANEAT_APPS_PCIE_CARD_HOST: ${{ vars.SIMANEAT_APPS_PCIE_CARD_HOST || '10.0.0.2' }}
       APPS_PCIE_JOB_DIR: ${{ github.workspace }}/_pcie-job
       APPS_PCIE_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       # The Colo step reads it, and the host check names it.
