@@ -27,7 +27,7 @@ fixed format, size or frame rate.
 
 Use `VideoScale` only for resizes outside a model. For a model input, use the
 model's preprocessing resize (`PreprocessOptions::resize`), which runs on the
-CVU. CVU, also called EV74, is the board's vision processor that runs
+DSP. The DSP (EV74, also called CVU) is the board's vision processor that runs
 preprocessing. Use `VideoConvert` when the next node needs a pixel format that
 the decoder cannot output. Use `VideoRate` to lower the frame rate.
 
@@ -85,7 +85,7 @@ processor, the board's general-purpose CPU.
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format of the decoded frames. With `raw_output = true`: `NV12`, `I420`, or `NV16` for JPEG and MJPEG. With `false`, any raw format. `I420` turns off zero-copy output | A 4:2:2 USB camera: `single-stream-object-detector` sets `usb_camera_info().decoded_format`, which can be `NV16` |
 | Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder, also used as the name of its output buffer. Empty names it `n<index>_decoder` | The examples set `"decoder"`, because a `Model` reads the buffer named by `Model::Options::upstream_name`, which is `"decoder"` by default |
 | Raw output | `raw_output` | `raw_output` | `true` | `true` outputs the decoder's frames in SiMa memory. `false` adds a format converter and outputs `out_format` in system memory | Not changed in any shipped example; keep the default |
-| Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `CVU` or `APU` | `high-density-multi-stream-object-detector` sets `CVU` for decoded frames that go to the model |
+| Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. `CVU` and `APU` are the legacy spellings, which Core 0.7 still accepts | `high-density-multi-stream-object-detector` sets `DSP` for decoded frames that go to the model |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |

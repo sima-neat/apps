@@ -14,13 +14,13 @@ board's machine-learning accelerator).
 You set it as `Model::Options::preprocess` (Python `ModelOptions.preprocess`)
 before you load the model. The options are an intent: you set only what you
 need, and a planner fills in the rest from the package. The image steps run on
-the EV74, the board's vision processor.
+the DSP (EV74), the board's vision processor.
 
 ## When to use it
 
 Set it when your application sends images: camera frames, decoded video or
 files read with OpenCV. Then the model takes an image of any size up to a
-limit, and Neat resizes, converts and normalizes it on the EV74, so your code
+limit, and Neat resizes, converts and normalizes it on the DSP, so your code
 does not.
 
 Leave it at its defaults when your application already produces the exact
@@ -83,7 +83,7 @@ layout the model declares, which `model.input_specs()` reports.
 | Maximum input channels | `input_max_depth` | `input_max_depth` | `0`: taken from the image format (3 for RGB or BGR) | Channel capacity of the input. | Some examples set `3` explicitly next to the width and height. Leave it otherwise. |
 | Resize | `resize` | `resize` | `ResizeSpec{}`: `Auto`, mode `Letterbox`, `pad_value` 114 | How the image is fitted to the model's input size. See [`ResizeSpec`](#resize-resizespec). | Set it when the model was trained with a specific fit: letterbox for YOLO, stretch for some depth models, center crop for ImageNet classifiers. |
 | Color conversion | `color_convert` | `color_convert` | `ColorConvertSpec{}`: `Auto` | The pixel format you send. See [`ColorConvertSpec`](#color-colorconvertspec). | Always set `input_format` on an image route: `BGR` for OpenCV frames, `RGB` for PIL or converted frames, `NV12` for decoded video or a camera. A gray-input model, such as SuperPoint, takes `GRAY8`, not `NV12`; see Pitfalls. |
-| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 − mean) / stddev` on the EV74. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
+| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 − mean) / stddev` on the DSP. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
 | Quantization | `quantize` | `quantize` | `QuantizeSpec{}`: `Auto` | Conversion to the model's INT8 input. The package's scale and zero point replace any values you set. | Leave it. Setting `enable` selects a tensor route, and image-only options then fail. |
 | Tessellation | `tessellate` | `tessellate` | `TessellateSpec{}`: `Auto`, empty `slice_shape` | Rearranges the tensor into the MLA's tile layout. The package's tile shape replaces yours. | Leave it, for the same reason as `quantize`. |
 | Normalization preset | `preset` | `preset` | `NormalizePreset::None` | Fills normalization (and, for `COCO_YOLO`, the resize) with a known setup. See the [`NormalizePreset` values](#normalizepreset-values). | `ImageNet` for classifiers trained on ImageNet, such as ResNet-50. `COCO_YOLO` for YOLO detectors. |
@@ -166,8 +166,8 @@ the model wants a float32 tensor that you resized and normalized yourself:
 reports `graph_family = Disabled`, and `info().pre_kernels` lists `quantize`.
 
 With `kind = Image` and at least one image step on, through an image setting
-such as `input_format`, a resize request or a preset, Neat adds an
-EV74 image stage (`graph_family = Preproc`). `kind = Image` alone adds no
+such as `input_format`, a resize request or a preset, Neat adds a
+DSP image stage (`graph_family = Preproc`). `kind = Image` alone adds no
 image stage. Then:
 
 - the image may have any size up to `input_max_width` × `input_max_height`,
@@ -196,7 +196,7 @@ use `input_specs()` to know what to send.
 | C++ | Python | Meaning |
 |---|---|---|
 | `InputKind::Auto` | `pyneat.InputKind.Auto` | The planner decides: image if any image step is set, otherwise the package's route. |
-| `InputKind::Image` | `pyneat.InputKind.Image` | You send decoded images (UInt8 pixels in a tagged format). Neat adds the EV74 image stage. |
+| `InputKind::Image` | `pyneat.InputKind.Image` | You send decoded images (UInt8 pixels in a tagged format). Neat adds the DSP image stage. |
 | `InputKind::Tensor` | `pyneat.InputKind.Tensor` | You send tensors already shaped like the model input. Neat only adapts them (quantize, tessellate). |
 
 ### `NormalizePreset` values

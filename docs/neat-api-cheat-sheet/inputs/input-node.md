@@ -14,8 +14,8 @@ turns these fields into caps: the format, size and frame rate that the input
 announces to the next node. `InputOptions` also sets how much data may wait at
 the input and in which memory Core allocates the input buffers.
 `InputMemoryPolicy` names those memory targets: plain memory of the board's
-CPU, memory that EV74 can read, or DMS0. EV74, also called CVU, is the board's
-vision processor that runs preprocessing. The MLA (Machine Learning
+CPU, memory that the DSP can read, or DMS0. The DSP (EV74, also called CVU) is
+the board's vision processor that runs preprocessing. The MLA (Machine Learning
 Accelerator) runs the model, and DMS0 is the memory it reads its input from.
 
 `nodes::Input("name")` also gives the graph a named endpoint: an input that
@@ -137,7 +137,7 @@ does.
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
 | Auto | `InputMemoryPolicy::Auto` | `pyneat.InputMemoryPolicy.Auto` | Core looks at the first node after the input, skipping `Cast`. `Preproc`, `Quant`, `Tess`, `QuantTess` and `CastTess` get `Ev74`, and `push()` then requires device tensors. A model fragment gets `Dms0`, also with device tensors required. A node that prefers device memory, for example `VideoSender` fed NV12, gets `Ev74` but still accepts CPU tensors. Any other node gets system memory | Almost always |
-| EV74 | `InputMemoryPolicy::Ev74` | `pyneat.InputMemoryPolicy.Ev74` | Memory visible to the EV74 processor. `push()` rejects CPU tensors, so create them with `TensorMemory::EV74` | The next node runs on EV74 and `Auto` cannot see it |
+| EV74 | `InputMemoryPolicy::Ev74` | `pyneat.InputMemoryPolicy.Ev74` | Memory visible to the DSP (EV74). `push()` rejects CPU tensors, so create them with `TensorMemory::DSP` | The next node runs on the DSP and `Auto` cannot see it |
 | DMS0 | `InputMemoryPolicy::Dms0` | `pyneat.InputMemoryPolicy.Dms0` | DMS0 memory that the MLA reads. `push()` rejects CPU tensors, so create them with `TensorMemory::MLA` | Tensors go straight to the MLA |
 | System memory | `InputMemoryPolicy::SystemMemory` | `pyneat.InputMemoryPolicy.SystemMemory` | Plain CPU memory | The graph runs only on the CPU, or the next node copies the data anyway |
 
@@ -159,7 +159,7 @@ does.
   - `memory_policy` is set to `Ev74` or `Dms0`.
 
   Other nodes, such as `VideoSender`, accept CPU tensors. Fix: create the
-  tensor with `TensorMemory::EV74`, or with `TensorMemory::MLA` for a `Dms0`
+  tensor with `TensorMemory::DSP`, or with `TensorMemory::MLA` for a `Dms0`
   input.
 - **A larger frame is rejected.** Setting `width` and `height` also sets
   `max_width` and `max_height` to the same values. A larger frame then fails
