@@ -10,6 +10,6 @@ input:
 inference:
   # Spoken language: a code from support/labels/whisper_languages.txt, such as en or de, or auto
   # to let Whisper detect it.
-  language: en
+  language: auto
   # transcribe, or translate into English. Whisper large-v3-turbo does not translate.
   task: transcribe

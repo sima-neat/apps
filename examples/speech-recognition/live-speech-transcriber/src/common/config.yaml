@@ -15,4 +15,4 @@ input:
 inference:
   # Spoken language: a code from support/labels/nemotron_languages.txt, such as en or de, or auto
   # to let Nemotron detect it. Parakeet detects the language itself.
-  language: en
+  language: auto
