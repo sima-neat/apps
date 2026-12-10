@@ -171,21 +171,16 @@ def segment_frames(
     """Segment the newest frame whenever the model has room, and send every frame the nearest
     result, until `frames` results (0: no limit) or a stop signal; return the count."""
     # `from_numpy` copies the array into DSP memory, so the array can be refilled after `push`.
-    images = [
-        np.empty((efficientsam3.MODEL_SIZE, efficientsam3.MODEL_SIZE, 3), np.float32)
-        for _ in range(PIPELINE_DEPTH + 1)
-    ]
+    image = np.empty((efficientsam3.MODEL_SIZE, efficientsam3.MODEL_SIZE, 3), np.float32)
     overlay = efficientsam3.OverlayClock()
     in_flight: deque[int] = deque()  # The presentation time, in ms, of each frame on the model.
-    pushed = processed = 0
+    processed = 0
     while not stop.is_set() and (frames == 0 or processed < frames):
         if len(in_flight) < PIPELINE_DEPTH:
             sample = newest_frame(run, overlay, 0 if in_flight else PULL_TIMEOUT_MS)
             if sample is not None:
-                image = images[pushed % len(images)]
                 efficientsam3.preprocess(nv12(sample.tensors[0]), image)
                 segmenter.push([model_input(image), text])
-                pushed += 1
                 in_flight.append(sample.pts_ns // 1_000_000)
                 continue
             if not in_flight:
