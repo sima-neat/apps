@@ -16,10 +16,35 @@
 
 Finds faces in a folder of images with RetinaFace, then saves annotated results with confidence scores and five facial landmarks.
 
-- The application reads each image as BGR and sends it with `model.run`, which sends one image and waits for its outputs.
+```text
+How does an image move through face-detector?
+
+ ┌────────────────────────────────────┐
+ │ imread, one image at a time        │
+ └────────────────────────────────────┘
+                    │ BGR image, up to input_max size
+                    ▼
+╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
+┆ RUN: model.run                           ┆
+┆ ┌────────────────────────────────────┐   ┆
+┆ │ RetinaFace Model                   │   ┆
+┆ └────────────────────────────────────┘   ┆
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
+                    ▼ 9 output tensors, from model.run
+ ┌────────────────────────────────────┐
+ │ retinaface decode, draw_detections │
+ └────────────────────────────────────┘
+                    │ annotated image
+                    ▼
+ ┌────────────────────────────────────┐
+ │ imwrite to output.dir              │
+ └────────────────────────────────────┘
+```
+
+- The application reads each image as BGR and sends it with `model.run`, which sends one image and waits for its outputs. An image larger than `inference.input_max_width` x `inference.input_max_height` is reported as failed and skipped.
 - Neat prepares the image on the DSP as RetinaFace expects. It keeps the channels in BGR order, scales the image to fit 640 x 640 pixels, keeping its aspect ratio, and centers it between gray bars (pixel value 114). It then subtracts RetinaFace's BGR mean (104, 117, 123) from the pixel values, with no scaling to 0–1, and runs the model on the MLA.
-- Neat has no decoder for RetinaFace, so the application decodes the model's boxes, scores, and five landmarks per face, removes weak and duplicate faces, and maps the rest back through the letterbox to image pixels.
-- The application then writes an annotated copy of each image.
+- Neat has no decoder for RetinaFace, so the application decodes the model's boxes, scores, and five landmarks per face (in `src/*/utils/retinaface.*`), removes weak and duplicate faces, and maps the rest back through the letterbox to image pixels.
+- `draw_detections` draws each face's box, score, and landmarks on a copy of the image, which `imwrite` saves to `output.dir`.
 
 ## Preview
 
