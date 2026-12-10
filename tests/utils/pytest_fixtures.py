@@ -150,7 +150,7 @@ def rtsp_mjpeg_urls() -> list[str]:
 
 
 def usb_camera_cases(source: dict[str, Any], case_id: str = "usb-camera") -> list[Any]:
-    """The USB camera e2e case, collected only when SIMANEAT_TEST_USB_CAMERA names a camera.
+    """A USB camera e2e case, collected only when SIMANEAT_TEST_USB_CAMERA names a camera.
 
     CI runners have no USB camera, and strict e2e fails on any skip, so without the variable
     the case is not collected and a warning names the variable instead.

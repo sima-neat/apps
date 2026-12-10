@@ -8,6 +8,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(CTest)
 
 option(SIMANEAT_APPS_BUILD_CPP "Build C++ examples" ON)
+# Binaries keep their RUNPATH to the Core libraries in the sysroot, and cmake --install
+# copies them unchanged.
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH ON)
+set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
+include(cmake/Packaging.cmake)
 
 function(_sima_neat_apps_ensure_neat_target)
   if (TARGET SimaNeatApps::sima_neat)
@@ -61,6 +66,6 @@ message(STATUS "  Build C++ examples      : ${SIMANEAT_APPS_BUILD_CPP}")
 if (SIMANEAT_APPS_BUILD_CPP)
   _sima_neat_apps_ensure_neat_target()
   find_package(nlohmann_json REQUIRED)
-  add_subdirectory(support)
+  add_subdirectory(support/cpp)
   add_subdirectory(examples)
 endif()

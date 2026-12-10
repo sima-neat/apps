@@ -16,15 +16,11 @@ sima_neat_apps_module(
   OUTPUT_TARGET_VAR PCIE_HIGH_DENSITY_TARGET
 )
 
-target_sources("${PCIE_HIGH_DENSITY_TARGET}"
-  PRIVATE
-    "${CMAKE_CURRENT_LIST_DIR}/stream_demux.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/../common/app_config.cpp"
-)
+set(PCIE_HIGH_DENSITY_UTILS "${CMAKE_CURRENT_LIST_DIR}/utils/pcie_result_sink.cpp")
+target_sources("${PCIE_HIGH_DENSITY_TARGET}" PRIVATE ${PCIE_HIGH_DENSITY_UTILS})
 
+# The unit test routes results through the demux element in process, so it compiles the utils too.
 if(TARGET pcie-high-density-multi-stream-object-detector_unit_test)
   target_sources(pcie-high-density-multi-stream-object-detector_unit_test
-    PRIVATE
-      "${CMAKE_CURRENT_LIST_DIR}/../common/app_config.cpp"
-  )
+    PRIVATE ${PCIE_HIGH_DENSITY_UTILS})
 endif()

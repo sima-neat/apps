@@ -4,7 +4,7 @@
 
 | Field | Value |
 | --- | --- |
-| Category | <benchmarking / classification / object-detection / tracking / face-detection / segmentation / pose-estimation / depth-estimation / feature-extraction / genai / multi-model / throughput / docker> |
+| Category | <classification / object-detection / tracking / face-detection / segmentation / pose-estimation / depth-estimation / feature-extraction / genai / multi-model / throughput / docker> |
 | Difficulty | <Beginner / Intermediate / Advanced> |
 | Tags | <comma-separated tags> |
 | Languages | C++, Python |
@@ -15,6 +15,10 @@
 ## Concept
 
 <In one or two plain-English sentences, say what the application does and produces. Name the main model or model family when useful. Keep this paragraph under 200 characters because the portal uses it as the card summary.>
+
+```text
+<Flowgraph of the graph topology, drawn as agents/references/flowgraph.md describes.>
+```
 
 ## Preview
 
