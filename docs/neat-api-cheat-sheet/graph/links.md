@@ -110,10 +110,9 @@ None. Python has every field and both policy values.
   lost encoded frame also breaks the video until the next keyframe. Fix: connect
   the sender with a plain `connect`, whatever feeds it. That is an encoded source
   for `Passthrough`, or raw frames from a camera, a decoder, or a push for
-  `FromRaw`. Core 0.6.2's
-  `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
-  a realtime link on this edge.
-  [core#1612](https://github.com/sima-neat/core/pull/1612) removes it.
+  `FromRaw`. Core's
+  `docs/develop-apps/advanced-concepts/application-design/video_sender.md`
+  connects the sender with a plain `connect` too.
   - A Modalix DevKit with Neat Core 0.6.2 ran N RTSP H.264 streams, each
     decoded into one shared model, with the sender fused. With 12 streams, the
     realtime link left 0.33 to 0.87% of metadata messages per run with no frame
