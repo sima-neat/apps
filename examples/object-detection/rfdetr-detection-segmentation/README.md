@@ -61,7 +61,7 @@ How does a frame move through rfdetr-detection-segmentation?
    └────────────────────────────┘                              └──────────────┘
 ```
 
-Each RF-DETR model comes as two packages: a backbone and a decoder, which the code calls the transformer. The application decodes the stream to NV12 once. A 4-frame queue replaces stale decoded frames when inference falls behind. The DSP (EV74) converts, resizes, and normalizes admitted frames for the backbone. Host code selects the backbone's strongest proposals and passes their boxes and the backbone's feature tensor to the transformer. Insight receives the video and the matching detection boxes or segmentation polygons.
+Each RF-DETR model comes as two packages: a backbone and a decoder, which the code calls the transformer. The application decodes the stream to NV12 once. A 4-frame queue replaces stale decoded frames when inference falls behind. The DSP (EV74) converts, resizes, and normalizes admitted frames for the backbone. Host code selects the backbone's strongest proposals and passes their boxes and the backbone's feature tensor to the transformer. The backbone's output is allocated in DSP-accessible memory, so the transformer reads the features without a copy. Insight receives the video and the matching detection boxes or segmentation polygons.
 
 The backbone output keeps up to eight results, and the transformer input waits while its four-entry queue is full, so completed backbone work is not dropped. These capacities do not include buffers held by active stages.
 

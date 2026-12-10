@@ -127,15 +127,18 @@ groups::VideoSenderOptions video_options(const sima_examples::Config& config) {
 }
 
 // Newest decoded frames -> backbone -> "backbone" output. The queue replaces its oldest frame
-// instead of slowing the decoder when inference lags.
+// instead of slowing the decoder when inference lags. The output is allocated in DSP-accessible
+// memory, where the transformer's input stage reads the features without a copy.
 neat::Graph backbone_graph(neat::Model& backbone) {
   neat::QueueOptions newest_frames;
   newest_frames.max_buffers = 4;
   newest_frames.overflow_policy = neat::OverflowPolicy::KeepLatest;
+  neat::OutputOptions output = neat::OutputOptions::EveryFrame(8);
+  output.placement = neat::OutputPlacement::DSP;
   neat::Graph graph("inference");
   graph.add(neat::nodes::Queue(newest_frames));
   graph.add(backbone.graph());
-  graph.add(neat::nodes::Output("backbone", neat::OutputOptions::EveryFrame(8)));
+  graph.add(neat::nodes::Output("backbone", output));
   return graph;
 }
 
@@ -198,19 +201,13 @@ std::vector<float> float_values(const neat::Tensor& tensor) {
 // The transformer's input for one frame: the backbone features and the best proposals.
 neat::Sample transformer_sample(const neat::Sample& backbone_result,
                                 const std::vector<int64_t>& proposals_shape) {
-  neat::Tensor feature = backbone_result.tensors.at(0);
-  if (feature.storage && (feature.storage->kind == neat::StorageKind::CpuOwned ||
-                          feature.storage->kind == neat::StorageKind::CpuExternal)) {
-    // The transformer reads its features from device memory; a device-backed feature map
-    // passes without a copy.
-    feature = feature.dsp();
-  }
   const auto best = rfdetr::top_proposals(float_values(backbone_result.tensors.at(1)),
                                           float_values(backbone_result.tensors.at(2)),
                                           static_cast<int>(proposals_shape.at(1)));
   neat::Sample sample;
   sample.kind = neat::SampleKind::TensorSet;
-  sample.tensors = {feature, neat::Tensor::from_vector(best, proposals_shape)};
+  sample.tensors = {backbone_result.tensors.at(0),
+                    neat::Tensor::from_vector(best, proposals_shape)};
   sample.frame_id = backbone_result.frame_id;
   sample.stream_id = backbone_result.stream_id;
   sample.stream_label = backbone_result.stream_label;

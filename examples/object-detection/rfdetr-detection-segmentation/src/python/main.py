@@ -126,14 +126,18 @@ def backbone_graph(backbone: pyneat.Model) -> pyneat.Graph:
     """Newest decoded frames -> backbone -> "backbone" output.
 
     The queue replaces its oldest frame instead of slowing the decoder when inference lags.
+    The output is allocated in DSP-accessible memory, where the transformer's input stage reads
+    the features without a copy.
     """
     newest_frames = pyneat.QueueOptions()
     newest_frames.max_buffers = 4
     newest_frames.overflow_policy = pyneat.OverflowPolicy.KeepLatest
+    output = pyneat.OutputOptions.every_frame(8)
+    output.placement = pyneat.OutputPlacement.DSP
     graph = pyneat.Graph("inference")
     graph.add(pyneat.nodes.queue(newest_frames))
     graph.add(backbone.graph())
-    graph.add(pyneat.nodes.output("backbone", pyneat.OutputOptions.every_frame(8)))
+    graph.add(pyneat.nodes.output("backbone", output))
     return graph
 
 
@@ -182,13 +186,6 @@ def transformer_sample(
 ) -> pyneat.Sample:
     """The transformer's input for one frame: the backbone features and the best proposals."""
     feature, scores, proposals = backbone_result.tensors
-    if feature.storage.kind in (
-        pyneat.StorageKind.CpuOwned,
-        pyneat.StorageKind.CpuExternal,
-    ):
-        # The transformer reads its features from device memory; a device-backed feature map
-        # passes without a copy.
-        feature = feature.dsp()
     best = postprocess.top_proposals(
         scores.to_numpy(copy=False), proposals.to_numpy(copy=False), proposals_shape[1]
     )
