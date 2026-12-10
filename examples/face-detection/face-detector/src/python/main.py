@@ -26,7 +26,7 @@ else:
 from sima_examples.config import Config
 from sima_examples.image_folder import image_paths
 from sima_examples.letterbox import letterbox
-from utils import retinaface
+from utils import images, retinaface
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 # RetinaFace's per-channel BGR mean, in pixel values.
@@ -71,16 +71,6 @@ def model_options(step: float, max_size: tuple[int, int]) -> pyneat.ModelOptions
     options.preprocess.normalize.stddev = [1.0, 1.0, 1.0]
     options.preprocess.normalize.has_explicit_stats = True
     return options
-
-
-def size_problem(width: int, height: int, max_size: tuple[int, int]) -> str:
-    """Why the model cannot take an image of this size, or "" when it can."""
-    if width > max_size[0] or height > max_size[1]:
-        return (
-            f"{width}x{height} is larger than inference.input_max_width x "
-            f"inference.input_max_height ({max_size[0]}x{max_size[1]})"
-        )
-    return ""
 
 
 def image_tensor(bgr: np.ndarray) -> pyneat.Tensor:
@@ -178,7 +168,7 @@ def main() -> int:
         if bgr is None:
             print(f"Failed to read image: {image_path}", file=sys.stderr)
             return 3
-        problem = size_problem(bgr.shape[1], bgr.shape[0], max_size)
+        problem = images.size_problem(bgr.shape[1], bgr.shape[0], max_size)
         if problem:
             print(f"[ERR] {image_path.name}: {problem}", file=sys.stderr)
             failed += 1

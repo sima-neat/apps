@@ -152,8 +152,8 @@ failing on the tensor count.
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`, with the RetinaFace decode in `src/cpp/utils/retinaface.h`
-- Python source: `src/python/main.py`, with the RetinaFace decode in `src/python/utils/retinaface.py`
+- C++ reference source: `src/cpp/main.cpp`, with the RetinaFace decode in `src/cpp/utils/retinaface.h` and the image size check in `src/cpp/utils/images.h`
+- Python source: `src/python/main.py`, with the RetinaFace decode in `src/python/utils/retinaface.py` and the image size check in `src/python/utils/images.py`
 - Shared config: `src/common/config.yaml`
 - Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
 

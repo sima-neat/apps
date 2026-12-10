@@ -1,5 +1,6 @@
 // Unit test for face-detector: the RetinaFace decode, the way back to the image, and CLI args.
 // tests/python/test_unit.py runs the same decode and to_frame checks in Python.
+#include "../../src/cpp/utils/images.h"
 #include "../../src/cpp/utils/retinaface.h"
 #include "sima_examples/letterbox.h"
 #include "sima_examples/testing/test_checks.h"
@@ -152,6 +153,20 @@ bool test_landmarks_move_as_the_box_corners_do() {
   return expect_true(same, "landmarks move as the box corners do, and the score stays");
 }
 
+bool test_size_problem_names_an_image_larger_than_the_limit_on_either_axis() {
+  const images::ImageSize max_size{3840, 2160};
+  bool ok = expect_true(images::size_problem(3840, 2160, max_size).empty(),
+                        "an image of the largest size fits");
+  ok &= expect_true(images::size_problem(1080, 1920, max_size).empty(), "a portrait image fits");
+  ok &= expect_true(images::size_problem(4032, 3024, max_size) ==
+                        "4032x3024 is larger than inference.input_max_width x "
+                        "inference.input_max_height (3840x2160)",
+                    "a larger image is named with both sizes");
+  ok &= expect_true(!images::size_problem(640, 481, {640, 480}).empty(),
+                    "a taller image is named");
+  return ok;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -174,6 +189,7 @@ int main(int argc, char** argv) {
   decode_ok &= test_the_letterboxed_image_spans_a_wide_frame();
   decode_ok &= test_the_letterboxed_image_spans_a_tall_frame();
   decode_ok &= test_landmarks_move_as_the_box_corners_do();
+  decode_ok &= test_size_problem_names_an_image_larger_than_the_limit_on_either_axis();
   if (!decode_ok) {
     ++failures;
   }

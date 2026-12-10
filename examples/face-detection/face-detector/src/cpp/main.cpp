@@ -11,6 +11,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/image_folder.h"
 #include "sima_examples/letterbox.h"
+#include "utils/images.h"
 #include "utils/retinaface.h"
 
 #include <opencv2/imgcodecs.hpp>
@@ -23,13 +24,14 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
 
 namespace {
 
+using images::ImageSize;
+using images::size_problem;
 using retinaface::Detection;
 using retinaface::kInferH;
 using retinaface::kInferW;
@@ -49,9 +51,6 @@ float quantization_step(const std::string& model_path) {
   }
   return 1.0f / scale;
 }
-
-// The largest image the model accepts: width, height.
-using ImageSize = std::pair<int, int>;
 
 // BGR images of any size up to max_size: letterboxed to the model input with gray bars, minus
 // RetinaFace's BGR mean, in pixel values. `step` is quantization_step().
@@ -80,16 +79,6 @@ simaai::neat::Model::Options model_options(float step, ImageSize max_size) {
   options.preprocess.normalize.stddev = {1.0f, 1.0f, 1.0f};
   options.preprocess.normalize.has_explicit_stats = true;
   return options;
-}
-
-// Why the model cannot take an image of this size, or "" when it can.
-std::string size_problem(int width, int height, ImageSize max_size) {
-  if (width > max_size.first || height > max_size.second) {
-    return std::to_string(width) + "x" + std::to_string(height) +
-           " is larger than inference.input_max_width x inference.input_max_height (" +
-           std::to_string(max_size.first) + "x" + std::to_string(max_size.second) + ")";
-  }
-  return "";
 }
 
 static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets) {

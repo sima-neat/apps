@@ -24,6 +24,11 @@ _spec = importlib.util.spec_from_file_location(
 )
 retinaface = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(retinaface)
+_spec = importlib.util.spec_from_file_location(
+    "face_detector_images", EXAMPLE_DIR / "src" / "python" / "utils" / "images.py"
+)
+images = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(images)
 
 
 @pytest.mark.unit
@@ -211,12 +216,11 @@ def test_model_options_letterbox_and_subtract_the_bgr_mean():
 @pytest.mark.unit
 def test_size_problem_names_an_image_larger_than_the_limit_on_either_axis():
     """An image wider or taller than inference.input_max_width x inference.input_max_height is
-    reported, and one within it is not. Loads main.py, so it needs pyneat."""
-    main_module = load_example_main(EXAMPLE_DIR, "face_detector_main")
-    assert main_module.size_problem(3840, 2160, (3840, 2160)) == ""
-    assert main_module.size_problem(1080, 1920, (3840, 2160)) == ""
-    assert main_module.size_problem(4032, 3024, (3840, 2160)) == (
+    reported, and one within it is not."""
+    assert images.size_problem(3840, 2160, (3840, 2160)) == ""
+    assert images.size_problem(1080, 1920, (3840, 2160)) == ""
+    assert images.size_problem(4032, 3024, (3840, 2160)) == (
         "4032x3024 is larger than inference.input_max_width x inference.input_max_height "
         "(3840x2160)"
     )
-    assert main_module.size_problem(640, 481, (640, 480))
+    assert images.size_problem(640, 481, (640, 480))
