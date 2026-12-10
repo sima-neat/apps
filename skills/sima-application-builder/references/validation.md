@@ -142,10 +142,10 @@ rising on every channel and the Insight page shows video and boxes on every stre
 commands, the observed results, and each check that could not run, with its missing
 prerequisite.
 
-A file served over RTSP, such as an Insight media source, repeats the clip. A count of unique
-objects then grows with every pass. Count unique objects over one pass of the clip, or tell
-the customer how many passes the count covers. If you know the clip's length, from `ffprobe`
-on the file or from the source's details, stop the run after one pass.
+When an RTSP source loops a file, as an Insight media source does, a count of unique objects
+grows with every pass. Count unique objects over one pass, or tell the customer how many passes
+the count covers. When you know the clip's length, from `ffprobe` on the file or the source's
+details, stop counting after one pass.
 
 Choose failure cases from the changed behavior and the inputs the application exposes: missing
 model or input paths, timeouts and empty output, and user-supplied GenAI requests. When
