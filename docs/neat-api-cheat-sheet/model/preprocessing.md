@@ -276,9 +276,9 @@ use `input_specs()` to know what to send.
   with `preset = ImageNet` and otherwise the same options). SuperPoint without
   statistics kept only 20 % to 50 % of its keypoints. Fix: set a
   preset or explicit statistics, and check
-  `preprocess_plan().effective.normalize.enable` is `On`. On Core builds
-  after Neat Core 0.6.2 (core#1081), `resolved_preprocess_plan().warnings`
-  then holds `preprocess.normalize=Auto resolved Off: ...` for an image route.
+  `preprocess_plan().effective.normalize.enable` is `On`. When it resolves
+  off on an image route, `resolved_preprocess_plan().warnings` holds
+  `preprocess.normalize=Auto resolved Off: ...`.
   Its advice to set `normalize.enable=On` is the legacy spelling:
   `has_explicit_stats = true` replaces it.
 - **Mean and stddev alone do not turn normalization on.** With
@@ -302,8 +302,9 @@ use `input_specs()` to know what to send.
   capacity 1920`. Other sizes within the capacity work: a
   700 × 577 and a 1280 × 720 frame ran on the same ResNet-50 model. Fix: set
   `input_max_width` and `input_max_height` to your largest source.
-- **An unset resize letterboxes with black padding.** On Neat Core 0.6.2,
-  with `kind = Image` and the resize left off, the image is still fitted to
+- **An unset resize letterboxes with black padding.** Measured on Neat Core
+  0.6.2, not rechecked on 0.7: with `kind = Image` and the resize left off,
+  the image is still fitted to
   the model, but with pad `0`, not the `pad_value` default of 114. On ResNet-50
   the scores matched an explicit `Letterbox` with `pad_value = 0` exactly, and
   differed from `Stretch` and from `Letterbox` with pad 114. `mode` and
@@ -311,8 +312,9 @@ use `input_specs()` to know what to send.
   applied, though the plan's `effective.resize.mode` shows it (core#1721).
   Fix: also set `resize.enable = On`. `Crop`, a target size and the
   `COCO_YOLO` preset turn the resize on too.
-- **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Core
-  0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
+- **`Crop` rejects NV12 input.** Measured on a DevKit with Platform 3.0.1 and
+  Neat Core 0.6.2, not rechecked on 0.7: a ResNet-50 route fed camera NV12
+  frames failed at the first pull with
   `[misconfig.kernel_request] The kernel request violates its operation
   contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
   the same frames. Fix: letterbox or stretch NV12 frames.
@@ -325,8 +327,9 @@ use `input_specs()` to know what to send.
   `None`, set `resize.mode` and `resize.enable = On`, and set the statistics
   yourself (mean 0 and stddev 1 with `has_explicit_stats = true` is what
   `COCO_YOLO` uses). This fix does not work together with YOLO box decoding.
-  On a DevKit with Neat Core 0.6.2, a `Stretch` resize with `decode_type =
-  YoloV26` failed when the pipeline was built, with `contract compilation
+  Measured on a DevKit with Neat Core 0.6.2, not rechecked on 0.7: a
+  `Stretch` resize with `decode_type = YoloV26` failed when the pipeline was
+  built, with `contract compilation
   failed … BoxDecode kernel recipe: resize: explicit resize does not match
   profile geometry`, also with `boxdecode_resize_mode = Stretch`. Without a
   `decode_type`, the same route ran and returned the raw outputs.
