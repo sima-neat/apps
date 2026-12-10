@@ -172,24 +172,7 @@ int main(int argc, char** argv) {
           simaai::neat::Tensor::from_cv_mat(bgr_u8, simaai::neat::ImageSpec::PixelFormat::BGR)});
       const sima_examples::Letterbox fit =
           sima_examples::letterbox(bgr_u8.cols, bgr_u8.rows, kInferW, kInferH);
-      std::cout << "Model produced " << out_tensors.size() << " tensor(s)\n";
-      for (size_t i = 0; i < out_tensors.size(); ++i) {
-        const auto& t = out_tensors[i];
-        std::cout << "  [" << i << "] dtype=" << static_cast<int>(t.dtype) << " shape=[";
-        for (size_t d = 0; d < t.shape.size(); ++d) {
-          std::cout << t.shape[d] << (d + 1 < t.shape.size() ? "," : "");
-        }
-        std::cout << "]\n";
-      }
-
       retinaface::decode_outputs(out_tensors, dets, fit, min_score, nms_iou, max_detections);
-
-      std::cout << "Detections: " << dets.size() << "\n";
-      for (size_t i = 0; i < std::min<size_t>(dets.size(), 20); ++i) {
-        const auto& d = dets[i];
-        std::cout << "  [" << i << "] score=" << d.score << " box=[" << d.x1 << "," << d.y1 << ","
-                  << d.x2 << "," << d.y2 << "]\n";
-      }
 
       cv::Mat overlay = bgr_u8.clone();
       draw_detections(overlay, dets);
