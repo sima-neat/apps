@@ -92,7 +92,7 @@ close but not right.
 | Drop | `drop` | `drop` | `false` | What happens when `max_buffers` samples are waiting. `false`: the graph waits until the application pulls. `true`: the oldest waiting sample is thrown away | Set `true` for a live camera or RTSP stream. With `false`, an application that is slower than the stream sees the delay to live video grow until the stream stalls |
 | Sync | `sync` | `sync` | `false` | `true` holds each sample until the pipeline clock reaches its PTS. The pipeline clock is the running time Core uses to schedule media | A video file that should play at its recorded speed. Leave it `false` for live sources, which already arrive at video speed |
 | Combine policy | `combine_policy` | `combine_policy` | `CombinePolicy::None` (`pyneat.CombinePolicy.None_`) | How a named output merges samples when two or more fragments connect to it: `ByFrame`, `ByPts` or `RoundRobin`. The values are explained on the Branch and Combine page | Several producers connect to one output without realtime links, see Pitfalls. The examples use `graphs::Combine` instead |
-| Placement | `placement` | `placement` | `OutputPlacement::Auto` | Where Core allocates the tensors that reach this output. `Auto`: Core chooses from the consumers it sees in this graph. `DSP`: DSP-accessible memory (CMA on Modalix). It changes no stage's processor, and `pull()` adds no copy | Set `DSP` when the application pushes the pulled tensors into a separately built graph or `Model::Runner` that reads device memory at its input, whatever that model's `pre_run_target`. Core cannot see that consumer when it plans this graph. With `Auto`, a tensor Core delivered in host memory fails that push with `CPU-backed Tensor pushed into a device-visible DSP/DMS route`, unless you copy it with `dsp()` first. A tensor pulled as a `GstSample` passes that push, and a DSP input stage then fails at run with `Buffer memory is not accessible to the selected device`, as measured on a Modalix DevKit with the RF-DETR transformer. Keep `Auto` otherwise. Needs `RunOptions::output_memory` `Auto` or `ZeroCopy`, see Pitfalls |
+| Placement | `placement` | `placement` | `OutputPlacement::Auto` | Where Core allocates the tensors that reach this output. `Auto`: Core chooses from the consumers it sees in this graph. `DSP`: DSP-accessible memory (CMA on Modalix). It changes no stage's processor, and `pull()` adds no copy | Set `DSP` when the application pushes the pulled tensors into a separately built graph or `Model::Runner` whose input stage runs on the DSP, which `AUTO` picks whenever the DSP can run it. Core cannot see that consumer when it plans this graph. Without the placement, that stage fails with `Buffer memory is not accessible to the selected device`, as measured on a Modalix DevKit. With a CPU input stage, a DMA-BUF tensor pushes as it is, and the placement only adds CPU work. A tensor in host memory, such as an `Owned` result, fails that push with `CPU-backed Tensor pushed into a device-visible DSP/DMS route` unless `dsp()` copies it first. Keep `Auto` otherwise. Needs `RunOptions::output_memory` `Auto` or `ZeroCopy`, see Pitfalls |
 
 `OutputPlacement`
 
@@ -133,23 +133,22 @@ close but not right.
 - **A negative `max_buffers` means no limit.** Core turns it into `0`, which
   is an unbounded queue. Memory then grows while the application is slower
   than the graph.
-- **`OutputPlacement::DSP` with `OutputMemory::Owned` fails at build.** The
-  message is `Output '<name>': DSP placement is incompatible with
-  OutputMemory::Owned.` `Owned` would copy the tensors into system memory.
-  Fix: use `ZeroCopy` or `Auto`. With `DSP` placement both deliver the
-  producer's buffer without a copy, so a pulled result holds its runtime
-  buffer until you release it.
-- **`OutputPlacement::DSP` needs a tensor that Core allocates.** An output
-  with no Core-allocated tensor stage before it fails at build with
-  `DSP placement requires a Core-allocated tensor output.` An output whose
-  tensors reuse memory Core imported, such as pushed input or decoded frames,
-  fails with `DSP placement cannot relocate imported backing; use tensor.dsp()
-  for an explicit copy.` Fix for both: keep `Auto` and copy the pulled tensor
-  with `tensor.dsp()`.
-- **`OutputPlacement::DSP` is for tensors, not encoded video.** An `Output`
-  of encoded H.264 on realtime links fails at build with `DSP placement is
-  unsupported for a fused H.264 tap. Use OutputPlacement::Auto for the
-  encoded output.` Keep `Auto` on an output that carries encoded video.
+- **`OutputPlacement::DSP` with `OutputMemory::Owned` fails at build**, read
+  from Core source. The message is `Output '<name>': DSP placement is
+  incompatible with OutputMemory::Owned.` `Owned` would copy the tensors into
+  system memory. Fix: leave the default `Auto`. With `DSP` placement, `Auto`
+  and `ZeroCopy` both deliver the producer's buffer without a copy, so a
+  pulled result holds its runtime buffer until you release it.
+- **`OutputPlacement::DSP` needs a tensor that Core allocates**, read from
+  Core source. An output with no Core-allocated tensor stage before it fails
+  at build with `Output '<name>': DSP placement requires a Core-allocated
+  tensor output.` An output whose tensors reuse memory Core imported, such as
+  pushed input or decoded frames, fails with `stage '<stage>': DSP placement
+  cannot relocate imported backing; use tensor.dsp() for an explicit copy.`
+  Fix for both: keep `Auto` and copy the pulled tensor with `tensor.dsp()`.
+- **Keep `Auto` on an output of encoded video**, read from Core source. With
+  `DSP`, it fails at build with `Output '<name>': DSP placement is
+  unsupported for a fused H.264 tap.`
 
 ## Used in
 
@@ -159,7 +158,7 @@ close but not right.
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/): one named output per stream, and `Latest()` on an output of decoded frames
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `Latest()` on decoded frames the application pulls
 - [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `Latest()` on RTSP model features the host scores
-- [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/): `EveryFrame(8)` with `placement = OutputPlacement::DSP` on the backbone output, whose features the host pushes into the transformer runner, whose input stage runs on the DSP (`pre_run_target = "DSP"`)
+- [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/): `EveryFrame(8)` with `placement = OutputPlacement::DSP` on the backbone output, whose features the host pushes into the transformer runner, whose input stage `AUTO` puts on the DSP
 
 ## Source
 

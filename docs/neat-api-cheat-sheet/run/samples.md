@@ -176,11 +176,16 @@ single-tensor sample returns the sample rather than throwing. Fix: check
 the producer's buffer. Copy the data out before the sample goes out of scope.
 The exception is a tensor pushed on to another graph or `Model::Runner`, as
 with `OutputPlacement::DSP` (see [Output](../outputs/output-node.md)). It keeps
-its loan until that graph consumes it. A run lends at most
-max(3, `RunOptions::queue_depth` + 2) samples. So the samples waiting in the
-other graph's input queue, plus the one in hand, must stay below that, or the
-first run stops delivering. This limit is read from Core source
-(`src/pipeline/graph/GraphBuildInput.cpp`), not measured.
+its loan until that graph consumes it. Count the one in hand, the samples
+waiting in the other graph's input queue, and those in flight in it. When they
+use up the output's loan credits, `pull()` waits and logs `zero-copy output
+loan credits exhausted` until a loan returns. It does not fail. Read from Core
+source, not measured: an output lends a window of
+max(3, `RunOptions::queue_depth` + 2) samples, and its credits are the window
+times the holders per sample. On a linear build, a preset's own
+`queue_depth` replaces the default 4, so `Realtime` gives 2 and a window of 4.
+A graph of several segments takes `queue_depth` as given, without the preset's
+value.
 
 **`pts_ns`, `frame_id` and friends default to `-1`, not `0`.** A source that
 does not carry timestamps leaves them at `-1`. Symptom: nonsensical latency

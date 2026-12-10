@@ -155,24 +155,27 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
     `Model::Runner`, built with a seed of zero tensors shaped by `input_specs()` and with
     `RunOptions::output_memory = OutputMemory::Owned`.
   - Set `OutputOptions::placement = OutputPlacement::DSP` (Python
-    `pyneat.OutputPlacement.DSP`) on the first model's `Output`. The second model reads device
-    memory at its input, whatever its `pre_run_target`, and Core plans each graph on its own.
-    With the default `Auto`, a tensor Core delivers in host memory fails the push with
-    `CPU-backed Tensor pushed into a device-visible DSP/DMS route` unless `dsp()` copies it.
-    A tensor pulled as a `GstSample` passes that push, and a DSP input stage then fails at run
-    with `Buffer memory is not accessible to the selected device`: on a Modalix DevKit, the
-    RF-DETR transformer with `pre_run_target = "DSP"` failed this way at its first results.
-    With `DSP`, Core allocates the output in DSP-accessible memory, and the pulled tensor
-    passes without a copy. For a first model built with `Model::build`, set
-    `RouteOptions::output.placement`.
-  - Set the first model's `Run` to `RunOptions::output_memory = OutputMemory::ZeroCopy` or
-    `Auto`, because its build rejects `Owned` with DSP placement. The second runner keeps
-    `Owned`. Where an output cannot take the placement, copy its tensor with `dsp()`.
+    `pyneat.OutputPlacement.DSP`) on the first model's `Output` when the application pushes
+    the pulled tensors into a separately built graph or `Model::Runner` whose input stage runs
+    on the DSP, which `AUTO` picks whenever the DSP can run it. Core plans each graph on its
+    own, so it cannot see that consumer. Without the placement, that stage fails with
+    `Buffer memory is not accessible to the selected device`, as measured on a Modalix DevKit.
+    With a CPU input stage, a DMA-BUF tensor pushes as it is, and the placement only adds CPU
+    work. A tensor in host memory, such as an `Owned` result, fails that push with
+    `CPU-backed Tensor pushed into a device-visible DSP/DMS route` unless `dsp()` copies it
+    first. With `DSP`, Core allocates the output in DSP-accessible memory, and the pulled
+    tensor passes without a copy. In the RF-DETR example, `AUTO` puts the transformer's input
+    stage on the DSP. For a first model built with `Model::build`, set
+    `RouteOptions::output.placement` (Python `pyneat.ModelRouteOptions().output.placement`).
+  - Leave the first `Run`'s `RunOptions::output_memory` at the default `Auto`. Its build
+    rejects `Owned` with DSP placement. The second runner keeps `Owned`.
+  - Two kinds of output cannot take the placement: one with no Core-allocated tensor before
+    it, and one whose tensors reuse imported memory, such as pushed input or decoded frames.
+    Keep `Auto` there and copy the pulled tensor with `dsp()`.
   - A forwarded sample keeps its loan on the first model's buffer until the second model
-    consumes it. A run lends at most max(3, `RunOptions::queue_depth` + 2) samples, so keep
-    the second model's input queue plus the sample in hand below that. Otherwise the first
-    `Run` stops delivering. This limit comes from Core's `src/pipeline/graph/GraphBuildInput.cpp`
-    and was not measured.
+    consumes it. When the samples in hand, queued for the second model and in flight in it
+    use up the first `Run`'s loans, its `pull()` waits and logs
+    `zero-copy output loan credits exhausted` until a loan returns.
   - A feeder thread pulls each first-model result from the `Run`, computes on the host, and
     pushes a new `Sample` of kind `TensorSet` to the runner. Copy the frame identity from the
     pulled `Sample` to the pushed one: `frame_id`, `stream_id`, `stream_label`, `input_seq`,
