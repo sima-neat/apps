@@ -40,9 +40,9 @@ process on the DevKit. Record the result with the baseline.
 - Divide the measured total rate by the stream count to size the application. Split the
   streams across DevKits when the total is too low.
 - `Run::start_measurement()` returns a `MeasureScope` for one window of the application's own
-  loop. `MeasureOptions` `duration_ms`, `warmup_ms` and `timeout_ms` are deprecated and have
-  no effect beyond validation. Push the warm-up frames before you start the scope, and call
-  `stop()` yourself when the window ends. Its `MeasureReport` gives
+  loop. `MeasureOptions` `duration_ms`, `warmup_ms` and `timeout_ms` are deprecated. Core
+  validates them and copies them into the report, and they change nothing else. Push the
+  warm-up frames before you start the scope, and call `stop()` yourself when the window ends. Its `MeasureReport` gives
   `throughput_batches_per_s` and the counters of pushed, pulled, and dropped samples.
 
 ## Find the limit
@@ -132,9 +132,10 @@ Do not quote its `fps` as the throughput of the finished application.
   decoding, for example, grows with the number of objects.
 - A route that takes NV12 has no synthetic input. `Model::benchmark` then throws `planar image
   input specs are not supported by the synthetic benchmark`, so pass an NV12 tensor in `inputs`.
-  In Python, `Tensor.from_numpy(..., image_format=NV12)` fails with
-  `map_nv12_read: missing Y/UV planes`. Build the planes yourself, in the layout Core uses. The
-  Y plane has `h` rows, and the interleaved UV plane after it has `h / 2` rows, each `w` bytes.
+  In Python, a tensor from `Tensor.from_numpy(..., image_format=NV12)` has no Y and UV planes,
+  and `Model::benchmark` then fails with `map_nv12_read: missing Y/UV planes`. Build the planes
+  yourself, in the layout Core uses. The Y plane has `h` rows, and the interleaved UV plane
+  after it has `h / 2` rows, each `w` bytes.
 
   ```python
   buf = np.empty((h * 3 // 2, w), np.uint8)  # fill: Y rows, then UV rows
