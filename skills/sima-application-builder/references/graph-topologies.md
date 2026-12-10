@@ -146,8 +146,8 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   Check each model's `input_specs()` so the formats match.
 - **A second model on crops of the detected objects:** the face recognizer shows the pattern.
   - Branch the decoded frames to the detector and to `graphs::Combine`, which pairs each frame
-    with the detector's `Output` by frame ID. In Neat Core 0.6.2, a `Branch` output connects
-    straight to the `Combine` input of the same name, with no `Output` between them.
+    with the detector's `Output` by frame ID. A `Branch` output connects straight to the
+    `Combine` input of the same name, with no `Output` between them.
   - Pull the pair, crop each object from that frame on the host, and call `Model::run` once per
     crop. Pass a timeout, because the default waits forever.
 - **Two models with host work between them:** the RF-DETR example shows the pattern.
@@ -212,8 +212,8 @@ run = graph.build(run_options)
 - Each decoder subgraph ends at `Output("detector_frame")`, the name of the detector's `Input`.
 - Every stream sharing the model needs the same frame size, and the same frame rate when a
   branch declares a rate: `source_fps` (H.265), `dec_fps`, or the `CapsRaw` rate. A stream of
-  another size fails `build()` with `input spec mismatch for port 'in' (width)`. On Neat Core
-  0.6.2, another declared rate fails it with `branch output caps differ for framerate`. Read each
+  another size fails `build()` with `input spec mismatch for port 'in' (width)`. Another
+  declared rate fails it with `branch output caps differ for framerate`. Read each
   stream's size before building, as the example does with its RTSP probe.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
@@ -291,6 +291,6 @@ plane at its `byte_offset` and `strides_bytes`. A slice of `copy_payload_bytes()
 720p rows are unpadded and only the colors shift there.
 
 In C++, `map_nv12_read()` gives views of the Y and UV planes with no copy, and
-`cv::cvtColorTwoPlane` converts from them. Python has no plane view: in Neat Core 0.6.2,
+`cv::cvtColorTwoPlane` converts from them. Python has no plane view:
 `copy_payload_bytes()` copies the frame twice, and the planes are strided views of those bytes.
 The Apps examples read them with `nv12_planes` from their shared library.

@@ -144,11 +144,11 @@ When the user names a model, look for a compiled package in the
   that runs, which needs `resize.enable = On`, as above. A letterbox needs its padding removed
   first.
 - **A centered letterbox rounds the other axis up.** When the host maps boxes back to the frame,
-  or letterboxes images itself for the same model, it must place the image as Neat does. In Neat
-  Core 0.6.2, the axis with the smaller scale fills the input, which is the long side for a square
-  input. The other axis rounds up, computed in float32. The left or top padding is half the free
-  space, rounded down, and the right or bottom padding takes the rest. A 1000x563 frame in a
-  640x640 input fills 361 rows, with 139 rows above and 140 below.
+  or letterboxes images itself for the same model, it must place the image as Neat does. The axis
+  with the smaller scale fills the input, which is the long side for a square input. The other
+  axis rounds up, computed in float32. The left or top padding is half the free space, rounded
+  down, and the right or bottom padding takes the rest. A 1000x563 frame in a 640x640 input
+  fills 361 rows, with 139 rows above and 140 below.
 - **One read per result:** in C++, copy float values with `copy_dense_bytes_tight_to(...)`.
   `data_ptr<T>()` requires mapped CPU storage and throws `tensor storage is not mappable` on
   some outputs, such as the RF-DETR transformer's `Owned` results. In Python,

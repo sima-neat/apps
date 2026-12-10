@@ -163,8 +163,8 @@ capability. Python reads either through DLPack (`to_numpy`, `to_torch`,
 an NV12 output cannot go straight to numpy. Use `copy_payload_bytes()` and do
 the plane arithmetic, as the superpoint example does.
 
-**Python's `copy_payload_bytes()` copies the frame twice.** In Neat Core 0.6.2
-the binding copies the payload into a C++ buffer with the C++
+**Python's `copy_payload_bytes()` copies the frame twice.** The binding
+copies the payload into a C++ buffer with the C++
 `copy_payload_bytes()`, then copies that buffer into the `bytes` it returns.
 C++ reads the same planes with no copy through `map_nv12_read()`.
 

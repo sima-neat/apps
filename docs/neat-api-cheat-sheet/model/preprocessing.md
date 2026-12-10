@@ -341,8 +341,8 @@ use `input_specs()` to know what to send.
   `fixed image preprocessing requires the Preproc image route`.
 - **A centered letterbox rounds the other axis up.** When the host maps boxes
   back to the frame, or letterboxes images itself for the same model, it must
-  place the image as Neat does. On Neat Core 0.6.2, the axis with the smaller
-  scale fills the input, which is the long side for a square input. The other
+  place the image as Neat does. The axis with the smaller scale fills the
+  input, which is the long side for a square input. The other
   axis rounds up, computed in float32. The left or top padding is half the free
   space, rounded down, and the right or bottom padding takes the rest. A
   1000x563 frame in a 640x640 input fills 361 rows, with 139 rows above and 140
