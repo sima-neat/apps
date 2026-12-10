@@ -108,7 +108,7 @@ If the install fails or there is no network, read the examples under
     includes, or imports an example's source by path.
 - **Core's stages over application code.** When Core already does a job, use it. For image
   input, use the model's preprocessing, not OpenCV on the DevKit's CPU, which is slower in most
-  cases. The preprocessing runs Neat's preproc kernel on the EV74 when the kernel supports it,
+  cases. The preprocessing runs Neat's preproc kernel on the DSP when the kernel supports it,
   and `execution_plan` shows where each stage runs. Use the model's box decoding, not decoding
   in application code.
 - **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. From the Palette SDK,

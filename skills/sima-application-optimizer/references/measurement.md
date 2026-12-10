@@ -55,10 +55,10 @@ process on the DevKit. Record the result with the baseline.
   - When the total is well below it, the application is the limit: decoding, copies, queues,
     CPU work, or the senders.
 - **Where each stage runs:** `Model::execution_plan(...)` takes the same arguments as
-  `build(...)` and builds on the device. Its `to_json()` lists each node with the processor it
-  runs on (A65, EV74, or MLA) and its kernel. It also gives the resolved Preproc and
-  SimaBoxDecode settings and the tensors between nodes. Look for work on the A65 that the EV74 could do, and for CPU
-  conversions between stages. Core's
+  `build(...)` and builds on the device. Its `to_json()` lists each node with its kernel, the
+  resolved Preproc and SimaBoxDecode settings, and the tensors between nodes. It names the
+  processor each node runs on: `A65` for the CPU, `EV74` for the DSP, or `MLA`. Look for work
+  on the CPU that the DSP could do and for conversions to CPU memory between stages. Core's
   `docs/develop-apps/advanced-concepts/data-model-contracts/memory_model.md` describes where
   buffers live between stages.
 - **CPU work on every frame:** read per-thread CPU use with `top -H`.
@@ -138,7 +138,7 @@ Do not quote its `fps` as the throughput of the finished application.
 
   ```python
   buf = np.empty((h * 3 // 2, w), np.uint8)  # fill: Y rows, then UV rows
-  tensor = pyneat.Tensor.from_numpy(buf)  # copied into EV74 memory
+  tensor = pyneat.Tensor.from_numpy(buf)  # copied into DSP memory
   image = pyneat.ImageSpec()
   image.format = pyneat.PixelFormat.NV12
   semantic = tensor.semantic
