@@ -81,7 +81,7 @@ def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
 
 def transformer_options() -> pyneat.ModelOptions:
     options = pyneat.ModelOptions()
-    options.processcvu.pre_run_target = "CPU"
+    options.processcvu.pre_run_target = "DSP"
     options.processcvu.post_run_target = "CPU"
     return options
 
@@ -131,6 +131,7 @@ def backbone_graph(backbone: pyneat.Model) -> pyneat.Graph:
     newest_frames.max_buffers = 4
     newest_frames.overflow_policy = pyneat.OverflowPolicy.KeepLatest
     output = pyneat.OutputOptions.every_frame(8)
+    # The transformer's DSP input stage reads these features in place.
     output.placement = pyneat.OutputPlacement.DSP
     graph = pyneat.Graph("inference")
     graph.add(pyneat.nodes.queue(newest_frames))
@@ -149,7 +150,6 @@ def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 
 

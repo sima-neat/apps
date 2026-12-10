@@ -81,7 +81,7 @@ neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& strea
 
 neat::Model::Options transformer_options() {
   neat::Model::Options options;
-  options.processcvu.pre_run_target = "CPU";
+  options.processcvu.pre_run_target = "DSP";
   options.processcvu.post_run_target = "CPU";
   return options;
 }
@@ -133,6 +133,7 @@ neat::Graph backbone_graph(neat::Model& backbone) {
   newest_frames.max_buffers = 4;
   newest_frames.overflow_policy = neat::OverflowPolicy::KeepLatest;
   neat::OutputOptions output = neat::OutputOptions::EveryFrame(8);
+  // The transformer's DSP input stage reads these features in place.
   output.placement = neat::OutputPlacement::DSP;
   neat::Graph graph("inference");
   graph.add(neat::nodes::Queue(newest_frames));
@@ -151,7 +152,6 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 neat::RunOptions run_options() {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }
 
