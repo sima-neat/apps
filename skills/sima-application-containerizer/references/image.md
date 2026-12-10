@@ -1,9 +1,17 @@
 # Image
 
-The image holds the application and nothing else. It starts `FROM scratch`, runs no command,
-and only copies files, so `docker buildx build --platform linux/arm64` builds it on any SDK host
-without emulation. Neat, GStreamer, Python, and the system libraries come from the DevKit at run
-time, through the mounts in [run](run.md).
+The image holds the application. Unless the user names a base image, it starts `FROM scratch`,
+runs no command, and only copies files, so `docker buildx build --platform linux/arm64` builds
+it on any SDK host without emulation. Neat, GStreamer, Python, and the system libraries come
+from the DevKit at run time, through the mounts in [run](run.md).
+
+A base image the user names, such as `debian:bookworm-slim`, takes the same `ENV`, `WORKDIR`,
+`COPY`, and `ENTRYPOINT` lines and the same run settings. The mounts put the DevKit's `/usr`,
+`/bin`, and `/lib` over the base's, so the base contributes only what lies elsewhere, such as
+`/etc`, `/var`, `/opt`, and `/home`, and a package it installs under `/usr` is hidden at run
+time. The application still runs the DevKit's Neat. The base has to be ARM64, the build pulls
+it from its registry, and a `RUN` line in the `Dockerfile` executes ARM64 code, which an x86
+host runs only through emulation and the DevKit runs natively, as [operate](operate.md) says.
 
 ## Layout
 
@@ -30,6 +38,7 @@ config keeps its depth under `examples/`, so its `model.path` climbs to `/apps/m
 `models/`, such as `yolo26m`, so the `COPY` takes every variant under it.
 
 ```dockerfile
+# Or the base image the user names: the run's mounts hide its /usr, /bin, and /lib.
 FROM scratch
 # GStreamer keeps its plugin cache under HOME. /tmp is the container's writable tmpfs.
 ENV PATH=/usr/bin:/bin HOME=/tmp
@@ -64,6 +73,7 @@ prints the virtual environment's real path, written `<venv>` below. The template
 bundle layout, as the C++ one does.
 
 ```dockerfile
+# Or the base image the user names: the run's mounts hide its /usr, /bin, and /lib.
 FROM scratch
 # PYTHONUNBUFFERED=1 makes stdout unbuffered, so each line reaches the log when it is printed.
 # run.md explains why.
@@ -118,8 +128,10 @@ pulls it from there. To check the paths of step 2 before a push, run the same bu
 `--output type=local,dest=<folder>` in place of `--push`, and read that folder: it holds the
 image's files. The build log of a push ends with
 `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. To list the pushed tags,
-query the registry's API, `/v2/<image>/tags/list`. From the SDK shell, `localhost` is the
-shell's own container, so on macOS the registry is reached as
-`curl -s http://host.docker.internal:<port>/v2/<image>/tags/list`, with the port from
-`$SIMA_CONTAINER_REGISTRY`. An image name holds lowercase letters, digits, and separators
-only.
+query the registry's API: `curl -s http://$SIMA_DEVKIT_CONTAINER_REGISTRY/v2/<image>/tags/list`.
+In the SDK shell, `localhost` is the shell's own container, whatever the host runs, so the
+query uses the address the DevKit pulls from, which the host answers on as well. The same
+command works on the DevKit. A push puts nothing on the DevKit: `docker images` there, and
+`dk container images`, list an image once `dk container deploy` or `docker pull` pulled it.
+An image name holds lowercase letters, digits, and separators only. Without the SDK shell, the
+same staged folder builds on the DevKit itself, as [operate](operate.md) says.

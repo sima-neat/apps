@@ -2,7 +2,7 @@
 
 ## The SDK's container registry
 
-`sima-cli sdk setup --devkit <devkit-ip>` pairs the Neat SDK with the DevKit. On an SDK 3.0 or
+`sima-cli sdk setup --devkit <devkit-ip>` pairs the Palette SDK with the DevKit. On an SDK 3.0 or
 newer it also offers to create the `sima-sdk-registry` container on the host: a small registry
 that keeps its images when the SDK container is replaced. A declined or skipped registry is why
 `dk container` later reports `The local container registry is not configured for this SDK shell`.

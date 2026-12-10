@@ -32,8 +32,26 @@ docker images
 
 On the DevKit the image name carries the registry address, `<devkit-registry>/<image>:<tag>`,
 as `docker images` prints it, and `docker rmi <devkit-registry>/<image>:<tag>` removes the
-pulled image. The SDK's registry does not delete tags: a push with the same tag replaces the
-image behind it.
+pulled image. `docker images` lists what the DevKit pulled or built, not what the registry
+holds: a pushed tag appears there after its first deploy or pull. The SDK's registry does not
+delete tags: a push with the same tag replaces the image behind it.
+
+## Build and run on the DevKit
+
+Prefer `dk container`. When no paired SDK shell is at hand, or the DevKit cannot reach the
+registry, the DevKit builds and runs the image itself. Copy the staged folder of
+[image](image.md), `Dockerfile` included, to the DevKit, and there:
+
+```bash
+docker build --tag <image>:<tag> .
+docker run --detach --name <name> <settings> <image>:<tag>
+```
+
+The DevKit is ARM64, so the build needs no `buildx`, no `--platform`, no push, and no registry,
+and a `RUN` line in the `Dockerfile` runs natively. A base image the user names is pulled by
+the DevKit from its registry, which the DevKit needs access to. `<settings>` are the ones
+[run](run.md) gives, placed before the image name. `docker images` lists the image under its
+local name, `<image>:<tag>`, and the container is stopped and removed as above.
 
 ## Version coupling
 
@@ -55,8 +73,8 @@ activation refuses to run while another Neat process holds the accelerator.
 | `Container registry setup requires passwordless sudo on the DevKit` | The first deploy writes the DevKit's `insecure-registries` with `sudo -n`. Give the DevKit user passwordless sudo, which `sima-cli sdk setup` offers, or add `<devkit-registry>` to `/etc/docker/daemon.json` on the DevKit yourself and restart Docker there. |
 | `Image <image> is for amd64, not ARM64` | The build ran without `--platform linux/arm64`. Build and push again. |
 | `docker buildx build` reports a missing file | Run the build from the folder that holds the files, because `COPY` paths are relative to it. |
-| `The local container registry is not configured for this SDK shell` | Run `sima-cli sdk setup --devkit <devkit-ip>` and open a new SDK shell. |
-| The DevKit cannot pull the image | `SIMA_DEVKIT_CONTAINER_REGISTRY` names an address the DevKit cannot reach, for example after the host changed network. Move the shell's pairing for one session or rerun setup, as [setup](setup.md) says, then deploy again, which rewrites the DevKit's `insecure-registries`. |
+| `The local container registry is not configured for this SDK shell` | Run `sima-cli sdk setup --devkit <devkit-ip>` and open a new SDK shell, or build and run on the DevKit, as above. |
+| The DevKit cannot pull the image | `SIMA_DEVKIT_CONTAINER_REGISTRY` names an address the DevKit cannot reach, for example after the host changed network. Move the shell's pairing for one session or rerun setup, as [setup](setup.md) says, then deploy again, which rewrites the DevKit's `insecure-registries`. Or build and run on the DevKit, as above. |
 | `permission denied while trying to connect to the Docker daemon socket` on the DevKit | The user is not in group `docker` yet. Run `dk container setup`, then log out and in. |
 | The model load fails with `output_storage_unavailable`, or the container is killed for memory | The unpacked model fills the `/tmp` tmpfs, which takes RAM. Add the `SIMA_MPK_EXTRACT_ROOT` settings that [run](run.md) gives. |
 | `resource.device_memory_exhausted` | Together the containers need fewer streams, a lower resolution, or less buffering. |

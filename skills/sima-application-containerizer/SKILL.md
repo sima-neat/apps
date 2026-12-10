@@ -1,20 +1,29 @@
 ---
 name: sima-application-containerizer
-description: Package a working Neat application, C++ or Python, as a Docker image and run it on a SiMa Modalix DevKit. Use when someone wants to containerize or dockerize an application, build an ARM64 image in the Neat SDK, push it to the SDK's container registry, start, stop, or read the logs of a container on the DevKit with `dk container` or plain `docker`, or when a container cannot load Neat, open the accelerator, or stop cleanly.
+description: Package a working Neat application, C++ or Python, as a Docker image and run it on a SiMa Modalix DevKit. Use when someone wants to containerize or dockerize an application, build an ARM64 image in the Palette SDK, push it to the SDK's container registry, start, stop, or read the logs of a container on the DevKit with `dk container` or plain `docker`, or when a container cannot load Neat, open the accelerator, or stop cleanly.
 ---
 
 # SiMa Application Containerizer
 
 Start from an application that runs on the DevKit and produces its output there. The image
-holds only the application: its binary or Python files, its config, its model, and its label
-files. The container takes Neat, the MLA runtime, GStreamer, and the system libraries from the
-DevKit, read-only, and opens the DevKit's accelerator and codec devices. It runs the same Neat as
-a native run, so the binary must be built against the Core the DevKit runs. Building or fixing
-the application belongs to the `sima-application-builder` skill.
+holds the application: its binary or Python files, its config, its model, and its label files.
+It starts `FROM scratch` unless the user names a base image, as [image](references/image.md)
+explains. The container takes Neat, the MLA runtime, GStreamer, and the system libraries from
+the DevKit, read-only, and opens the DevKit's accelerator and codec devices. It runs the same
+Neat as a native run, so the binary must be built against the Core the DevKit runs. Building or
+fixing the application belongs to the `sima-application-builder` skill.
 
-Work in the Neat SDK shell that `sima-cli sdk setup --devkit` paired with the DevKit. The
-build and the push run there, and `dk container` runs every DevKit command over SSH. Plain
-`docker` on the DevKit does the same work, as [operate](references/operate.md) says.
+Work in the Palette SDK shell. On a host with the Palette SDK installed, `sima-cli neat sdk`
+opens that shell, and `sima-cli neat sdk "<command>"` runs one command in it, with the registry
+addresses and `dk` in place. Both need a terminal, and with several SDK containers they ask
+which one. The user installs the SDK on a host without it, as the Developer Portal's
+[development environment](https://developer.sima.ai/software/getting-started/dev-environment/)
+page describes, and `sima-cli sdk setup --devkit <devkit-ip>` pairs it with the DevKit, as
+[setup](references/setup.md) says. The build and the push run in that shell, and
+`dk container` runs every DevKit command over SSH. Prefer `dk container`. When it is blocked,
+because no paired SDK shell is at hand or the DevKit cannot reach the registry, the same work
+runs on the DevKit itself with plain `docker`: the build, without a push or a registry, and the
+run, as [operate](references/operate.md) says.
 
 ## Steps
 
@@ -52,14 +61,17 @@ build and the push run there, and `dk container` runs every DevKit command over 
    to Docker, and in the SDK shell run
    `docker buildx build --platform linux/arm64 --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .`
    from it. Done when the build log ends with
-   `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`.
+   `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. On the DevKit itself,
+   `docker build --tag <image>:<tag> .` from the same folder builds the image without a push, as
+   [operate](references/operate.md) says.
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
    `dk container deploy <image>:<tag> --detach --name <name> <settings>` pulls the image onto
    the DevKit and starts it. An application that runs until stopped
    gets `--detach --name <name>`. A one-shot run gets `--rm` and no `--detach`, and its output
    prints in the SDK shell. `dk container run` starts an image that is already on the DevKit
-   without pulling it again. Done when `dk container list` shows the container `Up` and
+   without pulling it again. An image built on the DevKit starts there with `docker run`, the
+   same settings, and its local name. Done when `dk container list` shows the container `Up` and
    `dk container logs <name>` shows Core's `[4/4] Graph ready` line and the application's first
    output line, or the one-shot run ended with its output and exit code 0. An application that
    quiets Core's build messages through `RouteOptions::verbose` shows its own first line only.
