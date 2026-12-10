@@ -154,13 +154,19 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   - The first model runs in the `Graph` and ends at `Output("backbone")`. The second runs as a
     `Model::Runner`, built with a seed of zero tensors shaped by `input_specs()` and with
     `RunOptions::output_memory = OutputMemory::Owned`.
+  - Set `OutputOptions::placement = OutputPlacement::DSP` (Python
+    `pyneat.OutputPlacement.DSP`) on the first model's `Output` when the second model's input
+    stage runs on the DSP. Core plans each graph on its own. With the default `Auto`, the first
+    model may write memory the DSP cannot read, and each tensor then needs a `dsp()` copy.
+    With `DSP`, Core allocates the output in DSP-accessible memory, and the pulled tensor
+    passes to the second model without a copy. For a first model built with `Model::build`,
+    set `RouteOptions::output.placement`. Pull with `OutputMemory::ZeroCopy` or `Auto`,
+    because the build rejects `Owned` with DSP placement. Where an output cannot take the
+    placement, copy its tensor with `dsp()`.
   - A feeder thread pulls each first-model result from the `Run`, computes on the host, and
     pushes a new `Sample` of kind `TensorSet` to the runner. Copy the frame identity from the
     pulled `Sample` to the pushed one: `frame_id`, `stream_id`, `stream_label`, `input_seq`,
     `orig_input_seq`, `pts_ns`, `dts_ns`, `duration_ns`, and `attributes`.
-  - A tensor passed on from the first model may sit in CPU storage (`StorageKind::CpuOwned` or
-    `CpuExternal`). Move it with `dsp()` before pushing it to a model that reads device
-    memory. Neat Core 0.6.2 calls it `cvu()`. A device tensor passes without a copy.
   - The main thread pulls the runner's results. To stop, set the stop flag, call the runner's
     `close_input()` to release a push that is waiting, join the feeder, then close the runner
     and the `Run`.
