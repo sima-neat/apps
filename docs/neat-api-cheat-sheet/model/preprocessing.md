@@ -278,7 +278,7 @@ use `input_specs()` to know what to send.
   preset or explicit statistics, and check
   `preprocess_plan().effective.normalize.enable` is `On`. When it resolves
   off on an image route, `resolved_preprocess_plan().warnings` holds
-  `preprocess.normalize=Auto resolved Off: ...`.
+  `preprocess.normalize=Auto resolved Off. ...`.
   Its advice to set `normalize.enable=On` is the legacy spelling:
   `has_explicit_stats = true` replaces it.
 - **Mean and stddev alone do not turn normalization on.** With
