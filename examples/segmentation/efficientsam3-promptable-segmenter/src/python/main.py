@@ -170,8 +170,7 @@ def segment_frames(
 ) -> int:
     """Segment the newest frame whenever the model has room, and send every frame the nearest
     result, until `frames` results (0: no limit) or a stop signal; return the count."""
-    # A pushed tensor is built from its array with copy=False, so each frame on the model keeps
-    # its own array, and one more is filled meanwhile.
+    # `from_numpy` copies the array into DSP memory, so the array can be refilled after `push`.
     images = [
         np.empty((efficientsam3.MODEL_SIZE, efficientsam3.MODEL_SIZE, 3), np.float32)
         for _ in range(PIPELINE_DEPTH + 1)
