@@ -11,6 +11,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/image_folder.h"
 #include "sima_examples/letterbox.h"
+#include "utils/overlay.h"
 #include "utils/retinaface.h"
 
 #include <opencv2/imgcodecs.hpp>
@@ -85,6 +86,7 @@ simaai::neat::Model::Options model_options(float step) {
 }
 
 static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets) {
+  const overlay::LineSizes sizes = overlay::line_sizes(bgr.cols, bgr.rows);
   for (size_t i = 0; i < dets.size(); ++i) {
     const auto& d = dets[i];
     if (!std::isfinite(d.x1) || !std::isfinite(d.y1) || !std::isfinite(d.x2) ||
@@ -96,7 +98,7 @@ static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets) {
     }
     const cv::Point p1(static_cast<int>(std::lround(d.x1)), static_cast<int>(std::lround(d.y1)));
     const cv::Point p2(static_cast<int>(std::lround(d.x2)), static_cast<int>(std::lround(d.y2)));
-    cv::rectangle(bgr, p1, p2, cv::Scalar(0, 255, 0), 2);
+    cv::rectangle(bgr, p1, p2, cv::Scalar(0, 255, 0), sizes.thickness);
     cv::putText(bgr, std::to_string(d.score).substr(0, 5), cv::Point(p1.x, std::max(0, p1.y - 5)),
                 cv::FONT_HERSHEY_SIMPLEX, 0.6, cv::Scalar(0, 255, 0), 2);
     if (d.landmarks.has_value()) {
@@ -110,7 +112,7 @@ static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets) {
         cv::circle(bgr,
                    cv::Point(static_cast<int>(std::lround(lm[static_cast<size_t>(j)])),
                              static_cast<int>(std::lround(lm[static_cast<size_t>(j + 1)]))),
-                   2, cv::Scalar(0, 0, 255), -1);
+                   sizes.radius, cv::Scalar(0, 0, 255), -1);
       }
     }
   }

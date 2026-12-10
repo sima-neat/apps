@@ -1,9 +1,10 @@
 """Unit tests for face-detector (Python). tests/cpp/test_unit.cpp runs the same RetinaFace
 decode and to_frame checks in C++.
 
-The shipped config test reads the config with the shared Config, and the decode tests load
-utils/retinaface.py alone, so they need PyYAML and numpy but no pyneat. The CLI and
-model_options tests run main.py, which needs pyneat and OpenCV.
+The shipped config test reads the config with the shared Config, the decode tests load
+utils/retinaface.py alone, and the line size test loads utils/overlay.py alone, so they need
+PyYAML and numpy but no pyneat. The CLI and model_options tests run main.py, which needs
+pyneat and OpenCV.
 """
 import importlib.util
 import subprocess
@@ -29,6 +30,12 @@ _spec = importlib.util.spec_from_file_location(
 )
 retinaface = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(retinaface)
+
+_overlay_spec = importlib.util.spec_from_file_location(
+    "face_detector_overlay", EXAMPLE_DIR / "src" / "python" / "utils" / "overlay.py"
+)
+overlay = importlib.util.module_from_spec(_overlay_spec)
+_overlay_spec.loader.exec_module(overlay)
 
 
 @pytest.mark.unit
@@ -183,6 +190,22 @@ class TestToFrame:
         np.testing.assert_allclose(landmarks[0, :4], boxes[0], rtol=1e-6)
         np.testing.assert_allclose(landmarks[0, 4:8], boxes[0], rtol=1e-6)
         np.testing.assert_allclose(landmarks[0, 8:], boxes[0, :2], rtol=1e-6)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("width", "height", "sizes"),
+    [
+        (640, 640, (3, 4)),
+        (1920, 1080, (6, 8)),
+        (1080, 1920, (6, 8)),
+        (320, 240, (3, 4)),
+    ],
+)
+def test_line_sizes_grow_with_the_longer_side(width, height, sizes):
+    """The box thickness and the landmark radius follow the longer side of the image, at least
+    3 and 4 pixels. tests/cpp/test_unit.cpp checks the same values in C++."""
+    assert overlay.line_sizes(width, height) == sizes
 
 
 @pytest.mark.unit
