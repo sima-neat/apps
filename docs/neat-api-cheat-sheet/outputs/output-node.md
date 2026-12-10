@@ -10,8 +10,9 @@ ID. The application reads samples with `Run::pull()`, see the Run page of
 this cheat sheet.
 
 `OutputOptions` sets how many samples may wait for the application, what
-happens when the application pulls slower than the graph produces, and
-whether samples are released at video speed.
+happens when the application pulls slower than the graph produces, whether
+samples are released at video speed, and where Core allocates the output's
+tensors.
 
 `nodes::Output("name")` gives the output a name. A graph with several named
 outputs is read one output at a time with `run.pull("name", ...)`.
@@ -91,6 +92,17 @@ close but not right.
 | Drop | `drop` | `drop` | `false` | What happens when `max_buffers` samples are waiting. `false`: the graph waits until the application pulls. `true`: the oldest waiting sample is thrown away | Set `true` for a live camera or RTSP stream. With `false`, an application that is slower than the stream sees the delay to live video grow until the stream stalls |
 | Sync | `sync` | `sync` | `false` | `true` holds each sample until the pipeline clock reaches its PTS. The pipeline clock is the running time Core uses to schedule media | A video file that should play at its recorded speed. Leave it `false` for live sources, which already arrive at video speed |
 | Combine policy | `combine_policy` | `combine_policy` | `CombinePolicy::None` (`pyneat.CombinePolicy.None_`) | How a named output merges samples when two or more fragments connect to it: `ByFrame`, `ByPts` or `RoundRobin`. The values are explained on the Branch and Combine page | Several producers connect to one output without realtime links, see Pitfalls. The examples use `graphs::Combine` instead |
+| Placement | `placement` | `placement` | `OutputPlacement::Auto` | Where Core allocates the tensors that reach this output. `Auto`: Core chooses from the consumers it sees in this graph. `DSP`: DSP-accessible memory (CMA on Modalix). It changes no stage's processor, and `pull()` adds no copy | Set `DSP` when the application pushes the pulled tensors into a separately built graph or `Model::Runner` whose input stage runs on the DSP. Core cannot see that consumer when it plans this graph. With `Auto`, the tensors may sit in memory the DSP cannot read, and each needs a `dsp()` copy before the push. Keep `Auto` otherwise. Needs `RunOptions::output_memory` `Auto` or `ZeroCopy`, see Pitfalls |
+
+`OutputPlacement`
+
+| Value | C++ | Python | What it does |
+|---|---|---|---|
+| Auto | `OutputPlacement::Auto` | `pyneat.OutputPlacement.Auto` | Core chooses the storage from the graph's consumers. The default |
+| DSP | `OutputPlacement::DSP` | `pyneat.OutputPlacement.DSP` | Core allocates the output in DSP-accessible memory |
+
+`Model::build` adds its own `Output` node: set the same options through
+`Model::RouteOptions::output`, see [Model::RouteOptions](../model/routes.md).
 
 ## Language differences
 
@@ -121,6 +133,16 @@ close but not right.
 - **A negative `max_buffers` means no limit.** Core turns it into `0`, which
   is an unbounded queue. Memory then grows while the application is slower
   than the graph.
+- **`OutputPlacement::DSP` with `OutputMemory::Owned` fails at build.** The
+  message is `Output '<name>': DSP placement is incompatible with
+  OutputMemory::Owned.` `Owned` would copy the tensors into system memory.
+  Fix: use `ZeroCopy` or `Auto`. With `DSP` placement both deliver the
+  producer's buffer without a copy, so a pulled result holds its runtime
+  buffer until you release it.
+- **`OutputPlacement::DSP` needs a tensor that Core allocates.** An output
+  with no Core-allocated tensor stage before it fails at build with
+  `DSP placement requires a Core-allocated tensor output.` Fix: keep `Auto`
+  and copy the pulled tensor with `tensor.dsp()`.
 
 ## Used in
 
@@ -130,8 +152,10 @@ close but not right.
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/): one named output per stream, and `Latest()` on an output of decoded frames
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/): `Latest()` on decoded frames the application pulls
 - [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `Latest()` on RTSP model features the host scores
+- [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/): `EveryFrame(8)` with `placement = OutputPlacement::DSP` on the backbone output, whose features the host pushes into the transformer runner
 
 ## Source
 
-- C++ headers: `include/nodes/common/Output.h`, `include/nodes/common/Caps.h` (`nodes::Custom`)
-- Python binding: `python/src/module.cpp`, `OutputOptions`, `CombinePolicy`, `nodes.output`, `nodes.custom`
+- C++ headers: `include/nodes/common/Output.h` (`OutputOptions`, `OutputPlacement`), `include/nodes/common/Caps.h` (`nodes::Custom`)
+- Python binding: `python/src/module.cpp`, `OutputOptions`, `OutputPlacement`, `CombinePolicy`, `nodes.output`, `nodes.custom`
+- Guide: `docs/develop-apps/development-workflow/pipeline.mdx`, output memory and DSP placement
