@@ -52,7 +52,7 @@ With input.type http, one group receives and decodes the MJPEG stream:
  └────────────────────────────────┘  encoded as H.264   └──────────────────────┘
             │ NV12 frames to the YOLO26 Model, as above
 
-With input.type usb, the camera's own JPEG goes to Insight:
+With input.type usb and input.usb.format mjpeg, the camera's own JPEG goes to Insight:
 
  ┌────────────────────────────────┐  camera JPEG,       ┌──────────────────────┐
  │ UsbCameraInput                 │────────────────────►│ VideoSender          │
@@ -63,9 +63,20 @@ With input.type usb, the camera's own JPEG goes to Insight:
  │ SimaDecode                     │
  └────────────────────────────────┘
             │ NV12, or NV16 from a 4:2:2 camera, to the YOLO26 Model
+
+With input.type usb and input.usb.format yuyv, the camera's uncompressed frames need no decoder:
+
+ ┌────────────────────────────────┐  YUYV frames,       ┌──────────────────────┐
+ │ UsbCameraInput                 │────────────────────►│ ColorConvert         │
+ └────────────────────────────────┘  every frame        └──────────────────────┘
+            │ YUYV frames to the YOLO26 Model                       │ NV12 frames
+                                                                    ▼
+                                                        ┌──────────────────────┐
+                                                        │ VideoSender          │
+                                                        └──────────────────────┘
 ```
 
-An RTSP stream, H.264, H.265, or MJPEG, goes to Insight as received, while the decoder feeds the model; MJPEG travels as RTP/JPEG, at most 2040 pixels per side. An HTTP MJPEG stream is decoded once and its frames are encoded as H.264 for Insight, because Core has no HTTP input that keeps the stream encoded. A USB camera's own JPEG goes to Insight unchanged, and only the model reads the decoded frame. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
+An RTSP stream, H.264, H.265, or MJPEG, goes to Insight as received, while the decoder feeds the model; MJPEG travels as RTP/JPEG, at most 2040 pixels per side. An HTTP MJPEG stream is decoded once and its frames are encoded as H.264 for Insight, because Core has no HTTP input that keeps the stream encoded. A USB camera's own JPEG goes to Insight unchanged, and only the model reads the decoded frame. With `input.usb.format: yuyv`, the camera sends uncompressed frames instead: the model reads them as captured, and `ColorConvert` lays them out as NV12 for the `VideoSender`, which encodes them as H.264. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
 
 ## Preview
 
@@ -74,7 +85,7 @@ An RTSP stream, H.264, H.265, or MJPEG, goes to Insight as received, while the d
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- An RTSP H.264, RTSP H.265, RTSP MJPEG, or HTTP MJPEG source, or a USB (UVC) MJPEG camera plugged into the DevKit, and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
+- An RTSP H.264, RTSP H.265, RTSP MJPEG, or HTTP MJPEG source, or a USB (UVC) camera with MJPEG or YUYV modes plugged into the DevKit, and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
 
 ## Install Apps
 
@@ -115,7 +126,7 @@ To use another model, replace `yolo26m` and `w16a16` in both commands and in `mo
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video and detection metadata. Install videos directly from the Insight catalog or through Insight's YouTube support.
 
-In the Insight Web UI, start the required stream and copy its source URL into `input.source`. Use RTSP for H.264 or H.265; for MJPEG, Insight supports both RTSP and HTTP URLs. For RTSP, set `input.codec` to `h264`, `h265`, or `mjpeg`; an HTTP stream is MJPEG and takes no codec. RTSP streams and a USB camera's JPEG go to Insight as received; HTTP MJPEG frames are decoded and re-encoded as H.264, as Concept shows. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the source and its frame size on startup.
+In the Insight Web UI, start the required stream and copy its source URL into `input.source`. Use RTSP for H.264 or H.265; for MJPEG, Insight supports both RTSP and HTTP URLs. For RTSP, set `input.codec` to `h264`, `h265`, or `mjpeg`; an HTTP stream is MJPEG and takes no codec. RTSP streams and a USB camera's JPEG go to Insight as received; HTTP MJPEG frames and a USB camera's YUYV frames are encoded as H.264, as Concept shows. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the source and its frame size on startup.
 
 ## Configure
 
@@ -130,7 +141,7 @@ Keep `inference.frames` at `0` to run until you stop the application.
 
 For an HTTP or HTTPS MJPEG stream, set `input.type: http` and `input.source` to its URL, delete `input.codec` and `input.rtsp`, set `input.width`, `input.height`, and `input.fps` to the stream's frame size and rate, such as `1280`, `720`, and `30`, and add an `app:` section with `ssl_strict: true`, or `false` only for a self-signed certificate, as the comment under `input.type` shows.
 
-To use a USB camera, set `input.type: usb`, `input.source` to its stable ID, and `input.width`, `input.height`, and `input.fps` to an MJPEG mode the camera lists, and delete `input.codec` and `input.rtsp`. List the connected camera IDs and modes on the DevKit:
+To use a USB camera, set `input.type: usb` and `input.source` to its stable ID, delete `input.codec` and `input.rtsp`, add `input.usb.format: mjpeg`, and set `input.width`, `input.height`, and `input.fps` to an MJPEG mode the camera lists. List the connected camera IDs and modes on the DevKit:
 
 ```bash
 source ~/pyneat/bin/activate
@@ -138,7 +149,20 @@ python3 -c "import pyneat; print(pyneat.usb_camera_ids())"
 v4l2-ctl --list-devices && v4l2-ctl -d /dev/video<N> --list-formats-ext
 ```
 
-The camera's own JPEG goes to Insight unchanged as RTP/JPEG, with no re-encoding, so view it with an Insight version that shows JPEG channels. The same JPEG is decoded on the hardware decoder only for the model, in the camera's own sampling: most webcams send 4:2:2 MJPEG, which decodes to NV16, and the model reads it directly. RTP/JPEG carries sizes up to 2040 pixels per side in multiples of 8, so pick a mode within that, not a 4K one. A 1080p webcam's MJPEG is about 66-90 Mbit/s on the network.
+With `mjpeg`, the camera's own JPEG goes to Insight unchanged as RTP/JPEG, with no re-encoding, so view it with an Insight version that shows JPEG channels. The same JPEG is decoded on the hardware decoder only for the model, in the camera's own sampling: most webcams send 4:2:2 MJPEG, which decodes to NV16, and the model reads it directly. RTP/JPEG carries sizes up to 2040 pixels per side in multiples of 8, so pick a mode within that, not a 4K one. A 1080p webcam's MJPEG is about 66-90 Mbit/s on the network.
+
+With `input.usb.format: yuyv`, the camera sends uncompressed frames in one of its YUYV modes, and no decoder runs. The model reads the frames as captured, and the application converts them to NV12 and encodes them as H.264 for Insight. Pick a YUYV mode with an even width and height. Uncompressed frames need more USB bandwidth than MJPEG, so cameras usually list YUYV at lower resolutions or frame rates.
+
+```yaml
+input:
+  type: usb
+  source: <camera-id>
+  width: 640
+  height: 480
+  fps: 30
+  usb:
+    format: yuyv
+```
 
 ## Run
 
@@ -182,7 +206,9 @@ Insight shows the video with a box and label on every detected object.
 ## Troubleshooting
 
 - Verify stream reachability if the first frame times out.
-- For a USB camera, an unknown ID or an unsupported mode fails at startup with the connected IDs or the camera's MJPEG modes; close other programs that hold the camera.
+- For a USB camera, an unknown ID or an unsupported mode fails at startup with the connected IDs or the camera's modes in the configured format; close other programs that hold the camera.
+- `has no YUYV capture node` means the camera sends no YUYV. Set `input.usb.format: mjpeg`.
+- If a YUYV run fails when the camera starts streaming, run `dmesg` on the DevKit. `Failed to submit URB 0 (-28)` means the USB controller cannot reserve the bandwidth the mode needs. Pick a lower resolution or frame rate, or set `input.usb.format: mjpeg`.
 - Verify the Insight host and UDP ports if video and detections are absent.
 - Check model loading and score thresholds when video arrives without boxes.
 - If the model fails to load, check that `model.path` points to the `_mpk.tar.gz` file unpacked from the download, not to the ZIP file.

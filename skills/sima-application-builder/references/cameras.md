@@ -43,9 +43,22 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
 - **`Camera buffer is not one forwardable DMA-BUF and copying is disabled`:** the camera
   delivered a frame that is not one DMA-BUF, and Core's camera bridge refuses to copy it. Use the
   platform `libcamera` package, which delivers each frame as one DMA-BUF.
-- **USB webcam:** open it by a stable ID from `usb_camera_ids()` at an exact MJPEG mode the
-  camera lists. Call `usb_camera_info(options)` once and pass the result to `UsbCameraInput`.
-  Its `decoded_format` (NV12, or NV16 for 4:2:2 webcams) is the `SimaDecode` output format and
-  the model's preprocessing input format. Forward the JPEG frames to Insight with
-  `Passthrough(RtspCodec::MJPEG)`, which carries RTP/JPEG: at most 2040 pixels per side, in
-  multiples of 8, so pick a camera mode within that or the sender's caps fail to negotiate.
+- **USB webcam:** open it by a stable ID from `usb_camera_ids()` at an exact mode the camera
+  lists in `UsbCameraInputOptions::format`. Call `usb_camera_info(options)` once and pass the
+  result to `UsbCameraInput`.
+  - **MJPEG, the default:** the info's `decoded_format` (NV12, or NV16 for 4:2:2 webcams) is
+    the `SimaDecode` output format and the model's preprocessing input format. Forward the
+    JPEG frames to Insight with `Passthrough(RtspCodec::MJPEG)`, which carries RTP/JPEG: at
+    most 2040 pixels per side, in multiples of 8, so pick a camera mode within that or the
+    sender's caps fail to negotiate.
+  - **YUYV:** set `format` to `UsbCameraFormat::YUYV` for an uncompressed mode. No decoder
+    runs, and Insight receives H.264 instead of RTP/JPEG. Uncompressed frames need more USB
+    bandwidth, so cameras usually list YUYV at lower resolutions or frame rates. The frames
+    carry no color matrix or range, and `Model::Options` has no field for them: set
+    `preprocess.color_convert.input_format = PreprocessColorFormat::YUYV` and build the model
+    route from `nodes::Preproc(PreprocOptions(model))` with `input_color` set to the info's
+    `color`, then `model.inference()` and `model.postprocess()`. For Insight, put a
+    `ColorConvert` to `ImageFormat::NV12` with `ImageSurfaceLayout::EncoderNv12`, and `color`
+    and `input_colorimetry` from the info, in one `Graph` with a `FromRaw` sender whose
+    `SimaEncodeOptions::input_policy` is `EncoderInputPolicy::RequireDirect`. Core's
+    `usb-camera-input.md` ("Capture YUYV") has the code.
