@@ -127,8 +127,7 @@ groups::VideoSenderOptions video_options(const sima_examples::Config& config) {
 }
 
 // Newest decoded frames -> backbone -> "backbone" output. The queue replaces its oldest frame
-// instead of slowing the decoder when inference lags. The output is allocated in DSP-accessible
-// memory, where the transformer's input stage reads the features without a copy.
+// instead of slowing the decoder when inference lags.
 neat::Graph backbone_graph(neat::Model& backbone) {
   neat::QueueOptions newest_frames;
   newest_frames.max_buffers = 4;

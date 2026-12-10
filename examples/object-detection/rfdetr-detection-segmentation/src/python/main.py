@@ -126,8 +126,6 @@ def backbone_graph(backbone: pyneat.Model) -> pyneat.Graph:
     """Newest decoded frames -> backbone -> "backbone" output.
 
     The queue replaces its oldest frame instead of slowing the decoder when inference lags.
-    The output is allocated in DSP-accessible memory, where the transformer's input stage reads
-    the features without a copy.
     """
     newest_frames = pyneat.QueueOptions()
     newest_frames.max_buffers = 4
