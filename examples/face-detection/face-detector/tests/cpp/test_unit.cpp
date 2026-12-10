@@ -1,7 +1,6 @@
-// Unit test for face-detector: the RetinaFace decode, the way back to the image, the overlay
-// line sizes, and CLI arg handling. tests/python/test_unit.py runs the same RetinaFace decode,
-// to_frame, and line size checks in Python.
-#include "../../src/cpp/utils/overlay.h"
+// Unit test for face-detector: the RetinaFace decode, the way back to the image, and CLI arg
+// handling. tests/python/test_unit.py runs the same RetinaFace decode and to_frame checks in
+// Python.
 #include "../../src/cpp/utils/retinaface.h"
 #include "sima_examples/letterbox.h"
 #include "sima_examples/testing/test_checks.h"
@@ -154,20 +153,6 @@ bool test_landmarks_move_as_the_box_corners_do() {
   return expect_true(same, "landmarks move as the box corners do, and the score stays");
 }
 
-bool sizes_are(int width, int height, int thickness, int radius) {
-  const overlay::LineSizes s = overlay::line_sizes(width, height);
-  return s.thickness == thickness && s.radius == radius;
-}
-
-bool test_line_sizes_grow_with_the_longer_side() {
-  bool ok =
-      expect_true(sizes_are(640, 640, 3, 4), "a 640x640 image draws 3-pixel lines, radius 4");
-  ok &= expect_true(sizes_are(1920, 1080, 6, 8) && sizes_are(1080, 1920, 6, 8),
-                    "a 1920x1080 image draws 6-pixel lines, radius 8, in either orientation");
-  ok &= expect_true(sizes_are(320, 240, 3, 4), "a small image keeps the minimum 3 and 4");
-  return ok;
-}
-
 } // namespace
 
 int main(int argc, char** argv) {
@@ -191,9 +176,6 @@ int main(int argc, char** argv) {
   decode_ok &= test_the_letterboxed_image_spans_a_tall_frame();
   decode_ok &= test_landmarks_move_as_the_box_corners_do();
   if (!decode_ok) {
-    ++failures;
-  }
-  if (!test_line_sizes_grow_with_the_longer_side()) {
     ++failures;
   }
 

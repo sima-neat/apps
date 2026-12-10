@@ -12,9 +12,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../../../../cmake/ExampleModule.cmake")
 sima_neat_apps_module("face-detector" UNIT_TEST E2E_TEST
                       OUTPUT_TARGET_VAR FACE_DETECTOR_TARGET)
 
-# The RetinaFace decode and the overlay line sizes; the unit test includes the same headers.
+# The RetinaFace decode; the unit test includes the same header.
 target_sources(${FACE_DETECTOR_TARGET} PRIVATE
-  "${CMAKE_CURRENT_LIST_DIR}/utils/overlay.h"
   "${CMAKE_CURRENT_LIST_DIR}/utils/retinaface.h"
 )
 

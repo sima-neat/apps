@@ -26,7 +26,7 @@ else:
 from sima_examples.config import Config
 from sima_examples.image_folder import image_paths
 from sima_examples.letterbox import letterbox
-from utils import overlay, retinaface
+from utils import retinaface
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 # RetinaFace's per-channel BGR mean, in pixel values.
@@ -112,12 +112,11 @@ def detect_faces(
 
 def draw_detections(image_bgr: np.ndarray, detections: list[dict[str, Any]]) -> np.ndarray:
     out = image_bgr.copy()
-    thickness, radius = overlay.line_sizes(out.shape[1], out.shape[0])
     for det in detections:
         box = det["box"]
         score = det["score"]
         x1, y1, x2, y2 = [int(round(v)) for v in box.tolist()]
-        cv2.rectangle(out, (x1, y1), (x2, y2), (0, 255, 0), thickness)
+        cv2.rectangle(out, (x1, y1), (x2, y2), (0, 255, 0), 2)
         cv2.putText(
             out,
             f"{score:.3f}",
@@ -131,7 +130,7 @@ def draw_detections(image_bgr: np.ndarray, detections: list[dict[str, Any]]) -> 
         if landm is not None:
             pts = landm.reshape(5, 2)
             for (x, y) in pts:
-                cv2.circle(out, (int(round(x)), int(round(y))), radius, (0, 0, 255), -1)
+                cv2.circle(out, (int(round(x)), int(round(y))), 2, (0, 0, 255), -1)
     return out
 
 
