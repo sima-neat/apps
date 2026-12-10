@@ -151,18 +151,7 @@ v4l2-ctl --list-devices && v4l2-ctl -d /dev/video<N> --list-formats-ext
 
 With `mjpeg`, the camera's own JPEG goes to Insight unchanged as RTP/JPEG, with no re-encoding, so view it with an Insight version that shows JPEG channels. The same JPEG is decoded on the hardware decoder only for the model, in the camera's own sampling: most webcams send 4:2:2 MJPEG, which decodes to NV16, and the model reads it directly. RTP/JPEG carries sizes up to 2040 pixels per side in multiples of 8, so pick a mode within that, not a 4K one. A 1080p webcam's MJPEG is about 66-90 Mbit/s on the network.
 
-With `input.usb.format: yuyv`, the camera sends uncompressed frames in one of its YUYV modes, and no decoder runs. The model reads the frames as captured, and the application converts them to NV12 and encodes them as H.264 for Insight. Pick a YUYV mode with an even width and height. Uncompressed frames need more USB bandwidth than MJPEG, so cameras usually list YUYV at lower resolutions or frame rates.
-
-```yaml
-input:
-  type: usb
-  source: <camera-id>
-  width: 640
-  height: 480
-  fps: 30
-  usb:
-    format: yuyv
-```
+For uncompressed frames, set `input.usb.format: yuyv` and set `input.width`, `input.height`, and `input.fps` to a YUYV mode the camera lists, with an even width and height, as the comment under `input.type` shows. Uncompressed frames need more USB bandwidth than MJPEG, so cameras usually list YUYV at lower resolutions or frame rates.
 
 ## Run
 

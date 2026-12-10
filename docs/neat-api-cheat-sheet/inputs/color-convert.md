@@ -80,8 +80,16 @@ Complete flow: [single-stream-object-detector](../../../examples/object-detectio
 | Input siting | `input_siting` | `input_siting` | `{Centered, Centered}` | Chroma siting of the input | The source's chroma is cosited |
 | Output siting | `output_siting` | `output_siting` | `{Centered, Centered}` | Chroma siting of the output | The consumer expects another siting. `single-stream-object-detector` sets `{Cosited, Centered}` for the H.264 encoder, as Core's USB camera guide does |
 
-`ImageFormat`: `RGB`, `BGR`, `GRAY8`, `NV12`, `I420`, `NV16`
-(`pyneat.ImageFormat.*`).
+`ImageFormat`
+
+| Value | C++ | Python | What it does |
+|---|---|---|---|
+| RGB | `ImageFormat::RGB` | `pyneat.ImageFormat.RGB` | Packed 8-bit RGB |
+| BGR | `ImageFormat::BGR` | `pyneat.ImageFormat.BGR` | Packed 8-bit BGR |
+| Gray | `ImageFormat::GRAY8` | `pyneat.ImageFormat.GRAY8` | One 8-bit luma plane |
+| NV12 | `ImageFormat::NV12` | `pyneat.ImageFormat.NV12` | 4:2:0 YUV, a luma plane and an interleaved chroma plane |
+| I420 | `ImageFormat::I420` | `pyneat.ImageFormat.I420` | 4:2:0 YUV in three planes |
+| NV16 | `ImageFormat::NV16` | `pyneat.ImageFormat.NV16` | 4:2:2 YUV, a luma plane and an interleaved chroma plane |
 
 `ImageSurfaceLayout`
 
@@ -90,17 +98,31 @@ Complete flow: [single-stream-object-detector](../../../examples/object-detectio
 | Native | `ImageSurfaceLayout::Native` | `pyneat.ImageSurfaceLayout.Native` | Tightly packed RGB and GRAY rows, YUV pitches aligned to 16 bytes |
 | Encoder NV12 | `ImageSurfaceLayout::EncoderNv12` | `pyneat.ImageSurfaceLayout.EncoderNv12` | The encoder's NV12 layout: a 64-byte-aligned pitch and the luma storage height rounded to eight rows. Valid only for NV12 |
 
-`ImageColorMatrix`: `Bt601`, `Bt709`. `ImageYuvRange`: `Full`, `Limited`.
-`ImageChromaSiting`: `Centered`, `Cosited`. Python spells them
-`pyneat.ImageColorMatrix.*`, `pyneat.ImageYuvRange.*` and
-`pyneat.ImageChromaSiting.*`.
+`ImageColorMatrix`
+
+| Value | C++ | Python | What it does |
+|---|---|---|---|
+| BT.601 | `ImageColorMatrix::Bt601` | `pyneat.ImageColorMatrix.Bt601` | The BT.601 YUV matrix, used by SD video |
+| BT.709 | `ImageColorMatrix::Bt709` | `pyneat.ImageColorMatrix.Bt709` | The BT.709 YUV matrix, used by HD video |
+
+`ImageYuvRange`
+
+| Value | C++ | Python | What it does |
+|---|---|---|---|
+| Full | `ImageYuvRange::Full` | `pyneat.ImageYuvRange.Full` | YUV values use 0 to 255 |
+| Limited | `ImageYuvRange::Limited` | `pyneat.ImageYuvRange.Limited` | Luma uses 16 to 235 and chroma 16 to 240 |
+
+`ImageChromaSiting`
+
+| Value | C++ | Python | What it does |
+|---|---|---|---|
+| Centered | `ImageChromaSiting::Centered` | `pyneat.ImageChromaSiting.Centered` | Each chroma sample sits between the luma samples it covers |
+| Cosited | `ImageChromaSiting::Cosited` | `pyneat.ImageChromaSiting.Cosited` | Each chroma sample sits on its first luma sample |
 
 ## Language differences
 
 - Python sets a siting pair from a list of two values, such as
   `[pyneat.ImageChromaSiting.Cosited, pyneat.ImageChromaSiting.Centered]`.
-- The Python factory is `pyneat.nodes.color_convert(options)`, and
-  `options` defaults to `ColorConvertOptions()`.
 
 ## Pitfalls
 

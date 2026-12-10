@@ -176,7 +176,9 @@ graph.add(model.inference())
 graph.add(model.postprocess())
 ```
 
-Read in the source, not verified on a device.
+On a DevKit, this route returned detections from a USB camera's YUYV 640x480
+frames at 30 fps. The rejection of `input_color` for other input formats is
+read in the source.
 
 ### Hand-built routes: `groups::MLA`, `QuantTess` and `DetessDequant`
 

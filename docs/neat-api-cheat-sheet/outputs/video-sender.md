@@ -124,14 +124,14 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 | IDR interval | `idr_interval` | `idr_interval` | Not set, the encoder's default | Frames between two IDR frames, the key frames a decoder can start from. `0` or more | Lower it when a viewer that connects late waits too long for the first picture |
 | Quality | `quality` | `quality` | Not set, `80` | JPEG quality, `1` to `100`. MJPEG only | Raise it for sharper frames, lower it to save bandwidth |
 | Output buffers | `num_buffers` | `num_buffers` | `-1`, the encoder's default | Encoded frames the encoder can hold, `1` to `20` | Leave it at `-1`. Core passes it to the encoder only when it is set, and no shipped example sets it |
-| Input policy | `input_policy` | `input_policy` | `EncoderInputPolicy::Compatible` | How raw input is admitted. `Compatible` keeps NV12 the encoder can read in place and converts or uploads other raw frames. `RequireDirect` never copies or converts a frame on the CPU, fails other input when the graph is built, and writes the input's colorimetry into the H.264 stream | Frames from a `ColorConvert` with `ImageSurfaceLayout::EncoderNv12`, such as a USB camera's YUYV frames. `single-stream-object-detector` sets it for `input.usb.format: yuyv` |
+| Input policy | `input_policy` | `input_policy` | `EncoderInputPolicy::Compatible` | How raw input is admitted. See `EncoderInputPolicy` below | Frames from a `ColorConvert` with `ImageSurfaceLayout::EncoderNv12`, such as a USB camera's YUYV frames. `single-stream-object-detector` sets it for `input.usb.format: yuyv` |
 
 `EncoderInputPolicy`
 
-| Value | C++ | Python |
-|---|---|---|
-| Compatible | `EncoderInputPolicy::Compatible` | `pyneat.EncoderInputPolicy.Compatible` |
-| Require direct | `EncoderInputPolicy::RequireDirect` | `pyneat.EncoderInputPolicy.RequireDirect` |
+| Value | C++ | Python | What it does |
+|---|---|---|---|
+| Compatible | `EncoderInputPolicy::Compatible` | `pyneat.EncoderInputPolicy.Compatible` | Keeps NV12 the encoder can read in place, and converts or uploads other raw frames |
+| Require direct | `EncoderInputPolicy::RequireDirect` | `pyneat.EncoderInputPolicy.RequireDirect` | Never copies or converts a frame on the CPU, fails other input when the graph is built, and writes the input's colorimetry into the H.264 stream |
 
 `UdpOutputOptions`, for `nodes::UdpOutput`
 

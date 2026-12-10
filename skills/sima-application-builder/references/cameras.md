@@ -51,19 +51,21 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
     JPEG frames to Insight with `Passthrough(RtspCodec::MJPEG)`, which carries RTP/JPEG: at
     most 2040 pixels per side, in multiples of 8, so pick a camera mode within that or the
     sender's caps fail to negotiate.
-  - **YUYV:** needs a Core that includes sima-neat/core#1277; Neat Core 0.6.2 has none of
-    the names below. Set `format` to `UsbCameraFormat::YUYV` for an uncompressed mode. No decoder
+  - **YUYV:** YUYV capture needs a Core that includes sima-neat/core#1277. Neat Core 0.6.2
+    has none of the names below. Set `format` to `UsbCameraFormat::YUYV` for an uncompressed mode. No decoder
     runs, and Insight receives H.264 instead of RTP/JPEG. Uncompressed frames need more USB
     bandwidth, so cameras usually list YUYV at lower resolutions or frame rates. The frames
-    carry no color matrix or range, and `Model::Options` has no field for them: set
-    `preprocess.color_convert.input_format = PreprocessColorFormat::YUYV` and build the model
-    route from `nodes::Preproc(PreprocOptions(model))` with `input_color` set to the info's
-    `color`, then `model.inference()` and `model.postprocess()`. For Insight, put a
-    `ColorConvert` to `ImageFormat::NV12` with `ImageSurfaceLayout::EncoderNv12`, and `color`
-    and `input_colorimetry` from the info, in one `Graph` with a `FromRaw` sender whose
-    `SimaEncodeOptions::input_policy` is `EncoderInputPolicy::RequireDirect`. Core's
-    `usb-camera-input.md` ("Capture YUYV") has the code.
+    carry no color matrix or range, and `Model::Options` has no field for them.
+    - Set `preprocess.color_convert.input_format = PreprocessColorFormat::YUYV`.
+    - Build the model route from `nodes::Preproc(PreprocOptions(model))` with `input_color`
+      set to the info's `color`, then `model.inference()` and `model.postprocess()`.
+    - For Insight, put a `ColorConvert` to `ImageFormat::NV12` with
+      `ImageSurfaceLayout::EncoderNv12`, and `color` and `input_colorimetry` from the info,
+      in one `Graph` with a `FromRaw` sender.
+    - Set that sender's `SimaEncodeOptions::input_policy` to
+      `EncoderInputPolicy::RequireDirect`. Core's `usb-camera-input.md` ("Capture YUYV") has
+      the code.
     - That sender takes only H.264, an even width and height, and a camera frame rate equal
-      to the integer `fps`; other input fails at build.
+      to the integer `fps`. Other input fails at build.
     - `Preproc` on YUYV rejects antialiased sampling, fixed source arithmetic,
       `ResizeMode::Crop`, and ROI lists.

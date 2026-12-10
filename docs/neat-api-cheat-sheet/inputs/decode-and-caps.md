@@ -17,7 +17,7 @@ format, the frame size or the frame rate. Each one takes its target from a
 ## When to use it
 
 Use `SimaDecode` after a source that outputs encoded frames:
-[RtspEncodedInput](rtsp.md), [UsbCameraInput](cameras.md), or
+[RtspEncodedInput](rtsp.md), [UsbCameraInput](cameras.md) capturing MJPEG, or
 [Input](input-node.md) with an encoded payload. When the source can decode by
 itself, use [RtspDecodedInput](rtsp.md) or
 [HttpMjpegDecodedInput](cameras.md) instead. They contain a `SimaDecode`.

@@ -261,7 +261,7 @@ elements run in sync mode, but Core only removes the queues that
   `UsbCameraInput: YUYV requires an even width`. Fix: pick a YUYV mode with an
   even width.
 - **The USB camera decodes to NV16.** A 4:2:2 JPEG camera decodes to NV16, not
-  NV12. Fix: give `usb_camera.decoded_format` to `SimaDecode` as
+  NV12. Fix: give `camera.decoded_format` to `SimaDecode` as
   `out_format`, and set the model's preprocessing input format to match
   (`PreprocessColorFormat::NV16`). Read in the source, not verified on a
   device.
