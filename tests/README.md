@@ -100,12 +100,13 @@ do not count as available capacity. GitHub assigns each job to a matching runner
 so availability can change after planning.
 
 Every enabled example/language/unit-or-e2e suite is assigned exactly once, and
-the harness self-tests run once. The `requires_rtsp` setting in each E2E scope
-controls whether its shard needs live media fixtures. CI assumes live fixtures
-are required when this setting is absent. Each shard that needs them runs the
-shared Colo setup action with the `all` profile. The action reads
-`/etc/colo-services.json` on its DevKit and exports the test environment
-variables from the media catalog. Runner discovery and assignment use the same
+the harness self-tests run once. C++ E2E suites with `requires_pcie_card: true`
+are left out, because the PCIe job runs them (see "PCIe host and card"). The
+`requires_rtsp` setting in each E2E scope controls whether its shard needs live
+media fixtures. CI assumes live fixtures are required when this setting is
+absent. Each shard that needs them runs the shared Colo setup action with the
+`all` profile. The action reads `/etc/colo-services.json` on its DevKit and
+exports the test environment variables from the media catalog. Runner discovery and assignment use the same
 pool for all suites, without requiring an `rtsp` label.
 
 The optional repository variable `APPS_UNREADY_RUNNERS` is a JSON array of runner
@@ -132,6 +133,76 @@ on failure. `Test Apps Runtime` requires every shard to succeed and verifies
 their commit identities and complete suite coverage before packaging. Existing
 contract-test, artifact-publication, portal-publication, and nightly-no-publish
 gates remain required. Matrix fail-fast cancellation is disabled.
+
+### PCIe host and card
+
+The C++ e2e suite of an example with a `src/host/` program needs an x86-64
+Ubuntu 22.04 or 24.04 host with a Modalix PCIe Card. It sets
+`e2e.cpp.requires_pcie_card`, as `CONTRIBUTING.md` "Test Scope" says.
+
+The PCIe hosts are few and shared, so the PCIe jobs run only when Vulcan CI
+gets `pcie=true`. The Sunday nightly run sets it. For a manual run, start
+Vulcan CI with `nightly=true` and `pcie=true`, so it publishes nothing and a
+push does not cancel it. Vulcan artifact publication does not wait for the
+PCIe jobs.
+
+The `Check PCIe runner access` job runs
+first, on a hosted runner. It fails in seconds, naming the cause, when the
+repository cannot use the PCIe runner group, no online runner has the job's
+labels, or the repository does not get the PCIe job's secrets. Without it, the
+PCIe job would queue for up to 24 hours. The `Test PCIe Host and Card` job then
+runs on a runner with that hardware, from `scripts/ci/pcie/`:
+
+1. `install_host_prereqs.sh` installs the host packages `common.sh` lists that
+   the host lacks, with their dependencies. It raises `net.core.rmem_max` to
+   8 MiB until the next reboot when it is lower, and never lowers it. It writes
+   nothing under `/etc/sysctl.d`, because Core's PCIe CI shares the host.
+2. `check_host.sh` names every missing host package from the same list, every
+   missing GStreamer element, and a `net.core.rmem_max` below 8 MiB. It also
+   probes the Colo stream with `ffprobe`. The stream must be H.264 with no
+   B-frames, and its size must match the example's `config.yaml`. Its frame
+   rate must be the whole number the Colo step exports. The e2e test sets the
+   example's `input.fps` to that rate, because the card cannot probe the
+   stream. When the Colo step found no stream, this check reports it
+   with the rest. The Colo step reads the media server each PCIe host runs,
+   on port 8088, through a configuration the job writes.
+3. `prepare_card.sh` waits for the card's SSH within a time limit. On the
+   host, it stops the runner user's programs that run from the job folder,
+   with SIGINT and then SIGKILL. It names every other program that holds the
+   card's device, `/dev/sima_mla_c0`, as root sees them, and leaves them
+   running. On the card, it stops every Apps program and Core PCIe test
+   program an earlier run left. It reboots the card only when a program
+   stopped uncleanly, as a killed program or a `card.dirty` marker from this
+   boot shows. It finishes a package install a cancelled run interrupted. It
+   fails when the card's platform differs from the platform the bundle was
+   built for, and prints both.
+4. `install_pcie_candidate.sh` installs the PCIe host package of that Core on
+   the host, and that Core on the card, both system-wide. It puts the runtime
+   bundle and the scope's models in a folder for the job on the card. It fails
+   when `neat --json` on the card reports another Core.
+5. `run_pcie_host_tests.sh` first stops the same programs on the host and the
+   card, and reboots the card after an unclean stop, as `prepare_card.sh`
+   does. Core's job cleans both before its tests too. It builds
+   `src/host` as the example's README says. It runs its `ctest -L unit` and
+   `ctest -L e2e` with `SIMANEAT_APPS_TEST_REQUIRE_E2E=1` and
+   `--no-tests=error`. It fails unless every test in both reports ran, because
+   ctest counts a skipped test as passed.
+6. `release_card.sh` runs after every job, even a failed or cancelled one. It
+   stops the job's programs on the host, and every Apps card program and Core
+   PCIe test program on the card. It copies the logs of this job's card
+   programs. It reboots the card after an unclean stop or failed tests, and
+   removes the folder of every Apps job on the card. It then finishes any
+   interrupted package install on the card and the host, so the next job, often
+   Core's, finds both usable.
+
+Every call to the card has a time limit. The job tests card 0. The workflow sets
+its address, 10.0.0.2 unless the repository variable `SIMANEAT_APPS_PCIE_CARD_HOST`
+names another.
+The job's downloads, build, and logs on the host stay in `_pcie-job/` of its
+checkout, which it removes at the end. The PCIe host package, the host
+packages, sima-cli, and the card's SSH key stay installed on the host. Core and
+sima-cli stay installed on the card. The raised `net.core.rmem_max` lasts until
+the host reboots.
 
 CI caches URL-based model archives under
 `/media/nvme/kerrigan/neat-apps-model-cache/v1`, outside the cleaned checkout. NVMe must
@@ -332,6 +403,7 @@ python3 -m pytest \
 - `SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS` (`1` writes per-example command/stdout/stderr logs, default: `1`)
 - `SIMANEAT_TEST_RTSP_H264_URL` (single RTSP H.264 stream URL)
 - `SIMANEAT_TEST_RTSP_H264_URLS` (comma-separated RTSP H.264 URLs)
+- `SIMANEAT_TEST_RTSP_H264_FPS` (whole frame rate of the first H.264 stream. The PCIe high-density e2e sets `input.fps` to it.)
 - `SIMANEAT_TEST_RTSP_H265_URL` (single RTSP H.265 stream URL)
 - `SIMANEAT_TEST_RTSP_H265_URLS` (comma-separated RTSP H.265 URLs)
 - `SIMANEAT_TEST_RTSP_MJPEG_URL` (single RTSP MJPEG stream URL)
@@ -391,7 +463,10 @@ only on the H.264 and H.265 streams.
   The published portal builds in its own job on branch pushes.
 - Stage 2 (Modalix runner): overlays the test bundle, runs
   `./tests/test.sh --all --strict`, and publishes only the runtime candidate after
-  every activated test passes.
+  every DevKit test passes.
+- In runs with `pcie=true`, a PCIe host-and-card runner beside Stage 2
+  installs the same runtime candidate on its card. It runs the suites that need
+  a PCIe card, as "PCIe host and card" says.
 - Alongside both, an Ubuntu job runs the repository contract tests under
   `tests/scripts` against the source checkout, because they read `build.sh`, the
   workflows and the portal sources, which the test bundle does not carry. That
@@ -401,6 +476,8 @@ only on the H.264 and H.265 streams.
 
 At 03:00 UTC each day, `nightly-e2e.yml` dispatches Vulcan CI on the latest
 `develop` with `nightly=true`, then waits and reports its build/test result.
+On Sunday it also sets `pcie=true`, which adds the PCIe jobs. GitHub runs
+schedules from the copy of this workflow on `main`.
 The workflow can also be started manually with a source branch to rebuild;
 `develop` is the default. There is no scheduled `main` matrix entry.
 

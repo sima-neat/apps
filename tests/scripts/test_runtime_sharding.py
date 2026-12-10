@@ -16,6 +16,9 @@ import cache_test_models as cache
 import plan_runtime_shards as planner
 import run_runtime_shard as execution
 
+sys.path.insert(0, str(ROOT / "scripts/ci/pcie"))
+import check_runner_access as pcie_access
+
 from tests.utils.test_scope import discover_scope, validate_scope
 
 
@@ -187,14 +190,46 @@ def test_scope_controls_media_fixture_setup(scope, requires_rtsp, expected):
     assert task["needs_media_fixtures"] is expected
 
 
-def test_reject_non_boolean_rtsp_requirement(scope):
-    scope["examples"]["classification/image-classification-explorer"]["e2e"]["python"][
-        "requires_rtsp"
-    ] = "false"
-    assert any(
-        "requires_rtsp must be boolean" in error
-        for error in validate_scope(scope, ROOT)
-    )
+@pytest.mark.parametrize(
+    ("language", "key", "value"),
+    [
+        ("python", "requires_rtsp", "false"),
+        ("cpp", "requires_pcie_card", "false"),
+        ("python", "requires_pcie_card", True),
+    ],
+)
+def test_reject_invalid_suite_requirement(scope, language, key, value):
+    entry = scope["examples"]["classification/image-classification-explorer"]
+    entry.setdefault("e2e", {}).setdefault(language, {})[key] = value
+    assert any(key in error for error in validate_scope(scope, ROOT))
+
+
+@pytest.mark.parametrize("card", [True, False])
+def test_pcie_card_suites_leave_the_devkit_plan_and_card_unit_tests_stay(scope, card):
+    example = "object-detection/pcie-high-density-multi-stream-object-detector"
+    entry = scope["examples"][example]
+    entry["unit"]["cpp"] = True
+    entry["e2e"]["cpp"].update(enabled=True, requires_pcie_card=card)
+    suites = {suite["id"] for suite in planner.enumerate_suites(scope, {})}
+    assert (f"cpp:e2e:{example}" in suites) is not card
+    assert f"cpp:unit:{example}" in suites
+
+
+def test_pcie_runner_check_requires_an_online_runner_with_every_label():
+    group = {"id": 9, "name": "pcie", "visibility": "all", "allows_public_repositories": True}
+    usable = runner("usable", extra=("pcie",))
+    runners = [runner("offline", status="offline", extra=("pcie",)), runner("other"), usable]
+
+    def get(path):
+        if path.startswith("/orgs/sima-neat/actions/runner-groups/9/runners"):
+            return {"runners": runners}
+        return {"runner_groups": [group]}
+
+    labels = ["self-hosted", "pcie"]
+    assert pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels) == [usable]
+    runners.remove(usable)
+    with pytest.raises(ValueError):
+        pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels)
 
 
 def test_partial_scope_retains_models_and_nightly_variants(scope, plan):
@@ -529,6 +564,7 @@ def test_release_and_portal_still_depend_on_all_shards():
     assert not any(key.startswith("SIMANEAT_TEST_") for key in run["env"])
     assert "test-runtime-shard" in jobs["test-runtime"]["needs"]
     assert "test-runtime" in jobs["publish-vulcan-artifacts"]["needs"]
+    assert "test-pcie-host" not in jobs["publish-vulcan-artifacts"]["needs"]
     assert "contract-tests" in jobs["publish-vulcan-artifacts"]["needs"]
     assert "test-runtime" in jobs["build-sysdoc-examples"]["needs"]
     gate = [s.get("name") for s in jobs["test-runtime"]["steps"]]
