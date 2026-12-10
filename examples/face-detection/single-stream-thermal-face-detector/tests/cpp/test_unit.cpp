@@ -1,6 +1,5 @@
-// The checks the application leaves to its config, and the yolov5s-face decode. Mirrored by
-// tests/python/test_unit.py. It also checks the shared support/cpp/sima_examples/nms.h, which has
-// no C++ test program of its own, with the cases of tests/scripts/test_nms.py.
+// The config checks and the yolov5s-face decode, mirrored by tests/python/test_unit.py. Also the
+// shared nms.h, which has no C++ test of its own, with the cases of tests/scripts/test_nms.py.
 
 #include "../../src/cpp/utils/yolov5_face.h"
 #include "sima_examples/config.h"

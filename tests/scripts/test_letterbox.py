@@ -1,10 +1,5 @@
-"""Contract tests for support/python/sima_examples/letterbox.py, where Neat's centered letterbox
-places a frame in a model input.
-
-The C++ letterbox.h is checked by the face recognizer's tests/cpp/test_unit.cpp, the first
-converted example that uses it. The cases need numpy and skip where it is missing, as in the
-contract job.
-"""
+"""Contract tests for support/python/sima_examples/letterbox.py; the face recognizer's C++ unit
+test checks letterbox.h. The cases skip without numpy, as in the contract job."""
 
 from __future__ import annotations
 
@@ -45,7 +40,6 @@ def test_the_other_axis_rounds_up_and_the_top_or_left_bar_rounds_down():
 
 
 def test_the_axis_with_the_smaller_scale_fills_a_non_square_input():
-    """These follow the rule only: a non-square input has not been measured on a DevKit."""
     assert placement(1000, 1000, 800, 600) == (600, 600, 100, 0)
     assert placement(1920, 1080, 800, 600) == (800, 450, 0, 75)
 

@@ -7,9 +7,8 @@
 
 namespace sima_examples {
 
-// Where Neat's centered letterbox places a frame in a model input, for the examples that map
-// boxes back to the frame or letterbox images on the host. Mirrors sima_examples.letterbox in
-// support/python.
+// Where Neat's centered letterbox places a frame in a model input, to map boxes back or letterbox
+// images on the host. Mirrors sima_examples.letterbox in support/python.
 
 // Where a frame lands in the model input: scaled to `width` x `height` pixels at `pad_left`,
 // `pad_top`. Frame pixels times `scale_x` and `scale_y` are model-input pixels.
@@ -22,10 +21,8 @@ struct Letterbox {
   float scale_y = 1.0f;
 };
 
-// The centered letterbox of a `frame_width` x `frame_height` frame in an `input_width` x
-// `input_height` model input, as Neat Core 0.6.2 places a centered letterbox: the axis with the
-// smaller scale fills the input, and the other axis rounds up, computed in float32. The left or top padding is half the free space, rounded down, and the
-// right or bottom padding takes the rest. A size of 0 or less throws.
+// As Neat Core 0.6.2 places it: the axis of the smaller scale fills the input, the other rounds
+// up in float32, and the left or top pad is half the free space, rounded down.
 inline Letterbox letterbox(int frame_width, int frame_height, int input_width, int input_height) {
   if (frame_width <= 0 || frame_height <= 0 || input_width <= 0 || input_height <= 0) {
     throw std::invalid_argument("letterbox needs positive sizes, got a " +

@@ -1,8 +1,5 @@
-"""Where Neat's centered letterbox places a frame in a model input, for the examples that map
-boxes back to the frame or letterbox images on the host.
-
-Mirrors support/cpp/sima_examples/letterbox.h.
-"""
+"""Where Neat's centered letterbox places a frame in a model input, to map boxes back or letterbox
+images on the host. Mirrors support/cpp/sima_examples/letterbox.h."""
 
 from __future__ import annotations
 
@@ -25,11 +22,11 @@ class Letterbox:
     scale_y: float
 
 
-def letterbox(frame_width: int, frame_height: int, input_width: int, input_height: int) -> Letterbox:
-    """The centered letterbox of a `frame_width` x `frame_height` frame in an `input_width` x
-    `input_height` model input, as Neat Core 0.6.2 places a centered letterbox: the axis with the
-    smaller scale fills the input, and the other axis rounds up, computed in float32. The left or top padding is half the free space, rounded down, and the
-    right or bottom padding takes the rest. A size of 0 or less raises."""
+def letterbox(
+    frame_width: int, frame_height: int, input_width: int, input_height: int
+) -> Letterbox:
+    """As Neat Core 0.6.2 places it: the axis of the smaller scale fills the input, the other
+    rounds up in float32, and the left or top pad is half the free space, rounded down."""
     if min(frame_width, frame_height, input_width, input_height) <= 0:
         raise ValueError(
             f"letterbox needs positive sizes, got a {frame_width}x{frame_height} frame "

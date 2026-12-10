@@ -97,7 +97,9 @@ def to_frame(
     return corners.reshape(-1, 4), points.reshape(-1, 10)
 
 
-def process_landmark_outputs(landmark_0: np.ndarray, landmark_1: np.ndarray, landmark_2: np.ndarray) -> np.ndarray:
+def process_landmark_outputs(
+    landmark_0: np.ndarray, landmark_1: np.ndarray, landmark_2: np.ndarray
+) -> np.ndarray:
     return np.concatenate(
         [
             landmark_0.reshape(1, -1, 10),
@@ -124,7 +126,9 @@ def softmax(x: np.ndarray, axis: int) -> np.ndarray:
     return e_x / e_x.sum(axis=axis, keepdims=True)
 
 
-def process_class_outputs(class_0: np.ndarray, class_1: np.ndarray, class_2: np.ndarray) -> np.ndarray:
+def process_class_outputs(
+    class_0: np.ndarray, class_1: np.ndarray, class_2: np.ndarray
+) -> np.ndarray:
     concatenated = np.concatenate(
         [
             class_0.reshape(1, -1, 2),
@@ -136,7 +140,9 @@ def process_class_outputs(class_0: np.ndarray, class_1: np.ndarray, class_2: np.
     return softmax(concatenated, axis=2)
 
 
-def parse_retinaface_outputs(tensors: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def parse_retinaface_outputs(
+    tensors: list[np.ndarray],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Boxes, scores, and landmarks from the 9 tensors, each (1, H, C, W), in the order
     landmark_2..0, bbox_2..0, class_2..0."""
     if len(tensors) != 9:

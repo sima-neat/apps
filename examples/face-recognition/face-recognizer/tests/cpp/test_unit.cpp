@@ -1,9 +1,8 @@
 // Copyright 2026 SiMa Technologies, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-// Unit tests of the face recognizer's own logic. tests/python/test_unit.py runs the same cases in
-// Python. It also checks the shared support/cpp/sima_examples/letterbox.h, which has no C++ test
-// program of its own, with the cases of tests/scripts/test_letterbox.py.
+// The face recognizer's own logic, mirrored by tests/python/test_unit.py. Also the shared
+// letterbox.h, which has no C++ test of its own, with the cases of tests/scripts/test_letterbox.py.
 
 #include "../../src/cpp/utils/recognition.h"
 #include "../../src/cpp/utils/scrfd.h"
@@ -174,7 +173,6 @@ bool test_letterbox_rounds_the_other_axis_up_and_the_top_or_left_bar_down() {
   return ok;
 }
 
-// These follow the rule only: a non-square input has not been measured on a DevKit.
 bool test_letterbox_fills_a_non_square_input_with_the_axis_of_the_smaller_scale() {
   bool ok = placed(1000, 1000, 800, 600, {600, 600, 100, 0});
   ok &= placed(1920, 1080, 800, 600, {800, 450, 0, 75});

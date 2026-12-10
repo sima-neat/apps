@@ -1,10 +1,5 @@
-"""Unit tests for face-detector (Python). tests/cpp/test_unit.cpp runs the same RetinaFace
-decode and to_frame checks in C++.
-
-The shipped config test reads the config with the shared Config, and the decode tests load
-utils/retinaface.py alone, so they need PyYAML and numpy but no pyneat. The CLI and
-model_options tests run main.py, which needs pyneat and OpenCV.
-"""
+"""Unit tests for face-detector, mirrored by tests/cpp/test_unit.cpp. The config and decode tests
+need PyYAML and numpy; the CLI and model_options tests load main.py, so need pyneat and OpenCV."""
 import importlib.util
 import subprocess
 import sys
@@ -189,9 +184,8 @@ class TestToFrame:
 
 @pytest.mark.unit
 def test_model_options_letterbox_and_subtract_the_bgr_mean():
-    """Neat preprocesses the image as RetinaFace was trained: BGR, a centered letterbox with gray
-    bars, and pixel - (104, 117, 123) in fixed source arithmetic, with the mean reversed because
-    Neat's normalize mean is always in RGB order. Loads main.py, so it needs pyneat."""
+    """BGR, a centered letterbox with gray bars, and pixel - (104, 117, 123) in fixed source
+    arithmetic, the mean given in RGB order. Loads main.py, so it needs pyneat."""
     main_module = load_example_main(EXAMPLE_DIR, "face_detector_main")
     pyneat = main_module.pyneat
     # The step of the shipped RetinaFace package, whose input scale is 255 / 274.

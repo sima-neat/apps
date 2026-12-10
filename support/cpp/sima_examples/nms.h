@@ -28,9 +28,8 @@ inline float box_iou(const Box& a, const Box& b) {
   return union_area > 0.0f ? overlap / union_area : 0.0f;
 }
 
-// The indices of the boxes greedy non-maximum suppression keeps, highest score first. Equal
-// scores keep their input order. A box is dropped when its overlap with a kept box is above
-// `nms_iou`. The search stops once `max_detections` boxes are kept.
+// The boxes greedy NMS keeps, best score first and ties in input order: a box overlapping a kept
+// box above `nms_iou` is dropped, and the search stops at `max_detections` kept boxes.
 inline std::vector<std::size_t> keep_after_nms(const std::vector<Box>& boxes,
                                                const std::vector<float>& scores, float nms_iou,
                                                int max_detections) {

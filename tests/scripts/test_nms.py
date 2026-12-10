@@ -1,9 +1,5 @@
-"""Contract tests for support/python/sima_examples/nms.py, the greedy non-maximum suppression of
-the examples that decode boxes on the host.
-
-The C++ nms.h is checked by the first converted example that uses it. The cases need numpy and
-skip where it is missing, as in the contract job.
-"""
+"""Contract tests for support/python/sima_examples/nms.py; the thermal face detector's C++ unit
+test checks nms.h. The cases skip without numpy, as in the contract job."""
 
 from __future__ import annotations
 

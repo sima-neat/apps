@@ -1,7 +1,5 @@
 """Greedy non-maximum suppression on the host, for the models whose boxes Neat does not decode.
-
-Mirrors support/cpp/sima_examples/nms.h.
-"""
+Mirrors support/cpp/sima_examples/nms.h."""
 
 from __future__ import annotations
 
@@ -23,12 +21,8 @@ def box_iou(box, boxes) -> np.ndarray:
 
 
 def keep_after_nms(boxes, scores, nms_iou: float, max_detections: int) -> np.ndarray:
-    """The indices of the boxes greedy non-maximum suppression keeps, highest score first.
-
-    `boxes` is N x 4, as x1, y1, x2, y2 in one unit, pixels or normalized, and `scores` holds N
-    scores. Equal scores keep their input order. A box is dropped when its overlap with a kept
-    box is above `nms_iou`. The search stops once `max_detections` boxes are kept.
-    """
+    """The indices of N x 4 `boxes` (x1, y1, x2, y2) greedy NMS keeps, best score first and ties
+    in input order, dropping overlaps above `nms_iou`, up to `max_detections` boxes."""
     boxes = np.asarray(boxes, dtype=np.float32)
     scores = np.asarray(scores, dtype=np.float32)
     if boxes.ndim != 2 or boxes.shape[1] != 4:
