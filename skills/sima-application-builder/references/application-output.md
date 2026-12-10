@@ -32,9 +32,8 @@ setup belongs to the Insight documentation or the installed Insight skill.
     plus the last channel the run sends to. Otherwise the host never receives the later channels.
   - The `sima-use-neat-insight` skill, when it is installed, covers the other ports and
     Insight's API.
-- **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there, and an
-  install needs the customer's agreement. To check, run
-  `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
+- **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there. To
+  check, run `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
   `systemctl is-active`, which prints `inactive` for a unit that does not exist too.
   - It reads the port map DevKit Sync copied there. So its RTSP and viewer URLs can name the
     Palette SDK's ports, not 8554 and 8081.

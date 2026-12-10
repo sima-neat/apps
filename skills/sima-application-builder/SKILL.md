@@ -26,12 +26,10 @@ the change touches.
 Set `SIMA_CLI_CHECK_FOR_UPDATE=0` for every `sima-cli` command, so that sima-cli never stops
 at an update prompt that an agent cannot answer.
 
-Install or upgrade nothing without the customer's consent. This holds in the Palette SDK, on
-the DevKit, and in the customer's Python environment, and it covers sima-cli itself. When a
-script or a check says that something is missing or too old, tell the customer and wait for
-their answer. Record each install in the plan when there is one. The Apps bundle in
-`.neat-apps/`, which the next section installs, is the one exception: it only holds the
-examples to read.
+Install or upgrade nothing without the customer's consent, sima-cli included, wherever you run,
+the Palette SDK too. When a script or a check finds something missing or too old, tell the
+customer. Wait for their answer before you install. When there is a plan, record each install
+in it. The `.neat-apps/` bundle below is the one exception.
 
 ## First, install the examples to read
 
@@ -108,7 +106,7 @@ If the install fails or there is no network, read the examples under
     includes, or imports an example's source by path.
 - **Core's stages over application code.** When Core already does a job, use it. For image
   input, use the model's preprocessing, not OpenCV on the DevKit's CPU, which is slower in most
-  cases. The preprocessing runs Neat's preproc kernel on the DSP when the kernel supports it,
+  cases. The preprocessing runs Neat's preproc kernel on the DSP (EV74) when the kernel supports it,
   and `execution_plan` shows where each stage runs. Use the model's box decoding, not decoding
   in application code.
 - **KPIs on the DevKit.** Measure every KPI in the plan on the DevKit. From the Palette SDK,

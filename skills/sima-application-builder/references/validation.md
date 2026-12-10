@@ -100,10 +100,10 @@ pairs the two and shares a folder between them.
   its configuration, and its model there, without `.neat-apps/`. For C++ built in the Palette
   SDK, copy the binary. To build on the DevKit instead, copy the source and the CMake file,
   and build there as [C++ build](#c-build) says.
-- **Install nothing on the DevKit** without the customer's consent, as the
-  [skill's install rule](../SKILL.md) says. A Python application runs with the DevKit's
-  `~/pyneat`, which holds PyNeat, NumPy, and Python's standard library, and no PyYAML. Write
-  the configuration in JSON, or ask the customer to install the example's `requirements.txt`.
+- **Python packages:** a Python application runs with the DevKit's `~/pyneat`, which holds
+  PyNeat, NumPy, and Python's standard library, and no PyYAML. Write the configuration in JSON,
+  or ask the customer to install the example's `requirements.txt`, as the
+  [skill's install rule](../SKILL.md) says.
 - **Run it in the background, and keep its process ID (PID)** in a file such as `run.pid`. For
   Insight output, the application sends to the host, as
   [Application output](application-output.md#insight) says. Over SSH, end the `cd` with `||`
