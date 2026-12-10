@@ -192,7 +192,7 @@ None. Python has every field and both policy values.
   as with 4 per stream and 16 in total. More streams, a slower model, or a faster
   source were not measured.
 - **A model fed by one decoder can hold more frames than the limit.** Measured on a DevKit with
-  Neat Core develop 17504abf48e0, with one stream's decoder feeding its own model graph through a
+  a Neat Core 0.7 pre-release, with one stream's decoder feeding its own model graph through a
   `RealtimeLatestByStream` link with `max_inflight_per_stream = 1`, and the results pulled every
   0.5 s: with the model as the decoder output's only consumer, the link registered no frame
   credit. With a second consumer, a `Latest()` output, that consumer released each frame's

@@ -47,9 +47,9 @@ option and show each default. Set only the options whose default does not fit. C
   announce one, as some MJPEG cameras do not.
 - `source_fps`, `SimaDecodeOptions::dec_fps`, and the `CapsRaw` rate are whole numbers. Leave
   them unset for a stream that announces its rate. A probed 30 for a 30000/1001 stream can fail
-  caps negotiation. Measured on a DevKit with Neat Core develop 17504abf48e0: `source_fps = 30`
+  caps negotiation. Measured on a DevKit with a Neat Core 0.7 pre-release: `source_fps = 30`
   on H.265 failed at the RTSP source in every run. On Neat Core 0.6.2, `dec_fps = 30` on H.264
-  failed in some runs; a re-encoded 30000/1001 clip did not reproduce that on 0.6.2 or develop.
+  failed in some runs; a re-encoded 30000/1001 clip did not reproduce that on 0.6.2 or 0.7.
   `CapsRaw` leaves the rate open for `0` as for `-1`.
 
 `SimaDecodeOptions` (Python `pyneat.SimaDecodeOptions`) for `nodes::SimaDecode`:

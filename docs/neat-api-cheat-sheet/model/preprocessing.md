@@ -303,7 +303,7 @@ use `input_specs()` to know what to send.
   700 × 577 and a 1280 × 720 frame ran on the same ResNet-50 model. Fix: set
   `input_max_width` and `input_max_height` to your largest source.
 - **An unset resize letterboxes with black padding.** Measured on a DevKit with
-  Neat Core develop 17504abf48e0: with `kind = Image` and the resize left off,
+  a Neat Core 0.7 pre-release: with `kind = Image` and the resize left off,
   the image is still fitted to the model, but with pad `0`, not the
   `pad_value` default of 114. On ResNet-50 the scores matched an explicit
   `Letterbox` with `pad_value = 0` exactly, and differed from `Stretch` and
@@ -312,8 +312,8 @@ use `input_specs()` to know what to send.
   `effective.resize.mode` shows it (core#1721).
   Fix: also set `resize.enable = On`. `Crop`, a target size and the
   `COCO_YOLO` preset turn the resize on too.
-- **`Crop` rejects NV12 input.** Measured on a DevKit with Neat Core develop
-  17504abf48e0: a ResNet-50 route fed camera NV12 frames failed in `build()`
+- **`Crop` rejects NV12 input.** Measured on a DevKit with a Neat Core 0.7
+  pre-release: a ResNet-50 route fed camera NV12 frames failed in `build()`
   with `[misconfig.kernel_request] The kernel request violates its operation
   contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
   the same frames. Fix: letterbox or stretch NV12 frames.
@@ -326,7 +326,7 @@ use `input_specs()` to know what to send.
   `None`, set `resize.mode` and `resize.enable = On`, and set the statistics
   yourself (mean 0 and stddev 1 with `has_explicit_stats = true` is what
   `COCO_YOLO` uses). This fix does not work together with YOLO box decoding.
-  Measured on a DevKit with Neat Core develop 17504abf48e0: a `Stretch`
+  Measured on a DevKit with a Neat Core 0.7 pre-release: a `Stretch`
   resize with `decode_type = YoloV26` failed when the pipeline was built, with
   `contract compilation failed … BoxDecode kernel recipe: resize: explicit
   resize does not match profile geometry`, also with

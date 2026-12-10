@@ -186,7 +186,7 @@ parser. The tables above describe what Core does.
   against `dec_fps`, then `dec_fps` against `fallback_h264_fps`. Fix: set only
   `source_fps`.
 - **A whole-number `source_fps` on a fractional-rate H.265 stream.** `source_fps`
-  is an integer. Measured on a DevKit with Neat Core develop 17504abf48e0, with
+  is an integer. Measured on a DevKit with a Neat Core 0.7 pre-release, with
   `RtspEncodedInput` and an H.265 stream at 30000/1001: `source_fps = 30` failed
   `build()` with
   `[misconfig.media_caps] Two connected pipeline stages require incompatible media caps`
