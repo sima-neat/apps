@@ -174,6 +174,13 @@ single-tensor sample returns the sample rather than throwing. Fix: check
 
 **A borrowed sample (`owned == false`) must not be kept.** It holds a loan on
 the producer's buffer. Copy the data out before the sample goes out of scope.
+The exception is a tensor pushed on to another graph or `Model::Runner`, as
+with `OutputPlacement::DSP` (see [Output](../outputs/output-node.md)). It keeps
+its loan until that graph consumes it. A run lends at most
+max(3, `RunOptions::queue_depth` + 2) samples. So the samples waiting in the
+other graph's input queue, plus the one in hand, must stay below that, or the
+first run stops delivering. This limit is read from Core source
+(`src/pipeline/graph/GraphBuildInput.cpp`), not measured.
 
 **`pts_ns`, `frame_id` and friends default to `-1`, not `0`.** A source that
 does not carry timestamps leaves them at `-1`. Symptom: nonsensical latency

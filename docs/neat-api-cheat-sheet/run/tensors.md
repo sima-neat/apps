@@ -104,8 +104,8 @@ integer value.
 | Value | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Auto | `OutputMemory::Auto` | `pyneat.OutputMemory.Auto` | the default | Retains standard DMA-BUF output storage and certified CPU-only terminal pools; other storage follows the preset's policy. | Leave it unless you know which of the two you want. The preset decides: `Realtime` and `Balanced` default to sharing storage, `Reliable` does not. |
-| ZeroCopy | `OutputMemory::ZeroCopy` | `pyneat.OutputMemory.ZeroCopy` | — | Pulled tensors share the producer's storage. Retained tensors and their mappings hold producer-buffer loans. | The fast path, and what every realtime example picks. Choose it when you consume each frame promptly and release it. |
-| Owned | `OutputMemory::Owned` | `pyneat.OutputMemory.Owned` | — | Copies into independent framework-owned system memory, holding no producer loan and using no device (CMA) memory. | Choose it when a pulled tensor must outlive its frame — buffering results, handing them to another thread, or keeping a history. Pay one copy to stop worrying about loans. |
+| ZeroCopy | `OutputMemory::ZeroCopy` | `pyneat.OutputMemory.ZeroCopy` | — | Pulled tensors share the producer's storage. Retained tensors and their mappings hold producer-buffer loans. It does not make the storage DSP-accessible: that takes `OutputOptions::placement`. | The fast path, and what every realtime example picks. Choose it when you consume each frame promptly and release it. |
+| Owned | `OutputMemory::Owned` | `pyneat.OutputMemory.Owned` | — | Copies into independent framework-owned system memory, holding no producer loan and using no device (CMA) memory. The build rejects it for an output with `OutputPlacement::DSP`. | Choose it when a pulled tensor must outlive its frame — buffering results, handing them to another thread, or keeping a history. Pay one copy to stop worrying about loans. |
 
 ### Reading and writing
 
@@ -123,7 +123,7 @@ integer value.
 | From a Python list | not available | `Tensor.from_list(data, shape=None, dtype=None, ...)` | copies | Builds from a sequence, routed through `from_numpy`. Int lists become `int32`, since `int64` is not a device dtype. | Small hand-written inputs and tests. |
 | From a `cv::Mat` | `Tensor::from_cv_mat(mat, fmt, memory)` | not available | `fmt = BGR`, `memory = DSP` | Copies the matrix into `memory`. `from_cv_mat_view(mat, fmt)` wraps it on the CPU without a copy. | The C++ push path in the shipped examples. |
 | `cv::Mat` views | `map_cv_mat_view(fmt)`, `to_cv_mat_copy(fmt)` | not available | — | Mapping bundled with a non-owning `cv::Mat`, or a copy. | C++ post-processing with OpenCV. |
-| Move across devices | `to(Device)`, `cpu()`, `dsp()`, `mla(force)`, `to_cpu_if_needed()` | `cpu()`, `dsp()`, `mla(force=False)`, `to_cpu_if_needed()` | `force=False` | Returns the tensor on another device. `dsp()` returns a tensor already in DSP-accessible memory unchanged and copies any other into it. `cvu()` is its deprecated alias. | `cpu()` is the explicit conversion out of device storage. `to(Device)` is C++ only. For a tensor pulled from another graph's `Output`, set that output's `placement` to `OutputPlacement::DSP` instead of calling `dsp()`, which saves the copy, see [Output](../outputs/output-node.md). |
+| Move across devices | `to(Device)`, `cpu()`, `dsp()`, `mla(force)`, `to_cpu_if_needed()` | `cpu()`, `dsp()`, `mla(force=False)`, `to_cpu_if_needed()` | `force=False` | Returns the tensor on another device. `dsp()` returns a tensor already in DSP-accessible memory unchanged and copies any other into it. `cvu()` is its deprecated alias. | `cpu()` is the explicit conversion out of device storage. `to(Device)` is C++ only. For a tensor pulled from another graph's `Output`, set that output's `placement` to `OutputPlacement::DSP` instead of calling `dsp()` when Core allocates that output, which saves the copy, see [Output](../outputs/output-node.md). |
 | Normalise layout | `contiguous()`, `clone()` | `contiguous()`, `clone()` | — | Compact copy, or an independent copy. | `contiguous()` before handing bytes to code that assumes row-major; `clone()` to break a loan. |
 | Shape questions | `is_dense()`, `is_composite()`, `is_contiguous()`, `has_axis_semantics()`, `axis_semantics_match_shape()` | same | — | Predicates on the layout. | Guard a mapping with `is_contiguous()`, as the examples do. |
 | Image questions | `width()`, `height()`, `channels()`, `image_format()`, `is_nv12()`, `is_i420()` | same | — | Image-specific accessors. | Deciding how to convert a decoded frame. |
@@ -196,6 +196,7 @@ limit, six for `Model.run` with the default options. A Python
 `to_numpy(copy=False)` view holds the loan the same way. Fix: scope the
 mapping tightly and copy out what you need to keep. If you must keep tensors,
 use `OutputMemory::Owned`, `clone()` them, or in Python `to_numpy(copy=True)`.
+`Owned` is rejected for an output with `OutputPlacement::DSP`.
 
 **A Python loop variable holds the previous sample across the next `pull`.**
 `sample = run.pull(...)` rebinds `sample` only after `pull` returns, so under

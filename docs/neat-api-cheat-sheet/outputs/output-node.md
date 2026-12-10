@@ -92,7 +92,7 @@ close but not right.
 | Drop | `drop` | `drop` | `false` | What happens when `max_buffers` samples are waiting. `false`: the graph waits until the application pulls. `true`: the oldest waiting sample is thrown away | Set `true` for a live camera or RTSP stream. With `false`, an application that is slower than the stream sees the delay to live video grow until the stream stalls |
 | Sync | `sync` | `sync` | `false` | `true` holds each sample until the pipeline clock reaches its PTS. The pipeline clock is the running time Core uses to schedule media | A video file that should play at its recorded speed. Leave it `false` for live sources, which already arrive at video speed |
 | Combine policy | `combine_policy` | `combine_policy` | `CombinePolicy::None` (`pyneat.CombinePolicy.None_`) | How a named output merges samples when two or more fragments connect to it: `ByFrame`, `ByPts` or `RoundRobin`. The values are explained on the Branch and Combine page | Several producers connect to one output without realtime links, see Pitfalls. The examples use `graphs::Combine` instead |
-| Placement | `placement` | `placement` | `OutputPlacement::Auto` | Where Core allocates the tensors that reach this output. `Auto`: Core chooses from the consumers it sees in this graph. `DSP`: DSP-accessible memory (CMA on Modalix). It changes no stage's processor, and `pull()` adds no copy | Set `DSP` when the application pushes the pulled tensors into a separately built graph or `Model::Runner` whose input stage runs on the DSP. Core cannot see that consumer when it plans this graph. With `Auto`, the tensors may sit in memory the DSP cannot read, and each needs a `dsp()` copy before the push. Keep `Auto` otherwise. Needs `RunOptions::output_memory` `Auto` or `ZeroCopy`, see Pitfalls |
+| Placement | `placement` | `placement` | `OutputPlacement::Auto` | Where Core allocates the tensors that reach this output. `Auto`: Core chooses from the consumers it sees in this graph. `DSP`: DSP-accessible memory (CMA on Modalix). It changes no stage's processor, and `pull()` adds no copy | Set `DSP` when the application pushes the pulled tensors into a separately built graph or `Model::Runner` that reads device memory at its input, whatever that model's `pre_run_target`. Core cannot see that consumer when it plans this graph. With `Auto`, a tensor Core delivered in host memory fails that push with `CPU-backed Tensor pushed into a device-visible DSP/DMS route`, unless you copy it with `dsp()` first. Keep `Auto` otherwise. Needs `RunOptions::output_memory` `Auto` or `ZeroCopy`, see Pitfalls |
 
 `OutputPlacement`
 
@@ -141,8 +141,15 @@ close but not right.
   buffer until you release it.
 - **`OutputPlacement::DSP` needs a tensor that Core allocates.** An output
   with no Core-allocated tensor stage before it fails at build with
-  `DSP placement requires a Core-allocated tensor output.` Fix: keep `Auto`
-  and copy the pulled tensor with `tensor.dsp()`.
+  `DSP placement requires a Core-allocated tensor output.` An output whose
+  tensors reuse memory Core imported, such as pushed input or decoded frames,
+  fails with `DSP placement cannot relocate imported backing; use tensor.dsp()
+  for an explicit copy.` Fix for both: keep `Auto` and copy the pulled tensor
+  with `tensor.dsp()`.
+- **`OutputPlacement::DSP` is for tensors, not encoded video.** An `Output`
+  of encoded H.264 on realtime links fails at build with `DSP placement is
+  unsupported for a fused H.264 tap. Use OutputPlacement::Auto for the
+  encoded output.` Keep `Auto` on an output that carries encoded video.
 
 ## Used in
 
