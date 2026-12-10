@@ -289,6 +289,15 @@ running.
 
 ## Pitfalls
 
+- **A GenAI model and a Neat `Model` cannot be built in one process.**
+  Whichever is second fails on the MLA handle. With the GenAI model first,
+  building the `Model`'s graph ends the program after
+  `get_handle:FATAL:cannot respecify argc/argv`, and no `try` block catches
+  it. With the `Model` first, loading the GenAI model raises
+  `RuntimeError: Failed to connect MLA-RT`. The two share the MLA across
+  processes, so run the GenAI side behind `GenAIServer` in its own process
+  and call it over HTTP. Core issue
+  [#1564](https://github.com/sima-neat/core/issues/1564).
 - **`start()` with a busy port throws** `GenAIServer failed to listen on
   <host>:<port>`. The server keeps its models, so pick a free port in a new
   `GenAIServerOptions` or free the port and call `start()` again. On Neat Core
