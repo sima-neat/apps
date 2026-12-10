@@ -169,9 +169,9 @@ def video_options(
 ) -> pyneat.VideoSenderOptions:
     """RTSP H.264, H.265, and MJPEG and a USB camera's JPEG go to Insight as received; decoded
     HTTP MJPEG frames and a USB camera's YUYV frames are encoded as H.264."""
+    # Core candidate: no HTTP MJPEG input keeps the stream encoded, so its decoded frames are
+    # encoded again for Insight.
     if input_type == "http" or codec == "yuyv":
-        # Core candidate: no HTTP MJPEG input keeps the stream encoded, so its decoded frames are
-        # encoded again for Insight.
         encode = pyneat.SimaEncodeOptions()
         encode.fps = stream.fps
         if codec == "yuyv":

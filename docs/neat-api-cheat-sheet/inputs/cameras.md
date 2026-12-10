@@ -125,7 +125,7 @@ required and `format` is a `UsbCameraFormat`, not a string.
 |---|---|---|---|---|---|
 | Camera name | `camera_name` | `camera_name` | `""` | Stable USB camera ID from `usb_camera_ids()`, for example `"/base/pci@7000000000-3.1:1.0-046d:08e5"`. The ID changes when the camera moves to another USB port | Always set it. Empty fails, see the pitfalls |
 | Width | `width` | `width` | `1920` | Width of an exact mode of the camera in `format` | Your camera has no 1920x1080 mode in `format`. Set a width the camera lists in that format |
-| Height | `height` | `height` | `1080` | Height of that mode | Same as width. `single-stream-object-detector` sets `720` |
+| Height | `height` | `height` | `1080` | Height of that mode | Same as width |
 | Frame rate numerator | `framerate_num` | `framerate_num` | `30` | Frame rate of that mode, `framerate_num / framerate_den` | Match the camera's mode. `single-stream-object-detector` sets it from its config `fps` |
 | Frame rate denominator | `framerate_den` | `framerate_den` | `1` | Denominator of the frame rate | Not changed in any shipped example; keep the default |
 | Buffer name | `buffer_name` | `buffer_name` | `"camera"` | Name that the CVU and MLA stages use to find this camera's frames. Empty fails | Not changed in any shipped example; keep the default |
@@ -306,7 +306,6 @@ elements run in sync mode, but Core only removes the queues that
 ## Used in
 
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`UsbCameraInput` with `usb_camera_info()`, MJPEG and YUYV capture, `HttpMjpegDecodedInput` with `output_caps`)
-- [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`UsbCameraInput`, `HttpMjpegDecodedInput`)
 - [mipi-multi-model](../../../examples/multi-model/mipi-multi-model/) (`CameraInput` whose `buffer_name` the model route reads)
 - [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`CameraInput` and `UsbCameraInput` in one example, chosen by `input.type`)
 
