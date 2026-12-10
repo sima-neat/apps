@@ -1,6 +1,5 @@
-// E2E test for face-detector.
-// Runs the binary with a real RetinaFace model and a local image folder, and verifies it exits
-// successfully and produces annotated output images.
+// E2E test for face-detector: runs the binary with a real RetinaFace model on a local image
+// folder and checks that it exits 0 and writes annotated images.
 #include "sima_examples/testing/test_process.h"
 #include "sima_examples/testing/test_config.h"
 

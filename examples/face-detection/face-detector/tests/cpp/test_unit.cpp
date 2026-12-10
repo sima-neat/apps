@@ -1,6 +1,5 @@
-// Unit test for face-detector: the RetinaFace decode, the way back to the image, and CLI arg
-// handling. tests/python/test_unit.py runs the same RetinaFace decode and to_frame checks in
-// Python.
+// Unit test for face-detector: the RetinaFace decode, the way back to the image, and CLI args.
+// tests/python/test_unit.py runs the same decode and to_frame checks in Python.
 #include "../../src/cpp/utils/retinaface.h"
 #include "sima_examples/letterbox.h"
 #include "sima_examples/testing/test_checks.h"

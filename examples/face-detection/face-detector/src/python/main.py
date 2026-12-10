@@ -60,21 +60,13 @@ def model_options(step: float, max_size: tuple[int, int]) -> pyneat.ModelOptions
     options.preprocess.resize.pad_value = PAD_VALUE
     # The mode and the pad do not turn the resize on by themselves.
     options.preprocess.resize.enable = pyneat.AutoFlag.On
-    # Fixed source arithmetic subtracts the mean from the pixel values themselves, with no
-    # / 255, so the model gets pixel - mean, as RetinaFace was trained. It needs the source
-    # multiplier, the package's INT8 step, and an FP32 sampler: BilinearAntialiased.
+    # Fixed source arithmetic gives the model pixel - mean with no / 255, as RetinaFace was
+    # trained; it needs the source multiplier, the package's INT8 step, and an FP32 sampler.
     options.preprocess.resize.interpolation = pyneat.ResizeInterpolation.BilinearAntialiased
     options.preprocess.rescale_factor = 1.0
     options.preprocess.quantization_step = step
     options.preprocess.floating_conversion = pyneat.PreprocFloatingConversion.Legacy
-    # Neat's normalize mean is always in RGB order (Core documents normalization coefficients
-    # in semantic RGB order, even for BGR output), so a BGR model's mean is passed reversed:
-    # (123, 117, 104). See
-    # https://github.com/sima-neat/core/blob/main/docs/develop-apps/advanced-concepts/data-model-contracts/image-transforms.md
-    # The fixed arithmetic above is needed as well. On a DevKit the outputs differed from
-    # those for pixel - (104, 117, 123) computed on the host by 0.50 on average with the mean
-    # in BGR order, 0.25 reversed, 0.019 reversed with the fixed arithmetic, and 0.0 for the
-    # host tensor itself.
+    # The mean is in RGB order, also for BGR output.
     options.preprocess.normalize.mean = list(reversed(BGR_MEAN))
     options.preprocess.normalize.stddev = [1.0, 1.0, 1.0]
     options.preprocess.normalize.has_explicit_stats = True

@@ -69,21 +69,13 @@ simaai::neat::Model::Options model_options(float step, ImageSize max_size) {
   options.preprocess.resize.pad_value = kPadValue;
   // The mode and the pad do not turn the resize on by themselves.
   options.preprocess.resize.enable = simaai::neat::AutoFlag::On;
-  // Fixed source arithmetic subtracts the mean from the pixel values themselves, with no / 255,
-  // so the model gets pixel - mean, as RetinaFace was trained. It needs the source
-  // multiplier, the package's INT8 step, and an FP32 sampler: BilinearAntialiased.
+  // Fixed source arithmetic gives the model pixel - mean with no / 255, as RetinaFace was
+  // trained; it needs the source multiplier, the package's INT8 step, and an FP32 sampler.
   options.preprocess.resize.interpolation = simaai::neat::ResizeInterpolation::BilinearAntialiased;
   options.preprocess.rescale_factor = 1.0f;
   options.preprocess.quantization_step = step;
   options.preprocess.floating_conversion = simaai::neat::PreprocFloatingConversion::Legacy;
-  // Neat's normalize mean is always in RGB order (Core documents normalization coefficients in
-  // semantic RGB order, even for BGR output), so a BGR model's mean is passed reversed:
-  // (123, 117, 104). See
-  // https://github.com/sima-neat/core/blob/main/docs/develop-apps/advanced-concepts/data-model-contracts/image-transforms.md
-  // The fixed arithmetic above is needed as well. On a DevKit the outputs differed from those
-  // for pixel - (104, 117, 123) computed on the host by 0.50 on average with the mean in BGR
-  // order, 0.25 reversed, 0.019 reversed with the fixed arithmetic, and 0.0 for the host
-  // tensor itself.
+  // The mean is in RGB order, also for BGR output.
   options.preprocess.normalize.mean = {kBgrMean[2], kBgrMean[1], kBgrMean[0]};
   options.preprocess.normalize.stddev = {1.0f, 1.0f, 1.0f};
   options.preprocess.normalize.has_explicit_stats = true;
