@@ -159,6 +159,9 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
     memory at its input, whatever its `pre_run_target`, and Core plans each graph on its own.
     With the default `Auto`, a tensor Core delivers in host memory fails the push with
     `CPU-backed Tensor pushed into a device-visible DSP/DMS route` unless `dsp()` copies it.
+    A tensor pulled as a `GstSample` passes that push, and a DSP input stage then fails at run
+    with `Buffer memory is not accessible to the selected device`: on a Modalix DevKit, the
+    RF-DETR transformer with `pre_run_target = "DSP"` failed this way at its first results.
     With `DSP`, Core allocates the output in DSP-accessible memory, and the pulled tensor
     passes without a copy. For a first model built with `Model::build`, set
     `RouteOptions::output.placement`.
