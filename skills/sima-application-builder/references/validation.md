@@ -6,8 +6,14 @@ which ones you obtained.
 
 ## C++ build
 
-A standalone C++ application links the installed package with CMake. The `SYSROOT` block lets
-the same file build in the Palette SDK and natively on the DevKit:
+A standalone C++ application links the installed package with CMake. It builds natively on the
+DevKit with the CMake file below, so it does not need the Palette SDK. A cross-build in the
+Palette SDK is one option, not a requirement. To check that the DevKit can build it, run
+`dpkg -l sima-neat-dev` and `cmake --version` on the DevKit. The `sima-neat-dev` package
+installs the `SimaNeat` CMake package. If one of the two is missing, ask the customer before
+you install it, or build in the Palette SDK.
+
+The `SYSROOT` block lets the same file build in the Palette SDK and natively on the DevKit:
 
 ```cmake
 cmake_minimum_required(VERSION 3.16)
@@ -81,8 +87,9 @@ pairs the two and shares a folder between them.
   `~/.devkit-sync.rc`. In a non-interactive shell, run `. ~/.devkit-sync.rc` first. Ask the
   customer for the DevKit's user and address only when that fails.
 - **Agree on the folder** on the DevKit with the customer, in the plan. Copy the application,
-  its configuration, and its model there, without `.neat-apps/`. For C++, copy the binary
-  built in the Palette SDK.
+  its configuration, and its model there, without `.neat-apps/`. For C++ built in the Palette
+  SDK, copy the binary. To build on the DevKit instead, copy the source and the CMake file,
+  and build there as [C++ build](#c-build) says.
 - **Install nothing on the DevKit** without the customer's consent, as the
   [skill's install rule](../SKILL.md) says. A Python application runs with the DevKit's
   `~/pyneat`, which holds PyNeat, NumPy, and Python's standard library, and no PyYAML. Write
