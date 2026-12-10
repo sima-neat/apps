@@ -83,7 +83,7 @@ layout the model declares, which `model.input_specs()` reports.
 | Maximum input channels | `input_max_depth` | `input_max_depth` | `0`: taken from the image format (3 for RGB or BGR) | Channel capacity of the input. | Some examples set `3` explicitly next to the width and height. Leave it otherwise. |
 | Resize | `resize` | `resize` | `ResizeSpec{}`: `Auto`, mode `Letterbox`, `pad_value` 114 | How the image is fitted to the model's input size. See [`ResizeSpec`](#resize-resizespec). | Set it when the model was trained with a specific fit: letterbox for YOLO, stretch for some depth models, center crop for ImageNet classifiers. |
 | Color conversion | `color_convert` | `color_convert` | `ColorConvertSpec{}`: `Auto` | The pixel format you send. See [`ColorConvertSpec`](#color-colorconvertspec). | Always set `input_format` on an image route: `BGR` for OpenCV frames, `RGB` for PIL or converted frames, `NV12` for decoded video or a camera. A gray-input model, such as SuperPoint, takes `GRAY8`, not `NV12`; see Pitfalls. |
-| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 − mean) / stddev` on the EV74. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
+| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 - mean) / stddev` on the EV74. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
 | Quantization | `quantize` | `quantize` | `QuantizeSpec{}`: `Auto` | Conversion to the model's INT8 input. The package's scale and zero point replace any values you set. | Leave it. Setting `enable` selects a tensor route, and image-only options then fail. |
 | Tessellation | `tessellate` | `tessellate` | `TessellateSpec{}`: `Auto`, empty `slice_shape` | Rearranges the tensor into the MLA's tile layout. The package's tile shape replaces yours. | Leave it, for the same reason as `quantize`. |
 | Normalization preset | `preset` | `preset` | `NormalizePreset::None` | Fills normalization (and, for `COCO_YOLO`, the resize) with a known setup. See the [`NormalizePreset` values](#normalizepreset-values). | `ImageNet` for classifiers trained on ImageNet, such as ResNet-50. `COCO_YOLO` for YOLO detectors. |
@@ -356,18 +356,23 @@ use `input_specs()` to know what to send.
 - **Neat's normalize mean is always in RGB order.** Core documents
   normalization coefficients in semantic RGB order, even for BGR output
   ([image transforms](https://github.com/sima-neat/core/blob/main/docs/develop-apps/advanced-concepts/data-model-contracts/image-transforms.md)
-  in the Core documentation), so a BGR model's mean is passed reversed: for
-  RetinaFace's BGR mean `{104, 117, 123}`, pass `{123, 117, 104}`. The
-  reversed mean alone is not enough for RetinaFace. On a DevKit, RetinaFace
-  with `output_format = BGR` ran on one 640 × 640 COCO image
-  (`000000129492.jpg`), and its outputs were compared with those for the same
-  image normalized on the host as `pixel - {104, 117, 123}` in BGR order. The
-  mean absolute difference of the outputs was 0.50 with the mean given as
-  `{104, 117, 123}`, 0.25 with the reversed `{123, 117, 104}`, and 0.019 with
-  the reversed mean and fixed source arithmetic (`rescale_factor = 1`). The
-  host tensor sent through the same `model.run` gave 0.0. Fix: for a BGR
-  model, give the mean in RGB order and use fixed source arithmetic, as the
-  Face Detector example does, and compare its outputs with a reference.
+  in the Core documentation), so a BGR model's mean is passed reversed, in the
+  scale of the path. The default path computes `(pixel / 255 - mean) /
+  stddev`, so a BGR mean of `{104, 117, 123}` in 0–255 pixel values is mean
+  `{123/255, 117/255, 104/255}` with stddev `{1/255, 1/255, 1/255}`. Fixed
+  source arithmetic (`rescale_factor = 1`) takes 0–255 values: mean
+  `{123, 117, 104}` with stddev `{1, 1, 1}`. On a DevKit, RetinaFace
+  (`retinaface_mobilenet25_mod_0_mpk`) with `output_format = BGR` ran on four
+  640 × 640 COCO images, so nothing was resized, and its outputs were compared
+  with those for the same images normalized on the host as
+  `pixel - {104, 117, 123}` in BGR order, in 0–255 values. The mean absolute
+  difference of the outputs was 0.17 to 0.25 on the default path with the
+  `/ 255` values above, and 0.00 to 0.07 with fixed source arithmetic and the
+  0–255 values. The host tensor sent through the same `model.run` gave 0.0.
+  The Face Detector example uses fixed source arithmetic because of this.
+  Fix: give a BGR model's mean and stddev in RGB order and in the scale of
+  the path, and compare the model's outputs with a reference. When the
+  default path differs more than you accept, try fixed source arithmetic.
 - **Fixed source arithmetic needs an FP32 sampler.** With `rescale_factor`
   set and `resize.interpolation` left unset, the route failed on a DevKit
   with `FP32 transforms require Identity, Nearest or
