@@ -59,7 +59,7 @@ option and show each default. Set only the options whose default does not fit. C
   at its default for a stream that announces its rate, as the item on whole-number rates above
   says. Some examples still set it from the probed rate.
 - `next_element` selects the decoder's downstream consumer: `"DSP"` for the DSP (EV74) or
-  `"CPU"`, in upper case. Neat Core 0.6.2 takes only `"CVU"` and `"APU"`. The high-density
+  `"CPU"`, in upper case. The legacy `"CVU"` and `"APU"` still work. The high-density
   example sets `"DSP"`, where its frames go to the model's DSP preprocessing.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
   buffer named by `Model::Options::upstream_name`, `"decoder"` by default.

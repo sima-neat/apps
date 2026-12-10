@@ -147,7 +147,7 @@ Change these only after a measurement points at them, one at a time:
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
 | `SimaDecodeOptions::num_buffers`, `input_buffers` | Decoded frames and encoded input buffers each decoder keeps. The high-density example uses `input_buffers = 2` |
 | `SimaDecodeOptions::decoder_tuning`, `memory_opt` | Decoder profile and its lower-memory path. The high-density example uses `throughput-low-latency` with `memory_opt = true` |
-| `Model::Options::processcvu.pre_run_target`, `post_run_target` | Where the model's pre and post stages run: `AUTO`, `DSP`, or `CPU`. Neat Core 0.6.2 reads `DSP` as `AUTO` without an error, so use `EV74` there. Box decoding always runs on the CPU |
+| `Model::Options::processcvu.pre_run_target`, `post_run_target` | Where the model's pre and post stages run: `AUTO`, `DSP`, or `CPU`. Box decoding always runs on the CPU |
 | `RunOptions::startup_preflight` | Whether a build with a first input pushes and pulls it once at startup |
 
 `RtspDecodedInputOptions` carries the same decoder controls as `num_buffers`,
