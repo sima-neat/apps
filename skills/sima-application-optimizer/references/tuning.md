@@ -33,8 +33,12 @@ processed, such as the link to a `VideoSender`.
   topologies reference ("Output memory") says when a result needs it, and its model reference
   ("Read outputs") says how to read a result once.
 - A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
-  `TensorMemory` its first stage runs on. Keep the default placement for a model with
-  preprocessing, `MLA` for direct model input, `CPU` for CPU work.
+  `TensorMemory` its first stage runs on. Keep the default placement, `TensorMemory::DSP`, for a
+  model with preprocessing, `MLA` for direct model input, `CPU` for CPU work.
+- The old processor names are deprecated aliases with the same meaning: `TensorMemory::EV74` and
+  `A65`, `Tensor::cvu()`, and the target strings `"EV74"`, `"A65"`, `"CVU"` and `"APU"`. Use
+  `DSP`, `CPU`, `dsp()`, `"DSP"` and `"CPU"`. Python warns with `DeprecationWarning`. C++ warns
+  at compile time for the enum names and `cvu()`, and takes the strings without a warning.
 
 ## Send every frame to the VideoSender
 
