@@ -7,11 +7,17 @@ which ones you obtained.
 ## C++ build
 
 A standalone C++ application links the installed package with CMake. It builds natively on the
-DevKit with the CMake file below, so it does not need the Palette SDK. A cross-build in the
-Palette SDK is one option, not a requirement. To check that the DevKit can build it, run
-`dpkg -l sima-neat-dev` and `cmake --version` on the DevKit. The `sima-neat-dev` package
-installs the `SimaNeat` CMake package. If one of the two is missing, ask the customer before
-you install it, or build in the Palette SDK.
+DevKit with the CMake file below, so it does not need the Palette SDK. To check that the DevKit
+can build it, run these on the DevKit:
+
+```bash
+dpkg-query -W -f='${Status} ${Version}\n' sima-neat-dev   # install ok installed
+cmake --version                                           # 3.16 or newer
+g++ --version
+```
+
+The `sima-neat-dev` package installs the `SimaNeat` CMake package. If one is missing, ask the
+customer before you install it, otherwise build in the Palette SDK.
 
 The `SYSROOT` block lets the same file build in the Palette SDK and natively on the DevKit:
 
@@ -40,22 +46,25 @@ target_link_libraries(neat_app PRIVATE SimaNeat::sima_neat)
 Configure and build with no toolchain file:
 
 ```bash
-printenv SYSROOT CXX   # Palette SDK: /opt/toolchain/aarch64/modalix, aarch64-linux-gnu-g++
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
 ```
 
-In the Palette SDK, a login shell exports `SYSROOT`, `CC`, `CXX`, `CXXFLAGS`, `LDFLAGS`, and the
-pkg-config sysroot settings, which select the ARM64 cross compiler and the Modalix sysroot.
-CMake reads them only on the first configure of a `build` directory. When `printenv` prints
-nothing, the shell is not a login shell: run `rm -rf build`, then run the commands through `bash
--lc '...'`. A `build` directory first configured without them keeps the host compiler and fails
-to build. Do not pass a toolchain file from another project's source tree: the login shell
-already sets up the cross-build. The build is correct when `file build/neat_app` reports ARM
-aarch64, `SimaNeat_DIR` in `build/CMakeCache.txt` points under `$SYSROOT`, and the
-`libsima_neat.so.<abi>` that `readelf -d build/neat_app | grep NEEDED` shows matches the
-DevKit's installed library. Any architecture other than ARM aarch64 means the cross compiler was
-not used: run `rm -rf build` and configure again from a login shell.
+On the DevKit, the same commands use the native `g++` and `/usr`: `SYSROOT` is empty, and
+`SimaNeat_DIR` is under `/usr/lib`.
+
+For the cross-build in the Palette SDK, run `printenv SYSROOT CXX` first. It prints
+`/opt/toolchain/aarch64/modalix` and `aarch64-linux-gnu-g++`. A login shell exports `SYSROOT`, `CC`,
+`CXX`, `CXXFLAGS`, `LDFLAGS`, and the pkg-config sysroot settings, which select the ARM64 cross
+compiler and the Modalix sysroot. CMake reads them only on the first configure of a `build`
+directory. When `printenv` prints nothing, the shell is not a login shell: run `rm -rf build`, then
+run the commands through `bash -lc '...'`. A `build` directory first configured without them keeps
+the host compiler and fails to build. Do not pass a toolchain file from another project's source
+tree: the login shell already sets up the cross-build. The build is correct when `file
+build/neat_app` reports ARM aarch64, `SimaNeat_DIR` in `build/CMakeCache.txt` points under
+`$SYSROOT`, and the `libsima_neat.so.<abi>` that `readelf -d build/neat_app | grep NEEDED` shows
+matches the DevKit's installed library. Any architecture other than ARM aarch64 means the cross
+compiler was not used: run `rm -rf build` and configure again from a login shell.
 
 ## Python import
 
@@ -78,7 +87,8 @@ error. Check them with a short script that builds the options and graph objects,
 
 ## From the Palette SDK to the DevKit
 
-An agent in the Palette SDK builds the application there and runs it on the DevKit over SSH.
+An agent in the Palette SDK builds the application there or on the DevKit, and runs it on the
+DevKit over SSH.
 Core's `docs/getting-started/dev-environment/devkit-sync.md` describes DevKit Sync, which
 pairs the two and shares a folder between them.
 
