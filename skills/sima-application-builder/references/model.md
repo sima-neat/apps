@@ -109,10 +109,10 @@ boxes that the mAP counts.
 - When frames reach a model through `VideoConvert`, or `SimaDecode` with `raw_output = false`,
   the model failed on a DevKit with `GstSimaMeta needs nonnegative frame-id and timestamp`.
   Convert on the host and run a `Model::Runner`.
-- When you set `resize.mode` or `resize.pad_value`, also set `resize.enable = On`. Without it,
-  the image is letterboxed with black padding. Measured on Neat Core 0.6.2, not rechecked on
-  0.7. Leave `resize.width` and `resize.height` at `0`, so the size comes from the model. `Crop`
-  turns the resize on by itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
+- When you set `resize.mode` or `resize.pad_value`, also set `resize.enable = On`. Without it
+  the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
+  `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
+  itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.
@@ -208,8 +208,8 @@ boxes that the mAP counts.
     The IDs then still index the file.
 - Oriented-box decoders emit `BBOX_OBB_V1`. [Application output](application-output.md)
   covers drawing them.
-- `decode_superpoint` returns keypoints in model-input pixels. Scale them
-  to the source frame with the width and height of
+- `decode_superpoint` returns keypoints in model-input pixels until sima-neat/core#1328 is
+  fixed. Scale them to the source frame with the width and height of
   `Model::resolved_preprocess_plan().mla_contract`. This holds only after a `Stretch` resize
   that runs, which needs `resize.enable = On`, as above. A letterbox needs its padding removed
   first.
