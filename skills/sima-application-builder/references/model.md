@@ -48,6 +48,15 @@ When the user names a model, look for a compiled package in the
   the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
   `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
   itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
+- When the model was trained on BGR, set `preprocess.color_convert.output_format = BGR`.
+  Left at `Auto`, a BGR model with BGR input received RGB on a DevKit, with no error.
+- When you set `preprocess.normalize.mean` or `stddev` for a BGR model, give the values in RGB
+  order, that is, the BGR values reversed: `{123, 117, 104}` for a BGR mean of
+  `{104, 117, 123}`. Core gives normalization coefficients in semantic RGB order, even for BGR
+  output
+  ([image transforms](https://github.com/sima-neat/core/blob/main/docs/develop-apps/advanced-concepts/data-model-contracts/image-transforms.md)).
+  Compare the model's outputs with a reference, because a wrong order gives no error, only
+  lower accuracy.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.
