@@ -40,7 +40,7 @@ process on the DevKit. Record the result with the baseline.
 - Divide the measured total rate by the stream count to size the application. Split the
   streams across DevKits when the total is too low.
 - `Run::start_measurement()` returns a `MeasureScope` for one window of the application's own
-  loop. On Neat Core 0.6.2, `MeasureOptions` `duration_ms`, `warmup_ms` and `timeout_ms` have
+  loop. `MeasureOptions` `duration_ms`, `warmup_ms` and `timeout_ms` are deprecated and have
   no effect beyond validation. Push the warm-up frames before you start the scope, and call
   `stop()` yourself when the window ends. Its `MeasureReport` gives
   `throughput_batches_per_s` and the counters of pushed, pulled, and dropped samples.
@@ -66,17 +66,16 @@ process on the DevKit. Record the result with the baseline.
 ## Latency
 
 - **The application's latency:** `MeasureReport::end_to_end` runs from graph entry to your
-  `pull()`, so it includes the time frames wait in queues. On Neat Core 0.6.2, it times only
-  frames that the application pushes into an `Input` node. Measured at the application's own
+  `pull()`, so it includes the time frames wait in queues. It times only frames that the
+  application pushes into an `Input` node. Measured at the application's own
   load, it is the latency the customer sees. Read `avg_ms` and `p99_ms`. For a single `add()`
-  chain with unnamed endpoints, Neat Core 0.6.2 times from the pipeline's input to its output,
-  without the `Run`'s input and output queues.
-- **A source inside the graph,** such as RTSP or a camera: on Neat Core 0.6.2, `end_to_end`
-  stays empty, even with `MeasureOptions::include_message_latency`.
-- **`frame_gap` is empty for most graphs.** On Neat Core 0.6.2 only a single `add()` chain
-  whose `Input` and `Output` have no names records output gaps. A named `Input` or `Output`,
-  as the examples use, or any `connect()` graph records none. Time the results in the
-  application instead.
+  chain with unnamed endpoints, it times from the pipeline's input to its output, without the
+  `Run`'s input and output queues.
+- **A source inside the graph,** such as RTSP or a camera: `end_to_end` stays empty, even
+  with `MeasureOptions::include_message_latency`.
+- **`frame_gap` is empty for most graphs.** Only a single `add()` chain whose `Input` and
+  `Output` have no names records output gaps. A named `Input` or `Output`, as the examples use,
+  or any `connect()` graph records none. Time the results in the application instead.
 - **Without `end_to_end`,** measure with these instead:
   - `node_metrics[].latency`, the time spent in each node that Core measured. Few nodes may
     carry samples. On Neat Core 0.6.2, with two RTSP streams into yolo26m w8a8, only the
@@ -133,7 +132,7 @@ Do not quote its `fps` as the throughput of the finished application.
   decoding, for example, grows with the number of objects.
 - A route that takes NV12 has no synthetic input. `Model::benchmark` then throws `planar image
   input specs are not supported by the synthetic benchmark`, so pass an NV12 tensor in `inputs`.
-  In Python on Neat Core 0.6.2, `Tensor.from_numpy(..., image_format=NV12)` fails with
+  In Python, `Tensor.from_numpy(..., image_format=NV12)` fails with
   `map_nv12_read: missing Y/UV planes`. Build the planes yourself, in the layout Core uses. The
   Y plane has `h` rows, and the interleaved UV plane after it has `h / 2` rows, each `w` bytes.
 

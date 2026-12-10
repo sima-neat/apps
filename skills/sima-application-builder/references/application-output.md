@@ -62,9 +62,8 @@ setup belongs to the Insight documentation or the installed Insight skill.
   `GraphLinkOptions`, whatever feeds it.
   - Why: a `RealtimeLatestByStream` link replaces its one pending frame, so a burst of frames
     loses some, and their metadata has no frame in Insight.
-  - Neat Core 0.6.2's
-    `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets a realtime
-    link on this edge. Do not copy it.
+  - Core's `docs/develop-apps/advanced-concepts/application-design/video_sender.md` connects
+    the sender with a plain `connect` too.
   - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
     measurement.
 - **Encoded passthrough beside inference:** connect the `RtspEncodedInput` or

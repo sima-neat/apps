@@ -204,8 +204,8 @@ run = graph.build(run_options)
   links. On a Modalix DevKit with Neat Core 0.6.2, a 25 FPS and a 29.97 FPS RTSP stream fed one
   yolo26m w8a8 model, with no rate declared. Each kept its own rate: 25 and 30 results per
   second. When a branch declares a rate, as `source_fps` (H.265), `dec_fps`, or the `CapsRaw`
-  rate does, every branch needs the same one. On Neat Core 0.6.2, another declared rate fails
-  `build()` with `branch output caps differ for framerate`.
+  rate does, every branch needs the same one. Another declared rate fails `build()` with
+  `branch output caps differ for framerate`.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
 - `detector_link(index)` is a `GraphLinkOptions` with
