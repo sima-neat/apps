@@ -302,20 +302,19 @@ use `input_specs()` to know what to send.
   capacity 1920`. Other sizes within the capacity work: a
   700 × 577 and a 1280 × 720 frame ran on the same ResNet-50 model. Fix: set
   `input_max_width` and `input_max_height` to your largest source.
-- **An unset resize letterboxes with black padding.** Measured on Neat Core
-  0.6.2, not rechecked on 0.7: with `kind = Image` and the resize left off,
-  the image is still fitted to
-  the model, but with pad `0`, not the `pad_value` default of 114. On ResNet-50
-  the scores matched an explicit `Letterbox` with `pad_value = 0` exactly, and
-  differed from `Stretch` and from `Letterbox` with pad 114. `mode` and
-  `pad_value` do not turn the resize on, so a `mode = Stretch` alone is not
-  applied, though the plan's `effective.resize.mode` shows it (core#1721).
+- **An unset resize letterboxes with black padding.** Measured on a DevKit with
+  Neat Core develop 17504abf48e0: with `kind = Image` and the resize left off,
+  the image is still fitted to the model, but with pad `0`, not the
+  `pad_value` default of 114. On ResNet-50 the scores matched an explicit
+  `Letterbox` with `pad_value = 0` exactly, and differed from `Stretch` and
+  from `Letterbox` with pad 114. `mode` and `pad_value` do not turn the resize
+  on, so a `mode = Stretch` alone is not applied, though the plan's
+  `effective.resize.mode` shows it (core#1721).
   Fix: also set `resize.enable = On`. `Crop`, a target size and the
   `COCO_YOLO` preset turn the resize on too.
-- **`Crop` rejects NV12 input.** Measured on a DevKit with Platform 3.0.1 and
-  Neat Core 0.6.2, not rechecked on 0.7: a ResNet-50 route fed camera NV12
-  frames failed at the first pull with
-  `[misconfig.kernel_request] The kernel request violates its operation
+- **`Crop` rejects NV12 input.** Measured on a DevKit with Neat Core develop
+  17504abf48e0: a ResNet-50 route fed camera NV12 frames failed in `build()`
+  with `[misconfig.kernel_request] The kernel request violates its operation
   contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
   the same frames. Fix: letterbox or stretch NV12 frames.
 - **A gray model does not take NV12.** On a DevKit, the run failed to start
@@ -327,11 +326,11 @@ use `input_specs()` to know what to send.
   `None`, set `resize.mode` and `resize.enable = On`, and set the statistics
   yourself (mean 0 and stddev 1 with `has_explicit_stats = true` is what
   `COCO_YOLO` uses). This fix does not work together with YOLO box decoding.
-  Measured on a DevKit with Neat Core 0.6.2, not rechecked on 0.7: a
-  `Stretch` resize with `decode_type = YoloV26` failed when the pipeline was
-  built, with `contract compilation
-  failed … BoxDecode kernel recipe: resize: explicit resize does not match
-  profile geometry`, also with `boxdecode_resize_mode = Stretch`. Without a
+  Measured on a DevKit with Neat Core develop 17504abf48e0: a `Stretch`
+  resize with `decode_type = YoloV26` failed when the pipeline was built, with
+  `contract compilation failed … BoxDecode kernel recipe: resize: explicit
+  resize does not match profile geometry`, also with
+  `boxdecode_resize_mode = Stretch`. Without a
   `decode_type`, the same route ran and returned the raw outputs.
 - **The wrong input kind fails clearly.** On the default tensor route, a UInt8
   image fails with `[misconfig.input_shape] Run::push: tensor format does not
