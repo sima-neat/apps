@@ -97,7 +97,7 @@ boxes that the mAP counts.
   image's pixel order (`BGR` for OpenCV). Set the normalization the model was trained with in
   `preprocess.preset`: `COCO_YOLO` for YOLO detection and pose models, `ImageNet` for
   ImageNet-trained models. Or set explicit values: `normalize.mean`, `stddev`,
-  `normalize.enable = On`, and `normalize.has_explicit_stats = true`. Without that flag, a
+  and `normalize.has_explicit_stats = true`. Without that flag, a
   preset replaces the mean and standard deviation you set, and `enable` at `Auto` leaves
   normalize off. Neat never takes normalization from the model package. Without either setting,
   the MLA receives raw pixel values. That gives no error, only lower accuracy. Confirm that
