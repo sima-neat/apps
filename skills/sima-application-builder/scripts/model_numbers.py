@@ -98,7 +98,7 @@ def list_models(branch):
     if models and not any("downloadable" in entry for entry in models):
         fail(
             "sima-cli is older than 2.1.22. Ask the customer to upgrade it "
-            "(pip install --upgrade sima-cli), then run this again."
+            "(`sima-cli selfupdate`), then run this again."
         )
     return models
 
