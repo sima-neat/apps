@@ -74,15 +74,6 @@ def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.RGB
     options.preprocess.preset = pyneat.NormalizePreset.ImageNet
-    options.processcvu.pre_run_target = "DSP"
-    options.processcvu.post_run_target = "CPU"
-    return options
-
-
-def transformer_options() -> pyneat.ModelOptions:
-    options = pyneat.ModelOptions()
-    options.processcvu.pre_run_target = "DSP"
-    options.processcvu.post_run_target = "CPU"
     return options
 
 
@@ -293,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         backbone_path.name.replace("_backbone_mpk", "_decoder_mpk")
     )
     backbone = pyneat.Model(str(backbone_path), backbone_options(stream))
-    transformer = pyneat.Model(str(transformer_path), transformer_options())
+    transformer = pyneat.Model(str(transformer_path))
     proposals_shape = list(transformer.input_specs()[1].shape)
     segmentation = model_id.startswith("seg-")
     mask_size = int(transformer.output_specs()[2].shape[1]) if segmentation else 0

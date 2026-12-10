@@ -74,15 +74,6 @@ neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& strea
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.color_convert.output_format = neat::PreprocessColorFormat::RGB;
   options.preprocess.preset = neat::NormalizePreset::ImageNet;
-  options.processcvu.pre_run_target = "DSP";
-  options.processcvu.post_run_target = "CPU";
-  return options;
-}
-
-neat::Model::Options transformer_options() {
-  neat::Model::Options options;
-  options.processcvu.pre_run_target = "DSP";
-  options.processcvu.post_run_target = "CPU";
   return options;
 }
 
@@ -301,8 +292,7 @@ int run_app(const fs::path& config_path) {
   std::string transformer_name = backbone_path.filename().string();
   transformer_name.replace(transformer_name.find("_backbone_mpk"), 13, "_decoder_mpk");
   neat::Model backbone(backbone_path.string(), backbone_options(stream));
-  neat::Model transformer((backbone_path.parent_path() / transformer_name).string(),
-                          transformer_options());
+  neat::Model transformer((backbone_path.parent_path() / transformer_name).string());
   const std::vector<int64_t> proposals_shape = transformer.input_specs().at(1).shape;
   const int mask_size = model_id.starts_with("seg-")
                             ? static_cast<int>(transformer.output_specs().at(2).shape.at(1))
