@@ -1,8 +1,5 @@
-// RetinaFace decode on the host: the priors, the box and landmark decode, NMS, and the way back
-// from the model input to the image.
-// Core gap: Neat has no BoxDecodeType for RetinaFace, so the host decodes its raw outputs.
-// src/python/utils/retinaface.py does the same in Python. NMS and the letterbox geometry are the
-// shared sima_examples ones.
+// RetinaFace decode on the host, as Neat has no BoxDecodeType for it (Core gap): priors, boxes,
+// landmarks, NMS, and the way back to the image. src/python/utils/retinaface.py mirrors it.
 #pragma once
 
 #include "neat.h"
@@ -107,9 +104,8 @@ inline std::array<float, 10> decode_landmarks(const Prior& p, const float* landm
   return lm;
 }
 
-// The indices of the faces NMS keeps, best first. The `top_k` best go into NMS, and NMS stops at
-// `max_detections`; a limit of 0 or below keeps all. The boxes stay normalized, because the padded
-// square scales both axes alike.
+// The indices NMS keeps, best first, of the `top_k` best faces, up to `max_detections` (0 or
+// below: no limit). Normalized boxes suffice, as the letterbox scales x and y alike.
 inline std::vector<size_t> kept_faces(const std::vector<Candidate>& cands, float nms_iou,
                                       int top_k, int max_detections) {
   std::vector<size_t> order(cands.size());
@@ -272,9 +268,8 @@ inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
                              std::to_string(tensors.size()) + ")");
   }
 
-  // Tensors arrive as [N,H,C,W]; transpose to [N,W,H,C], then group anchors in C.
-  // Order is [land2, land1, land0, box2, box1, box0, cls2, cls1, cls0].
-  // Concatenate as [level0(80), level1(40), level2(20)] before RetinaFace decode.
+  // Tensors arrive as [N,H,C,W] in the order land2..0, box2..0, cls2..0; each is transposed to
+  // [N,W,H,C], anchors are grouped in C, and the levels are joined as 80, 40, 20 before decode.
   std::vector<float> land_rows; // flattened rows of 10
   std::vector<float> box_rows;  // flattened rows of 4
   std::vector<float> cls_rows;  // flattened rows of 2 (logits)

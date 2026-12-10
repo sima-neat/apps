@@ -1,10 +1,5 @@
-"""RetinaFace decode on the host: the priors, the box and landmark decode, NMS, and the way back
-from the model input to the image.
-
-Core gap: Neat has no BoxDecodeType for RetinaFace, so the host decodes its raw outputs.
-Mirrors utils/retinaface.h in the C++ implementation. NMS and the letterbox geometry are the
-shared sima_examples ones.
-"""
+"""RetinaFace decode on the host, as Neat has no BoxDecodeType for it (Core gap): priors, boxes,
+landmarks, NMS, and the way back to the image. Mirrors utils/retinaface.h in C++."""
 
 from __future__ import annotations
 
@@ -78,9 +73,8 @@ def decode_landm(pre: np.ndarray, priors: np.ndarray, variances: list[float]) ->
 def kept_faces(
     boxes: np.ndarray, scores: np.ndarray, *, nms_iou: float, top_k: int, max_detections: int
 ) -> np.ndarray:
-    """The indices of the faces NMS keeps, best first. The `top_k` best go into NMS, and NMS stops
-    at `max_detections`; a limit of 0 or below keeps all. The boxes stay normalized, because the
-    padded square scales both axes alike."""
+    """The indices NMS keeps, best first, of the `top_k` best faces, up to `max_detections` (0 or
+    below: no limit). Normalized boxes suffice, as the letterbox scales x and y alike."""
     order = np.argsort(-scores, kind="stable")
     if 0 < top_k < len(order):
         order = order[:top_k]
@@ -143,11 +137,8 @@ def process_class_outputs(class_0: np.ndarray, class_1: np.ndarray, class_2: np.
 
 
 def parse_retinaface_outputs(tensors: list[np.ndarray]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Expect 9 tensors in this order (matches observed output + RetinaFaceSpy.model_outs):
-      [landmark_2, landmark_1, landmark_0, bbox_2, bbox_1, bbox_0, class_2, class_1, class_0]
-    Each arrives as NHWC (1, H, C, W) from the current pipeline; transpose to NCHW first.
-    """
+    """Boxes, scores, and landmarks from the 9 tensors, each (1, H, C, W), in the order
+    landmark_2..0, bbox_2..0, class_2..0."""
     if len(tensors) != 9:
         raise ValueError(f"Expected 9 output tensors, got {len(tensors)}")
 
