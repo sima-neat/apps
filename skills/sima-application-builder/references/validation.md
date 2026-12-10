@@ -83,11 +83,10 @@ pairs the two and shares a folder between them.
 - **Agree on the folder** on the DevKit with the customer, in the plan. Copy the application,
   its configuration, and its model there, without `.neat-apps/`. For C++, copy the binary
   built in the Palette SDK.
-- **Install nothing on the DevKit** without the customer's consent, and record each install in
-  the plan. A Python application runs with the DevKit's `~/pyneat`, which holds PyNeat, NumPy,
-  and Python's standard library, and no PyYAML. Write the configuration in JSON, or ask the
-  customer to install the example's `requirements.txt`. `.neat-apps/` in the working folder is
-  not such an install: it only holds the examples to read.
+- **Install nothing on the DevKit** without the customer's consent, as the
+  [skill's install rule](../SKILL.md) says. A Python application runs with the DevKit's
+  `~/pyneat`, which holds PyNeat, NumPy, and Python's standard library, and no PyYAML. Write
+  the configuration in JSON, or ask the customer to install the example's `requirements.txt`.
 - **Run it in the background, and keep its process ID (PID)** in a file such as `run.pid`. For
   Insight output, the application sends to the host, as
   [Application output](application-output.md#insight) says. Over SSH, end the `cd` with `||`

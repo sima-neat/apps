@@ -26,6 +26,13 @@ the change touches.
 Set `SIMA_CLI_CHECK_FOR_UPDATE=0` for every `sima-cli` command, so that sima-cli never stops
 at an update prompt that an agent cannot answer.
 
+Install or upgrade nothing without the customer's consent. This holds in the Palette SDK, on
+the DevKit, and in the customer's Python environment, and it covers sima-cli itself. When a
+script or a check says that something is missing or too old, tell the customer and wait for
+their answer. Record each install in the plan when there is one. The Apps bundle in
+`.neat-apps/`, which the next section installs, is the one exception: it only holds the
+examples to read.
+
 ## First, install the examples to read
 
 Install the Apps bundle without its dependencies into `.neat-apps/` in the folder you work

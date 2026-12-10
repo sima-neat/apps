@@ -87,13 +87,15 @@ def list_models(branch):
             raise ValueError  # reported below with sima-cli's output
         models = json.loads(done.stdout)["models"]
     except FileNotFoundError:
-        fail("sima-cli is not installed. Install sima-cli 2.1.22 or newer.")
+        fail("sima-cli is not installed. Ask the customer to install sima-cli 2.1.22 or newer, "
+             "then run this again.")
     except subprocess.TimeoutExpired:
         fail(f"{' '.join(command)} did not finish in {SIMA_CLI_TIMEOUT_S} s.")
     except (ValueError, KeyError, TypeError):
         fail(f"{' '.join(command)} failed: {done.stderr.strip() or done.stdout.strip()}")
     if models and not any("downloadable" in entry for entry in models):
-        fail("sima-cli is older than 2.1.22. Upgrade it.")
+        fail("sima-cli is older than 2.1.22. Ask the customer to upgrade it "
+             "(pip install --upgrade sima-cli), then run this again.")
     return models
 
 
