@@ -313,7 +313,7 @@ payload stores whole pixels, so the floats have no fractional part.
   0.01 returned 7 boxes, none overlapping another of its class; at 0.5 it
   returned 10 boxes. `YoloV26` at `0` skipped NMS and returned 17 boxes, some
   of them duplicates. There is no error in either case. Fix: set 0.45 to 0.6.
-- **NMS keeps boxes of different classes.** On Neat Core 0.6.2, box decoding
+- **NMS keeps boxes of different classes.** Box decoding
   has no class filter and no class-agnostic option: neither `Model::Options`
   nor `BoxDecodeOptions` has one. With `YoloX` on a DevKit, one vehicle came
   back as both a `car` and a `truck` box. Fix: to keep some classes, filter the

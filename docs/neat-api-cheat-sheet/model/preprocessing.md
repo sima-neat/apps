@@ -276,10 +276,9 @@ use `input_specs()` to know what to send.
   with `preset = ImageNet` and otherwise the same options). SuperPoint without
   statistics kept only 20 % to 50 % of its keypoints. Fix: set a
   preset or explicit statistics, and check
-  `preprocess_plan().effective.normalize.enable` is `On`. Neat Core 0.6.2
-  gives no warning for this. A later Core build (core#1081) adds
-  `preprocess.normalize=Auto resolved Off: ...` to
-  `resolved_preprocess_plan().warnings` for an image route. Follow its advice
+  `preprocess_plan().effective.normalize.enable` is `On`. When it resolves
+  off on an image route, `resolved_preprocess_plan().warnings` holds
+  `preprocess.normalize=Auto resolved Off: ...`. Follow its advice
   to set `normalize.enable=On`, and also set `has_explicit_stats = true`, so
   that a preset cannot replace your mean and standard deviation.
 - **Mean and stddev alone do not turn normalization on.** With
