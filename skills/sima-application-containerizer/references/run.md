@@ -27,8 +27,8 @@ the ones the Apps `docker/parallel-apps` example runs its examples with, for RTS
 hardware decoder, the MLA, and Insight output over UDP. `ls /dev/dma_heap` on the DevKit lists
 more heaps than the two the command passes, and those two are enough: the MLA, the decoder, and
 Insight output ran with no other. Start without `SIMA_MPK_EXTRACT_ROOT`: Core prints
-`package storage: tmpfs` when the unpacked model fits the `/tmp` tmpfs. A model that does not
-fit fails with `output_storage_unavailable` and adds
+`package storage: tmpfs` when the unpacked model fits the `/tmp` tmpfs. If the model does not
+fit, the load fails with `output_storage_unavailable`. Then add
 `--env SIMA_MPK_EXTRACT_ROOT=<devkit-folder> --mount type=bind,src=<devkit-folder>,dst=<devkit-folder>`,
 without `readonly`, for a folder the DevKit user can write, such as one under the DevKit's NVMe
 filesystem. Core then prints `package storage: NVMe`.

@@ -9,9 +9,9 @@ A base image the user names, such as `debian:bookworm-slim`, takes the same `ENV
 `COPY`, and `ENTRYPOINT` lines and the same run settings. The mounts put the DevKit's `/usr`,
 `/bin`, and `/lib` over the base's, so the base contributes only what lies elsewhere, such as
 `/etc`, `/var`, `/opt`, and `/home`, and a package it installs under `/usr` is hidden at run
-time. The application still runs the DevKit's Neat. The base has to be ARM64, the build pulls
-it from its registry, and a `RUN` line in the `Dockerfile` executes ARM64 code, which an x86
-host runs only through emulation and the DevKit runs natively, as [operate](operate.md) says.
+time. The application still runs the DevKit's Neat. The base has to be ARM64, and the build
+pulls it from its registry. A `RUN` line in the `Dockerfile` executes ARM64 code: an x86 host
+runs it through emulation only, and the DevKit runs it natively, as [operate](operate.md) says.
 
 ## Layout
 
@@ -90,7 +90,8 @@ ENTRYPOINT ["<venv>/bin/python3", "/apps/examples/<example>/src/python/main.py",
 
 - The entry point names the virtual environment's interpreter, so the run mounts `<venv>` at the
   same path, as [run](run.md) says. Its `python3` is a link to `/usr/bin/python3`, which the
-  `/usr` mount provides, and the environment sees the DevKit's system packages, such as `numpy`.
+  `/usr` mount provides, and the environment sees the DevKit's system packages, such as `numpy`,
+  because the Neat install creates it with system site packages.
 - The user installs the packages the application needs beyond `pyneat`, such as `opencv-python`
   or `pyyaml`, into the virtual environment on the DevKit before the first run, with
   `source ~/pyneat/bin/activate` and `pip install -r requirements.txt` there. On the DevKit,
@@ -103,10 +104,9 @@ ENTRYPOINT ["<venv>/bin/python3", "/apps/examples/<example>/src/python/main.py",
 ## The model
 
 The image holds the model archive, `*_mpk.tar.gz`, at the path the config names. Each container
-unpacks it at startup into `SIMA_MPK_EXTRACT_ROOT` when that variable is set, and the load
-fails when that folder is not writable. Otherwise it unpacks into the first writable of a
-mounted NVMe filesystem, `/data`, `TMPDIR` (`/tmp` when unset), and the working directory, as
-Core's [environment variables](https://github.com/sima-neat/core/blob/main/docs/reference/environment-variables/index.md)
+unpacks it at startup into `SIMA_MPK_EXTRACT_ROOT` when that variable is set, otherwise into
+the first writable of a mounted NVMe filesystem, `/data`, `TMPDIR` (`/tmp` when unset), and the
+working directory, as Core's [environment variables](https://github.com/sima-neat/core/blob/main/docs/reference/environment-variables/index.md)
 page says. A scratch container has only the `/tmp` tmpfs, so the unpacked model takes RAM in
 every container, and more than the archive's size. The `SIMA_MPK_EXTRACT_ROOT` settings in
 [run](run.md) move the unpacked model to a DevKit folder. To keep the image small, mount the
@@ -126,9 +126,8 @@ it, and the build sends the whole folder to Docker, so a bundle root, with every
 example, is the wrong place. `--push` sends the image to the SDK's registry, and the DevKit
 pulls it from there. To check the paths of step 2 before a push, run the same build once with
 `--output type=local,dest=<folder>` in place of `--push`, and read that folder: it holds the
-image's files. The build log of a push ends with
-`pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. To list the pushed tags,
-query the registry's API: `curl -s http://$SIMA_DEVKIT_CONTAINER_REGISTRY/v2/<image>/tags/list`.
+image's files. To list the pushed tags, query the registry's API:
+`curl -s http://$SIMA_DEVKIT_CONTAINER_REGISTRY/v2/<image>/tags/list`.
 In the SDK shell, `localhost` is the shell's own container, whatever the host runs, so the
 query uses the address the DevKit pulls from, which the host answers on as well. The same
 command works on the DevKit. A push puts nothing on the DevKit: `docker images` there, and

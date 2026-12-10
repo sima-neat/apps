@@ -31,38 +31,32 @@ run, as [operate](references/operate.md) says.
    shell, `echo "$SIMA_CONTAINER_REGISTRY $SIMA_DEVKIT_CONTAINER_REGISTRY $DEVKIT_SYNC_DEVKIT_IP"`
    prints the address the SDK pushes to, the address the DevKit pulls from, and the DevKit's
    address. They have to name the DevKit as it is reachable now and the host as the DevKit
-   reaches it: when either changed address since setup, move the shell for one session first,
-   as setup says. `dk container list` shows whether Docker runs on the DevKit. On a DevKit without Docker, that command itself asks
-   `Set up Docker on the DevKit now? [y/N]`, or without a terminal prints
-   `Docker is not ready on the DevKit.` and names `dk container setup --yes`. Answer `N` and ask
-   the user, because the install changes the board's packages and needs internet access there.
-   Run `dk container setup --yes` only after they agreed.
-   Read the DevKit's Core with `neat --json` on the DevKit: `components.core.tag` names its
-   build. A C++ binary has to be built against that same build. For a binary built in this SDK,
-   `/etc/sdk-release` in the SDK shell names its Core. For the pre-built binary of an installed
-   Apps bundle, `deps/neat-core.json` in the bundle root names it under `spec`. A binary built
-   against another build of the same `libsima_neat.so.<N>` loads and runs and can still abort,
-   as setup explains. Done when the three addresses are current, Docker answers on the DevKit,
-   the DevKit's Core is 0.6.0 or newer, and the binary's Core build is the DevKit's.
+   reaches it. If either address changed since setup, move the shell for one session first, as
+   setup says. `dk container list` shows whether Docker runs on the DevKit. On a DevKit without
+   Docker, that command itself offers to install it: answer `N` and ask the user, because the
+   install changes the board's packages and needs internet access there, and run
+   `dk container setup --yes` only after they agreed. Read the DevKit's Core with `neat --json`
+   on the DevKit, and check that a C++ binary was built against that same Core build, not the
+   same library name alone, as setup explains. Done when the three addresses are current,
+   Docker answers on the DevKit, the DevKit's Core is 0.6.0 or newer, and the binary's Core
+   build is the DevKit's.
 
 2. **Lay out the image.** Read [image](references/image.md). List the files the application
    reads at run time: the binary, or the Python entry point and the modules it imports, the
    config, the model archive, and the label files. Choose `WORKDIR` as the folder the config's
-   relative paths start from, and copy each file to the path the config expects under it. If
-   the entry point imports modules from a folder above itself, such as an Apps example's
-   `support/python`, copy that folder at the same place relative to the entry point. The DevKit's
-   pyneat virtual environment stays outside the image. Done when every path
-   the config or the code reads resolves to a file in the image, or to a mount the run settings
-   provide.
-   A build with the local output that image describes lists the files before any push.
+   relative paths start from, and copy each file to the path the config expects under it.
+   Modules the entry point imports from a folder above itself, such as an Apps example's
+   `support/python`, keep that place in the image, as image says. The DevKit's pyneat virtual
+   environment stays outside the image. A build with the local output that image describes
+   lists the image's files before any push. Done when every path the config or the code reads
+   resolves to a file in the image, or to a mount the run settings provide.
 
-3. **Build and push.** Write the `Dockerfile` from the template in [image](references/image.md).
-   Stage the files it copies in a folder of their own, because the build sends that whole folder
-   to Docker, and in the SDK shell run
+3. **Build and push.** Write the `Dockerfile` from the template in [image](references/image.md),
+   stage the files it copies in a folder of their own, as image says, and in the SDK shell run
    `docker buildx build --platform linux/arm64 --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .`
-   from it. Done when the build log ends with
+   from that folder. Done when the build log ends with
    `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. On the DevKit itself,
-   `docker build --tag <image>:<tag> .` from the same folder builds the image without a push, as
+   `docker build` from the same folder builds the image without a push, as
    [operate](references/operate.md) says.
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
@@ -92,10 +86,11 @@ Return the Dockerfile, the commands, and the output you observed.
   container mounts the DevKit's, so it never runs a Neat other than the DevKit's.
 - Run the container as the DevKit user, never as root, and pass each device with `--device`.
 - Ask before `dk container setup`, before `sima-cli sdk setup`, and before installing or
-  updating Neat on the DevKit, because each changes the user's machine: setup installs the SDK's
-  own Core on the DevKit and recreates the SDK container. Stop every container before a Neat
-  install or update on the DevKit.
-- Build and deploy again after a config change, because the config is copied into the image.
+  updating Neat on the DevKit, because each changes the user's machine, as
+  [setup](references/setup.md) explains. Stop every container before a Neat install or update,
+  as [operate](references/operate.md) explains.
+- Build and deploy again after a config change, because the config is copied, or mount it from
+  the DevKit, as [image](references/image.md) says.
 
 ## Related work
 
