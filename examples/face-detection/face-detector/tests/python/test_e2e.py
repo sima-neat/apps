@@ -89,7 +89,7 @@ def test_the_model_preprocesses_images_as_retinaface_expects(e2e_model_path):
     # Fixed source arithmetic needs an FP32 sampler.
     assert plan.resize.interpolation == pyneat.ResizeInterpolation.BilinearAntialiased
     assert plan.normalize.enable == pyneat.AutoFlag.On
-    # With BGR output, Core seems to apply the mean in RGB order (see model_options), so the
-    # mean is RetinaFace's (104, 117, 123) reversed.
+    # Neat's normalize mean is always in RGB order, even for BGR output (see model_options),
+    # so the mean is RetinaFace's (104, 117, 123) reversed.
     assert list(plan.normalize.mean) == pytest.approx([123, 117, 104])
     assert list(plan.normalize.stddev) == pytest.approx([1, 1, 1])

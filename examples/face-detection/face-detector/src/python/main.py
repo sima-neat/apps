@@ -65,10 +65,14 @@ def model_options(step: float) -> pyneat.ModelOptions:
     options.preprocess.rescale_factor = 1.0
     options.preprocess.quantization_step = step
     options.preprocess.floating_conversion = pyneat.PreprocFloatingConversion.Legacy
-    # Core gap: with BGR output, Neat seems to apply the mean in RGB order. On a DevKit the
-    # outputs differed from those for pixel - (104, 117, 123) computed on the host by 0.50 on
-    # average with the mean in BGR order, 0.25 reversed, and 0.019 reversed with the fixed
-    # arithmetic above.
+    # Neat's normalize mean is always in RGB order (Core documents normalization coefficients
+    # in semantic RGB order, even for BGR output), so a BGR model's mean is passed reversed:
+    # (123, 117, 104). See
+    # https://github.com/sima-neat/core/blob/main/docs/develop-apps/advanced-concepts/data-model-contracts/image-transforms.md
+    # The fixed arithmetic above is needed as well. On a DevKit the outputs differed from
+    # those for pixel - (104, 117, 123) computed on the host by 0.50 on average with the mean
+    # in BGR order, 0.25 reversed, 0.019 reversed with the fixed arithmetic, and 0.0 for the
+    # host tensor itself.
     options.preprocess.normalize.mean = list(reversed(BGR_MEAN))
     options.preprocess.normalize.stddev = [1.0, 1.0, 1.0]
     options.preprocess.normalize.has_explicit_stats = True

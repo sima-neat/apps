@@ -353,17 +353,21 @@ use `input_specs()` to know what to send.
   RetinaFace package (`retinaface_mobilenet25_mod_0_mpk`) with BGR input and
   `output_format` left at `Auto` received RGB, the same as with `RGB` set.
   Fix: for a model trained on BGR, set `output_format = BGR`.
-- **With BGR output, Neat seems to apply the mean in RGB order.** On a
-  DevKit, RetinaFace with `output_format = BGR` ran on one 640 × 640 COCO
-  image (`000000129492.jpg`), and its outputs were compared with those for the
-  same image normalized on the host as `pixel - {104, 117, 123}` in BGR order.
-  The mean absolute difference of the outputs was 0.50 with the mean given as
+- **Neat's normalize mean is always in RGB order.** Core documents
+  normalization coefficients in semantic RGB order, even for BGR output
+  ([image transforms](https://github.com/sima-neat/core/blob/main/docs/develop-apps/advanced-concepts/data-model-contracts/image-transforms.md)
+  in the Core documentation), so a BGR model's mean is passed reversed: for
+  RetinaFace's BGR mean `{104, 117, 123}`, pass `{123, 117, 104}`. The
+  reversed mean alone is not enough for RetinaFace. On a DevKit, RetinaFace
+  with `output_format = BGR` ran on one 640 × 640 COCO image
+  (`000000129492.jpg`), and its outputs were compared with those for the same
+  image normalized on the host as `pixel - {104, 117, 123}` in BGR order. The
+  mean absolute difference of the outputs was 0.50 with the mean given as
   `{104, 117, 123}`, 0.25 with the reversed `{123, 117, 104}`, and 0.019 with
   the reversed mean and fixed source arithmetic (`rescale_factor = 1`). The
-  host tensor sent through the same `model.run` gave 0.0. The values of the
-  separate channels were not measured. Fix: for a BGR model, give the mean in
-  reversed order, as the Face Detector example does, and compare its outputs
-  with a reference.
+  host tensor sent through the same `model.run` gave 0.0. Fix: for a BGR
+  model, give the mean in RGB order and use fixed source arithmetic, as the
+  Face Detector example does, and compare its outputs with a reference.
 - **Fixed source arithmetic needs an FP32 sampler.** With `rescale_factor`
   set and `resize.interpolation` left unset, the route failed on a DevKit
   with `FP32 transforms require Identity, Nearest or

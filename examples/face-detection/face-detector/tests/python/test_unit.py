@@ -189,7 +189,7 @@ class TestToFrame:
 def test_model_options_letterbox_and_subtract_the_bgr_mean():
     """Neat preprocesses the image as RetinaFace was trained: BGR, a centered letterbox with gray
     bars, and pixel - (104, 117, 123) in fixed source arithmetic, with the mean reversed because
-    Core seems to apply it in RGB order. Loads main.py, so it needs pyneat."""
+    Neat's normalize mean is always in RGB order. Loads main.py, so it needs pyneat."""
     main_module = load_example_main(EXAMPLE_DIR, "face_detector_main")
     pyneat = main_module.pyneat
     # The step of the shipped RetinaFace package, whose input scale is 255 / 274.
