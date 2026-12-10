@@ -23,6 +23,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -49,12 +50,17 @@ float quantization_step(const std::string& model_path) {
   return 1.0f / scale;
 }
 
-// BGR images of any size within the default capacity: letterboxed to the model input with gray
-// bars, minus RetinaFace's BGR mean, in pixel values. `step` is quantization_step().
-simaai::neat::Model::Options model_options(float step) {
+// The largest image the model accepts: width, height.
+using ImageSize = std::pair<int, int>;
+
+// BGR images of any size up to max_size: letterboxed to the model input with gray bars, minus
+// RetinaFace's BGR mean, in pixel values. `step` is quantization_step().
+simaai::neat::Model::Options model_options(float step, ImageSize max_size) {
   simaai::neat::Model::Options options;
   options.preprocess.kind = simaai::neat::InputKind::Image;
   options.preprocess.color_convert.input_format = simaai::neat::PreprocessColorFormat::BGR;
+  options.preprocess.input_max_width = max_size.first;
+  options.preprocess.input_max_height = max_size.second;
   // RetinaFace was trained on BGR, so the channels stay in that order. Auto gives RGB for this
   // package.
   options.preprocess.color_convert.output_format = simaai::neat::PreprocessColorFormat::BGR;
@@ -82,6 +88,16 @@ simaai::neat::Model::Options model_options(float step) {
   options.preprocess.normalize.stddev = {1.0f, 1.0f, 1.0f};
   options.preprocess.normalize.has_explicit_stats = true;
   return options;
+}
+
+// Why the model cannot take an image of this size, or "" when it can.
+std::string size_problem(int width, int height, ImageSize max_size) {
+  if (width > max_size.first || height > max_size.second) {
+    return std::to_string(width) + "x" + std::to_string(height) +
+           " is larger than inference.input_max_width x inference.input_max_height (" +
+           std::to_string(max_size.first) + "x" + std::to_string(max_size.second) + ")";
+  }
+  return "";
 }
 
 static void draw_detections(cv::Mat& bgr, const std::vector<Detection>& dets) {
@@ -151,22 +167,32 @@ int main(int argc, char** argv) {
     const auto min_score = static_cast<float>(config.number("inference.min_score"));
     const auto nms_iou = static_cast<float>(config.number("inference.nms_iou"));
     const int max_detections = config.integer("inference.max_detections");
+    const ImageSize max_size{config.integer("inference.input_max_width"),
+                             config.integer("inference.input_max_height")};
     const std::vector<fs::path> image_paths =
         sima_examples::image_paths(config.string("input.source"));
     if (!fs::exists(model_path)) {
       throw std::runtime_error("model does not exist: " + model_path);
     }
 
-    simaai::neat::Model model(model_path, model_options(quantization_step(model_path)));
+    simaai::neat::Model model(model_path, model_options(quantization_step(model_path), max_size));
 
     std::vector<Detection> dets;
 
     fs::create_directories(output_dir);
     int processed = 0;
-    for (const fs::path& image_path : image_paths) {
+    int failed = 0;
+    for (size_t index = 1; index <= image_paths.size(); ++index) {
+      const fs::path& image_path = image_paths[index - 1];
       cv::Mat bgr_u8 = cv::imread(image_path.string(), cv::IMREAD_COLOR);
       if (bgr_u8.empty()) {
         throw std::runtime_error("failed to read image: " + image_path.string());
+      }
+      const std::string problem = size_problem(bgr_u8.cols, bgr_u8.rows, max_size);
+      if (!problem.empty()) {
+        std::cerr << "[ERR] " << image_path.filename().string() << ": " << problem << "\n";
+        ++failed;
+        continue;
       }
       const simaai::neat::TensorList out_tensors = model.run(simaai::neat::TensorList{
           simaai::neat::Tensor::from_cv_mat(bgr_u8, simaai::neat::ImageSpec::PixelFormat::BGR)});
@@ -181,12 +207,12 @@ int main(int argc, char** argv) {
         throw std::runtime_error("failed to write: " + output_path.string());
       }
       ++processed;
-      std::cout << "[" << processed << "/" << image_paths.size() << "] "
+      std::cout << "[" << index << "/" << image_paths.size() << "] "
                 << image_path.filename().string() << ": " << dets.size() << " detections -> "
                 << output_path.filename().string() << "\n";
     }
     std::cout << "Done: " << processed << " images processed\n";
-    return 0;
+    return failed > 0 ? 1 : 0;
   } catch (const std::exception& e) {
     std::cerr << "Error: " << e.what() << "\n";
     return 2;

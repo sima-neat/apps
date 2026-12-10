@@ -10,6 +10,8 @@ inference:
   min_score: 0.40               # Lowest score a face needs.
   nms_iou: 0.40                 # Overlap at which the weaker of two faces is dropped.
   max_detections: 750           # Faces kept per image, best first.
+  input_max_width: 3840         # Largest image the model accepts; a larger image fails.
+  input_max_height: 2160        # Raise both for larger images.
 
 output:
   dir: sandbox/face-detector    # Folder for one annotated PNG per image.

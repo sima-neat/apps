@@ -72,7 +72,9 @@ def test_the_model_preprocesses_images_as_retinaface_expects(e2e_model_path):
     step = main.quantization_step(e2e_model_path)
     # The shipped RetinaFace package quantizes its input with the scale 255 / 274.
     assert step == pytest.approx(274 / 255)
-    resolved = pyneat.Model(str(e2e_model_path), main.model_options(step)).resolved_preprocess_plan()
+    resolved = pyneat.Model(
+        str(e2e_model_path), main.model_options(step, (3840, 2160))
+    ).resolved_preprocess_plan()
     plan = resolved.effective
     # The resize runs, at the model's input size.
     assert plan.resize.enable == pyneat.AutoFlag.On

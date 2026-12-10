@@ -44,6 +44,8 @@ def test_shipped_config_loads_and_its_values_are_usable():
     assert 0.0 <= config.number("inference.min_score") <= 1.0
     assert 0.0 <= config.number("inference.nms_iou") <= 1.0
     assert config.integer("inference.max_detections") >= 1
+    assert config.integer("inference.input_max_width") > 0
+    assert config.integer("inference.input_max_height") > 0
 
 
 @pytest.mark.unit
@@ -194,8 +196,9 @@ def test_model_options_letterbox_and_subtract_the_bgr_mean():
     pyneat = main_module.pyneat
     # The step of the shipped RetinaFace package, whose input scale is 255 / 274.
     step = 274 / 255
-    preprocess = main_module.model_options(step).preprocess
+    preprocess = main_module.model_options(step, (3840, 2160)).preprocess
     assert preprocess.kind == pyneat.InputKind.Image
+    assert (preprocess.input_max_width, preprocess.input_max_height) == (3840, 2160)
     assert preprocess.color_convert.input_format == pyneat.PreprocessColorFormat.BGR
     assert preprocess.color_convert.output_format == pyneat.PreprocessColorFormat.BGR
     assert preprocess.resize.mode == pyneat.ResizeMode.Letterbox
@@ -209,3 +212,17 @@ def test_model_options_letterbox_and_subtract_the_bgr_mean():
     assert list(preprocess.normalize.mean) == pytest.approx([123, 117, 104])
     assert list(preprocess.normalize.stddev) == pytest.approx([1, 1, 1])
     assert preprocess.normalize.has_explicit_stats
+
+
+@pytest.mark.unit
+def test_size_problem_names_an_image_larger_than_the_limit_on_either_axis():
+    """An image wider or taller than inference.input_max_width x inference.input_max_height is
+    reported, and one within it is not. Loads main.py, so it needs pyneat."""
+    main_module = load_example_main(EXAMPLE_DIR, "face_detector_main")
+    assert main_module.size_problem(3840, 2160, (3840, 2160)) == ""
+    assert main_module.size_problem(1080, 1920, (3840, 2160)) == ""
+    assert main_module.size_problem(4032, 3024, (3840, 2160)) == (
+        "4032x3024 is larger than inference.input_max_width x inference.input_max_height "
+        "(3840x2160)"
+    )
+    assert main_module.size_problem(640, 481, (640, 480))

@@ -44,12 +44,14 @@ def quantization_step(model_path: Path) -> float:
     return 1.0 / scale
 
 
-def model_options(step: float) -> pyneat.ModelOptions:
-    """BGR images of any size within the default capacity: letterboxed to the model input with
-    gray bars, minus RetinaFace's BGR mean, in pixel values. `step` is quantization_step()."""
+def model_options(step: float, max_size: tuple[int, int]) -> pyneat.ModelOptions:
+    """BGR images of any size up to max_size: letterboxed to the model input with gray bars,
+    minus RetinaFace's BGR mean, in pixel values. `step` is quantization_step()."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.BGR
+    options.preprocess.input_max_width = max_size[0]
+    options.preprocess.input_max_height = max_size[1]
     # RetinaFace was trained on BGR, so the channels stay in that order. Auto gives RGB for this
     # package.
     options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.BGR
@@ -77,6 +79,16 @@ def model_options(step: float) -> pyneat.ModelOptions:
     options.preprocess.normalize.stddev = [1.0, 1.0, 1.0]
     options.preprocess.normalize.has_explicit_stats = True
     return options
+
+
+def size_problem(width: int, height: int, max_size: tuple[int, int]) -> str:
+    """Why the model cannot take an image of this size, or "" when it can."""
+    if width > max_size[0] or height > max_size[1]:
+        return (
+            f"{width}x{height} is larger than inference.input_max_width x "
+            f"inference.input_max_height ({max_size[0]}x{max_size[1]})"
+        )
+    return ""
 
 
 def image_tensor(bgr: np.ndarray) -> pyneat.Tensor:
@@ -147,6 +159,10 @@ def main() -> int:
         min_score = config.number("inference.min_score")
         nms_iou = config.number("inference.nms_iou")
         max_detections = config.integer("inference.max_detections")
+        max_size = (
+            config.integer("inference.input_max_width"),
+            config.integer("inference.input_max_height"),
+        )
         paths = image_paths(Path(config.string("input.source")))
     except (OSError, TypeError, ValueError) as e:
         print(e, file=sys.stderr)
@@ -157,17 +173,24 @@ def main() -> int:
 
     output_dir.mkdir(parents=True, exist_ok=True)
     try:
-        model = pyneat.Model(str(model_path), model_options(quantization_step(model_path)))
+        options = model_options(quantization_step(model_path), max_size)
+        model = pyneat.Model(str(model_path), options)
     except Exception as e:
         print(f"Error loading the model: {e}", file=sys.stderr)
         return 3
 
     processed = 0
-    for image_path in paths:
+    failed = 0
+    for index, image_path in enumerate(paths, 1):
         bgr = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
         if bgr is None:
             print(f"Failed to read image: {image_path}", file=sys.stderr)
             return 3
+        problem = size_problem(bgr.shape[1], bgr.shape[0], max_size)
+        if problem:
+            print(f"[ERR] {image_path.name}: {problem}", file=sys.stderr)
+            failed += 1
+            continue
         try:
             detections = detect_faces(
                 model,
@@ -184,10 +207,13 @@ def main() -> int:
         output_path = output_dir / f"{image_path.stem}_retinaface.png"
         cv2.imwrite(str(output_path), out_img)
         processed += 1
-        print(f"[{processed}/{len(paths)}] {image_path.name}: {len(detections)} detections -> {output_path.name}")
+        print(
+            f"[{index}/{len(paths)}] {image_path.name}: {len(detections)} detections -> "
+            f"{output_path.name}"
+        )
 
     print(f"Done: {processed} images processed")
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

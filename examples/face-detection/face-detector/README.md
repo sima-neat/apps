@@ -66,8 +66,9 @@ The shipped config reads this package from `models/`.
 Open `${APP_DIR}/src/common/config.yaml`. Set:
 
 - `model.path`: the model package, `../../../../../models/retinaface_mobilenet25_mod_0_mpk.tar.gz` as shipped. A relative path starts at the config file.
-- `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, and `.bmp` images, `assets/datasets/coco` as shipped. Each image may be up to 1920 pixels wide and 1080 pixels high, which fits a landscape 1920 x 1080 photo. A portrait 1080 x 1920 photo exceeds the height; see Troubleshooting.
+- `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, and `.bmp` images, `assets/datasets/coco` as shipped.
 - `output.dir`: the folder for the annotated PNGs, `sandbox/face-detector` as shipped.
+- `inference.input_max_width` and `inference.input_max_height`: the largest image size, 3840 x 2160 as shipped. A larger image is reported as failed; raise both for larger photos.
 - `inference.min_score`: the lowest score a face needs, `0.40` as shipped.
 
 A relative `input.source` or `output.dir` starts at the working directory.
@@ -116,7 +117,7 @@ failing on the tensor count.
 
 ## Troubleshooting
 
-- An error that contains `input height 1920 exceeds configured capacity 1080` (a portrait 1080 x 1920 photo) or `input width 4032 exceeds configured capacity 1920` (a 4032 x 3024 phone photo): the image is larger than Neat accepts by default, which is 1920 pixels wide and 1080 high, each checked on its own. Shrink the image, or raise the capacity in `model_options()` to your largest width and height: `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in Python, the same fields of `Model::Options` in C++.
+- `[ERR] <image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height`: raise both keys to at least the image's size, such as 4032 x 4032 for 4032 x 3024 phone photos in either orientation. The run continues with the next image and exits 1.
 - `image folder does not exist: <folder>`: `input.source` names no folder. A relative path starts at the working directory, so run from `prebuilt-apps/`.
 - `no .jpg, .jpeg, .png, or .bmp files in <folder>`: the folder holds no image in these formats. Add one, or set `input.source` to another folder.
 - Verify `model.path` if model loading fails. A relative path starts at the config file.
