@@ -315,9 +315,10 @@ payload stores whole pixels, so the floats have no fractional part.
   of them duplicates. There is no error in either case. Fix: set 0.45 to 0.6.
 - **NMS keeps boxes of different classes.** Box decoding
   has no class filter and no class-agnostic option: neither `Model::Options`
-  nor `BoxDecodeOptions` has one. With `YoloX` on a DevKit, one vehicle came
-  back as both a `car` and a `truck` box. Fix: to keep some classes, filter the
-  decoded boxes by `class_id` in the application. Size `top_k` for every class,
+  nor `BoxDecodeOptions` has one. With `YoloX` on a DevKit with Neat Core
+  0.6.2, one vehicle came back as both a `car` and a `truck` box. Fix: to keep
+  some classes, filter the decoded boxes by `class_id` in the application.
+  Size `top_k` for every class,
   because it caps the boxes before that filter. When the application merges
   classes, such as car, truck and bus into one vehicle class, suppress
   overlapping boxes again. Do it before a tracker or a counter sees them.

@@ -250,17 +250,18 @@ throws on a write failure. Printing a `Telemetry` gives the same YAML.
   frames the application pushes into an `Input` node.
   With an RTSP source in the graph, `count` is 0 even with
   `include_message_latency`. `node_metrics` has samples only for some nodes:
-  with two RTSP streams into yolo26m w8a8, only the model's fragment had any.
-  Fix: read `node_metrics`, turn on `include_edge_latency`, time the results
-  in the application, and measure the model alone with `Model::benchmark`.
+  on Neat Core 0.6.2, with two RTSP streams into yolo26m w8a8, only the
+  model's fragment had any. Fix: read `node_metrics`, turn on
+  `include_edge_latency`, time the results in the application, and measure the
+  model alone with `Model::benchmark`.
   See the pitfall "Edge latency does not add up" below before you combine
   node and edge figures.
 - **`frame_gap` is empty for most graphs.** Only a single
   `add()` chain whose `Input` and `Output` have no names records output gaps.
   A named `Input` or `Output`, as the examples use, or any `connect()` graph
-  records none. On a DevKit with an RTSP source and no model, the unnamed
-  chain gave 299 gaps for 300 outputs, and the same chain with `Output("out")`
-  gave 0. Fix: time the results in the application instead.
+  records none. On a DevKit with Neat Core 0.6.2, an RTSP source and no model,
+  the unnamed chain gave 299 gaps for 300 outputs, and the same chain with
+  `Output("out")` gave 0. Fix: time the results in the application instead.
 - **`end_to_end` is queue time, not model time.** It runs from graph entry to
   your `pull()`. If you push many frames before you pull, it includes the wait
   in the queues. For a single `add()` chain with unnamed endpoints, it times
