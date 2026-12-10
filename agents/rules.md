@@ -119,7 +119,9 @@ Place each piece of code by the first question it answers yes to:
   `tests/test.sh --all --strict`. CI publishes the runtime bundle only after those tests pass.
   An example therefore runs with only the files the runtime bundle ships, and a test reads
   only files the two bundles ship. Contract tests that read `build.sh`, workflows, or portal
-  sources live in `tests/scripts/` and run on the source checkout.
+  sources live in `tests/scripts/` and run on the source checkout. The PCIe job is the
+  exception: it builds a PCIe example's `src/host/` program and its tests from the source
+  checkout, as the example's README says, and runs them against the installed card bundle.
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
   validation for a pull request description, resolve the Core the branch uses. A detached
@@ -142,10 +144,14 @@ Place each piece of code by the first question it answers yes to:
   fail to load on another Core's `libsima_neat`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
-  An end-to-end test that needs hardware Apps CI lacks, such as a PCIe card, is registered in the
-  build that runs it, is disabled in `test-scope.yaml` with that reason, and its manual run is
-  recorded in the pull request. Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
-  name no individual test, so one registration serves local runs and CI.
+  A test that needs a PCIe card sets the key `CONTRIBUTING.md` "Test Scope" names. Push runs
+  skip the PCIe job, so a pull request that changes such an example or `scripts/ci/pcie/`
+  records the PCIe run that section describes.
+  A test that needs other hardware Apps CI lacks, such as a MIPI camera, is registered in the
+  build that runs it. It is disabled in `test-scope.yaml` with that reason, and the pull
+  request records its manual run. Register enabled C++ tests with CMake. `build.sh`,
+  `tests/test.sh`, and workflow filters name no individual test, so one registration serves
+  local runs and CI.
 - `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
   test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,
   because `tests/test.sh` runs only those. It needs an install rule written as
