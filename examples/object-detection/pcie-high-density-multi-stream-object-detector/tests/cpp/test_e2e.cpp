@@ -1,5 +1,5 @@
 // Runs on the PCIe host with the card attached: run.sh starts both programs as the README does, and
-// each stream's boxes, and its video when enabled, reach its Insight channel at the profile's rate.
+// each stream's boxes, and its video when enabled, reach its Insight channel at the stream's rate.
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/metadata_json_listener.h"
@@ -276,7 +276,9 @@ int run_case(const Case& test_case, const std::string& url, const std::string& c
   const auto profile =
       sima_examples::testing::shipped_config(app_root / "src" / "common" / test_case.profile);
   const int streams = static_cast<int>(profile.string_list("input.source").size());
-  const int fps = profile.integer("input.fps");
+  // The card cannot probe the stream, so the test sets input.fps to the stream's whole frame rate,
+  // which the Colo step exports, as the README's Troubleshooting says.
+  const int fps = env_int_or_default("SIMANEAT_TEST_RTSP_H264_FPS", profile.integer("input.fps"));
   const double min_score = profile.number("inference.min_score");
   const auto label_list = sima_examples::load_labels(profile.string("model.labels"));
   const std::set<std::string> labels(label_list.begin(), label_list.end());
@@ -288,6 +290,7 @@ int run_case(const Case& test_case, const std::string& url, const std::string& c
   // write_e2e_config() starts from config.yaml; the profile's own values replace all of them.
   ConfigScalars scalars = profile.scalars();
   scalars["model.path"] = card_model;
+  scalars["input.fps"] = std::to_string(fps);
   scalars["output.video_enabled"] = test_case.video_enabled ? "true" : "false";
   // This test is the Insight receiver.
   scalars["output.insight.host"] = "127.0.0.1";

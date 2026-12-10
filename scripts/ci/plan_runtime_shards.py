@@ -13,7 +13,12 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tests.utils.test_scope import discover_scope, is_enabled, validate_scope
+from tests.utils.test_scope import (
+    discover_scope,
+    is_enabled,
+    requires_pcie_card,
+    validate_scope,
+)
 
 MAX_SHARDS = 8
 
@@ -104,7 +109,10 @@ def enumerate_suites(scope, weights):
     for example, entry in sorted(scope["examples"].items()):
         for language in ("cpp", "python"):
             for kind in ("unit", "e2e"):
-                if not is_enabled(entry, language, kind):
+                # A PCIe host-and-card suite runs in the PCIe job, never on a DevKit.
+                if not is_enabled(entry, language, kind) or (
+                    kind == "e2e" and requires_pcie_card(entry, language)
+                ):
                     continue
                 identifier = f"{language}:{kind}:{example}"
                 suites.append(
@@ -172,14 +180,8 @@ def validate_plan(plan, scope):
             raise ValueError("Shard media fixture setup does not match its assigned suites")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", required=True)
-    parser.add_argument(
-        "--labels", required=True, help="JSON array of required runner labels"
-    )
-    parser.add_argument("--output", type=Path, default=Path("runtime-shard-plan.json"))
-    args = parser.parse_args()
+def github_get():
+    """A GET on the GitHub API with the App token that reads the org's self-hosted runners."""
     token = os.environ.get("RUNNER_DISCOVERY_TOKEN")
     if not token:
         raise ValueError(
@@ -198,6 +200,18 @@ def main():
         with urlopen(request, timeout=30) as response:
             return json.load(response)
 
+    return get
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", required=True)
+    parser.add_argument(
+        "--labels", required=True, help="JSON array of required runner labels"
+    )
+    parser.add_argument("--output", type=Path, default=Path("runtime-shard-plan.json"))
+    args = parser.parse_args()
+    get = github_get()
     scope = discover_scope(ROOT / "examples", ROOT)
     errors = validate_scope(scope, ROOT)
     if errors:

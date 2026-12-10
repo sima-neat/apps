@@ -63,6 +63,7 @@ def github_cli(tmp_path):
         "CLI_LOG": str(tmp_path / "calls.json"),
         "APPS_BRANCH": "develop",
         "NIGHTLY_REQUEST": "123-2",
+        "APPS_PCIE": "false",
         "GITHUB_OUTPUT": str(tmp_path / "output"),
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
         "GITHUB_SERVER_URL": "https://github.com",

@@ -211,11 +211,12 @@ Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card with the MLA at 1 GHz, P
 
 The host program's source is in `src/host/` of the source checkout, and the card program's in `src/cpp/`. To build the card program and its unit test, follow the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
 
-The host build from `Prepare the Host Application` also builds the host's unit and end-to-end tests. The end-to-end test starts both programs through `run.sh` with the 20-stream config, once with video and once without, and needs the card program and model on the card, one 720p 30 FPS H.264 stream, and UDP ports 9000 to 9019 and 9100 to 9119 free on the host:
+The host build from `Prepare the Host Application` also builds the host's unit and end-to-end tests. The end-to-end test starts both programs through `run.sh` with the 20-stream config, once with video and once without, and needs the card program and model on the card, one 720p H.264 stream at a whole frame rate, and UDP ports 9000 to 9019 and 9100 to 9119 free on the host:
 
 ```bash
 ctest --test-dir build-host-pcie -L unit --output-on-failure
 SIMANEAT_TEST_RTSP_H264_URL=<rtsp-url> \
+SIMANEAT_TEST_RTSP_H264_FPS=<stream-fps> \
 SIMANEAT_APPS_PCIE_CARD_MODEL=<model-path-on-card> \
 ctest --test-dir build-host-pcie -L e2e --output-on-failure
 ```
