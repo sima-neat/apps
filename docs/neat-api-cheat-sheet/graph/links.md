@@ -191,14 +191,16 @@ None. Python has every field and both policy values.
   `yolo26m_pose` w8a8 also kept their source rates with both limits unset, the same
   as with 4 per stream and 16 in total. More streams, a slower model, or a faster
   source were not measured.
-- **A model fed by one decoder can hold more frames than the limit.** Measured on Neat Core
-  0.6.2, with each stream's decoder feeding its own model graph through its own
-  `RealtimeLatestByStream` link: with the model as the decoder output's only consumer, the link
-  registered no frame credit. With a second consumer, such as a `Latest()` output, that
-  consumer's pull released each frame's credit, which sits on the frame's shared storage
-  (`src/pipeline/runtime/RunCore.cpp`, `src/pipeline/runtime/EdgeRouter.cpp`). Neither case
-  bounded the model's frames, so bound them with `SimaDecodeOptions::num_buffers`. Several
-  streams sharing one model was not measured this way.
+- **A model fed by one decoder can hold more frames than the limit.** Measured on a DevKit with
+  Neat Core develop 17504abf48e0, with one stream's decoder feeding its own model graph through a
+  `RealtimeLatestByStream` link with `max_inflight_per_stream = 1`, and the results pulled every
+  0.5 s: with the model as the decoder output's only consumer, the link registered no frame
+  credit. With a second consumer, a `Latest()` output, that consumer released each frame's
+  credit, which sits on the frame's shared storage, when it pulled the frame or a newer frame
+  replaced it (`src/pipeline/runtime/RunCore.cpp`, `src/pipeline/runtime/EdgeRouter.cpp`). The
+  model then took consecutive frames while its results waited. Neither case bounded the model's
+  frames, so bound them with `SimaDecodeOptions::num_buffers`. Several streams sharing one model
+  was not measured this way.
 
 ## Used in
 
