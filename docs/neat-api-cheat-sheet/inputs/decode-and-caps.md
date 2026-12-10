@@ -161,6 +161,8 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   `30000/1001` and no `source_fps`: `dec_fps = 30` failed `build()` at the
   decoder with `[misconfig.media_caps] ... incompatible media caps` in 2 of 16
   runs. With no rate in `dec_fps`, `CapsRaw`, and `source_fps`, 11 runs passed.
+  A re-encoded clip at 30000/1001 did not reproduce the failure in 16 runs on
+  0.6.2 or 64 runs on Neat Core develop 17504abf48e0.
   On a Modalix PCIe Card, a stream at 29.97 FPS behind `CapsRaw` at 30 stopped
   the graph with `not-negotiated`, and so does any stream whose size or rate
   differs from the caps. On H.265, the failing option was `source_fps`, see the
