@@ -157,7 +157,7 @@ general-purpose processor.
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format the decoder outputs. With `decoder_raw_output = true` it must be `NV12`, `I420` or `NV16`; see [decode-and-caps](decode-and-caps.md) | Not changed in any shipped example; keep the default |
 | Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder node, also used as the name of its output buffer. Empty gives `n<index>_decoder` | `single-stream-object-detector` sets `"decoder"` |
 | Raw output | `decoder_raw_output` | `decoder_raw_output` | `true` | `true` keeps decoded frames in SiMa memory | Not changed in any shipped example; keep the default |
-| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. Neat Core 0.6.2 takes only the older `CVU` and `APU`, which still work | Not changed in any shipped example; keep the default |
+| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. The legacy `CVU` and `APU` still work | Not changed in any shipped example; keep the default |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | Not changed in any shipped example; keep the default |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Not changed in any shipped example; keep the default |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. Used when `source_fps` is not set | Use `source_fps` instead. Both together must be equal |

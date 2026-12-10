@@ -299,8 +299,7 @@ These calls ask a loaded model about itself. All of them except
 - **An unknown placement target is silently `AUTO`.**
   `advanced_execution.preprocess_target = "GPU"` built without an error. Core
   treats every unknown value as `"AUTO"`. Fix: write exactly `"AUTO"`,
-  `"CPU"` or `"DSP"`. Neat Core 0.6.2 does not know `"DSP"` and builds it as
-  `"AUTO"` without an error. Write `"EV74"` there.
+  `"CPU"` or `"DSP"`.
 - **A target the stage cannot use fails at build.** An image route with
   `preprocess_target = "CPU"` throws `ValueError` (C++
   `std::invalid_argument`): `processcvu stage '<stage>' cannot run on

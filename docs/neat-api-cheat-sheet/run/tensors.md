@@ -237,8 +237,7 @@ not. Cast before pushing.
 **The old placement names warn.** `TensorMemory::EV74`, `TensorMemory::A65`
 and `Tensor::cvu()` give a C++ deprecation warning at compile time. Python
 warns (`DeprecationWarning`) for `TensorMemory.EV74`, `TensorMemory.A65` and
-`Tensor.cvu()`. Use `DSP`, `CPU` and `dsp()`. Neat Core 0.6.2 has
-`TensorMemory::CPU` but not `DSP` or `dsp()`, so use `EV74` and `cvu()` there.
+`Tensor.cvu()`. Use `DSP`, `CPU` and `dsp()`.
 
 ## Used in
 
