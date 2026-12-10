@@ -20,8 +20,8 @@ the DSP (EV74), the board's vision processor.
 
 Set it when your application sends images: camera frames, decoded video or
 files read with OpenCV. Then the model takes an image of any size up to a
-limit. Neat resizes, converts and normalizes it on the DSP, so your code does
-not.
+limit, and Neat resizes, converts and normalizes it on the DSP, so your code
+does not.
 
 Leave it at its defaults when your application already produces the exact
 tensor the model wants: the shape, type and value range that
@@ -83,7 +83,7 @@ layout the model declares, which `model.input_specs()` reports.
 | Maximum input channels | `input_max_depth` | `input_max_depth` | `0`: taken from the image format (3 for RGB or BGR) | Channel capacity of the input. | Some examples set `3` explicitly next to the width and height. Leave it otherwise. |
 | Resize | `resize` | `resize` | `ResizeSpec{}`: `Auto`, mode `Letterbox`, `pad_value` 114 | How the image is fitted to the model's input size. See [`ResizeSpec`](#resize-resizespec). | Set it when the model was trained with a specific fit: letterbox for YOLO, stretch for some depth models, center crop for ImageNet classifiers. |
 | Color conversion | `color_convert` | `color_convert` | `ColorConvertSpec{}`: `Auto` | The pixel format you send. See [`ColorConvertSpec`](#color-colorconvertspec). | Always set `input_format` on an image route: `BGR` for OpenCV frames, `RGB` for PIL or converted frames, `NV12` for decoded video or a camera. A gray-input model, such as SuperPoint, takes `GRAY8`, not `NV12`; see Pitfalls. |
-| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 − mean) / stddev` on the DSP. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: Without it, the model receives unnormalized 0–255 values (see Pitfalls). Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
+| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 − mean) / stddev` on the DSP. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
 | Quantization | `quantize` | `quantize` | `QuantizeSpec{}`: `Auto` | Conversion to the model's INT8 input. The package's scale and zero point replace any values you set. | Leave it. Setting `enable` selects a tensor route, and image-only options then fail. |
 | Tessellation | `tessellate` | `tessellate` | `TessellateSpec{}`: `Auto`, empty `slice_shape` | Rearranges the tensor into the MLA's tile layout. The package's tile shape replaces yours. | Leave it, for the same reason as `quantize`. |
 | Normalization preset | `preset` | `preset` | `NormalizePreset::None` | Fills normalization (and, for `COCO_YOLO`, the resize) with a known setup. See the [`NormalizePreset` values](#normalizepreset-values). | `ImageNet` for classifiers trained on ImageNet, such as ResNet-50. `COCO_YOLO` for YOLO detectors. |
@@ -165,9 +165,9 @@ the model wants a float32 tensor that you resized and normalized yourself:
 `[1, 640, 640, 3]` for YOLO26n and `[1, 224, 224, 3]` for ResNet-50. The plan
 reports `graph_family = Disabled`, and `info().pre_kernels` lists `quantize`.
 
-An image setting, such as `input_format`, a resize request or a preset, turns
-an image step on. With `kind = Image` and at least one image step on, Neat adds
-a DSP image stage (`graph_family = Preproc`). `kind = Image` alone adds no
+With `kind = Image` and at least one image step on, through an image setting
+such as `input_format`, a resize request or a preset, Neat adds a
+DSP image stage (`graph_family = Preproc`). `kind = Image` alone adds no
 image stage. Then:
 
 - the image may have any size up to `input_max_width` × `input_max_height`,

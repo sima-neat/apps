@@ -89,7 +89,7 @@ Cortex-A65 cores, also called APU) is the board's general-purpose processor.
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |
-| Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `rfdetr-detection-segmentation` sets `32` for MJPEG "while inference and preview retain frames" |
+| Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `multi-stream-multi-model` sets `12` to bound the frames each stream's model holds |
 | Input buffers | `input_buffers` | `input_buffers` | `-1` | How many encoded frames the decoder can queue. `-1` keeps the decoder default | `high-density-multi-stream-object-detector` sets `2` from its config |
 | Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset. The high-density example accepts `auto`, `default`, `low-memory` and `throughput-low-latency` | Many streams on one board. `high-density-multi-stream-object-detector` sets `throughput-low-latency` in its config |
 | Memory optimization | `memory_opt` | `memory_opt` | `false` | Turns on the decoder's memory-optimized path | `high-density-multi-stream-object-detector` sets `true` together with the `low-memory` or `throughput-low-latency` tuning |
@@ -178,7 +178,7 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
 
 - [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`SimaDecode` after `RtspEncodedInput`, `CapsRaw` NV12)
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`next_element`, `input_buffers`, `decoder_tuning`, `memory_opt`)
-- [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`num_buffers` for MJPEG)
+- [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`SimaDecode` after `RtspEncodedInput`, size and rate from the stream probe)
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`SimaDecode` MJPEG after `UsbCameraInput`)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one `SimaDecode` per stream, each feeding its own model, `num_buffers` 12 to bound the frames each model holds)
 - [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`SimaDecode` after `RtspEncodedInput`, `CapsRaw` NV12)

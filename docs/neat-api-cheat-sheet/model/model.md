@@ -302,8 +302,8 @@ These calls ask a loaded model about itself. All of them except
   `"CPU"` or `"DSP"`.
 - **A target the stage cannot use fails at build.** An image route with
   `preprocess_target = "CPU"` throws `ValueError` (C++
-  `std::invalid_argument`): `processcvu stage '<stage>' cannot run on
-  explicitly requested target CPU (source=processcvu_pre). Supported
+  `std::invalid_argument`): `processcvu stage cannot run on explicitly
+  requested target CPU (source=processcvu_pre). Supported
   target(s): DSP. Use AUTO or a supported target.` Neat's image preprocessing
   runs only on the DSP.
 - **`defer_output_cache_sync = false` is rejected.** It threw `ValueError:
