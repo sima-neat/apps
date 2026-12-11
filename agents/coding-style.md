@@ -79,8 +79,8 @@ flow, write each piece of code once: when a second example or test needs it, mov
   input:
     # rtsp, http, or usb. For http, delete codec and rtsp, set source to the MJPEG URL and
     # width, height, and fps to the stream's, and add "app:" with "ssl_strict: true". For usb,
-    # delete codec and rtsp, set source to a camera ID, and set width, height, and fps to one
-    # of its modes.
+    # delete codec and rtsp, set source to a camera ID, add "usb:" with "format: mjpeg" or
+    # "format: yuyv", and set width, height, and fps to one of its modes in that format.
     type: rtsp
     source: rtsp://<host>:<port>/<stream>
     codec: h264       # h264, h265, or mjpeg.

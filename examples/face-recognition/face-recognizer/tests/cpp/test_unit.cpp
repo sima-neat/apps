@@ -1,12 +1,13 @@
 // Copyright 2026 SiMa Technologies, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-// Unit tests of the face recognizer's own logic. tests/python/test_unit.py runs the same cases in
-// Python.
+// The face recognizer's own logic, mirrored by tests/python/test_unit.py. Also the shared
+// letterbox.h, which has no C++ test of its own, with the cases of tests/scripts/test_letterbox.py.
 
 #include "../../src/cpp/utils/recognition.h"
 #include "../../src/cpp/utils/scrfd.h"
 #include "sima_examples/config.h"
+#include "sima_examples/letterbox.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_config.h"
 
@@ -109,7 +110,7 @@ bool test_decode_maps_faces_to_frame_pixels_and_keeps_the_best() {
   // A face below min_score (sigmoid(0) = 0.5).
   put_face(outputs, 2, 5, 5, 0, 0.0f, {1, 1, 1, 1}, std::vector<float>(10, 0.0f));
   // A 1280x720 frame fits the 640x640 input at half size, with 140 rows of bars on top.
-  const auto fit = scrfd::letterbox(1280, 720);
+  const auto fit = sima_examples::letterbox(1280, 720, scrfd::kInputSize, scrfd::kInputSize);
   bool ok =
       expect_true(fit.width == 640 && fit.height == 360 && fit.pad_left == 0 && fit.pad_top == 140,
                   "1280x720 fits at half size with 140 rows on top");
@@ -137,7 +138,7 @@ bool test_decode_returns_at_most_max_faces_best_first() {
   auto outputs = scrfd_outputs();
   put_face(outputs, 2, 2, 2, 0, 1.0f, {1, 1, 1, 1}, std::vector<float>(10, 0.0f));
   put_face(outputs, 2, 15, 15, 0, 2.0f, {1, 1, 1, 1}, std::vector<float>(10, 0.0f));
-  const auto fit = scrfd::letterbox(640, 640);
+  const auto fit = sima_examples::letterbox(640, 640, scrfd::kInputSize, scrfd::kInputSize);
 
   const auto faces = scrfd::decode(outputs, fit, 0.6f, 10);
   bool ok = expect_true(faces.size() == 2U && near(faces[0].score, sigmoid(2.0)) &&
@@ -147,21 +148,64 @@ bool test_decode_returns_at_most_max_faces_best_first() {
   return ok;
 }
 
-// Neat Core 0.6.2 rounds the scaled short side up, so a 1000x563 frame fills 361 rows and its
-// boxes start 139 rows down, not 140.
-bool test_letterbox_rounds_the_short_side_up_as_core_does() {
-  const auto wide = scrfd::letterbox(1000, 563);
-  const auto tall = scrfd::letterbox(563, 1000);
-  bool ok = expect_true(wide.width == 640 && wide.height == 361 && wide.pad_left == 0 &&
-                            wide.pad_top == 139,
-                        "1000x563 fills 361 rows from row 139");
-  ok &= expect_true(tall.width == 361 && tall.height == 640 && tall.pad_left == 139 &&
-                        tall.pad_top == 0,
-                    "563x1000 fills 361 columns from column 139");
+// The cases of tests/scripts/test_letterbox.py, for the shared letterbox.h.
+bool placed(int frame_width, int frame_height, int input_width, int input_height,
+            const std::array<int, 4>& expected) {
+  const auto fit = sima_examples::letterbox(frame_width, frame_height, input_width, input_height);
+  return expect_true(
+      std::array<int, 4>{fit.width, fit.height, fit.pad_left, fit.pad_top} == expected,
+      std::to_string(frame_width) + "x" + std::to_string(frame_height) + " in " +
+          std::to_string(input_width) + "x" + std::to_string(input_height) + " lands at " +
+          std::to_string(expected[2]) + ", " + std::to_string(expected[3]) + " as " +
+          std::to_string(expected[0]) + "x" + std::to_string(expected[1]));
+}
+
+bool test_letterbox_fills_a_square_input_with_the_long_side() {
+  bool ok = placed(1920, 1080, 640, 640, {640, 360, 0, 140});
+  ok &= placed(1280, 720, 640, 640, {640, 360, 0, 140});
+  ok &= placed(640, 640, 640, 640, {640, 640, 0, 0});
   return ok;
 }
 
-// A photo goes through the preprocessing the EV74 gives the frames, so a person's photo and the
+// 563 * 640 / 1000 is 360.32, so the frame fills 361 rows, with 139 above and 140 below.
+bool test_letterbox_rounds_the_other_axis_up_and_the_top_or_left_bar_down() {
+  bool ok = placed(1000, 563, 640, 640, {640, 361, 0, 139});
+  ok &= placed(563, 1000, 640, 640, {361, 640, 139, 0});
+  return ok;
+}
+
+bool test_letterbox_fills_a_non_square_input_with_the_axis_of_the_smaller_scale() {
+  bool ok = placed(1000, 1000, 800, 600, {600, 600, 100, 0});
+  ok &= placed(1920, 1080, 800, 600, {800, 450, 0, 75});
+  return ok;
+}
+
+bool test_letterbox_scales_map_frame_pixels_to_input_pixels() {
+  const auto hd = sima_examples::letterbox(1920, 1080, 640, 640);
+  const auto odd = sima_examples::letterbox(1000, 563, 640, 640);
+  bool ok = expect_true(near(hd.scale_x, 1.0 / 3.0) && near(hd.scale_y, 1.0 / 3.0),
+                        "1920x1080 scales by 1/3 on both axes");
+  ok &= expect_true(near(odd.scale_x, 0.64) && near(odd.scale_y, 361.0 / 563.0),
+                    "1000x563 scales by 0.64 and 361/563");
+  return ok;
+}
+
+bool test_letterbox_rejects_a_size_of_0_or_less() {
+  bool ok = true;
+  for (const auto& sizes : std::vector<std::array<int, 4>>{
+           {0, 1080, 640, 640}, {1920, 0, 640, 640}, {1920, 1080, 0, 640}, {1920, 1080, 640, -1}}) {
+    bool rejected = false;
+    try {
+      sima_examples::letterbox(sizes[0], sizes[1], sizes[2], sizes[3]);
+    } catch (const std::invalid_argument& error) {
+      rejected = std::string(error.what()).find("letterbox needs positive sizes") == 0;
+    }
+    ok &= expect_true(rejected, "a size of 0 or less throws with the sizes");
+  }
+  return ok;
+}
+
+// A photo goes through the preprocessing the DSP gives the frames, so a person's photo and the
 // same person in the stream give comparable embeddings.
 bool test_photo_input_matches_the_graph_preprocessing() {
   const cv::Mat red(100, 200, CV_8UC3, cv::Scalar(255, 0, 0));
@@ -314,7 +358,11 @@ int main() {
   bool ok = test_shipped_config_is_usable();
   ok &= test_decode_maps_faces_to_frame_pixels_and_keeps_the_best();
   ok &= test_decode_returns_at_most_max_faces_best_first();
-  ok &= test_letterbox_rounds_the_short_side_up_as_core_does();
+  ok &= test_letterbox_fills_a_square_input_with_the_long_side();
+  ok &= test_letterbox_rounds_the_other_axis_up_and_the_top_or_left_bar_down();
+  ok &= test_letterbox_fills_a_non_square_input_with_the_axis_of_the_smaller_scale();
+  ok &= test_letterbox_scales_map_frame_pixels_to_input_pixels();
+  ok &= test_letterbox_rejects_a_size_of_0_or_less();
   ok &= test_photo_input_matches_the_graph_preprocessing();
   ok &= test_alignment_moves_the_landmarks_onto_the_arcface_template();
   ok &= test_match_names_a_person_only_above_the_threshold_and_with_a_margin();

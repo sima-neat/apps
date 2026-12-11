@@ -76,7 +76,7 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// EV74 converts each NV12 frame, stretches it to the model input, and normalizes it.
+// The DSP converts each NV12 frame, stretches it to the model input, and normalizes it.
 // Stretching makes the map cover the whole frame, so a region scales back to the frame by its
 // width and height. A square frame, as FastFlow is trained on, is not distorted.
 neat::Model::Options model_options(const sima_examples::Config& config,

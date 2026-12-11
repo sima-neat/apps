@@ -14,8 +14,8 @@ turns these fields into caps: the format, size and frame rate that the input
 announces to the next node. `InputOptions` also sets how much data may wait at
 the input and in which memory Core allocates the input buffers.
 `InputMemoryPolicy` names those memory targets: plain memory of the board's
-CPU, memory that EV74 can read, or DMS0. EV74, also called CVU, is the board's
-vision processor that runs preprocessing. The MLA (Machine Learning
+CPU, memory that the DSP (EV74), the board's vision processor, can read, or
+DMS0. The DSP runs preprocessing. The MLA (Machine Learning
 Accelerator) runs the model, and DMS0 is the memory it reads its input from.
 
 `nodes::Input("name")` also gives the graph a named endpoint: an input that
@@ -75,9 +75,10 @@ run.push([tensor])
 ```
 
 To feed a model, take the options from the model instead of writing them by
-hand: `model.input_appsrc_options(true)` returns the format, size, memory
+hand: `model.input_appsrc_options(...)` returns the format, size, memory
 policy and preprocessing metadata that the model expects. See
-[face-detector](../../../examples/face-detection/face-detector/).
+[multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/),
+which passes `false`.
 
 ## Options
 
@@ -112,7 +113,7 @@ policy and preprocessing metadata that the model expects. See
 | SiMa pool (deprecated) | `use_simaai_pool` | `use_simaai_pool` | `true` | Old switch for SiMa memory. `false` means `SystemMemory` | Never in new code. Use `memory_policy` |
 | Pool min buffers | `pool_min_buffers` | `pool_min_buffers` | `1` | Minimum buffers in the input pool | Rarely |
 | Pool max buffers | `pool_max_buffers` | `pool_max_buffers` | `2` | Maximum buffers in the input pool. A synchronous build is the one-frame-in, one-result-out build that `Graph::run(inputs)` makes; `build(seed)` is not one. In a synchronous build, when both pool options keep their defaults, Core raises this to the largest buffer count of the pipeline. A value you set is kept | More frames must be in flight at once, for example a model input shared by several streams |
-| Memory policy | `memory_policy` | `memory_policy` | `InputMemoryPolicy::Auto` | Where Core allocates input buffers. See the `InputMemoryPolicy` table | Keep `Auto`. Set `SystemMemory` when the whole graph runs on the board's CPU. Set `Ev74` or `Dms0` only together with tensors created in that memory, otherwise `push()` fails with `CPU-backed Tensor pushed into a device-visible EV74/DMS route` |
+| Memory policy | `memory_policy` | `memory_policy` | `InputMemoryPolicy::Auto` | Where Core allocates input buffers. See the `InputMemoryPolicy` table | Keep `Auto`. Set `SystemMemory` when the whole graph runs on the board's CPU. Set `Ev74` or `Dms0` only together with tensors created in that memory, otherwise `push()` fails with `CPU-backed Tensor pushed into a device-visible DSP/DMS route` |
 | Buffer name | `buffer_name` | `buffer_name` | `""` | Name of the input buffer in SiMa metadata. Also the stream label in Core logs | A model route expects a specific buffer name |
 | Preprocess metadata | `preprocess_meta` | `preprocess_meta` | Not set (`std::nullopt`, `None`) | Geometry of the model preprocessing (target size, letterbox, color), attached to each buffer so box decoding can map boxes back to the original frame | Do not fill it by hand. `Model::input_appsrc_options()` fills it |
 
@@ -137,7 +138,7 @@ does.
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
 | Auto | `InputMemoryPolicy::Auto` | `pyneat.InputMemoryPolicy.Auto` | Core looks at the first node after the input, skipping `Cast`. `Preproc`, `Quant`, `Tess`, `QuantTess` and `CastTess` get `Ev74`, and `push()` then requires device tensors. A model fragment gets `Dms0`, also with device tensors required. A node that prefers device memory, for example `VideoSender` fed NV12, gets `Ev74` but still accepts CPU tensors. Any other node gets system memory | Almost always |
-| EV74 | `InputMemoryPolicy::Ev74` | `pyneat.InputMemoryPolicy.Ev74` | Memory visible to the EV74 processor. `push()` rejects CPU tensors, so create them with `TensorMemory::EV74` | The next node runs on EV74 and `Auto` cannot see it |
+| EV74 | `InputMemoryPolicy::Ev74` | `pyneat.InputMemoryPolicy.Ev74` | Memory visible to the DSP (EV74). `push()` rejects CPU tensors, so create them with `TensorMemory::DSP` | The next node runs on the DSP and `Auto` cannot see it |
 | DMS0 | `InputMemoryPolicy::Dms0` | `pyneat.InputMemoryPolicy.Dms0` | DMS0 memory that the MLA reads. `push()` rejects CPU tensors, so create them with `TensorMemory::MLA` | Tensors go straight to the MLA |
 | System memory | `InputMemoryPolicy::SystemMemory` | `pyneat.InputMemoryPolicy.SystemMemory` | Plain CPU memory | The graph runs only on the CPU, or the next node copies the data anyway |
 
@@ -150,7 +151,7 @@ does.
 ## Pitfalls
 
 - **A CPU tensor goes into a device input.** `push()` fails with
-  `CPU-backed Tensor pushed into a device-visible EV74/DMS route` in these
+  `CPU-backed Tensor pushed into a device-visible DSP/DMS route` in these
   cases only:
   - `memory_policy` is `Auto` and the first node after the input, skipping
     `Cast`, is `Preproc`, `Quant`, `Tess`, `QuantTess` or `CastTess`;
@@ -159,7 +160,7 @@ does.
   - `memory_policy` is set to `Ev74` or `Dms0`.
 
   Other nodes, such as `VideoSender`, accept CPU tensors. Fix: create the
-  tensor with `TensorMemory::EV74`, or with `TensorMemory::MLA` for a `Dms0`
+  tensor with `TensorMemory::DSP`, or with `TensorMemory::MLA` for a `Dms0`
   input.
 - **A larger frame is rejected.** Setting `width` and `height` also sets
   `max_width` and `max_height` to the same values. A larger frame then fails
@@ -180,7 +181,6 @@ does.
 
 ## Used in
 
-- [face-detector](../../../examples/face-detection/face-detector/) (`model.input_appsrc_options(true)`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (default options, named after the `Branch` output that feeds the model)
 - [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (default options, named after the `Branch` output that feeds the model, Python)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`model.input_appsrc_options(false)`, one input per model)

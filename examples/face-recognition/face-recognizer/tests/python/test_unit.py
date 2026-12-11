@@ -17,6 +17,7 @@ COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 main_module = load_example_main(EXAMPLE_DIR, "face_recognizer_main")
 scrfd = main_module.scrfd
 recognition = main_module.recognition
+letterbox = main_module.letterbox
 
 pytestmark = pytest.mark.unit
 
@@ -76,7 +77,7 @@ def test_decode_maps_faces_to_frame_pixels_and_keeps_the_best():
     # A face below min_score (sigmoid(0) = 0.5).
     put_face(outputs, 2, 5, 5, 0, 0.0, [1, 1, 1, 1], [0] * 10)
     # A 1280x720 frame fits the 640x640 input at half size, with 140 rows of bars on top.
-    fit = scrfd.letterbox(1280, 720)
+    fit = letterbox(1280, 720, scrfd.INPUT_SIZE, scrfd.INPUT_SIZE)
     assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (640, 360, 0, 140)
 
     faces = scrfd.decode(outputs, fit, 0.6, 10)
@@ -95,7 +96,7 @@ def test_decode_returns_at_most_max_faces_best_first():
     outputs = scrfd_outputs()
     put_face(outputs, 2, 2, 2, 0, 1.0, [1, 1, 1, 1], [0] * 10)
     put_face(outputs, 2, 15, 15, 0, 2.0, [1, 1, 1, 1], [0] * 10)
-    fit = scrfd.letterbox(640, 640)
+    fit = letterbox(640, 640, scrfd.INPUT_SIZE, scrfd.INPUT_SIZE)
 
     assert [face.score for face in scrfd.decode(outputs, fit, 0.6, 10)] == pytest.approx(
         [1 / (1 + np.exp(-2.0)), 1 / (1 + np.exp(-1.0))]
@@ -103,17 +104,8 @@ def test_decode_returns_at_most_max_faces_best_first():
     assert len(scrfd.decode(outputs, fit, 0.6, 1)) == 1
 
 
-def test_letterbox_rounds_the_short_side_up_as_core_does():
-    """Neat Core 0.6.2 rounds the scaled short side up, so a 1000x563 frame fills 361 rows and
-    its boxes start 139 rows down, not 140."""
-    fit = scrfd.letterbox(1000, 563)
-    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (640, 361, 0, 139)
-    fit = scrfd.letterbox(563, 1000)
-    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (361, 640, 139, 0)
-
-
 def test_photo_input_matches_the_graph_preprocessing():
-    """A photo goes through the preprocessing the EV74 gives the frames, so a person's photo and
+    """A photo goes through the preprocessing the DSP gives the frames, so a person's photo and
     the same person in the stream give comparable embeddings."""
     red = np.zeros((100, 200, 3), dtype=np.uint8)
     red[:, :, 0] = 255
