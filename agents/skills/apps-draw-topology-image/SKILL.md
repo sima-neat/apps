@@ -43,10 +43,10 @@ example's image has the same style.
    `python3 scripts/render_topology.py --check <spec>` fails when the SVG does not match its
    spec.
 
-The step is done when the image shows every part and link `main` connects, the README shows
-it, and `--check` and `tests/scripts/test_topology_images.py` pass.
-`scripts/validate_readmes.py` fails a `Concept` that draws a text flowgraph, and an example
-with a spec but no image in its README.
+The step is done when the image shows every part and link the example connects, the README
+shows it, and `--check` and `tests/scripts/test_topology_images.py` pass.
+`scripts/validate_readmes.py` requires the spec, the image, and its `Concept` link for every
+example, and fails a `Concept` that draws a text flowgraph.
 
 ## Parts
 
@@ -74,12 +74,17 @@ with a spec but no image in its README.
   adds to the graph, such as a custom result sink. A `MetadataSender` the code creates on its
   own, and application code that pulls from the graph, sit outside every outline.
 
-- **An example that runs other examples**, such as `docker/parallel-apps`, has no `main` and
-  no graph of its own. Its image shows how it deploys them instead: what builds and ships them,
-  one box for the deployed unit with its count, and the arrows that give it what it uses from
-  the DevKit, such as the installed Neat it mounts and the devices it opens, and where it sends
-  its results. The installed Neat is a Neat API box, and the test looks for each Neat label in
-  the files under `src/common` that do the deployment.
+- **An example without one Neat `Graph`** still has an image:
+  - A multi-process service example, such as `genai/neat-genai-studio`, draws how requests
+    move between external clients (such as Insight), its backend and worker processes, and the
+    Neat APIs they call (such as `GenAIServer` with `server.start()` and `Model` with
+    `model.build()`). The test checks its Neat parts against its Python files under `src/`.
+  - An example that runs other examples, such as `docker/parallel-apps`, has no `main` and
+    no graph of its own. Its image shows how it deploys them instead: what builds and ships
+    them, one box for the deployed unit with its count, and the arrows that give it what it
+    uses from the DevKit, such as the installed Neat it mounts and the devices it opens, and
+    where it sends its results. The installed Neat is a Neat API box, and the test looks for
+    each Neat label in the files under `src/common` that do the deployment.
 
 ## Words
 

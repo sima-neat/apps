@@ -173,12 +173,12 @@ Place each piece of code by the first question it answers yes to:
 - The demonstration is complete and small: every prerequisite is shipped, obtainable with a
   documented command, provided by the customer as the README states, or produced by an
   earlier documented step.
-- Each example that builds a Neat graph shows its graph topology in its README as one image,
-  drawn from its `topology.json` with `agents/skills/apps-draw-topology-image` and referenced
-  in `Concept`, as `CONTRIBUTING.md` "README Contract" says. The README draws no text
-  flowgraph. A change to the parts or links `main` connects updates the spec and the image
-  in the same pull request. `tests/scripts/test_topology_images.py` fails an image that
-  differs from what its `topology.json` renders.
+- Each example shows its graph topology in its README as one image, drawn from its
+  `topology.json` with `agents/skills/apps-draw-topology-image` and referenced in `Concept`,
+  as `CONTRIBUTING.md` "README Contract" says. The README draws no text flowgraph. A change
+  to the parts, models, inputs, outputs, or services an example connects updates the spec and
+  the image in the same pull request. `tests/scripts/test_topology_images.py` requires a spec
+  for every example and fails an image that differs from what its `topology.json` renders.
 - README steps for live sample streams use the Insight web page: install or pick the videos
   there, start the streams, and copy their URLs into the config.
 - A change to a rule every README follows accounts for every example and updates the

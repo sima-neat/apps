@@ -71,8 +71,12 @@ finding against the current diff.
 - **Models:** the README's model source matches the example's `tests/test-scope.yaml` and
   follows the order `CONTRIBUTING.md` gives.
 - **Documentation:** read every added, changed, or deleted Markdown file as customer content.
-  The README's `Concept` image, `topology.svg`, shows the parts and links `main` connects, as
-  `agents/skills/apps-draw-topology-image` says, and no text flowgraph sits beside it.
+  Whenever an example changes, verify that its `topology.json` and `topology.svg` still match
+  what the code connects, even if the pull request did not touch them, and require updates in
+  the same pull request whenever its graph, models, inputs, outputs, or services change. Check
+  that `Concept` shows `topology.svg`, as `agents/skills/apps-draw-topology-image` says, with
+  no text flowgraph beside it. Check that the README guidance reproduces every step a customer
+  needs to prepare, configure, run, and verify the changed example.
 - **Tests:** they follow `agents/skills/apps-write-example-tests/SKILL.md`. Each advertised behavior
   maps to an end-to-end assertion in both languages. Stateful examples test failure,
   replacement, stop, cleanup, and restart.
@@ -106,8 +110,9 @@ finding against the current diff.
   options spread across config, CLI arguments, and environment variables. When sima-cli runs
   without a terminal and a newer sima-cli is published, its update question aborts the call.
   Set `SIMA_CLI_CHECK_FOR_UPDATE=0`, or `SIMA_CLI_AUTO_ACCEPT_UPDATE=1` to update instead.
-- **Commands:** README commands, including every model download, ran exactly as written. A
-  matching test entry or a file downloaded another way leaves the command unverified.
+- **Commands:** README guidance and commands, including every model download, configuration
+  step, and run command, reproduce the full customer workflow as written. A matching test
+  entry or a file downloaded another way leaves the step unverified.
 - **CI:** read the latest Vulcan CI run for the branch. A skipped test proves nothing, and a
   green run adds to the checks above.
 - **Performance claims:** each names what was measured, where the results were counted, and

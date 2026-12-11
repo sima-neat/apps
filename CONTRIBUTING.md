@@ -74,9 +74,8 @@ flowgraph beside the image. The image and its spec live in
 `portal/assets/examples/<category>/<example>/` next to the preview image. The
 README reference shows the image on GitHub, and the Apps Portal shows it under the
 example's title, because `scripts/generate_catalog.py` gives the page its
-`topology_path`. `scripts/validate_readmes.py`
-fails a `Concept` that draws a text flowgraph, and an example with a spec but no
-image in `Concept`. `Configure` names only the keys the
+`topology_path`. `scripts/validate_readmes.py` requires the spec, the image, and its
+`Concept` link for every example, and fails a `Concept` that draws a text flowgraph. `Configure` names only the keys the
 customer edits, one bullet each, with the value or where it comes from. Explain
 behavior in `Concept`, and list error messages with their fixes in
 `Troubleshooting`.
