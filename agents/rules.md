@@ -203,7 +203,12 @@ Place each piece of code by the first question it answers yes to:
 `skills/sima-application-builder`, `skills/sima-application-optimizer`, and
 `skills/sima-application-containerizer` teach customers' agents the public Neat APIs for any
 project: inputs, graph topologies, runs, options, tuning, and running the application in a
-container on a DevKit. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
+container on a DevKit. `skills/sima-run-example` runs an installed example from its README,
+`config.yaml`, and Insight, so it depends on the
+[README contract](../CONTRIBUTING.md#readme-contract). A README change that alters what the
+example needs, such as its input, catalog video, FPS, keys, or `Expected Result`, keeps that
+contract, and a change to the contract updates the skill's references in the same pull
+request. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
 `agents/`, `docs/neat-api-cheat-sheet/`, or other repository files.
 
 `docs/neat-api-cheat-sheet/` holds one page per Core API, with its options, defaults, and C++
