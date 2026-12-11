@@ -2,28 +2,20 @@
   "title": "How does an image move through face-detector?",
   "nodes": [
     {"id": "files", "label": "Image files", "kind": "external", "row": 0, "col": 0},
-    {"id": "prep", "label": "Pad and resize the image", "kind": "app", "row": 1, "col": 0},
-    {"id": "input", "label": "Input", "kind": "neat", "row": 2, "col": 0},
-    {"id": "quant", "label": "QuantTess", "kind": "neat", "row": 3, "col": 0},
-    {"id": "mla", "label": "MLA", "kind": "neat", "row": 4, "col": 0},
-    {"id": "dequant", "label": "DetessDequant", "kind": "neat", "row": 5, "col": 0},
-    {"id": "output", "label": "Output", "kind": "neat", "row": 6, "col": 0},
-    {"id": "faces", "label": "Faces from the tensors", "kind": "app", "row": 7, "col": 0},
-    {"id": "draw", "label": "Draw faces on the image", "kind": "app", "row": 8, "col": 0},
-    {"id": "png", "label": "PNG files", "kind": "external", "row": 9, "col": 0}
+    {"id": "read", "label": "Read the image", "kind": "app", "row": 1, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "RetinaFace", "row": 2, "col": 0},
+    {"id": "faces", "label": "Faces from the tensors", "kind": "app", "row": 3, "col": 0},
+    {"id": "draw", "label": "Draw faces on the image", "kind": "app", "row": 4, "col": 0},
+    {"id": "png", "label": "PNG files", "kind": "external", "row": 5, "col": 0}
   ],
   "edges": [
-    {"from": "files", "to": "prep", "label": "image file"},
-    {"from": "prep", "to": "input", "label": "push, float BGR image"},
-    {"from": "input", "to": "quant", "label": "float BGR image"},
-    {"from": "quant", "to": "mla", "label": "quantized tiles"},
-    {"from": "mla", "to": "dequant", "label": "raw head tiles"},
-    {"from": "dequant", "to": "output", "label": "head tensors"},
-    {"from": "output", "to": "faces", "label": "pull, head tensors"},
+    {"from": "files", "to": "read", "label": "image file"},
+    {"from": "read", "to": "model", "label": "push, BGR image"},
+    {"from": "model", "to": "faces", "label": "pull, 9 output tensors"},
     {"from": "faces", "to": "draw", "label": "boxes and landmarks"},
     {"from": "draw", "to": "png", "label": "annotated image"}
   ],
   "builds": [
-    {"call": "graph.build()", "nodes": ["input", "quant", "mla", "dequant", "output"]}
+    {"call": "model.run()", "nodes": ["model"]}
   ]
 }
