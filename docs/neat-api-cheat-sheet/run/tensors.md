@@ -231,6 +231,15 @@ Both examples check `is_contiguous()` first and fall back to a copy otherwise.
 through `__dlpack__()` without `max_version`. Fix: pass a writable array, for
 example a `.copy()` of only the plane you need.
 
+**`Tensor.from_numpy` sets no NV12 planes.** A tensor
+from `Tensor.from_numpy(..., image_format=PixelFormat.NV12)` carries no Y and
+UV planes. Passed to `Model::benchmark` on a DevKit with Neat Core 0.6.2, it
+failed with `map_nv12_read: missing Y/UV planes`. Fix: set `planes` yourself:
+a Y plane of `h` rows, then an interleaved UV plane of `h / 2` rows, each `w`
+bytes. The optimizer skill's
+[measurement reference](../../../skills/sima-application-optimizer/references/measurement.md#modelbenchmark)
+shows the code.
+
 **`int64` numpy arrays are not a device dtype.** `from_list` maps Python int
 lists to `int32` for you, but `from_numpy` on an explicitly `int64` array does
 not. Cast before pushing.

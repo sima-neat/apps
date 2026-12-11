@@ -7,6 +7,40 @@ show annotated images in a local window. `include/nodes/groups/VideoSender.h`,
 under `docs/develop-apps/advanced-concepts/application-design/` define both senders. Viewer
 setup belongs to the Insight documentation or the installed Insight skill.
 
+## Insight
+
+- **Where it runs:** Insight usually runs in the Palette SDK on the host PC. The application
+  on the DevKit sends to the host's address. Find that address yourself:
+  - In the Palette SDK, read `CONTAINER_HOST_IP` from `~/.devkit-sync.rc`. Pairing with
+    another DevKit updates it, but `NFS_SERVER_HOST_IP` keeps the address the Palette SDK was
+    created with. `dk status` prints the address at which the DevKit reached Insight.
+  - Without it, use the host address that the DevKit can reach, and check it from the DevKit.
+    `ssh <user>@<devkit> 'echo ${SSH_CLIENT%% *}'` prints the address from which the DevKit
+    sees your SSH connection.
+  - Ask the customer only when neither works.
+- **Ports:** sima-cli publishes Insight on other host ports when the defaults are in use.
+  Read them in the Palette SDK from `~/.insight-config/neat-port-map.json`. DevKit Sync
+  copies that file to the same path on the DevKit.
+  - Set `video_port_base` and `metadata_port_base` to `videoUDP.hostStart` and
+    `metadataUDP.hostStart`. The senders use the base plus the channel.
+  - `insightVideoChannels` is the number of channels, 4 unless the SDK was created with more.
+    More channels need the Palette SDK created again, up to 80. The customer runs this on the
+    host PC, not in the Palette SDK, and lets it remove the old container:
+    `sima-cli sdk setup --devkit <devkit-ip> --insight-video-channels <n>`. Without `--devkit`,
+    the new Palette SDK is not paired with the DevKit.
+  - Before a run, check that `hostEnd` of `videoUDP` and of `metadataUDP` reaches the base
+    plus the last channel the run sends to. Otherwise the host never receives the later channels.
+  - The `sima-use-neat-insight` skill, when it is installed, covers the other ports and
+    Insight's API.
+- **Insight on the DevKit:** a DevKit runs Insight only when someone installed it there. To
+  check, run `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
+  `systemctl is-active`, which prints `inactive` for a unit that does not exist too.
+  - It reads the port map DevKit Sync copied there. So its RTSP and viewer URLs can name the
+    Palette SDK's ports, not 8554 and 8081.
+- **What it draws:** the metadata types that the `sima-use-neat-insight` skill lists. None
+  draws a free line or a text panel. To show a counting line, send it as a thin box whose
+  label carries the counts.
+
 ## Video to Insight
 
 - `VideoSenderOptions::Passthrough(codec)` forwards encoded H.264, H.265, or MJPEG without
@@ -26,8 +60,7 @@ setup belongs to the Insight documentation or the installed Insight skill.
 - **The link to the sender:** connect the sender with a plain `connect` and no
   `GraphLinkOptions`, whatever feeds it.
   - Why: a `RealtimeLatestByStream` link replaces its one pending frame, so a burst of frames
-    loses some, and their metadata has no frame in Insight
-    (https://github.com/sima-neat/core/issues/1587).
+    loses some, and their metadata has no frame in Insight.
   - Core's `docs/develop-apps/advanced-concepts/application-design/video_sender.md` connects
     the sender with a plain `connect` too.
   - The optimizer skill's tuning reference ("Send every frame to the VideoSender") gives the
@@ -158,9 +191,8 @@ oriented boxes in application code or send them as metadata.
 ## Result lines on stdout
 
 - Once Core starts GStreamer, it redirects stdout and stderr into pipes that a detached thread
-  filters and forwards (`src/gst/GstInit.cpp`, `start_stdio_filter`), unless
-  `SIMA_GST_SUPPRESS_DEVICE_LOGS=0` is set. Any line still in the stdout buffer at exit can be
-  lost, and the exit code stays 0.
+  filters and forwards, unless `SIMA_GST_SUPPRESS_DEVICE_LOGS=0` is set. Any line still in the
+  stdout buffer at exit can be lost, and the exit code stays 0.
 - A terminal does not line-buffer a C++ program that prints its first line after Core redirects
   stdio. glibc picks stdout buffering on the first write, so stdout is fully buffered even on a
   terminal, and an unflushed line waits until exit. Python picks buffering at interpreter start,
@@ -172,7 +204,7 @@ oriented boxes in application code or send them as metadata.
 
 ## Local display
 
-For a local window, check the selected GStreamer sink or OpenCV backend on the target. The
+For a local window, check the selected GStreamer sink or OpenCV backend on the DevKit. The
 installed platform documentation covers the display session, DRM, connector, and driver
 requirements. For an OpenCV window, handle the close button as well as keyboard exit: check
 `getWindowProperty(name, WND_PROP_VISIBLE) < 1` before the next `imshow` call, which would

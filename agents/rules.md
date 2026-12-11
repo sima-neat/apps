@@ -122,6 +122,7 @@ Place each piece of code by the first question it answers yes to:
   sources live in `tests/scripts/` and run on the source checkout. The PCIe job is the
   exception: it builds a PCIe example's `src/host/` program and its tests from the source
   checkout, as the example's README says, and runs them against the installed card bundle.
+  Tests for `skills/*/scripts/` live in `tests/scripts/` and run on the source checkout too.
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
   validation for a pull request description, resolve the Core the branch uses. A detached
@@ -229,6 +230,7 @@ Every pull request feeds what its work taught back into these files:
   | An API option, default, error, or behavior | Its page in `docs/neat-api-cheat-sheet/`, following `docs/neat-api-cheat-sheet/TEMPLATE.md` |
   | A node, link, or topology pattern, and when to choose it | `skills/sima-application-builder/references/` |
   | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
+  | How to measure a KPI on a DevKit | `skills/sima-application-optimizer/references/measurement.md` |
   | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-application-containerizer/references/` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 

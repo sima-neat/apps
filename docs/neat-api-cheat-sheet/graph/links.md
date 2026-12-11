@@ -44,6 +44,11 @@ files, or the link from a model to its `Output`.
 You do not need it when several live sources connect to the same input (live
 fan-in). Core then switches those links to `RealtimeLatestByStream` by itself.
 
+Live sources of different frame rates can share one input when no branch declares
+a rate. The builder skill's
+[Many streams, one model](../../../skills/sima-application-builder/references/graph-topologies.md#many-streams-one-model)
+gives the measured case and the condition.
+
 ## Minimal example
 
 One live source split into a video branch and a model branch. Only the model

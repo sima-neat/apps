@@ -1,71 +1,66 @@
 ---
 name: sima-application-optimizer
-description: Speed up a working Neat application. Use to measure its throughput or latency, raise frames per second or the stream count, lower latency, or remove copies in a C++ or Python application built with the Neat APIs.
+description: Review a written plan for a Neat application, and measure a running one against its KPIs and make it faster. Use when someone wants a plan, design, or pipeline reviewed before it is built. Use it when they ask why a running application is slow or drops frames. Use it when they want more frames per second, more streams, lower latency, or lower power from a C++ or Python Neat application.
 ---
 
 # SiMa Application Optimizer
 
-Start from an application that produces correct output, and keep it correct. A faster run with
-wrong boxes, labels, video, or metadata is a regression. Building or fixing the application
-belongs to the `sima-application-builder` skill.
+This skill has two uses: review a plan, and check measurements. When the application has a
+`neat-plan.md`, which the `sima-application-builder` skill writes, read its KPIs from it.
+Without a plan, ask the customer for the KPIs, or measure the frame rate per stream and in
+total.
 
-## Steps
+Start from an application that produces correct output. A faster run with wrong boxes,
+labels, video, or metadata is a regression. Building or fixing the application belongs to the
+`sima-application-builder` skill. Speeding up a model graph itself belongs to the
+`sima-model-optimization` skill when it is installed, otherwise to the Model Compiler
+documentation.
 
-1. **Record the baseline** on the target board. Read the MLA clock first:
-   `cat /sys/class/devfreq/5000000.mla/cur_freq`. Throughput depends on it and on the SOM, so
-   compare runs only at the same clock on the same SOM (`MemTotal` in `/proc/meminfo`). Count
-   results per stream and in total where they arrive, after a warm-up, over a fixed window.
-   Without a project rule, discard the first 10 seconds and count for the next 60 seconds, and
-   use the same two values for every later run. In Python, count each
-   result pulled from the `Run` by its `sample.stream_id` (a `collections.Counter`), and divide
-   by the window measured with `time.monotonic()`. Done when the baseline names the stream
-   count, the per-stream and total frames per second, the warm-up and window, and the MLA
-   clock.
-   - `Run::start_measurement()` returns a `MeasureScope` for one window of the application's own
-     loop. `MeasureOptions` `duration_ms`, `warmup_ms` and `timeout_ms` have no effect
-     (core#1471), so push the warm-up frames before you start it and call `stop()` yourself
-     when the window ends. For board power, start a `TelemetryMonitor` and stop it around the
-     same window.
-     `TelemetryMonitor` replaces the deprecated `PowerMonitor` and `RunOptions::power_monitor`.
-   - Telemetry comes from Sentinel and covers the whole board. Quote power only when `status`
-     is `ok` and the metric reports samples.
+## Review a plan
 
-2. **Find the limit.** Done when you can name the stage or resource that limits the run and
-   the measurement that shows it.
-   - **Model or application:** run `Model::benchmark(BenchmarkOptions)` (`model.benchmark(...)`
-     in Python) with the application's `Model::Options` and real `inputs`, such as decoded
-     frames from the stream, and read `BenchmarkReport::fps`. When the application's total rate
-     is close to that `fps`, the model is the limit, and only a smaller model or more boards
-     raise it. When the total is well below it, the application is the limit: decoding, copies,
-     queues, CPU work, or the senders. `min_duration_ms = 0` gives a quick smoke run, and
-     `save()` keeps the report.
-   - A source that sends fewer frames per second than the target caps the result. Check the
-     source rate first.
-   - Keeping up with the source is not a capacity measurement. To find capacity, feed more than
-     the application can process and count what arrives. The same URL repeated does not prove
-     capacity for that many distinct streams, so state which one you measured.
-   - One model has one set of hardware lanes. More model graphs or more processes add queues,
-     not capacity. Divide the measured total rate by the stream count to size the application,
-     and split streams across boards when the total is too low.
-   - Count results where they arrive. A count of results the application sent overstates the
-     rate when a nonblocking `MetadataSender` drops messages.
-   - `Model::execution_plan(...)` takes the same arguments as `build(...)` and builds on the
-     device. Its `to_json()` lists each node with its kernel, the resolved Preproc and
-     SimaBoxDecode settings, and the tensors between nodes. It names the processor each node
-     runs on: `A65` for the CPU, `EV74` for the DSP, or `MLA`. Look for work on the CPU that
-     the DSP could do and for conversions to CPU memory between stages. Core's
-     `docs/develop-apps/advanced-concepts/data-model-contracts/memory_model.md` describes
-     where buffers live between stages.
-   - Read per-thread CPU use with `top -H` to find CPU work on every frame.
+Review a plan before any code exists, and again before a change to the topology, the
+model, or the KPIs. Check each point, and give each finding with the plan line it concerns
+and a fix:
 
-3. **Change one thing** from [tuning](references/tuning.md) that addresses that limit, then
-   measure again with the same inputs, warm-up, window, and MLA clock. Done when the new
-   measurement exists.
+- **The rate fits.** For each model, the required rate is the stream count times each
+  stream's frames per second. Compare it with the model's rate, inside the margin the plan
+  states. The rate comes from the `sima-application-builder` skill's
+  `scripts/model_numbers.py`, or from `Model::benchmark(...)` on the DevKit for a model the
+  Model Browser lacks. One model has one set of hardware lanes. More model graphs or more
+  processes add queues, not capacity.
+  - A model that runs on each detection, such as a classifier after a detector, runs once per
+    detection. Its required rate is the detections per frame times the frame rate.
+  - An LLM or VLM has no frame rate in the Model Browser. Compare its time to first token and
+    decode rate with the KPIs instead.
+- **Core does the work.** The design uses Core's stages where Core has them, as the
+  `sima-application-builder` skill's "Core's stages over application code" says.
+- **Copies.** Count the frame copies before the model. Remove each one that
+  [tuning](references/tuning.md) ("Remove copies") avoids.
+- **Streams share models.** Streams that run the same model share it in one graph. The
+  builder's graph topologies reference ("Many streams, one model") shows how.
+- **Costs are stated.** Each choice that drops frames, adds latency, or makes the pipeline
+  harder to change is in the plan.
 
-4. **Keep or revert.** Keep the change only when the measurement improves and the output is
-   still correct. Check correctness on a recorded file or one repeated source, so every run
-   sees the same frames: compare the boxes per frame and their labels with the baseline run
-   over the same frames, and look at the overlays in Insight on every stream. State each result
-   with what it measured: `20 streams, 27.4 FPS per stream, MLA 1 GHz`. Done when every kept
-   change has its before and after measurement and its correctness comparison, and every other
-   change is undone.
+Done when every point is checked and each finding is given, or you state that there is none.
+
+## Check measurements
+
+Measure on the DevKit, find what limits the run, and change one thing at a time. These are
+the goals, in no fixed order. [Measurement](references/measurement.md) says how to reach each.
+
+- **A baseline that later runs can be compared with,** measured on a
+  [free DevKit](references/measurement.md#a-free-devkit) under the conditions of
+  [Compare like with like](references/measurement.md#compare-like-with-like).
+- **The limit, with the measurement that shows it,** as
+  [Find the limit](references/measurement.md#find-the-limit) says.
+- **One change at a time.** Change one thing from [tuning](references/tuning.md) that
+  addresses the limit, and measure again. Keep it only when the measurement improves and the
+  output stays correct, as [Accuracy](references/measurement.md#accuracy) says. Undo every
+  other change.
+- **Every KPI has its value,** in the plan or for the customer, recorded as
+  [Compare like with like](references/measurement.md#compare-like-with-like) says.
+- **A KPI is still missed.** When the model is the limit, offer the options in the
+  `sima-application-builder` skill's "A model misses a KPI". When the
+  application is the limit and no tuning change reaches the KPI, reread the Core source of the
+  stages involved. Then list the options for the customer. Each option changes the confirmed
+  plan, so the customer chooses.

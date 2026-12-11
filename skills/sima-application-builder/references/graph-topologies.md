@@ -71,11 +71,12 @@ option and show each default. Set only the options whose default does not fit. C
   reference covers them.
 
 The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
-its `Output`, which fixes the format handed to the model. When the caps name a size or rate, each
-stream must match them exactly: a stream of another size or rate, such as 29.97 FPS against 30,
-stops the graph with `not-negotiated`. `fps` is a whole number, so a fractional rate cannot be
-set. Take the caps from the stream, or require streams at exactly the configured size and
-whole-number rate.
+its `Output`, which fixes the format handed to the model. When the caps name a size, each stream
+must match it exactly, or the graph stops with `not-negotiated`. On a Modalix PCIe Card running
+yolo26n w8a8, a named rate failed the same way: a stream at 29.97 FPS behind `CapsRaw` 30
+stopped with `not-negotiated`. Other boards were not checked. `fps` is a whole number, so a
+fractional rate cannot be set. Take the caps from the stream, or require streams at exactly the
+configured size and whole-number rate.
 
 ## Build the graph
 
@@ -218,11 +219,15 @@ run = graph.build(run_options)
 ```
 
 - Each decoder subgraph ends at `Output("detector_frame")`, the name of the detector's `Input`.
-- Every stream sharing the model needs the same frame size, and the same frame rate when a
-  branch declares a rate: `source_fps` (H.265), `dec_fps`, or the `CapsRaw` rate. A stream of
-  another size fails `build()` with `input spec mismatch for port 'in' (width)`. Another
-  declared rate fails it with `branch output caps differ for framerate`. Read each
-  stream's size before building, as the example does with its RTSP probe.
+- Every stream sharing the model needs the same frame size. A stream of another size fails
+  `build()` with `input spec mismatch for port 'in' (width)`. Read each stream's size before
+  building, as the example does with its RTSP probe.
+- Streams of different frame rates can share the model through their `RealtimeLatestByStream`
+  links. On a Modalix DevKit with Neat Core 0.6.2, a 25 FPS and a 29.97 FPS RTSP stream fed one
+  yolo26m w8a8 model, with no rate declared. Each kept its own rate: 25 and 30 results per
+  second. When a branch declares a rate, as `source_fps` (H.265), `dec_fps`, or the `CapsRaw`
+  rate does, every branch needs the same one. Another declared rate fails `build()` with
+  `branch output caps differ for framerate`.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
 - `detector_link(index)` is a `GraphLinkOptions` with
@@ -233,9 +238,10 @@ run = graph.build(run_options)
 - `RunOptions` sets `preset = RunPreset::Realtime`, `queue_depth`, and
   `output_memory = OutputMemory::ZeroCopy`.
 
-Starting values from the example's profiles. The example sets `OutputOptions::EveryFrame(n)` on
-`detections` and `RunOptions::queue_depth` to the same value, and sets both in-flight caps.
-Start from the row closest to your stream count and rate.
+The high-density example's three profiles set these values. They are that example's starting
+settings, not the DevKit's capacity, which only a measurement shows. The example sets
+`OutputOptions::EveryFrame(n)` on `detections` and `RunOptions::queue_depth` to the same value,
+and sets both in-flight caps. Start from the row closest to your stream count and rate.
 
 | Streams and rate | `max_inflight_per_stream` | `max_inflight_total` | `EveryFrame(n)` and `queue_depth` | `internal_queue_depth` | Decoder `num_buffers` |
 |---|---|---|---|---|---|
@@ -273,6 +279,9 @@ Changing these values for speed belongs to the `sima-application-optimizer` skil
 
 Pushing from one thread and pulling from another is safe. Several threads pushing into the same
 `Run` must take turns behind one lock.
+
+Stop and close the run as [Choose the API shape](api-surface-map.md#choose-the-api-shape)
+says.
 
 ### Output memory
 

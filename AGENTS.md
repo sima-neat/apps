@@ -36,7 +36,8 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
   [`sima-application-containerizer`](skills/sima-application-containerizer/SKILL.md) to judge
   how an example is packaged and run in Docker on a DevKit, and
   [`sima-run-example`](skills/sima-run-example/SKILL.md) to run an example on a DevKit the way
-  its README says.
+  its README says. Here, read the builder's references to judge an example. Skip its install,
+  plan, and confirmation.
 
 ## References
 

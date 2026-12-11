@@ -152,10 +152,10 @@ The fields to read for latency and throughput:
 | `outputs` | Outputs pulled through the run during the window |
 | `throughput_batches_per_s` | `outputs` divided by `elapsed_s` |
 | `throughput_inferences_per_s` | Batches per second times `logical_batch_size` |
-| `end_to_end` | Latency from graph entry to your `pull()`, as `MeasureLatencyStats`. It includes queue wait |
-| `frame_gap` | Time between two consecutive outputs, as `MeasureLatencyStats` |
+| `end_to_end` | Latency from graph entry to your `pull()`, as `MeasureLatencyStats`. It includes queue wait, except in one case that Pitfalls names |
+| `frame_gap` | Time between two consecutive outputs, as `MeasureLatencyStats`. Empty when the graph has a named endpoint or a `connect()`. See Pitfalls |
 | `counters` | `MeasureCounters`: `inputs_enqueued`, `inputs_pushed`, `outputs_ready`, `outputs_pulled`, `inputs_dropped`, `outputs_dropped`, all counted inside the window |
-| `node_metrics` | Time per node in the window. Always filled |
+| `node_metrics` | Time per node in the window. Always present. With a source inside the graph, only some nodes have samples. See Pitfalls |
 | `edge_latency` | Time frames wait between nodes. Filled when edge or message latency is on |
 | `path_timing` | Per-frame path through the nodes. Needs `include_message_latency` |
 | `warnings` | Messages from the scope, for example why a trace was unavailable |
@@ -246,13 +246,32 @@ throws on a write failure. Printing a `Telemetry` gives the same YAML.
   "Exact path timing requires MeasureOptions.include_message_latency=true".
   Fix: set `include_message_latency = true`. `include_edge_latency` alone gives
   only diagnostic totals.
+- **`end_to_end` stays empty for a source inside the graph.** It times only
+  frames the application pushes into an `Input` node.
+  With an RTSP source in the graph, `count` is 0 even with
+  `include_message_latency`. `node_metrics` has samples only for some nodes:
+  on Neat Core 0.6.2, with two RTSP streams into yolo26m w8a8, only the
+  model's fragment had any. Fix: read `node_metrics`, turn on
+  `include_edge_latency`, time the results in the application, and measure the
+  model alone with `Model::benchmark`.
+  See the pitfall "Edge latency does not add up" below before you combine
+  node and edge figures.
+- **`frame_gap` is empty for most graphs.** Only a single
+  `add()` chain whose `Input` and `Output` have no names records output gaps.
+  A named `Input` or `Output`, as the examples use, or any `connect()` graph
+  records none. On a DevKit with Neat Core 0.6.2, an RTSP source and no model,
+  the unnamed chain gave 299 gaps for 300 outputs, and the same chain with
+  `Output("out")` gave 0. Fix: time the results in the application instead.
 - **`end_to_end` is queue time, not model time.** It runs from graph entry to
   your `pull()`. If you push many frames before you pull, it includes the wait
-  in the queues. Fix: for per-frame latency, push one frame and pull it before
-  the next. For fps, read `throughput_batches_per_s` instead.
+  in the queues. For a single `add()` chain with unnamed endpoints, it times
+  from the pipeline's input to its output, without the `Run`'s
+  input and output queues. Fix: for per-frame latency, push one frame and
+  pull it before the next. For fps, read `throughput_batches_per_s` instead.
 - **Edge latency does not add up.** `MeasureEdgeLatency` rows have
   `non_additive` true. Symptom: the sum of edge times is larger than
-  `end_to_end`. Fix: read each edge alone.
+  `end_to_end`. Fix: read each edge alone, and do not add node and edge
+  figures into an end-to-end latency.
 - **Some deprecated power switches give no warning.**
   `enable_board_power()`, `enable_modalix_som_power()` and
   `enable_modalix_dvt_power()` on `RunOptions` and `GraphRunOptions` warn at

@@ -146,6 +146,11 @@ any other ending. It creates missing directories and replaces an existing file.
   a model-shaped tensor and does not end in BoxDecode, such as the YOLO26n
   package's default route, accepts `original_width` and `original_height` and
   ignores them.
+- **An NV12 route has no synthetic input.** A model whose preprocessing takes
+  NV12, NV16 or I420 throws `Model::benchmark: planar image input specs are
+  not supported by the synthetic benchmark`. Fix: pass an NV12 tensor in
+  `inputs`. In Python, set its planes yourself, as the
+  [Tensor pitfalls](../run/tensors.md#pitfalls) say.
 - **MLA timings need an idle board.** `include_mla_layer_stats` and
   `include_mla_stage_stats` need no other MLA workload. If collection fails,
   the benchmark numbers stay valid, a warning is printed, and the reason is in
