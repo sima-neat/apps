@@ -13,7 +13,7 @@ config keys, behavior, tests, publication, and where a lesson goes.
 | `CONTRIBUTING.md` | people who add or change an example | never | the example layout, README contract, test registration, and commands |
 | `docs/neat-api-cheat-sheet/` | contributors' agents | never | one page per Core API, with its options, defaults, and C++ and Python differences |
 | `agents/` | agents that maintain this repository | never | the rules, the coding style, repository skills in `agents/skills/`, and references in `agents/references/` |
-| `skills/` | customers' agents | alone, through sima-cli | customer skills for building, tuning, and containerizing a Neat application |
+| `skills/` | customers' agents | alone, through sima-cli | customer skills for building, tuning, containerizing, and running a Neat application |
 
 `skills/` stands alone for its reader: it links Core paths and public URLs, never `agents/`,
 `docs/neat-api-cheat-sheet/`, or another file of this repository.

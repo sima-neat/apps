@@ -30,12 +30,16 @@ DevKit's own disk and run it there with `dk shell`.
 
 ## Find the example
 
-Look for an installed bundle in this order, and use the first that holds the example:
+Look for an installed bundle or a previously fetched example in this order, and use the first
+that holds the example:
 
 1. the current folder or one of its parents, when it holds `examples/` and `deps/neat-apps.json`
-2. `prebuilt-apps/` under the current folder
-3. in the SDK, `/workspace/prebuilt-apps/`, then any `prebuilt-apps/` under `/workspace`
-4. on the DevKit, `~/prebuilt-apps/`
+2. `<example>/` under the current folder, when it holds `examples/` and `deps/neat-apps.json`
+3. `prebuilt-apps/` under the current folder
+4. in the SDK, `/workspace/prebuilt-apps/`, any `prebuilt-apps/` under `/workspace`, then
+   `/workspace/<example>/` when it holds `examples/` and `deps/neat-apps.json`
+5. on the DevKit, `~/prebuilt-apps/`, then `~/<example>/` when it holds `examples/` and
+   `deps/neat-apps.json`
 
 The example folder is `examples/<category>/<example>`. Set
 `APP_DIR=examples/<category>/<example>` and run every command from the bundle root, as the
@@ -50,7 +54,9 @@ curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-exa
 cd <example>
 ```
 
-`<ref>` is `main` unless the user named a branch or tag.
+`<ref>` is `main` unless the user named a branch or tag. To replace a folder that
+`get-example.sh` fetched earlier, pass `--force` only when the user asks to refresh it. That
+keeps its `models/`.
 
 The fetched folder holds the example, the `assets/datasets/` folders it names, `support/`,
 and `deps/`. It installs neither the Neat Library nor Insight. `deps/neat-core.json` names the
