@@ -49,3 +49,12 @@ def test_skill_frontmatter_names_its_folder(skill: Path) -> None:
     names = re.findall(r"^name:\s*(\S+)\s*$", frontmatter.group(1), re.MULTILINE)
     assert names == [skill.name]
     assert re.search(r"^description:\s*\S", frontmatter.group(1), re.MULTILINE)
+
+
+@pytest.mark.parametrize("skill", SKILLS, ids=str)
+def test_skill_has_no_openai_yaml(skill: Path) -> None:
+    found = sorted(
+        path.relative_to(APPS_ROOT)
+        for path in (APPS_ROOT / skill).rglob("openai.yaml")
+    )
+    assert not found, f"{skill} must not carry redundant Codex openai.yaml metadata: {found}"
