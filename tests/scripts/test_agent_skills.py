@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
-SKILL_TREES = ("agents/skills", "skills")
+SKILL_PREFIX_BY_TREE = {"agents/skills": "apps-", "skills": "sima-"}
+SKILL_TREES = tuple(SKILL_PREFIX_BY_TREE)
 DISCOVERY_DIRS = (".claude/skills", ".agents/skills")
 
 SKILLS = sorted(
@@ -23,8 +24,28 @@ SKILLS = sorted(
 )
 
 
+def test_claude_md_only_imports_agents_md() -> None:
+    assert (APPS_ROOT / "CLAUDE.md").read_text(encoding="utf-8") == "@AGENTS.md\n"
+
+
 def test_skills_were_found() -> None:
     assert SKILLS, f"no SKILL.md under {SKILL_TREES}"
+
+
+def test_every_skill_folder_has_skill_md() -> None:
+    folders = sorted(
+        folder.relative_to(APPS_ROOT)
+        for tree in SKILL_TREES
+        for folder in (APPS_ROOT / tree).iterdir()
+        if folder.is_dir()
+    )
+    assert folders == SKILLS
+
+
+@pytest.mark.parametrize("skill", SKILLS, ids=str)
+def test_skill_name_carries_its_tree_prefix(skill: Path) -> None:
+    prefix = SKILL_PREFIX_BY_TREE[str(skill.parent)]
+    assert skill.name.startswith(prefix), f"{skill}: name must start with {prefix}"
 
 
 @pytest.mark.parametrize("skill", SKILLS, ids=str)
@@ -37,8 +58,10 @@ def test_skill_has_a_discovery_link(skill: Path, discovery: str) -> None:
 
 @pytest.mark.parametrize("discovery", DISCOVERY_DIRS)
 def test_every_discovery_link_names_a_skill(discovery: str) -> None:
-    linked = {entry.name for entry in (APPS_ROOT / discovery).iterdir() if entry.is_symlink()}
-    assert linked == {skill.name for skill in SKILLS}
+    entries = list((APPS_ROOT / discovery).iterdir())
+    non_links = [entry.name for entry in entries if not entry.is_symlink()]
+    assert not non_links, f"{discovery}: expected symlinks only, found copies {non_links}"
+    assert {entry.name for entry in entries} == {skill.name for skill in SKILLS}
 
 
 @pytest.mark.parametrize("skill", SKILLS, ids=str)
@@ -49,3 +72,12 @@ def test_skill_frontmatter_names_its_folder(skill: Path) -> None:
     names = re.findall(r"^name:\s*(\S+)\s*$", frontmatter.group(1), re.MULTILINE)
     assert names == [skill.name]
     assert re.search(r"^description:\s*\S", frontmatter.group(1), re.MULTILINE)
+
+
+@pytest.mark.parametrize("skill", SKILLS, ids=str)
+def test_skill_has_no_openai_yaml(skill: Path) -> None:
+    found = sorted(
+        path.relative_to(APPS_ROOT)
+        for path in (APPS_ROOT / skill).rglob("openai.yaml")
+    )
+    assert not found, f"{skill} must not carry redundant Codex openai.yaml metadata: {found}"

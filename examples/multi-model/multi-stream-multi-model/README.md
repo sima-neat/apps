@@ -16,40 +16,7 @@
 
 Runs a different YOLO model on each of up to four RTSP cameras. Insight shows each camera's video with its detection, segmentation, or pose results.
 
-```text
-How does a frame move through multi-stream-multi-model?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                        ┆
-┆   ┌────────────────────────┐                  ┌────────────────────────┐   ┆
-┆   │ RtspEncodedInput × N   │─────────────────►│ VideoSender × N        │───┆──────┐
-┆   └────────────────────────┘   every frame    └────────────────────────┘   ┆      │
-┆       │ encoded frames                                                     ┆      │ video
-┆       ▼                                                                    ┆      │
-┆   ┌────────────────────────┐                                               ┆      │
-┆   │ SimaDecode × N         │─────────────────►┌────────────────────────┐   ┆      │
-┆   └────────────────────────┘  latest/stream   │ Output "frames_i" × N  │   ┆      │
-┆       │ NV12, latest/stream                   └────────────────────────┘   ┆      │
-┆       ▼                                           │ newest frame           ┆      │
-┆   ┌────────────────────────┐                      │                        ┆      │
-┆   │ YOLO Model × N         │ one per stream       │                        ┆      │
-┆   └────────────────────────┘                      │                        ┆      │
-┆       │ result tensors                            │                        ┆      │
-┆       ▼                                           │                        ┆      │
-┆   ┌────────────────────────┐                      │                        ┆      │
-┆   │ Output "results_i" × N │                      │                        ┆      │
-┆   └────────────────────────┘                      │                        ┆      │
-╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯      │
-        ▼ pull                                      ▼ pull                          │
-    ┌──────────────────────────────────────────────────┐                            │
-    │ Pull loop: metadata, result deadline             │                            │
-    └──────────────────────────────────────────────────┘                            │
-        │ objects, segments, or poses as JSON                                       │
-        ▼                                                                           ▼
-    ┌────────────────────────┐                                               ┌────────────┐
-    │ MetadataSender × N     │──────────────────────────────────────────────►│ Insight    │
-    └────────────────────────┘                                               └────────────┘
-```
+![multi-stream-multi-model graph topology](../../../portal/assets/examples/multi-model/multi-stream-multi-model/topology.svg)
 
 - One graph and one `Run` hold every stream. Each stream has its own `SimaDecode`, its own model, and its own `Output "results_i"`. A slow model slows only its own stream.
 - `RtspEncodedInput` sends each stream's encoded video to Insight unchanged. The link to the video sender sends every encoded frame, so each result has its frame in Insight. The link waits for the sender, so a sender that falls behind holds back the decoder too. Insight draws every overlay from the metadata.

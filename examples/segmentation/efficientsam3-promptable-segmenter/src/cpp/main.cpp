@@ -70,10 +70,9 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// A model input in EV74 memory, copied from the values.
-neat::Tensor ev74_tensor(const std::vector<float>& values, std::vector<int64_t> shape) {
-  neat::Tensor tensor =
-      neat::Tensor::from_vector(values, std::move(shape), neat::TensorMemory::EV74);
+// A model input tensor copied from the values.
+neat::Tensor model_input(const std::vector<float>& values, std::vector<int64_t> shape) {
+  neat::Tensor tensor = neat::Tensor::from_vector(values, std::move(shape));
   tensor.layout = neat::TensorLayout::HWC;
   return tensor;
 }
@@ -86,7 +85,7 @@ std::vector<float> text_features(neat::Model& text_encoder, const std::vector<in
   for (int i = 0; i < kTextTokens; ++i) {
     one_hot[static_cast<std::size_t>(i) * kVocabSize + tokens[i]] = 1.0F;
   }
-  const neat::Tensor input = ev74_tensor(one_hot, {1, kTextTokens, kVocabSize});
+  const neat::Tensor input = model_input(one_hot, {1, kTextTokens, kVocabSize});
   neat::Model::Runner encoder = text_encoder.build(neat::TensorList{input});
   encoder.push(neat::TensorList{input});
   const std::vector<float> features = sima_examples::tensor_to_floats(encoder.pull().tensors.at(0));
@@ -207,7 +206,7 @@ int segment_frames(neat::Run& run, neat::Model::Runner& segmenter, const neat::T
   // Each frame on the model keeps its own image tensor, and one more is filled meanwhile.
   std::vector<neat::Tensor> images;
   for (int i = 0; i <= kPipelineDepth; ++i) {
-    images.push_back(ev74_tensor(
+    images.push_back(model_input(
         std::vector<float>(efficientsam3::kModelSize * efficientsam3::kModelSize * 3, 0.0F),
         {efficientsam3::kModelSize, efficientsam3::kModelSize, 3}));
   }
@@ -283,8 +282,8 @@ int run_app(const fs::path& config_path) {
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
   neat::Model text_encoder((model_path.parent_path() / kTextEncoderPackage).string());
   const neat::Tensor text =
-      ev74_tensor(text_features(text_encoder, tokens), {1, kTextTokens + 1, kTextDim});
-  const neat::Tensor image = ev74_tensor(
+      model_input(text_features(text_encoder, tokens), {1, kTextTokens + 1, kTextDim});
+  const neat::Tensor image = model_input(
       std::vector<float>(efficientsam3::kModelSize * efficientsam3::kModelSize * 3, 0.0F),
       {efficientsam3::kModelSize, efficientsam3::kModelSize, 3});
   neat::Model model(model_path.string());

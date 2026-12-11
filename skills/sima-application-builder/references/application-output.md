@@ -190,12 +190,17 @@ oriented boxes in application code or send them as metadata.
 
 ## Result lines on stdout
 
-- Once Core starts GStreamer, it forwards stdout and stderr through a detached thread, unless
-  `SIMA_GST_SUPPRESS_DEVICE_LOGS=0` is set. When stdout is a pipe or a file, a line still in the
-  stdout buffer at exit can be lost, and the exit code is still 0.
-- Flush each result line when you print it: `std::endl` in C++, `print(..., flush=True)` in
-  Python. This narrows the race but does not close it, so a test that reads the last lines can
-  still miss them.
+- Once Core starts GStreamer, it redirects stdout and stderr into pipes that a detached thread
+  filters and forwards, unless `SIMA_GST_SUPPRESS_DEVICE_LOGS=0` is set. Any line still in the
+  stdout buffer at exit can be lost, and the exit code stays 0.
+- A terminal does not line-buffer a C++ program that prints its first line after Core redirects
+  stdio. glibc picks stdout buffering on the first write, so stdout is fully buffered even on a
+  terminal, and an unflushed line waits until exit. Python picks buffering at interpreter start,
+  so it is line-buffered on a terminal and block-buffered on a pipe or file.
+- Flush each result line when you print it (`std::endl` in C++ or `print(..., flush=True)` in
+  Python), or launch through `stdbuf -oL` for C++ or `PYTHONUNBUFFERED=1` for Python. Flushing
+  narrows the exit race but does not close it, so a test reading the last lines can still miss
+  them.
 
 ## Local display
 

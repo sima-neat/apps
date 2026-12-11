@@ -8,6 +8,7 @@ import math
 from typing import NamedTuple
 
 import numpy as np
+from sima_examples.nms import keep_after_nms
 
 # The model was compiled for an 800x800 canvas; its levels are 100, 50, and 25 cells wide.
 INFER_SIZE = 800
@@ -104,24 +105,6 @@ def decode_level(
     return Faces(boxes.astype(np.float32), scores[y, x, anchor].astype(np.float32), landmarks)
 
 
-def keep_after_nms(faces: Faces, nms_iou: float, max_detections: int) -> Faces:
-    """Greedy non-maximum suppression, highest score first, stopping at `max_detections`."""
-    order = np.argsort(-faces.scores, kind="stable")
-    x1, y1, x2, y2 = faces.boxes.T
-    areas = np.maximum(0.0, x2 - x1) * np.maximum(0.0, y2 - y1)
-    keep = []
-    while order.size > 0 and len(keep) < max_detections:
-        best, rest = order[0], order[1:]
-        keep.append(best)
-        overlap_w = np.maximum(0.0, np.minimum(x2[best], x2[rest]) - np.maximum(x1[best], x1[rest]))
-        overlap_h = np.maximum(0.0, np.minimum(y2[best], y2[rest]) - np.maximum(y1[best], y1[rest]))
-        overlap = overlap_w * overlap_h
-        union = areas[best] + areas[rest] - overlap
-        iou = np.divide(overlap, union, out=np.zeros_like(overlap), where=union > 0)
-        order = rest[iou <= nms_iou]
-    return Faces(faces.boxes[keep], faces.scores[keep], faces.landmarks[keep])
-
-
 def decode_faces(
     heads: list[np.ndarray], min_score: float, nms_iou: float, max_detections: int
 ) -> Faces:
@@ -142,7 +125,8 @@ def decode_faces(
         for level, grid in enumerate(grids)
     ]
     candidates = Faces(*(np.concatenate(field) for field in zip(*levels)))
-    return keep_after_nms(candidates, nms_iou, max_detections)
+    keep = keep_after_nms(candidates.boxes, candidates.scores, nms_iou, max_detections)
+    return Faces(candidates.boxes[keep], candidates.scores[keep], candidates.landmarks[keep])
 
 
 def to_frame(faces: Faces, box: Letterbox, frame_w: int, frame_h: int) -> Faces:

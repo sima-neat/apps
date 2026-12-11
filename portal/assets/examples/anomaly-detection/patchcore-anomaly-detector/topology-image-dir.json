@@ -1,0 +1,25 @@
+{
+  "title": "How does an image move through patchcore-anomaly-detector?",
+  "mode": "Image folder",
+  "note": "Drawn for input.type image_dir",
+  "nodes": [
+    {"id": "files", "label": "Image files", "kind": "external", "row": 0, "col": 0},
+    {"id": "prep", "label": "Resize the image to RGB", "kind": "app", "row": 1, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "PatchCore", "row": 2, "col": 0},
+    {"id": "score", "label": "Score patches against the bank", "kind": "app", "row": 3, "col": 0},
+    {"id": "bank", "label": "Memory bank files", "kind": "external", "row": 3, "col": 1},
+    {"id": "draw", "label": "Draw defect outlines", "kind": "app", "row": 4, "col": 0},
+    {"id": "out", "label": "Annotated images", "kind": "external", "row": 5, "col": 0}
+  ],
+  "edges": [
+    {"from": "files", "to": "prep", "label": "image file"},
+    {"from": "prep", "to": "model", "label": "push, RGB image"},
+    {"from": "model", "to": "score", "label": "pull, patch features"},
+    {"from": "bank", "to": "score", "label": "known-good patches"},
+    {"from": "score", "to": "draw", "label": "defect polygons"},
+    {"from": "draw", "to": "out", "label": "outlined image"}
+  ],
+  "builds": [
+    {"call": "model.run()", "nodes": ["model"]}
+  ]
+}

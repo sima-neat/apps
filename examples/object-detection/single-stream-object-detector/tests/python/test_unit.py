@@ -1,5 +1,6 @@
 """Unit tests for the single-stream object detector: the checks the application leaves to its
-config. tests/cpp/test_unit.cpp runs the same checks in C++.
+config, which tests/cpp/test_unit.cpp runs in C++ too, and the options of the USB camera paths,
+checked in Python only.
 """
 
 from __future__ import annotations
@@ -7,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
 from tests.utils.config_cases import load_example_main
 
@@ -42,3 +44,45 @@ def test_shipped_config_names_a_supported_input_model_and_labels():
     # Core sends to 127.0.0.1 when the host is empty.
     assert config.string("output.insight.host")
     assert config.boolean("input.rtsp.tcp")
+
+
+def _usb_config(tmp_path: Path, usb_format: str) -> Path:
+    """The shipped config switched to a USB camera, as the comment under input.type says."""
+    config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text(encoding="utf-8"))
+    for key in ("codec", "rtsp"):
+        config["input"].pop(key)
+    config["input"] |= {
+        "type": "usb",
+        "source": "usb-camera-0",
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "usb": {"format": usb_format},
+    }
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("usb_format", ["mjpeg", "yuyv"])
+def test_the_usb_format_selects_the_capture_the_model_input_and_the_sender(tmp_path, usb_format):
+    """No camera in CI, so the options each USB stage is opened with are what is checked."""
+    config = main_module.Config.load(_usb_config(tmp_path, usb_format))
+    pyneat = main_module.pyneat
+    stream = main_module.RtspStreamInfo(640, 480, 30)
+    yuyv = usb_format == "yuyv"
+
+    camera = main_module.usb_camera_options(config, stream)
+    assert camera.camera_name == "usb-camera-0"
+    assert camera.format == (pyneat.UsbCameraFormat.YUYV if yuyv else pyneat.UsbCameraFormat.MJPEG)
+    assert (camera.width, camera.height, camera.framerate_num) == (640, 480, 30)
+
+    frame_format = pyneat.Format.YUYV if yuyv else pyneat.Format.NV16
+    model = main_module.model_options(config, stream, frame_format, 50)
+    assert model.preprocess.color_convert.input_format == (
+        pyneat.PreprocessColorFormat.YUYV if yuyv else pyneat.PreprocessColorFormat.NV16
+    )
+
+    # YUYV frames are encoded; the camera's JPEG is forwarded.
+    video = main_module.video_options(config, "usb", usb_format, stream)
+    assert video.is_raw_input() == yuyv

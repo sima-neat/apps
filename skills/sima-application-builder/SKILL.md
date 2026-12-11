@@ -132,7 +132,7 @@ that kept it from being measured.
 | Sources, many streams, many models, and running a graph | [Graph topologies](references/graph-topologies.md) and [Cameras](references/cameras.md) |
 | LLM, VLM, and speech models | [GenAI](references/genai.md) |
 | CMake, the build, and checks on the DevKit | [Validation](references/validation.md) |
-| Docker | [Containers](references/containers.md) |
+| Packaging the application as a Docker image and running it as a container on the DevKit | The `sima-application-containerizer` skill |
 | Video and metadata to Insight or a local window, and where Insight runs, its ports, and what it draws | [Application output](references/application-output.md). Insight setup: the `sima-use-neat-insight` skill when it is installed, otherwise the Insight documentation |
 | Device operations | The Neat Development Environment documentation |
 | A PCIe host application | The `simaai::neat::pcie` and `pyneatpcie` APIs, which this skill does not cover. Core's PCIe host installation ships its own skill for them |

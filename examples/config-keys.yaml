@@ -48,6 +48,9 @@ input.rtsp.tcp:
 input.rtsp.latency_ms:
   type: integer
   meaning: RTSP jitter buffer, in milliseconds.
+input.usb.format:
+  type: string
+  meaning: Capture format of a USB camera, mjpeg for the camera's JPEG frames or yuyv for uncompressed frames. input.width, input.height, and input.fps name one of the camera's modes in this format. The example's config lists the formats it captures.
 input.decoder_buffers:
   type: integer
   meaning: Decoded frames each stream's hardware decoder keeps in its output pool.

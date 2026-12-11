@@ -1,19 +1,17 @@
-model:                       # Face detector model selection.
-  path: <model-path>         # Example: models/<model-pack>.tar.gz
+# Find the faces in every image in a folder with RetinaFace, and save annotated copies.
+model:
+  # The compiled model package. A relative path starts at this file.
+  path: ../../../../../models/retinaface_mobilenet25_mod_0_mpk.tar.gz
 
-io:                          # Input and output paths.
-  input_dir: assets/datasets/coco      # Folder containing input images.
-  output_dir: sandbox/face-detector  # Folder for annotated images.
+input:
+  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
 
-decode:                      # RetinaFace decode settings.
-  confidence_threshold: 0.40 # Minimum face confidence.
-  nms_iou: 0.90              # Overlap threshold for NMS.
-  top_k: 5000                # Candidate boxes before NMS.
-  keep_top_k: 750            # Candidate boxes after NMS.
-  max_draw: 50               # Max faces to draw per image.
-  landmarks: true            # Draw five facial landmarks.
+inference:
+  min_score: 0.40               # Lowest score a face needs.
+  nms_iou: 0.40                 # Overlap at which the weaker of two faces is dropped.
+  max_detections: 750           # Faces kept per image, best first.
+  input_max_width: 3840         # Largest image the model accepts; a larger image fails.
+  input_max_height: 2160        # Raise both for larger images.
 
-runtime:                     # Runtime settings.
-  profile: false             # Print profiling summaries.
-  num_runs: 100              # Number of repeated runs for profiling.
-  verbose: false             # Print verbose runtime output.
+output:
+  dir: sandbox/face-detector    # Folder for one annotated PNG per image.
