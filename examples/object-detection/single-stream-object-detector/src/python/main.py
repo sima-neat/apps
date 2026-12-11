@@ -1,6 +1,7 @@
 """Detect objects in one RTSP, HTTP MJPEG, or USB camera stream with YOLO26, shown in Insight.
 
-The decoded frames feed the model. Insight receives the video and every frame's boxes.
+The decoded frames, or a USB camera's YUYV frames, feed the model. Insight receives the video
+and every frame's boxes.
 """
 
 from __future__ import annotations
@@ -38,8 +39,13 @@ DECODE_TYPES = {
     "h265": pyneat.SimaDecodeType.H265,
     "mjpeg": pyneat.SimaDecodeType.MJPEG,
 }
-# The codec of each input type: HTTP and USB carry only MJPEG, and RTSP names it in input.codec.
-INPUT_CODECS = {"rtsp": "", "http": "mjpeg", "usb": "mjpeg"}
+USB_FORMATS = {
+    "mjpeg": pyneat.UsbCameraFormat.MJPEG,
+    "yuyv": pyneat.UsbCameraFormat.YUYV,
+}
+# The codec of each input type: HTTP carries only MJPEG, RTSP names it in input.codec, and a
+# USB camera names its capture format in input.usb.format.
+INPUT_CODECS = {"rtsp": "", "http": "mjpeg", "usb": ""}
 PULL_TIMEOUT_MS = 100
 
 
@@ -52,12 +58,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def model_options(
     config: Config, stream: RtspStreamInfo, frame_format: pyneat.Format, max_detections: int
 ) -> pyneat.ModelOptions:
-    """YOLO26 on the decoded frames: NV12, or NV16 from a 4:2:2 USB camera."""
+    """YOLO26 on the frames: NV12, NV16 from a 4:2:2 USB camera's JPEG, or the camera's YUYV."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = (
-        pyneat.PreprocessColorFormat.NV16
+        pyneat.PreprocessColorFormat.YUYV
+        if frame_format == pyneat.Format.YUYV
+        else pyneat.PreprocessColorFormat.NV16
         if frame_format == pyneat.Format.NV16
         else pyneat.PreprocessColorFormat.NV12
     )
@@ -102,9 +109,10 @@ def http_options(config: Config, stream: RtspStreamInfo) -> pyneat.HttpMjpegDeco
 
 
 def usb_camera_options(config: Config, stream: RtspStreamInfo) -> pyneat.UsbCameraInputOptions:
-    """One of the camera's MJPEG modes, exactly: width, height, and frame rate."""
+    """One of the camera's modes in input.usb.format, exactly: width, height, and frame rate."""
     options = pyneat.UsbCameraInputOptions()
     options.camera_name = config.string("input.source")
+    options.format = config.choice("input.usb.format", USB_FORMATS)
     options.width = stream.width
     options.height = stream.height
     options.framerate_num = stream.fps
@@ -141,16 +149,34 @@ def detector_graph(model: pyneat.Model) -> pyneat.Graph:
     return graph
 
 
+def yuyv_detector_graph(model: pyneat.Model, camera: pyneat.UsbCameraInfo) -> pyneat.Graph:
+    """YUYV frames -> model -> "detections" output. A YUYV frame does not say which color
+    matrix and range it uses, so the model's Preproc takes them from the camera."""
+    # Core candidate: Model options have no input color, so model.graph() cannot read YUYV
+    # frames and the route is built from the model's three stages.
+    preproc = pyneat.PreprocOptions(model)
+    preproc.input_color = camera.color
+    graph = pyneat.Graph("detector")
+    graph.add(pyneat.nodes.preproc(preproc))
+    graph.add(model.inference())
+    graph.add(model.postprocess())
+    graph.add(pyneat.nodes.output("detections"))
+    return graph
+
+
 def video_options(
     config: Config, input_type: str, codec: str, stream: RtspStreamInfo
 ) -> pyneat.VideoSenderOptions:
     """RTSP H.264, H.265, and MJPEG and a USB camera's JPEG go to Insight as received; decoded
-    HTTP MJPEG frames are encoded as H.264."""
-    if input_type == "http":
-        # Core candidate: no HTTP MJPEG input keeps the stream encoded, so its decoded frames are
-        # encoded again for Insight.
+    HTTP MJPEG frames and a USB camera's YUYV frames are encoded as H.264."""
+    # Core candidate: no HTTP MJPEG input keeps the stream encoded, so its decoded frames are
+    # encoded again for Insight.
+    if input_type == "http" or codec == "yuyv":
         encode = pyneat.SimaEncodeOptions()
         encode.fps = stream.fps
+        if codec == "yuyv":
+            # Fail instead of copying or converting a frame on the CPU before the encoder.
+            encode.input_policy = pyneat.EncoderInputPolicy.RequireDirect
         options = pyneat.VideoSenderOptions.from_raw(encode)
     else:
         # Passthrough(MJPEG) carries RTP/JPEG, at most 2040 pixels per side.
@@ -160,11 +186,23 @@ def video_options(
     return options
 
 
-def camera_video_link() -> pyneat.GraphLinkOptions:
-    """Send the camera's newest JPEG, so a slow video sender cannot hold back the camera."""
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
+def yuyv_video_graph(
+    camera: pyneat.UsbCameraInfo, options: pyneat.VideoSenderOptions
+) -> pyneat.Graph:
+    """YUYV frames -> NV12 in the encoder's layout -> H.264 to Insight."""
+    convert = pyneat.ColorConvertOptions()
+    convert.output_format = pyneat.ImageFormat.NV12
+    convert.surface = pyneat.ImageSurfaceLayout.EncoderNv12
+    convert.color = camera.color
+    convert.color.output_siting = [
+        pyneat.ImageChromaSiting.Cosited,
+        pyneat.ImageChromaSiting.Centered,
+    ]
+    convert.input_colorimetry = camera.colorimetry
+    graph = pyneat.Graph("video")
+    graph.add(pyneat.nodes.color_convert(convert))
+    graph.add(pyneat.groups.video_sender(options))
+    return graph
 
 
 def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
@@ -212,8 +250,13 @@ def send_detections(
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("detections", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
-                raise RuntimeError(f"detections output closed: {run.last_error()}")
+            # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+            # output. With one output, can_pull() tells them apart on a Core with core#1431.
+            if run.last_error() or not run.running() or not run.can_pull():
+                detail = run.last_error()
+                raise RuntimeError(
+                    "detections output closed unexpectedly" + (f": {detail}" if detail else "")
+                )
             continue
         payload = detection_egress.serialize(
             decode_boxes(sample, stream, max_detections),
@@ -233,7 +276,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
     input_type = config.string("input.type")
-    codec = config.choice("input.type", INPUT_CODECS) or config.string("input.codec")
+    codec = config.choice("input.type", INPUT_CODECS) or config.string(
+        "input.usb.format" if input_type == "usb" else "input.codec"
+    )
     # Used by both the model and the box decode.
     max_detections = config.integer("inference.max_detections")
     configured = RtspStreamInfo(
@@ -252,27 +297,37 @@ def main(argv: list[str] | None = None) -> int:
     camera_options = usb_camera_options(config, stream) if input_type == "usb" else None
     camera = pyneat.usb_camera_info(camera_options) if camera_options else None
     frame_format = camera.decoded_format if camera else pyneat.Format.NV12
+    yuyv = frame_format == pyneat.Format.YUYV
     model_path = args.config.absolute().parent / config.string("model.path")
     model = pyneat.Model(
         str(model_path), model_options(config, stream, frame_format, max_detections)
     )
-    detector = detector_graph(model)
-    video = pyneat.groups.video_sender(video_options(config, input_type, codec, stream))
+    detector = yuyv_detector_graph(model, camera) if yuyv else detector_graph(model)
+    sender_options = video_options(config, input_type, codec, stream)
+    video = (
+        yuyv_video_graph(camera, sender_options)
+        if yuyv
+        else pyneat.groups.video_sender(sender_options)
+    )
 
     graph = pyneat.Graph()
     if input_type == "http":
         frames = pyneat.groups.http_mjpeg_decoded_input(http_options(config, stream))
         graph.connect(frames, video)
+    elif yuyv:
+        # A YUYV camera needs no decoder: its frames feed the sender and the model as captured.
+        frames = camera_graph(camera_options, camera)
+        graph.connect(frames, video)
     elif input_type == "usb":
         source = camera_graph(camera_options, camera)
         frames = decoder_graph(codec, stream, frame_format)
         graph.connect(source, frames)
-        graph.connect(source, video, camera_video_link())
+        graph.connect(source, video)
     else:
         source = pyneat.groups.rtsp_encoded_input(rtsp_options(config, stream))
         frames = decoder_graph(codec, stream, frame_format)
         graph.connect(source, frames)
-        # A plain link lets Core tee the encoded stream to the decoder and the video sender.
+        # Core tees H.264 or H.265 to the decoder and the video sender. RTSP MJPEG stays separate.
         graph.connect(source, video)
     graph.connect(frames, detector)
 

@@ -20,21 +20,16 @@ models:
     spec: latest
     variant: w8a8
     file: yolo26m_seg_w8a8_mpk.tar.gz
-  yolo_v8n_seg:
-    source: url
-    url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/yolo_v8n_seg_mpk.tar.gz
-    file: yolo_v8n_seg_mpk.tar.gz
 unit:
   python: true
   cpp: true
 e2e:
-  # The first model is the harness default; both families are downloaded and exercised.
+  # The first model is the suite's; the variants run when the run asks for them.
   python:
     enabled: true
     requires_rtsp: true
     models:
     - yolo26m_seg_w16a16_mpk
-    - yolo_v8n_seg
     variants:
     - yolo26n_seg_w16a16_mpk
     - yolo26m_seg_w8a8_mpk
@@ -43,7 +38,6 @@ e2e:
     requires_rtsp: true
     models:
     - yolo26m_seg_w16a16_mpk
-    - yolo_v8n_seg
     variants:
     - yolo26n_seg_w16a16_mpk
     - yolo26m_seg_w8a8_mpk

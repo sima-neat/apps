@@ -13,7 +13,7 @@ config keys, behavior, tests, publication, and where a lesson goes.
 | `CONTRIBUTING.md` | people who add or change an example | never | the example layout, README contract, test registration, and commands |
 | `docs/neat-api-cheat-sheet/` | contributors' agents | never | one page per Core API, with its options, defaults, and C++ and Python differences |
 | `agents/` | agents that maintain this repository | never | the rules, the coding style, repository skills in `agents/skills/`, and references in `agents/references/` |
-| `skills/` | customers' agents | alone, through sima-cli | customer skills for building and tuning a Neat application |
+| `skills/` | customers' agents | alone, through sima-cli | customer skills for building, tuning, and containerizing a Neat application |
 
 `skills/` stands alone for its reader: it links Core paths and public URLs, never `agents/`,
 `docs/neat-api-cheat-sheet/`, or another file of this repository.
@@ -24,21 +24,17 @@ Claude Code and Codex discover every skill through `.claude/skills/` and `.agent
 which hold one link per skill folder and no copies. A new skill goes in its tree and gets a
 link in both folders. A repository skill's name starts with `apps-` and a customer skill's
 with `sima-`, because Claude Code lets a personal skill of the same name hide a project skill.
-`tests/scripts/test_skill_links_contract.py` checks the links and names.
+`tests/scripts/test_agent_skills.py` checks the links and names.
 
-- Repository skills:
-  [`apps-add-or-convert-example`](agents/skills/apps-add-or-convert-example/SKILL.md) to add
-  an example or convert one to the shared structure,
-  [`apps-write-example-tests`](agents/skills/apps-write-example-tests/SKILL.md) to write,
-  trim, or review an example's tests, [`apps-review-pr`](agents/skills/apps-review-pr/SKILL.md)
-  for every review, and
-  [`apps-write-pr-description`](agents/skills/apps-write-pr-description/SKILL.md) for a pull
-  request description.
+- Repository skills live in [`agents/skills/`](agents/skills/). Each one's description says
+  when to use it.
 - Customer skills, used here too:
   [`sima-application-builder`](skills/sima-application-builder/SKILL.md) to judge how an
-  example uses inputs, graphs, runs, and options, and
+  example uses inputs, graphs, runs, and options,
   [`sima-application-optimizer`](skills/sima-application-optimizer/SKILL.md) to judge copies,
-  queues, buffers, and throughput.
+  queues, buffers, and throughput, and
+  [`sima-application-containerizer`](skills/sima-application-containerizer/SKILL.md) to judge
+  how an example is packaged and run in Docker on a DevKit.
 
 ## References
 
@@ -46,6 +42,7 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
 |---|---|
 | write or review example code | [agents/coding-style.md](agents/coding-style.md) |
 | place code, name config keys, register tests, package, or publish | [agents/rules.md](agents/rules.md) |
+| write or check the wording of any text a person or agent reads | [agents/references/writing.md](agents/references/writing.md) |
 | draw or review an example's graph topology | [agents/references/flowgraph.md](agents/references/flowgraph.md) |
 | use, set, or change a Core API in an example | its page in the [cheat sheet](docs/neat-api-cheat-sheet/README.md), checked as [Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) says |
 | change `skills/` or the cheat sheet, or judge whether a change should | [Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) |

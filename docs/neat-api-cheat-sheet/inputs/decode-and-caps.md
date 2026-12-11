@@ -17,7 +17,7 @@ format, the frame size or the frame rate. Each one takes its target from a
 ## When to use it
 
 Use `SimaDecode` after a source that outputs encoded frames:
-[RtspEncodedInput](rtsp.md), [UsbCameraInput](cameras.md), or
+[RtspEncodedInput](rtsp.md), [UsbCameraInput](cameras.md) capturing MJPEG, or
 [Input](input-node.md) with an encoded payload. When the source can decode by
 itself, use [RtspDecodedInput](rtsp.md) or
 [HttpMjpegDecodedInput](cameras.md) instead. They contain a `SimaDecode`.
@@ -33,42 +33,33 @@ the decoder cannot output. Use `VideoRate` to lower the frame rate.
 
 ## Minimal example
 
-Decode H.264 to NV12 and fix the caps for the model input.
+Decode H.265 to NV12, the default output format, and fix the caps for the model input.
 
 C++
 
 ```cpp
-simaai::neat::SimaDecodeOptions opt;
-opt.type = simaai::neat::SimaDecodeType::H264;
-opt.out_format = "NV12";
-opt.decoder_name = "decoder";
-opt.dec_width = stream.frame_w;
-opt.dec_height = stream.frame_h;
-opt.dec_fps = stream.source_fps;
-decoder.add(simaai::neat::nodes::SimaDecode(opt));
-decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.frame_w, stream.frame_h,
-                                         stream.source_fps, simaai::neat::CapsMemory::Any));
+simaai::neat::SimaDecodeOptions decode;
+decode.type = simaai::neat::SimaDecodeType::H265;
+decode.decoder_name = "decoder";
+decode.dec_width = stream.width;
+decode.dec_height = stream.height;
+decoder.add(simaai::neat::nodes::SimaDecode(std::move(decode)));
+decoder.add(simaai::neat::nodes::CapsRaw("NV12", stream.width, stream.height));
 ```
 
 Python
 
 ```python
-opt = pyneat.SimaDecodeOptions()
-opt.type = pyneat.SimaDecodeType.H264
-opt.out_format = pyneat.Format.NV12
-opt.decoder_name = "decoder"
-opt.dec_width = stream.frame_w
-opt.dec_height = stream.frame_h
-opt.dec_fps = stream.source_fps
-decoder.add(pyneat.nodes.sima_decode(opt))
-decoder.add(pyneat.nodes.caps_raw("NV12", stream.frame_w, stream.frame_h,
-                                  stream.source_fps, pyneat.CapsMemory.Any))
+decode = pyneat.SimaDecodeOptions()
+decode.type = pyneat.SimaDecodeType.H265
+decode.decoder_name = "decoder"
+decode.dec_width = stream.width
+decode.dec_height = stream.height
+decoder.add(pyneat.nodes.sima_decode(decode))
+decoder.add(pyneat.nodes.caps_raw("NV12", stream.width, stream.height))
 ```
 
 Complete flow: [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/)
-
-`VideoRate` followed by `CapsRaw`, added when the configured frame rate differs from the source:
-[yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/)
 
 ## Options
 
@@ -92,12 +83,12 @@ processor, the board's general-purpose CPU.
 | Type | `type` | `type` | `SimaDecodeType::H264` | Encoded input type. See the `SimaDecodeType` table | The stream is H.265, JPEG or MJPEG. Every shipped example sets it |
 | Allocator type | `sima_allocator_type` | `sima_allocator_type` | `2` | Memory allocator for the decoded frames | Not changed in any shipped example; keep the default |
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format of the decoded frames. With `raw_output = true`: `NV12`, `I420`, or `NV16` for JPEG and MJPEG. With `false`, any raw format. `I420` turns off zero-copy output | A 4:2:2 USB camera: `single-stream-object-detector` sets `usb_camera_info().decoded_format`, which can be `NV16` |
-| Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder, also used as the name of its output buffer. Empty names it `n<index>_decoder` | The examples set `"decoder"` |
+| Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder, also used as the name of its output buffer. Empty names it `n<index>_decoder` | The examples set `"decoder"`, because a `Model` reads the buffer named by `Model::Options::upstream_name`, which is `"decoder"` by default |
 | Raw output | `raw_output` | `raw_output` | `true` | `true` outputs the decoder's frames in SiMa memory. `false` adds a format converter and outputs `out_format` in system memory | Not changed in any shipped example; keep the default |
 | Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `CVU` or `APU` | `high-density-multi-stream-object-detector` sets `CVU` for decoded frames that go to the model |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
-| Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | The examples set the stream frame rate they probed |
+| Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |
 | Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `rfdetr-detection-segmentation` sets `32` for MJPEG "while inference and preview retain frames" |
 | Input buffers | `input_buffers` | `input_buffers` | `-1` | How many encoded frames the decoder can queue. `-1` keeps the decoder default | `high-density-multi-stream-object-detector` sets `2` from its config |
 | Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset. The high-density example accepts `auto`, `default`, `low-memory` and `throughput-low-latency` | Many streams on one board. `high-density-multi-stream-object-detector` sets `throughput-low-latency` in its config |
@@ -108,9 +99,9 @@ processor, the board's general-purpose CPU.
 | Parameter | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Format | `format` | `format` | Required | Pixel format, for example `"NV12"` or `"RGB"`. Empty leaves the format open | Set the format the next node needs |
-| Width | `width` | `width` | `-1` | Width in pixels. `-1` leaves it open | The next node needs a fixed size, for example a model input |
-| Height | `height` | `height` | `-1` | Height in pixels. `-1` leaves it open | Same as width |
-| FPS | `fps` | `fps` | `-1` | Whole frames per second, written as `fps/1`. `-1` leaves it open | A later node needs a frame rate, or `VideoRate` needs a target |
+| Width | `width` | `width` | `-1` | Width in pixels. `0` or `-1` leaves it open: Core writes only a value above 0 | The next node needs a fixed size, for example a model input |
+| Height | `height` | `height` | `-1` | Height in pixels. `0` or `-1` leaves it open | Same as width |
+| FPS | `fps` | `fps` | `-1` | Whole frames per second, written as `fps/1`. `0` or `-1` leaves it open, so a config's `0` for "the stream's rate" can be passed as is | A later node needs a frame rate, or `VideoRate` needs a target |
 | Memory | `memory` | `memory` | `CapsMemory::Any` | Memory the caps announce. See the `CapsMemory` table | Not changed in any shipped example; keep the default |
 
 `CapsRaw` has two shortcuts: `CapsNV12SysMem(w, h, fps)` is `CapsRaw("NV12", w, h, fps, CapsMemory::SystemMemory)`, and `CapsI420(w, h, fps, memory)` is `CapsRaw("I420", ...)`.
@@ -119,7 +110,7 @@ processor, the board's general-purpose CPU.
 
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
-| Any | `CapsMemory::Any` | `pyneat.CapsMemory.Any` | Leaves the memory open | Default. The examples set `Any` |
+| Any | `CapsMemory::Any` | `pyneat.CapsMemory.Any` | Leaves the memory open | Default. Leave it unset |
 | System memory | `CapsMemory::SystemMemory` | `pyneat.CapsMemory.SystemMemory` | The caps require system memory. Nothing is copied, so the node before it must already output system memory, for example `VideoConvert` | Not changed in any shipped example; keep the default |
 
 `VideoConvert()`, `VideoScale()`, `VideoRate()`
@@ -153,14 +144,29 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   fails with
   `SimaDecode: raw_output supports only NV12 or I420 (or NV16 for JPEG/MJPEG)`.
   Fix: decode to `NV12` and add `VideoConvert` and `CapsRaw` with the format
-  you need. A name Core does not know, such as `"RGBA"`, does not fail: it
-  becomes `NV12`.
+  you need, for a consumer other than a model; see the next pitfall. A name
+  Core does not know, such as `"RGBA"`, does not fail: it becomes `NV12`.
 - **`raw_output = false` moves frames to system memory.** `SimaDecode` then
   adds a format converter after the decoder and announces `out_format` in
   system memory, so the frames leave SiMa memory. Fix: keep
   `raw_output = true` for frames that go to a model.
-- **A fractional frame rate in `CapsRaw`.** `fps` is a whole number written
-  as `fps/1`, so a rate such as `30000/1001` cannot be set.
+- **A converter in front of a model loses the frame metadata.** Frames from
+  `VideoConvert`, or from `raw_output = false`, failed at the model on a
+  DevKit with `input.meta: GstSimaMeta needs nonnegative frame-id and
+  timestamp`. Fix: convert on the host and push the image to a
+  `Model::Runner`.
+- **A fractional frame rate in `CapsRaw` or `dec_fps`.** Both are whole
+  numbers, so a rate such as `30000/1001` cannot be set, and a probed `30` is
+  another rate. Measured on Neat Core 0.6.2 with one H.264 stream at
+  `30000/1001` and no `source_fps`: `dec_fps = 30` failed `build()` at the
+  decoder with `[misconfig.media_caps] ... incompatible media caps` in 2 of 16
+  runs. With no rate in `dec_fps`, `CapsRaw`, and `source_fps`, 11 runs passed.
+  On a Modalix PCIe Card, a stream at 29.97 FPS behind `CapsRaw` at 30 stopped
+  the graph with `not-negotiated`, and so does any stream whose size or rate
+  differs from the caps. On H.265, the failing option was `source_fps`, see the
+  [RTSP pitfalls](rtsp.md#pitfalls). Fix: leave the rates unset for a stream
+  that announces its rate, or require streams at exactly the configured size
+  and whole-number rate, as the pcie example's README does.
 - **The decoded format does not match the model.** A model's preprocessing is
   prepared for one input format. When frames arrive in another format, or larger than the prepared size, the
   preprocessing rejects them at run time with
@@ -174,11 +180,10 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`next_element`, `input_buffers`, `decoder_tuning`, `memory_opt`)
 - [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`num_buffers` for MJPEG)
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`SimaDecode` MJPEG after `UsbCameraInput`)
-- [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`num_buffers`)
-- [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`VideoRate`, `CapsRaw`)
+- [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one `SimaDecode` per stream, each feeding its own model, `num_buffers` 12 to bound the frames each model holds)
+- [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`SimaDecode` after `RtspEncodedInput`, `CapsRaw` NV12)
 
 ## Source
 
 - C++ header: `include/nodes/sima/SimaDecode.h` (`SimaDecodeType`, `SimaDecodeOptions`, `SimaDecode`), `include/nodes/common/Caps.h` (`CapsRaw`, `CapsNV12SysMem`, `CapsI420`), `include/contracts/ContractTypes.h` (`CapsMemory`), `include/nodes/common/VideoConvert.h`, `include/nodes/common/VideoScale.h`, `include/nodes/common/VideoRate.h`, `include/builder/NextCpuPolicy.h` (APU)
 - Python binding: `python/src/module.cpp`, `SimaDecodeType`, `SimaDecodeOptions`, `CapsMemory`, `nodes.sima_decode`, `nodes.caps_raw`, `nodes.format_filter`, `nodes.caps_nv12_sys_mem`, `nodes.video_convert`, `nodes.video_scale`, `nodes.video_rate`
-- Core commit: `b1f9556c`

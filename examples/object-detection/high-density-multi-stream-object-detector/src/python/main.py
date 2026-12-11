@@ -25,7 +25,7 @@ else:
 from sima_examples import detection_egress
 from sima_examples.config import Config
 from sima_examples.labels import load_labels
-from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
+from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_streams
 from sima_examples.stop_signals import stop_on_signals
 
 RTSP_CODECS = {"h264": pyneat.RtspCodec.H264, "h265": pyneat.RtspCodec.H265}
@@ -43,7 +43,6 @@ def model_options(config: Config, max_detections: int) -> pyneat.ModelOptions:
     options = pyneat.ModelOptions()
     options.verbose = pyneat.VerboseOptions.quiet()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
     options.decode_type = pyneat.BoxDecodeType.YoloV26
@@ -61,7 +60,7 @@ def detector_graph(model: pyneat.Model, config: Config) -> pyneat.Graph:
     detections = pyneat.Graph()
     detections.add(
         pyneat.nodes.output(
-            "detections", pyneat.OutputOptions.every_frame(config.integer("app.queue_depth"))
+            "detections", pyneat.OutputOptions.every_frame(config.integer("inference.queue_depth"))
         )
     )
 
@@ -98,7 +97,7 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.dec_width = stream.width
     decode.dec_height = stream.height
     decode.dec_fps = stream.fps
-    decode.num_buffers = config.integer("app.decoder_buffers")
+    decode.num_buffers = config.integer("input.decoder_buffers")
     decode.input_buffers = 2
     decode.decoder_tuning = "throughput-low-latency"
     decode.memory_opt = True
@@ -110,7 +109,6 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
             stream.width,
             stream.height,
             config.integer("input.fps"),
-            pyneat.CapsMemory.Any,
         )
     )
     graph.add(pyneat.nodes.output("detector_frame"))
@@ -128,12 +126,6 @@ def detector_link(config: Config, index: int) -> pyneat.GraphLinkOptions:
     link.stream_id = stream_id(index)
     link.max_inflight_per_stream = config.integer("inference.max_inflight_per_stream")
     link.max_inflight_total = config.integer("inference.max_inflight_total")
-    return link
-
-
-def video_link() -> pyneat.GraphLinkOptions:
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
     return link
 
 
@@ -156,41 +148,16 @@ def metadata_options(config: Config, index: int) -> pyneat.MetadataSenderOptions
 
 def graph_options(config: Config) -> pyneat.GraphOptions:
     options = pyneat.GraphOptions()
-    options.advanced_execution.internal_queue_depth = config.integer("app.internal_queue_depth")
+    options.advanced_execution.internal_queue_depth = config.integer("inference.internal_queue_depth")
     return options
 
 
 def run_options(config: Config) -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    options.queue_depth = config.integer("app.queue_depth")
+    options.queue_depth = config.integer("inference.queue_depth")
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
-
-
-def stream_info(config: Config, sources: list[str]) -> list[RtspStreamInfo]:
-    """Each stream's frame size and rate: the configured values, and a probe's for each 0.
-
-    Every stream has the same size, because the streams share one model input.
-    """
-    configured = RtspStreamInfo(
-        config.integer("input.width"),
-        config.integer("input.height"),
-        config.integer("input.fps"),
-    )
-    tcp = config.boolean("input.rtsp.tcp")
-    by_url = {url: probe_rtsp_stream_info(url, tcp, configured) for url in set(sources)}
-    # Core gap: a model shared by several streams accepts one input size, and a stream of
-    # another size fails the build with "input spec mismatch".
-    (first_url, first), *others = by_url.items()
-    for url, stream in others:
-        if (stream.width, stream.height) != (first.width, first.height):
-            raise ValueError(
-                "every input.source stream needs the same frame size, because the streams "
-                f"share one model: {first_url} is {first.width}x{first.height}, "
-                f"{url} is {stream.width}x{stream.height}"
-            )
-    return [by_url[url] for url in sources]
 
 
 def decode_boxes(sample: pyneat.Sample, stream: RtspStreamInfo, max_detections: int) -> list:
@@ -219,8 +186,13 @@ def send_detections(
     while not stop.is_set():
         sample = run.pull("detections", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
-                raise RuntimeError(f"detections output closed: {run.last_error()}")
+            # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+            # output. With one output, can_pull() tells them apart on a Core with core#1431.
+            if run.last_error() or not run.running() or not run.can_pull():
+                detail = run.last_error()
+                raise RuntimeError(
+                    "detections output closed unexpectedly" + (f": {detail}" if detail else "")
+                )
             continue
 
         # With one source, Core names the sample after the decoder instead of the stream.
@@ -244,7 +216,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
     sources = config.string_list("input.source")
-    streams = stream_info(config, sources)
+    # Each stream's frame size and rate: the configured values, and a probe's for each 0.
+    streams = probe_rtsp_streams(
+        sources,
+        config.boolean("input.rtsp.tcp"),
+        RtspStreamInfo(
+            config.integer("input.width"),
+            config.integer("input.height"),
+            config.integer("input.fps"),
+        ),
+    )
     labels = load_labels(Path(config.string("model.labels")))
     model_path = args.config.resolve().parent / config.string("model.path")
     # Used by both the model and the box decode.
@@ -260,11 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         graph.connect(rtsp, decoder)
         graph.connect(decoder, detector, detector_link(config, index))
         if config.boolean("output.video_enabled"):
-            graph.connect(
-                rtsp,
-                pyneat.groups.video_sender(video_options(config, index)),
-                video_link(),
-            )
+            graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
         metadata_senders.append(pyneat.MetadataSender(metadata_options(config, index)))
     print(
         f"streams={len(sources)} insight={config.string('output.insight.host')} "

@@ -1,0 +1,202 @@
+"""RetinaFace decode on the host, as Neat has no BoxDecodeType for it (Core gap): priors, boxes,
+landmarks, NMS, and the way back to the image. Mirrors utils/retinaface.h in C++."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+from sima_examples.letterbox import Letterbox
+from sima_examples.nms import keep_after_nms
+
+# The priors assume a 640x640 input: feature maps of 80, 40, and 20 cells.
+INFER_WIDTH = 640
+INFER_HEIGHT = 640
+
+# RetinaFace MobileNet-0.25 prior settings.
+CFG_MNET = {
+    "min_sizes": [[16, 32], [64, 128], [256, 512]],
+    "steps": [8, 16, 32],
+    "variance": [0.1, 0.2],
+    "clip": False,
+}
+
+# The highest-scoring candidates that go into NMS.
+TOP_K = 5000
+
+
+def prior_boxes(image_height: int, image_width: int) -> np.ndarray:
+    anchors: list[float] = []
+    feature_maps = [
+        [np.ceil(image_height / step), np.ceil(image_width / step)] for step in CFG_MNET["steps"]
+    ]
+
+    for k, f in enumerate(feature_maps):
+        min_sizes = CFG_MNET["min_sizes"][k]
+        for i in range(int(f[0])):
+            for j in range(int(f[1])):
+                for min_size in min_sizes:
+                    s_kx = min_size / image_width
+                    s_ky = min_size / image_height
+                    dense_cx = [x * CFG_MNET["steps"][k] / image_width for x in [j + 0.5]]
+                    dense_cy = [y * CFG_MNET["steps"][k] / image_height for y in [i + 0.5]]
+                    for cy in dense_cy:
+                        for cx in dense_cx:
+                            anchors += [cx, cy, s_kx, s_ky]
+
+    out = np.array(anchors, dtype=np.float32).reshape(-1, 4)
+    if CFG_MNET["clip"]:
+        out = np.clip(out, 0, 1)
+    return out
+
+
+def decode(loc: np.ndarray, priors: np.ndarray, variances: list[float]) -> np.ndarray:
+    var0 = variances[0]
+    var1 = variances[1]
+    boxes = np.empty_like(priors)
+    boxes[:, :2] = priors[:, :2] + loc[:, :2] * var0 * priors[:, 2:]
+    boxes[:, 2:] = priors[:, 2:] * np.exp(loc[:, 2:] * var1)
+    boxes[:, :2] -= boxes[:, 2:] / 2
+    boxes[:, 2:] += boxes[:, :2]
+    return boxes
+
+
+def decode_landm(pre: np.ndarray, priors: np.ndarray, variances: list[float]) -> np.ndarray:
+    var0 = variances[0]
+    priors_xy = priors[:, :2]
+    priors_wh = priors[:, 2:]
+    pre_reshaped = pre.reshape(-1, 5, 2)
+    landms = priors_xy[:, None, :] + pre_reshaped * var0 * priors_wh[:, None, :]
+    return landms.reshape(-1, 10)
+
+
+def kept_faces(
+    boxes: np.ndarray, scores: np.ndarray, *, nms_iou: float, top_k: int, max_detections: int
+) -> np.ndarray:
+    """The indices NMS keeps, best first, of the `top_k` best faces, up to `max_detections` (0 or
+    below: no limit). Normalized boxes suffice, as the letterbox scales x and y alike."""
+    order = np.argsort(-scores, kind="stable")
+    if 0 < top_k < len(order):
+        order = order[:top_k]
+    if len(order) == 0:
+        return order
+    limit = max_detections if max_detections > 0 else len(order)
+    return order[keep_after_nms(boxes[order], scores[order], nms_iou, limit)]
+
+
+def to_frame(
+    boxes: np.ndarray, landmarks: np.ndarray, fit: Letterbox
+) -> tuple[np.ndarray, np.ndarray]:
+    """Boxes x1, y1, x2, y2 and landmarks as five x, y pairs, normalized to the model input, in
+    image pixels. `fit` is where Neat's letterbox placed the image in the input."""
+    size = np.array([INFER_WIDTH, INFER_HEIGHT], dtype=np.float32)
+    padding = np.array([fit.pad_left, fit.pad_top], dtype=np.float32)
+    scale = np.array([fit.scale_x, fit.scale_y], dtype=np.float32)
+    points = (np.asarray(landmarks, np.float32).reshape(-1, 5, 2) * size - padding) / scale
+    corners = (np.asarray(boxes, np.float32).reshape(-1, 2, 2) * size - padding) / scale
+    return corners.reshape(-1, 4), points.reshape(-1, 10)
+
+
+def process_landmark_outputs(
+    landmark_0: np.ndarray, landmark_1: np.ndarray, landmark_2: np.ndarray
+) -> np.ndarray:
+    return np.concatenate(
+        [
+            landmark_0.reshape(1, -1, 10),
+            landmark_1.reshape(1, -1, 10),
+            landmark_2.reshape(1, -1, 10),
+        ],
+        axis=1,
+    )
+
+
+def process_bbox_outputs(bbox_0: np.ndarray, bbox_1: np.ndarray, bbox_2: np.ndarray) -> np.ndarray:
+    return np.concatenate(
+        [
+            bbox_0.reshape(1, -1, 4),
+            bbox_1.reshape(1, -1, 4),
+            bbox_2.reshape(1, -1, 4),
+        ],
+        axis=1,
+    )
+
+
+def softmax(x: np.ndarray, axis: int) -> np.ndarray:
+    e_x = np.exp(x - np.max(x, axis=axis, keepdims=True))
+    return e_x / e_x.sum(axis=axis, keepdims=True)
+
+
+def process_class_outputs(
+    class_0: np.ndarray, class_1: np.ndarray, class_2: np.ndarray
+) -> np.ndarray:
+    concatenated = np.concatenate(
+        [
+            class_0.reshape(1, -1, 2),
+            class_1.reshape(1, -1, 2),
+            class_2.reshape(1, -1, 2),
+        ],
+        axis=1,
+    )
+    return softmax(concatenated, axis=2)
+
+
+def parse_retinaface_outputs(
+    tensors: list[np.ndarray],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Boxes, scores, and landmarks from the 9 tensors, each (1, H, C, W), in the order
+    landmark_2..0, bbox_2..0, class_2..0."""
+    if len(tensors) != 9:
+        raise ValueError(f"Expected 9 output tensors, got {len(tensors)}")
+
+    land2, land1, land0, box2, box1, box0, cls2, cls1, cls0 = tensors
+
+    land0 = land0.transpose(0, 3, 1, 2)
+    land1 = land1.transpose(0, 3, 1, 2)
+    land2 = land2.transpose(0, 3, 1, 2)
+    box0 = box0.transpose(0, 3, 1, 2)
+    box1 = box1.transpose(0, 3, 1, 2)
+    box2 = box2.transpose(0, 3, 1, 2)
+    cls0 = cls0.transpose(0, 3, 1, 2)
+    cls1 = cls1.transpose(0, 3, 1, 2)
+    cls2 = cls2.transpose(0, 3, 1, 2)
+
+    landmarks = process_landmark_outputs(land0, land1, land2)
+    bboxes = process_bbox_outputs(box0, box1, box2)
+    scores = process_class_outputs(cls0, cls1, cls2)
+    return bboxes, scores, landmarks
+
+
+def postprocess_retinaface(
+    bboxes: np.ndarray,
+    scores: np.ndarray,
+    landmarks: np.ndarray,
+    fit: Letterbox,
+    *,
+    min_score: float,
+    nms_iou: float,
+    max_detections: int,
+) -> list[dict[str, Any]]:
+    priors = prior_boxes(INFER_HEIGHT, INFER_WIDTH)
+    decoded_boxes = decode(bboxes.squeeze(0), priors, CFG_MNET["variance"])
+
+    # scores: (1, N, 2) -> face prob
+    face_scores = scores.squeeze(0)[:, 1]
+    decoded_landms = decode_landm(landmarks.squeeze(0), priors, CFG_MNET["variance"])
+
+    # Filter by confidence
+    inds = np.where(face_scores > min_score)[0]
+    if len(inds) == 0:
+        return []
+
+    decoded_boxes = decoded_boxes[inds]
+    face_scores = face_scores[inds]
+    decoded_landms = decoded_landms[inds]
+
+    keep = kept_faces(
+        decoded_boxes, face_scores, nms_iou=nms_iou, top_k=TOP_K, max_detections=max_detections
+    )
+    boxes, points = to_frame(decoded_boxes[keep], decoded_landms[keep], fit)
+    return [
+        {"box": box, "score": float(score), "landmarks": landmarks}
+        for box, score, landmarks in zip(boxes, face_scores[keep], points)
+    ]

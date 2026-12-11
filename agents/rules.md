@@ -8,12 +8,14 @@ registration, and commands.
 
 Place each piece of code by the first question it answers yes to:
 
-1. Does it create a `Model`, add or connect a graph node, build a `Run`, or push to or pull
-   from one? It is part of the Neat flow and goes in the entrypoint, `src/python/main.py` and
-   `src/cpp/main.cpp`.
+1. Does it create a `Model`, set a Neat option, build a Neat tensor, add or connect a graph
+   node, build a `Run`, or push to or pull from one? It is part of the Neat flow and goes in
+   the entrypoint, `src/python/main.py` and `src/cpp/main.cpp`, even when other examples hold
+   the same lines.
 2. Would every example need it around a Neat API call? It is a Core gap: write the smallest
    workaround in the example with a one-line comment naming what Core lacks. The review
-   reports it as a Core candidate, and the maintainer decides which become Core issues.
+   reports it as a Core candidate, and the maintainer decides which become Core issues. An
+   option line answers question 1, so it is never a Core gap.
 3. Do two or more examples need it, counting the examples still in `PENDING_EXAMPLES`? It
    goes in the shared library, `support/`.
 4. Otherwise it is the example's own logic: in its entrypoint, or in its `src/python/utils/`
@@ -23,9 +25,10 @@ Place each piece of code by the first question it answers yes to:
 |---|---|---|
 | Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
 | `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the trackers' `tracker.*` |
+| `src/host/`, `src/host/utils/` | A second program that runs on the PC a PCIe card is plugged into, built there from source and not packaged, and its own logic | PCIe high-density `main.cpp`, `frame_tracker.h` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
-| `support/labels/` | Class-label files two or more examples' configs name, one label per line in the model's class-ID order | `coco80.txt`, `coco91.txt` |
-| `src/common/` | Files one example's C++ and Python share, such as the label file of a model only it uses | `config.yaml`, `pcb_label.txt` |
+| `support/labels/` | Every class-label file, one label per line in the model's class-ID order, named for its class set | `coco80.txt`, `pcb6.txt` |
+| `src/common/` | Files one example's C++ and Python share, other than label files | `config.yaml` |
 | Model Registry | Reusable model preparation. Temporary preparation stays in the example's `src/common/` as one development-only flow, outside the packaged runtime | |
 | `tests/utils/`, `support/cpp/sima_examples/testing/` | Test helpers two or more examples' tests use, in Python and C++ | the metadata listener |
 | The example's `tests/python/`, `tests/cpp/` | Test helpers only that example's tests use | high-density `received_metadata_tracker.*` |
@@ -39,32 +42,54 @@ Place each piece of code by the first question it answers yes to:
   lists every packaged module.
 - A change to the shared library updates `support/README.md` in the same pull request: the
   module table, and any note on a helper the change leaves only some examples using. The pull
-  request description lists the change under `Shared library`, and every caller is updated in
-  that pull request.
+  request description lists the change in `What Changed`, and every caller is updated in that
+  pull request.
 - The shared library holds only generic names, keys, and defaults, and is tested once, under
   `tests/scripts/` for Python.
 - The C++ `utils/` files join the example's target through `target_sources`. A Python
   entrypoint imports them with `from utils import <module>`.
 - A Python entrypoint finds `support/python` in a folder above itself, as the high-density
-  example does. `build.sh` and `scripts/get-example.sh` ship that folder, `support/README.md`,
-  `support/labels/`, and `support/cpp/sima_examples/` without `testing/` as reference source.
-- A label file moves from an example's `src/common/` to `support/labels/` when a second
-  example's model uses the same classes in the same class-ID order. An example that keeps a
-  copy deletes it and names the shared file in its own conversion pull request. A config
-  names it as `model.labels: support/labels/<file>`, read from the working directory. A label
-  set with another order or count, such as COCO's 80 classes and its 91 class IDs, is its own
-  file. A class ID that names no class has the line `N/A`.
+  example does. The bundle ships that folder, `support/README.md`, `support/labels/`, and
+  `support/cpp/sima_examples/` without `testing/` as reference source.
+- `cmake/Packaging.cmake` declares every file the bundle and the test bundle ship. The
+  exceptions are the binaries and the two `deps/*.json` files `scripts/ci/package-apps.sh`
+  writes. When a pull request adds a `support/` folder that configs or code read, it adds an
+  install rule for that folder there. The installed bundle and a fetched example hold only the
+  folders those rules ship.
+- `scripts/get-example.sh` fetches one example with the bundle's whole `support/` and `deps/`.
+  It also copies each `assets/datasets/<folder>` that the example's files name. A dataset path
+  built in code is missing from a fetched example. A new top-level folder that
+  `cmake/Packaging.cmake` ships is missing too, until `scripts/get-example.sh` names it in its
+  folder list.
+  The script refuses an example whose files other than `README.md` name another example as
+  `<category>/<name>`, because that example needs the whole bundle.
+- Every label file lives in `support/labels/`, named for its class set, even when only one
+  example's model uses those classes. An example keeps no label file of its own: one that
+  still has a copy deletes it and names the shared file in its conversion pull request. A
+  config names it as `model.labels: support/labels/<file>`, read from the working directory.
+  A label set with another order or count, such as COCO's 80 classes and its 91 class IDs, is
+  its own file. A class ID that names no class has the line `N/A`.
 - Platform tooling owns provisioning, recovery, and setup of the host, network, mounts,
   devices, and the SDK. Examples start from a prepared system.
 
 ## Config keys
 
 - `examples/config-keys.yaml` lists the key names examples share, each with a type and a
-  meaning. An example uses those names for the settings listed there and puts every setting
-  only it has under `app.`.
-- A converted example that needs an unlisted shared setting adds the key to the file in the
-  same pull request. A new key, shared or under `app.`, names a setting no listed key covers,
-  even under another name or unit.
+  meaning. An example uses those names for every setting they cover. A new key names a setting
+  no listed key covers, even under another name or unit.
+- Name a new setting for its category, such as `input.`, `inference.`, `tracking.`, or
+  `output.`, not for the example, so any example of that kind can use it. Add it to
+  `examples/config-keys.yaml` in the same pull request, with a meaning that holds for any
+  example, even while only one example uses it. A Core option, such as
+  `RunOptions::queue_depth`, and a setting every example of its kind has, such as a tracker's
+  thresholds, always get a shared name, because renaming a key later breaks every customer
+  config that uses it.
+- Only the example's own logic, such as BlazePose's crop scale, goes under `app.`.
+  `tests/scripts/test_config_keys.py` skips the `app.` prefix, so a setting that belongs to
+  a category and is hidden under `app.` loses both its shared name and the registered key's
+  type check, and no test fails to say so. That check is a type predicate only: a `number`
+  key accepts `2` for a threshold the registry describes as 0 to 1, so the example's own
+  unit tests still own the ranges, as Tests below says.
 - `tests/scripts/test_config_keys.py` checks every converted example's config files. The pull
   request that converts an example removes it from `PENDING_EXAMPLES`.
 - Each shipped config holds only keys the example reads. Tests write their own values with
@@ -88,10 +113,50 @@ Place each piece of code by the first question it answers yes to:
 
 ## Tests
 
+- CI tests the installed bundle, not the source tree. The build job builds every example and
+  packages the runtime bundle and the test bundle. A DevKit job installs the runtime bundle
+  with the customer's installer, unpacks the test bundle over it, and runs
+  `tests/test.sh --all --strict`. CI publishes the runtime bundle only after those tests pass.
+  An example therefore runs with only the files the runtime bundle ships, and a test reads
+  only files the two bundles ship. Contract tests that read `build.sh`, workflows, or portal
+  sources live in `tests/scripts/` and run on the source checkout. The PCIe job is the
+  exception: it builds a PCIe example's `src/host/` program and its tests from the source
+  checkout, as the example's README says, and runs them against the installed card bundle.
+  `tests/README.md` "Two-Stage Vulcan CI" has the steps.
+- Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
+  validation for a pull request description, resolve the Core the branch uses. A detached
+  checkout resolves `develop`, so name the branch:
+
+  ```bash
+  NEAT_APPS_DEPENDENCY_BRANCH=<branch> ./build.sh --only-resolve-neat-core
+  ```
+
+  It prints `<ref>-<revision>`. Compare it with the board's Core in `neat --json`:
+  `components.core.provenance.vulcanRef` is the ref and `components.core.tag` the revision. On
+  a mismatch, stop, report both, and print the install command with the resolved values
+  filled in:
+
+  ```bash
+  sima-cli neat install core@<ref>:<revision>
+  ```
+
+  Run it on the board only after the user agrees, because binaries built against one Core can
+  fail to load on another Core's `libsima_neat`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
-  Register enabled C++ tests with CMake. `build.sh`, `tests/test.sh`, and workflow filters
-  name no individual test, so one registration serves local runs and CI.
+  A test that needs a PCIe card sets the key `CONTRIBUTING.md` "Test Scope" names. Push runs
+  skip the PCIe job, so a pull request that changes such an example or `scripts/ci/pcie/`
+  records the PCIe run that section describes.
+  A test that needs other hardware Apps CI lacks, such as a MIPI camera, is registered in the
+  build that runs it. It is disabled in `test-scope.yaml` with that reason, and the pull
+  request records its manual run. Register enabled C++ tests with CMake. `build.sh`,
+  `tests/test.sh`, and workflow filters name no individual test, so one registration serves
+  local runs and CI.
+- `sima_neat_apps_module` installs the example binary and its unit and e2e test binaries. A
+  test binary created another way is named `<example>_unit_test` or `<example>_e2e_test`,
+  because `tests/test.sh` runs only those. It needs an install rule written as
+  `cmake/ExampleModule.cmake` writes one for its test binaries. Without the name or the rule,
+  `scripts/ci/package-apps.sh` fails.
 - Unit tests check what the application leaves to its config: every shipped config loads
   with the shared `Config`, its codec, model, and label file are ones the application
   supports, and its numbers are in range. `tests/scripts/test_config_keys.py` checks that
@@ -112,15 +177,25 @@ Place each piece of code by the first question it answers yes to:
   there, start the streams, and copy their URLs into the config.
 - A change to a rule every README follows accounts for every example and updates the
   template, the validator, and the contract tests that can check it.
+- Repository files name no Core commit. Name the Core release, such as `Neat Core 0.6.0 or
+  newer`, or the Core issue, such as `core#1081`, because a commit hash tells a reader nothing
+  and goes stale.
+- Files, pull request text, and review comments name no specific machine: no board, host,
+  or Insight IP address or hostname, no lab or site name, and no home directory or local
+  path of one person's machine, such as `/Users/<name>` or `~/py-extra`. Code and configs
+  read these values from the config or the command line, and docs and logs write a
+  placeholder, such as `<board-ip>`, `<insight-host>`, or `<path>`, because each reader's
+  values differ and the repository is public.
 - The repository is public. It holds source, docs, and shipped assets only: credentials,
   customer information, internal material, agent plans, scratch notes, and build or runtime
   artifacts stay elsewhere.
 
 ## Skills and cheat sheet
 
-`skills/sima-application-builder` and `skills/sima-application-optimizer` teach customers'
-agents the public Neat APIs for any project: inputs, graph topologies, runs, options, and
-tuning. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
+`skills/sima-application-builder`, `skills/sima-application-optimizer`, and
+`skills/sima-application-containerizer` teach customers' agents the public Neat APIs for any
+project: inputs, graph topologies, runs, options, tuning, and running the application in a
+container on a DevKit. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
 `agents/`, `docs/neat-api-cheat-sheet/`, or other repository files.
 
 `docs/neat-api-cheat-sheet/` holds one page per Core API, with its options, defaults, and C++
@@ -132,7 +207,7 @@ Every pull request feeds what its work taught back into these files:
 - **Check:** before an example uses, sets, or changes a Core API, read its cheat sheet page
   and compare it with the header and `python/src/module.cpp` at the Core that
   `deps/manifest.json` names as `neat-core`. A wrong or missing option, default, or language
-  difference is fixed in the same pull request, and the page's Core commit is updated.
+  difference is fixed in the same pull request.
 - **Lesson:** a finding the work established, by reading Core source or by a measurement on a
   board, goes where it applies:
 
@@ -141,13 +216,14 @@ Every pull request feeds what its work taught back into these files:
   | An API option, default, error, or behavior | Its page in `docs/neat-api-cheat-sheet/`, following `docs/neat-api-cheat-sheet/TEMPLATE.md` |
   | A node, link, or topology pattern, and when to choose it | `skills/sima-application-builder/references/` |
   | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
+  | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-application-containerizer/references/` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 
 - **Lift:** a cheat sheet pitfall or behavior that changes how any application should be
   built or tuned, such as `GraphLinkOptions::queue_depth` adding no buffering, also goes into
   the matching skill reference, written in full there.
 - **Generalize:** write a lesson brief and to the point, as general as it holds, as a rule
-  with its condition: when X, do Y, because Z. It names the condition, not the example where it
+  with its condition: when X, do Y, because Z. Write it by [the language rules](references/writing.md#language). It names the condition, not the example where it
   was found, and holds for any application that meets the condition. A fact that holds only for one example stays in that example's README.
   A fact about one API, such as a `BoxDecodeType` value or an option default, is stated
   exactly, because it holds wherever that API is used.

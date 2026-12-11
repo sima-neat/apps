@@ -14,10 +14,12 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <string>
 #include <thread>
 #include <utility>
@@ -32,9 +34,12 @@ constexpr const char* kExampleName = "single-stream-object-detector";
 constexpr int kFrames = 100;
 // Above the shipped 0.30, so the scores show that the example applies inference.min_score.
 constexpr double kMinScore = 0.5;
-// The USB case asks the camera for this MJPEG mode.
+// The USB MJPEG case asks the camera for this mode.
 constexpr int kUsbWidth = 1280;
 constexpr int kUsbHeight = 720;
+// The USB YUYV case asks for this mode, which UVC cameras commonly list at 30 fps.
+constexpr int kUsbYuyvWidth = 640;
+constexpr int kUsbYuyvHeight = 480;
 
 // The test stream's frame size, which the config must state, read over TCP as the example
 // reads RTSP; zero when it cannot be read.
@@ -96,12 +101,24 @@ std::vector<std::array<unsigned char, 12>> drain_video(int socket, const std::at
   }
 }
 
+// Insight's pairing: the metadata's timestamp on the 90 kHz RTP clock is within 1 ms of a video
+// frame's RTP timestamp.
+bool pairs(int64_t timestamp_ms, const std::set<uint32_t>& rtp_timestamps) {
+  const auto ticks = static_cast<uint32_t>(timestamp_ms * 90);
+  return std::any_of(rtp_timestamps.begin(), rtp_timestamps.end(), [ticks](uint32_t rtp) {
+    return (ticks > rtp ? ticks - rtp : rtp - ticks) <= 90;
+  });
+}
+
 int run_source_case(const std::string& binary, const std::string& model_path,
                     const StreamSourceCase& source_case, const std::string& source,
                     const std::string& label) {
+  // A USB case's codec field carries input.usb.format.
   const bool usb = source_case.type == "usb";
+  const bool yuyv = usb && source_case.codec == "yuyv";
   // An RTSP stream's size and rate come from the application's probe.
-  const auto [width, height] = usb                          ? std::pair{kUsbWidth, kUsbHeight}
+  const auto [width, height] = yuyv  ? std::pair{kUsbYuyvWidth, kUsbYuyvHeight}
+                               : usb ? std::pair{kUsbWidth, kUsbHeight}
                                : source_case.type == "rtsp" ? std::pair{0, 0}
                                                             : frame_size(source);
   if (source_case.type != "rtsp" && (width <= 0 || height <= 0)) {
@@ -125,6 +142,9 @@ int run_source_case(const std::string& binary, const std::string& model_path,
          << "\n";
   if (source_case.type == "rtsp") {
     config << "  codec: " << source_case.codec << "\n  rtsp:\n    tcp: true\n    latency_ms: 100\n";
+  }
+  if (usb) {
+    config << "  usb:\n    format: " << source_case.codec << "\n";
   }
   config << "inference:\n  frames: " << kFrames << "\n  min_score: " << kMinScore
          << "\n  nms_iou: 0.60\n  max_detections: 50\noutput:\n  insight:\n    host: 127.0.0.1"
@@ -198,7 +218,8 @@ int run_source_case(const std::string& binary, const std::string& model_path,
     return 1;
   }
   // RTSP H.264 (RTP payload type 96), H.265 (98), and MJPEG (26) and a USB camera's JPEG (26)
-  // go to Insight as received; decoded HTTP frames are encoded as H.264 (96).
+  // go to Insight as received; decoded HTTP frames and a USB camera's YUYV frames are encoded as
+  // H.264 (96).
   const int payload_type = source_case.type == "http"     ? 96
                            : source_case.codec == "h265"  ? 98
                            : source_case.codec == "mjpeg" ? 26
@@ -208,6 +229,21 @@ int run_source_case(const std::string& binary, const std::string& model_path,
     std::cerr << "[FAIL] " << label << " did not publish RTP video with payload type "
               << payload_type << " to Insight\n";
     return 1;
+  }
+  // Insight draws each message's boxes on the video frame its timestamp names.
+  std::set<uint32_t> rtp_timestamps;
+  for (const auto& header : headers) {
+    rtp_timestamps.insert(static_cast<uint32_t>(header[4]) << 24 | header[5] << 16 |
+                          header[6] << 8 | header[7]);
+  }
+  for (const auto* batch : {&metadata.messages, &following.messages, &rest.messages}) {
+    for (const auto& message : *batch) {
+      if (!pairs(message.timestamp_ms, rtp_timestamps)) {
+        std::cerr << "[FAIL] " << label << " sent metadata timestamp " << message.timestamp_ms
+                  << " that no video frame carries\n";
+        return 1;
+      }
+    }
   }
   std::cout << "[OK] " << label << " sent " << kFrames
             << " frames of detection metadata and Insight video\n";
@@ -255,15 +291,21 @@ int main(int argc, char** argv) {
           {"http_mjpeg", "SIMANEAT_TEST_HTTP_MJPEG_URL", "http", "mjpeg", 30, false},
       },
       run_case);
-  // USB capture needs a camera on the DevKit, which CI runners do not have, so this case runs
+  // USB capture needs a camera on the DevKit, which CI runners do not have, so these cases run
   // only when SIMANEAT_TEST_USB_CAMERA names one (see usb_camera_ids()), even under --strict.
   int usb_rc = 0;
   bool usb_ran = false;
   if (const char* camera = env_or_null("SIMANEAT_TEST_USB_CAMERA")) {
     usb_ran = true;
-    usb_rc = run_case({"usb_camera", "SIMANEAT_TEST_USB_CAMERA", "usb", "mjpeg", 30, true}, camera);
+    for (const StreamSourceCase& usb_case : std::vector<StreamSourceCase>{
+             {"usb_camera", "SIMANEAT_TEST_USB_CAMERA", "usb", "mjpeg", 30, true},
+             {"usb_camera_yuyv", "SIMANEAT_TEST_USB_CAMERA", "usb", "yuyv", 30, true},
+         }) {
+      usb_rc |= run_case(usb_case, camera);
+    }
   } else {
-    std::cerr << "[SKIP] set SIMANEAT_TEST_USB_CAMERA to a USB camera ID to run usb_camera e2e\n";
+    std::cerr << "[SKIP] set SIMANEAT_TEST_USB_CAMERA to a USB camera ID to run the usb_camera "
+                 "and usb_camera_yuyv e2e\n";
   }
   if (rc != 0 || usb_rc != 0) {
     return 1;

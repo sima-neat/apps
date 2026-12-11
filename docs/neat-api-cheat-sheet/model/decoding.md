@@ -48,32 +48,35 @@ constructor ([model.md](model.md)).
 
 C++, from
 [`pcb-defect-detector/src/cpp/main.cpp`](../../../examples/object-detection/pcb-defect-detector/src/cpp/main.cpp)
-(lines 334–338, de-indented):
+(lines 71–76, de-indented):
 
 ```cpp
-opt.decode_type = simaai::neat::BoxDecodeType::YoloV26;
-opt.score_threshold = cfg.score_threshold;
-opt.nms_iou_threshold = cfg.nms_iou;
-opt.top_k = cfg.max_detections;
-opt.num_classes = static_cast<int>(labels.size());
+options.decode_type = neat::BoxDecodeType::YoloV26;
+options.score_threshold = static_cast<float>(config.number("inference.min_score"));
+options.nms_iou_threshold = static_cast<float>(config.number("inference.nms_iou"));
+options.top_k = max_detections;
+// Loading fails when the label file's class count differs from the model's.
+options.num_classes = static_cast<int>(labels.size());
 ```
 
 Python, from
 [`pcb-defect-detector/src/python/main.py`](../../../examples/object-detection/pcb-defect-detector/src/python/main.py)
-(lines 371–375, de-indented):
+(lines 53–58, de-indented):
 
 ```python
-opt.decode_type = pyneat.BoxDecodeType.YoloV26
-opt.score_threshold = cfg.score_threshold
-opt.nms_iou_threshold = cfg.nms_iou
-opt.top_k = cfg.max_detections
-opt.num_classes = len(labels)
+options.decode_type = pyneat.BoxDecodeType.YoloV26
+options.score_threshold = config.number("inference.min_score")
+options.nms_iou_threshold = config.number("inference.nms_iou")
+options.top_k = max_detections
+# Loading fails when the label file's class count differs from the model's.
+options.num_classes = len(labels)
 ```
 
-The example reads each result in its `decode_detections` function: it checks
-the tag of the one output tensor, then calls `decode_bbox_tensor` (Python
-`pyneat.detections.decode_bbox_tensor`) with the frame's width and height and
-`strict` on, which gives a list of `Box` records in the frame's pixels.
+The example reads each result in its `detect_defects` function: it calls
+`decode_bbox_tensor` (Python `pyneat.detections.decode_bbox_tensor`) on the one
+output tensor with the image's width and height, `max_detections` as
+`expected_topk`, and `strict` on, which gives a list of `Box` records in the
+image's pixels.
 
 On a DevKit, the YOLO26n package with no `decode_type` returned six float32
 tensors: three `[1, H, W, 4]` box heads and three
@@ -94,11 +97,11 @@ no effect while `decode_type` is `Unspecified` (see Pitfalls).
 |---|---|---|---|---|---|
 | Decoder | `decode_type` | `decode_type` | `BoxDecodeType::Unspecified`: no BoxDecode stage; the route returns raw head tensors | Selects the decoder for the model family and adds the BoxDecode stage. See [`BoxDecodeType` values](#boxdecodetype-values). | Set it for every detection, pose, segmentation, oriented-box or SuperPoint model you want decoded. Pick the value for the family and export of your model, as the model's documentation names it. |
 | Head layout | `decode_type_option` | `decode_type_option` | `BoxDecodeTypeOption::Auto`: the package's contract decides | Forces one arrangement of the head tensors when the decoder cannot tell it apart. See [`BoxDecodeTypeOption` values](#boxdecodetypeoption-values). | `Auto` decides logits or probabilities only when the package's tensor names or score activation declare it. A decoded score above 1 means it read logits as probabilities: set the matching `...Logit` option, such as `GroupedByRoleLogit`, and do not clamp the scores. Core's decode-types guide names one more case: a YOLOv6 export with grouped `[bbox, class_prob]` outputs needs `GroupedByRoleProbability` and `num_classes`. |
-| Score threshold | `score_threshold` | `score_threshold` | `0.0`: no score filter | Drops detections whose score is below this value. `0` keeps zero-score detections; NMS and `top_k` still apply. For `SuperPoint`, `0` takes the profile's default, for example 0.1 for `A65V1`. | Set it to the confidence below which a detection is noise for your application: the YOLO26 Object Detector uses 0.40, the PCB Defect Detector 0.25, the SSD-MobileNet Object Detector 0.55. Raise it when a live display shows false boxes. Lower it only when you rank or filter the boxes yourself. |
-| NMS overlap | `nms_iou_threshold` | `nms_iou_threshold` | `0.0`. For YOLO26 (`YoloV26`, `YoloV26Pose`, `YoloV26Seg`) this turns NMS off. It does not turn NMS off for the other detectors: YOLOv5 to v10, YOLOX, EfficientDet, SSD and `YoloV8Obb` always run NMS, and at `0` it removes every box that overlaps a higher-scoring box of the same class, even slightly. With the default, these decoders silently lose objects that overlap (see Pitfalls). | Non-maximum suppression (NMS), the step that removes duplicate boxes, removes a box that overlaps a higher-scoring box of the same class by more than this IoU (intersection over union, 0–1). | Set 0.45 to 0.6 for every decoder that runs NMS, as the YOLO26 examples do. Raise it when real objects overlap, such as a crowd, so their boxes are kept. Lower it when the same object gets two boxes. Leave `0` for `YoloV26Obb`, `Detr` and `DetrFocal`, which apply no NMS. |
-| Detection cap | `top_k` | `top_k` | `0`: unset, and box routes fail on it (see Pitfalls) | The most detections one frame can return. It also sizes the output tensor: 4 + 24 × `top_k` bytes for plain boxes. | Always set it on a box route, to the most objects you expect in one frame: 50 in the YOLO26 Object Detector, 300 in the PCB Defect Detector for many small defects. For `SuperPoint`, `0` takes the profile default (600 for `A65V1`). |
-| SuperPoint settings | `superpoint` | `superpoint` | `SuperPointOptions{}`: profile `Auto`, `nms_radius = -1`, `border_margin = -1`, Float32 descriptors, `FeaturePointsV1` output | Settings of the `SuperPoint` decoder. See [SuperPoint and YOLOX settings](#superpoint-and-yolox-settings). | Only with `decode_type = SuperPoint`. The SuperPoint Feature Extractor sets the `A65V1` profile, `FeaturePointsV1` output and Float32 descriptors explicitly. |
-| Class count | `num_classes` | `num_classes` | `0`: taken from the model package | The number of classes the detection heads produce. | Set it when the package cannot give the right count. The Multi-Stream Multi-Model example sets `1` for YOLO pose, whose package declares 80 detector classes for single-class pose heads. For every YOLO26 type, `YoloV5` and `YoloXSegPose`, a value that differs from the heads fails, so leave `0` there unless you want that check. Other types print a warning and use your value. |
+| Score threshold | `score_threshold` | `score_threshold` | `0.0`: no score filter | Drops detections whose score is below this value. `0` keeps zero-score detections; NMS and `top_k` still apply. It must be below 1: on a DevKit, YOLO26n with `1.0` failed at build with `[misconfig.pipeline_shape] ... BoxDecode kernel recipe: thresholds: detection must be in [0,1); NMS in [0,1]`, although the stage check in `BoxDecodeStageSemantics.cpp` accepts 0 to 1. For `SuperPoint`, `0` takes the profile's default, for example 0.1 for `A65V1`. | Set it to the confidence below which a detection is noise for your application: the YOLO26 Object Detector uses 0.40, the PCB Defect Detector 0.25, the SSD-MobileNet Object Detector 0.55. Raise it when a live display shows false boxes. Lower it only when you rank or filter the boxes yourself. |
+| NMS overlap | `nms_iou_threshold` | `nms_iou_threshold` | `0.0`. For YOLO26 (`YoloV26`, `YoloV26Pose`, `YoloV26Seg`) this turns NMS off. It does not turn NMS off for the other detectors: YOLOv5 to v10, YOLOX, EfficientDet, SSD and `YoloV8Obb` always run NMS, and at `0` it removes every box that overlaps a higher-scoring box of the same class, even slightly. With the default, these decoders silently lose objects that overlap (see Pitfalls). | Non-maximum suppression (NMS), the step that removes duplicate boxes, removes a box that overlaps a higher-scoring box of the same class by more than this IoU (intersection over union, 0–1). | Set 0.45 to 0.6 for every decoder that runs NMS, as the YOLO26 examples do. Raise it when real objects overlap, such as a crowd, so their boxes are kept. Lower it when the same object gets two boxes. Leave `0` for `YoloV26Obb`, `Detr` and `DetrFocal`, which apply no NMS. `YoloV26Obb` rejects any other value: the build fails with `YOLO26-OBB does not support per-tile NMS`. Rotated NMS (`YoloV8Obb`): 0.7 is Ultralytics' default for oriented boxes. |
+| Detection cap | `top_k` | `top_k` | `0`: unset, and box routes fail on it (see Pitfalls) | The most detections one frame can return. It also sizes the output tensor: 4 + 24 × `top_k` bytes for plain boxes. | Always set it on a box route, to the most objects you expect in one frame: 50 in the YOLO26 Object Detector, 300 in the PCB Defect Detector for many small defects. For `SuperPoint`, `0` takes Core's default of 600 for every profile. |
+| SuperPoint settings | `superpoint` | `superpoint` | `SuperPointOptions{}`: profile `Auto`, `nms_radius = -1`, `border_margin = -1`, Float32 descriptors, `FeaturePointsV1` output | Settings of the `SuperPoint` decoder. See [SuperPoint and YOLOX settings](#superpoint-and-yolox-settings). | Only with `decode_type = SuperPoint`. The SuperPoint Feature Extractor sets the `A65V1` profile explicitly. |
+| Class count | `num_classes` | `num_classes` | `0`: taken from the model package | The number of classes the detection heads produce. | Set it when the package cannot give the right count. For `YoloV8Pose` and `YoloV26Pose`, `0` becomes `1`, `1` is accepted, and any other value fails with `pose decode requires num_classes=1` (`BoxDecodeStageSemantics.cpp`). For the other YOLO26 types, `YoloV5` and `YoloXSegPose`, a value that differs from the heads fails, so leave `0` there unless you want that check. Other types print a warning and use your value. |
 | YOLOX keypoint classes | `yolox_seg_pose` | `yolox_seg_pose` | `YoloXSegPoseOptions{}`: empty `pose_classes`, every class has keypoints | Settings of the `YoloXSegPose` decoder. See [SuperPoint and YOLOX settings](#superpoint-and-yolox-settings). | Only with `YoloXSegPose`, for a model whose classes mix objects with and without keypoints. |
 | Source width (deprecated) | `boxdecode_original_width` | `boxdecode_original_width` | `0`: use the size the route's preprocessing records | Width, in pixels, of the image the boxes are mapped back to. Set it with `boxdecode_original_height`. | Leave it `0` on an image route, which knows the frame size (see Pitfalls). Set it on a tensor route, where you preprocess the image yourself and Neat cannot know the source size; without it the first run fails. |
 | Source height (deprecated) | `boxdecode_original_height` | `boxdecode_original_height` | `0` | Height of the image the boxes are mapped back to. | Same cases as the source width. |
@@ -140,9 +143,9 @@ reads it (see [Reading the result](#reading-the-result-the-decode-helpers)).
 | `YoloX` | YOLOX with separate box, objectness and class heads | `BBOX`: `decode_bbox` |
 | `Ssd` | Four prepared SSD models only: SSD300, SSD-Mobile-300, SSD-Mobile-320 and SSDlite-Mobile-320. Needs a `Stretch` resize; any other SSD fails | `BBOX`: `decode_bbox` |
 | `SuperPoint` | SuperPoint keypoints and descriptors | `FEATURE_POINTS_V1`: `decode_superpoint` |
-| `YoloV26Obb` | YOLO26 oriented (rotated) boxes. No NMS; leave `nms_iou_threshold` at 0 | `BBOX_OBB_V1`: `decode_obb` |
+| `YoloV26Obb` | YOLO26 oriented (rotated) boxes. No NMS: a nonzero `nms_iou_threshold` fails the build. Needs one scale on both axes (see Pitfalls) | `BBOX_OBB_V1`: `decode_obb` |
 | `YoloXSegPose` | A YOLOX export with box, mask and keypoint heads together | Boxes, masks and keypoints in one tensor: `decode_segmentation_pose` |
-| `YoloV8Obb` | YOLOv8 and YOLO11 oriented boxes, with rotated NMS | `BBOX_OBB_V1`: `decode_obb` |
+| `YoloV8Obb` | YOLOv8 and YOLO11 oriented boxes, with rotated NMS. Needs one scale on both axes (see Pitfalls) | `BBOX_OBB_V1`: `decode_obb` |
 | `DetrFocal` | DETR-style query detectors with normalized boxes and sigmoid class scores, without a background class. Needs a `Stretch` resize; no NMS | `BBOX`: `decode_bbox` |
 | `MobileSam` | MobileSAM prompt decoder. Its image encoder needs a top-left letterbox | One mask at the original image size: `decode_segmentation` |
 | `EdgeTamSeg` | EdgeTAM mask decoder | One mask: `decode_segmentation` |
@@ -206,8 +209,8 @@ The helpers read the packed tensor a BoxDecode route returns, in your
 application, on the host CPU. Each one fails on a tensor of another kind,
 except `decode_bbox_tensor` with an untagged tensor and `parse_bbox_bytes`
 with any bytes (see Pitfalls). Coordinates come out in the source image's
-pixels as the route wrote them; `img_w` and `img_h` (Python `clamp_to`) only
-clamp boxes to that rectangle.
+pixels as the route wrote them, except `decode_superpoint`'s; see Pitfalls.
+`img_w` and `img_h` (Python `clamp_to`) only clamp boxes to that rectangle.
 
 | C++ | Python | Reads | Returns |
 |---|---|---|---|
@@ -228,8 +231,7 @@ clamp boxes to that rectangle.
 - `read_detection_format(tensor)` (Python
   `pyneat.detections.read_detection_format`) returns the tag, and
   `detection_format_is_bbox(format)` (Python
-  `pyneat.detections.format_is_bbox`) checks it, as the PCB Defect Detector
-  does before it decodes.
+  `pyneat.detections.format_is_bbox`) checks it.
 
 ### `Box` and `BoxDecodeResult`
 
@@ -276,6 +278,26 @@ payload stores whole pixels, so the floats have no fractional part.
 
 ## Pitfalls
 
+- **A tracker's recovery stage needs the boxes `score_threshold` drops.**
+  ByteTrack-style matching has a second stage that continues an existing track
+  from a detection below the class's high threshold, down to its
+  `low_score_threshold`. A `score_threshold` above that value means those
+  detections never leave the model, so that stage is dead code: an object whose
+  score dips does not continue its track but goes unmatched, which marks the
+  track lost. A lost track publishes nothing, survives `max_missing_frames`
+  frames and is then dropped, and only a detection at or above the class's high
+  threshold can recover its ID. The track therefore breaks or disappears for as
+  long as the object stays weak, rather than riding the dip out. Fix: keep
+  `score_threshold` at or below the lowest matching threshold of every tracked
+  class, and assert it in the example's unit test, because nothing at runtime
+  reports the mismatch. `tracked-object-describer` and
+  `multi-stream-tracker` both set `inference.min_score` to `0.10` for class
+  thresholds that reach `0.10`.
+- **SuperPoint keypoints are in model-input pixels** (sima-neat/core#1328).
+  Fix: scale them by the source size over `resolved_preprocess_plan().mla_contract`.
+  This holds only after a `Stretch` resize that runs. See the pitfall "An unset
+  resize letterboxes with black padding" in [preprocessing.md](preprocessing.md).
+  A letterbox pads the image, so remove the padding before you scale.
 - **Decode options without `decode_type` do nothing.** With `score_threshold`,
   `nms_iou_threshold` and `top_k` set but `decode_type` left `Unspecified`,
   YOLO26n on a DevKit returned the six raw head tensors, with no warning. Fix:
@@ -291,6 +313,13 @@ payload stores whole pixels, so the floats have no fractional part.
   0.01 returned 7 boxes, none overlapping another of its class; at 0.5 it
   returned 10 boxes. `YoloV26` at `0` skipped NMS and returned 17 boxes, some
   of them duplicates. There is no error in either case. Fix: set 0.45 to 0.6.
+- **Oriented boxes need one scale on both axes.** `YoloV26Obb` and `YoloV8Obb`
+  fail on a frame whose scale to the model input differs between the axes, with
+  `oriented boxes require equal authoritative affine scales`. That works when
+  the stream, scaled to the model input, has whole-pixel sides, as 16:9 sizes
+  do. With a 1024 × 1024 model input, such as yolo26n_obb's, a 640 × 512 stream
+  scales to 1024 × 819.2 and fails. Fix: re-encode the
+  stream to a size such as 1280 × 720.
 - **`top_k = 0` fails on a box route.** The first `run` (or `build`) fails
   with `[misconfig.pipeline_shape] ... top_k is unresolved: set a positive
   output capacity`. Fix: set a positive `top_k`.
@@ -340,19 +369,19 @@ payload stores whole pixels, so the floats have no fractional part.
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/),
   [Multi-Stream Tracker](../../../examples/tracking/multi-stream-tracker/),
   [YOLO26 Tiny Drone Tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/),
-  [Detection to VLM Assistant](../../../examples/genai/detection-to-vlm-assistant/),
+  [Tracked Object Describer](../../../examples/genai/tracked-object-describer/),
   [Multi-Stream BlazePose 3D](../../../examples/pose-estimation/multi-stream-blazepose3d/)
   (person detector)
-- `YoloV26`, `YoloV26Pose`, `YoloV26Seg` and `Ssd`, read with `decode_bbox`,
-  `decode_pose` and `decode_segmentation`:
-  [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python)
+- `YoloV26`, `YoloV26Pose`, `YoloV26Seg` and `Ssd`, read with
+  `decode_bbox_tensor`, `decode_pose` and `decode_segmentation`:
+  [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/)
 - `YoloV26Pose` and `YoloV8Pose` with `decode_pose`:
   [Multi-Stream Pose Estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/),
   [Multi-Stream Multi-Model](../../../examples/multi-model/multi-stream-multi-model/)
 - `YoloV26Seg` with `decode_segmentation`:
   [Single-Stream Instance Segmenter](../../../examples/segmentation/single-stream-instance-segmenter/),
   [Multi-Stream Multi-Model](../../../examples/multi-model/multi-stream-multi-model/)
-- `YoloV26Obb` and `YoloV8Obb` with `decode_obb`:
+- `YoloV26Obb` and `YoloV8Obb` with `decode_obb_tensor`:
   [Multi-Stream OBB Detector](../../../examples/object-detection/multi-stream-obb-detector/)
 - `Ssd`: [SSD-MobileNet Object Detector](../../../examples/object-detection/ssd-mobilenet-object-detector/)
 - `Detr`: [DETR Object Detector](../../../examples/object-detection/detr-object-detector/)
@@ -374,4 +403,3 @@ payload stores whole pixels, so the floats have no fractional part.
   `ModelOptions`, `decode_bbox`, `decode_pose`, `decode_segmentation`,
   `decode_segmentation_pose`, `decode_obb`, `decode_obb_tensor`,
   `decode_superpoint` and the `detections` submodule
-- Core commit: `6ed16525`

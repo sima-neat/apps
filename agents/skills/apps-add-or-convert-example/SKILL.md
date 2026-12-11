@@ -16,7 +16,12 @@ then `agents/coding-style.md` and `agents/rules.md`.
    conversion, list what the README advertises: inputs, outputs, CLI arguments, config keys,
    and printed results. The step is done when each item is marked kept, or dropped with the reason the pull request will state.
 2. Write `config.yaml` with the key names `agents/rules.md` "Config keys" sets, and remove the
-   example from `PENDING_EXAMPLES` in `tests/scripts/test_config_keys.py`. The step is done when
+   example from `PENDING_EXAMPLES` in `tests/scripts/test_config_keys.py`. An example with a
+   different model per stream lists them as `model` entries, a `mapping_list` in
+   `examples/config-keys.yaml`, instead of `model.path`, `model.id`, and `model.labels`. An
+   example that compares several models on the same input lists them the same way, one entry
+   per model, run in list order, and an example that chains models lists one entry per stage,
+   named by its `id`. The step is done when
    that test passes and every key left in `config.yaml` names a setting the README or the
    code needs.
 3. Read the config as `agents/coding-style.md` "Configuration" describes, and move the
@@ -31,9 +36,10 @@ then `agents/coding-style.md` and `agents/rules.md`.
    Neat API where one does the job, such as `decode_bbox_tensor` for box payloads. The step is
    done when a search of the other examples, converted and pending, finds no copy of a helper
    this example keeps to itself.
-6. Delete what `agents/coding-style.md` "Functions and state" says no entrypoint reaches,
+6. Read the example once as a customer and simplify it. Delete what no entrypoint reaches,
    including environment variables, profiling paths, and validation that repeats a check the
-   config reader makes.
+   config reader makes. Inline a helper that has one caller and hides nothing. The step is
+   done when you can say, for each remaining function and option, who needs it.
 7. Write the tests with `agents/skills/apps-write-example-tests/SKILL.md`.
 8. Update the README for every changed key, argument, and output, in the sections and order
    `CONTRIBUTING.md` "README Contract" sets, and draw or update the graph topology in
@@ -43,7 +49,12 @@ then `agents/coding-style.md` and `agents/rules.md`.
    sheet" describes. The step is done when each lesson is written, briefly and generally, into its
    file, each one Lift covers is also in `skills/`, or the pull request records
    `Rule, skill, and knowledge updates: none` with the reason.
-10. Build in the Neat SDK, run the unit and end-to-end tests in both languages on a Modalix
-    DevKit, install the branch package with `sima-cli neat install apps@<branch>`, and follow
-    the installed README. The step is done when the pull request records each result and marks
-    anything not run `not verified`.
+10. Build in the Palette SDK, run the unit and end-to-end tests in both languages on a Modalix
+    DevKit with the commands in `CONTRIBUTING.md` "Run one example's tests", install the
+    branch package with `sima-cli neat install apps@<branch>`, and follow the installed
+    README. The step is done when the pull request records each result and marks anything not
+    run `not verified`.
+11. Review the full diff against the pull request's target branch in a fresh session or
+    subagent that has not seen the implementation. Give it the issue, the target branch, and
+    the path `agents/skills/apps-review-pr/SKILL.md`, and tell it to follow that file. The
+    step is done when each applicable finding is fixed and the checks a fix affects ran again.

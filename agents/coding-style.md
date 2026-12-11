@@ -4,17 +4,20 @@ A customer reads an example to learn how a Neat application is built. Write the 
 reader follows it in one pass. `examples/object-detection/high-density-multi-stream-object-detector`
 is the reference: read its `main.py` and `main.cpp` before writing or reviewing an entrypoint.
 
+Keep the code simple and keep the structure of the reference. Add a helper, option, guard, or
+fallback only when you can name what breaks for the customer without it. Outside the Neat
+flow, write each piece of code once: when a second example or test needs it, move it where
+`agents/rules.md` "Where code goes" places it.
+
 ## Flow
 
 - `main` reads top to bottom as the Neat flow: parse the command line, load the config,
   create the `Model`, build the graph, build the run, process the outputs, close the run.
-- Each step is one line or one call to a function named for what it does. A reader understands
-  the application from `main` without opening the functions.
-- The C++ and Python entrypoints have the same functions, with the same names, in the same
-  order. In C++, `main` only reports errors and calls `run_app`. `run_app` is the function
+- Each step outside the graph is one line or one call to a function named for what it does. A
+  reader understands the application from `main` without opening the functions.
+- The C++ and Python entrypoints have the same Neat-flow functions, with the same names, in the
+  same order. A helper only one language needs exists only there. In C++, `main` only reports errors and calls `run_app`. `run_app` is the function
   these rules call `main`.
-- Use the simplest implementation that meets the requirement. Each extra helper,
-  abstraction, dependency, process, and compatibility path needs a reason a reader can see.
 - Python entrypoints import the Neat Library at the top: `import pyneat`.
 - Placement of code outside `main` follows `agents/rules.md` "Where code goes".
 
@@ -45,8 +48,13 @@ is the reference: read its `main.py` and `main.cpp` before writing or reviewing 
 - `config.yaml` owns every value a customer may change, with its key name from
   `agents/rules.md` "Config keys". The code reads every key as required, and a missing key is
   an error that names it.
-- Each key carries a short comment saying what it does. Values are scalars or lists of
-  scalars, which the C++ and Python readers parse the same way.
+- Each key carries a short comment saying what it does. Values are scalars, lists of scalars,
+  or lists of mappings, which the C++ and Python readers parse the same way, except that C++
+  `string()` reads any scalar as text: `id: 5` reads as `"5"` in C++ and fails in Python.
+  Quote a string that looks like a number. A list of
+  mappings holds one entry per item, such as one `model` entry per stream, and `main` reads it
+  with `mapping_list(key)`. Each field of an entry means what the registered key of that name
+  means, such as `path` for `model.path`.
 - `main` loads the file once with `sima_examples.config.Config` in Python or
   `sima_examples::Config` in C++ and passes that object to the functions that build Neat
   options. Each function reads the keys it sets, where it sets them, such as
@@ -69,28 +77,39 @@ is the reference: read its `main.py` and `main.cpp` before writing or reviewing 
 
   ```yaml
   input:
-    type: rtsp        # rtsp, http, or usb. For http, replace codec, tcp, and latency_ms with
-                      # ssl_strict. For usb, set source to a camera ID, and width, height, and
-                      # fps to one of its modes.
+    # rtsp, http, or usb. For http, delete codec and rtsp, set source to the MJPEG URL and
+    # width, height, and fps to the stream's, and add "app:" with "ssl_strict: true". For usb,
+    # delete codec and rtsp, set source to a camera ID, add "usb:" with "format: mjpeg" or
+    # "format: yuyv", and set width, height, and fps to one of its modes in that format.
+    type: rtsp
     source: rtsp://<host>:<port>/<stream>
     codec: h264       # h264, h265, or mjpeg.
-    width: 0          # 0 reads the stream's frame size and rate with a probe. Set them only
-    height: 0         # for a stream that does not report them.
+    width: 0          # 0 reads the stream's frame size and rate with a probe.
+    height: 0         # Set them only for a stream that does not report them.
     fps: 0
+    rtsp:
+      tcp: true       # Receive RTSP over TCP.
+      latency_ms: 100 # RTSP jitter buffer.
   ```
 
   The code reads only the keys of the configured type.
 - An RTSP stream's frame size and rate come from `probe_rtsp_stream_info`, which fills each
   of `input.width`, `input.height`, and `input.fps` the config leaves at 0. A customer then
-  switches to a stream of another resolution without editing the config.
+  switches to a stream of another resolution without editing the config. The probed size sets
+  the decoded size and the check that streams sharing a model have one size. The probed rate is
+  a whole number, so it serves only the start line. A rate reaches `source_fps` or the `CapsRaw`
+  rate only from a nonzero `input.fps`, because on Neat Core 0.6.2 a probed 30 for a 30000/1001
+  stream can fail caps negotiation.
 - A value a customer has no reason to change, such as an internal buffer count that is the
   same in every shipped profile, is not a setting: write it in the code where the option is
   set.
 
 ## Functions and state
 
-- Each function does one job. A function described with "and" becomes two functions.
-- Give a behavior that a boolean parameter would switch its own function.
+- Each function does one job. Split a function when a part is reused or tested on its own.
+- In the example's own functions, give a behavior that a boolean parameter would switch its
+  own function. A flag that mirrors a Core API, such as `strict` in `decode_bbox_tensor`,
+  stays a parameter.
 - Keep state in `main` and pass it down. Stop on Ctrl-C, SIGTERM, and SIGHUP with
   `stop_on_signals()` from the shared library: `main` passes its flag to every pull loop and
   closes the run when the loop ends.
@@ -107,5 +126,13 @@ is the reference: read its `main.py` and `main.cpp` before writing or reviewing 
 - Print only what the customer needs to see the run start, progress, and stop. The result
   the reader came for comes first, and every number names what it measures and its unit:
   `inference 3.0 ms`.
-- A comment explains a choice the code cannot show, with its evidence. It describes the code
-  as it is, not its history.
+- Comment only what the code cannot say: why it does something, a constraint the reader would
+  otherwise break, or a Core gap. Never restate what the code does or what a name says.
+- A Neat option line says what the example needs, with no comment about Core. When Core ignores
+  the option that says it, set the supported option that does it, even a legacy one. Never set
+  another option for its side effect and explain Core's internal state or version in a comment.
+- A comment is one line, and two at most. A function or file gets a comment only when its
+  name and signature leave something unclear.
+- Measurements, Core file and line numbers, and how the code got this way go in the pull
+  request description, the cheat sheet, or the skills. A comment may name the issue instead.
+  It describes the code as it is.

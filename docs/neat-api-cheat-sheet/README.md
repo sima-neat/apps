@@ -18,7 +18,7 @@ languages. There are no separate C++ and Python pages.
 | `graph/` | `Graph`, `GraphOptions`, links between nodes, link policies, `Branch` and `Combine`, queues and overflow policies |
 | `run/` | `Run`, `RunOptions`, run presets, push and pull, samples, tensors, tensor memory |
 | `model/` | `Model`, model options, route options, preprocessing, box decoding, benchmarking |
-| `inputs/` | The `Input` node, RTSP and HTTP inputs, cameras, decoding, caps, PCIe |
+| `inputs/` | The `Input` node, RTSP and HTTP inputs, cameras, decoding, caps, PCIe, color conversion |
 | `outputs/` | The `Output` node, `VideoSender`, `MetadataSender`, GenAI, measuring |
 
 Every page follows [TEMPLATE.md](TEMPLATE.md).
@@ -54,6 +54,7 @@ Every page follows [TEMPLATE.md](TEMPLATE.md).
 - [Cameras](inputs/cameras.md): `CameraInput`, `UsbCameraInput`, `HttpMjpegDecodedInput`, reading MIPI, USB and HTTP MJPEG cameras
 - [Decode and caps](inputs/decode-and-caps.md): `SimaDecode`, `CapsRaw`, `CapsMemory`, `VideoConvert`, `VideoScale`, `VideoRate`, decoding and fixing the frame format
 - [PCIe](inputs/pcie.md): `PCIeSrc`, receiving streams from the PC that a Modalix PCIe card is plugged into
+- [ColorConvert](inputs/color-convert.md): `nodes::ColorConvert`, `ColorConvertOptions`, `ImageColorOptions`, converting raw frames to another pixel format or the encoder's layout
 
 ### Outputs, GenAI and measuring
 
@@ -103,8 +104,7 @@ commit that `deps/manifest.json` names as `neat-core`:
 The examples in this repository show how the APIs are used. They do not show
 which options exist, because an example sets only the options it needs.
 
-Each page records the Core commit it was written against. When Core changes an
-API, update the page and its commit.
+When Core changes an API, update its page.
 
 ## Rules for a page
 

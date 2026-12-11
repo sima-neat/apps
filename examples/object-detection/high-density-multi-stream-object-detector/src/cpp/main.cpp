@@ -29,7 +29,6 @@
 #include <filesystem>
 #include <iostream>
 #include <map>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -72,7 +71,6 @@ neat::Model::Options model_options(const sima_examples::Config& config, int max_
   neat::Model::Options options;
   options.verbose = neat::VerboseOptions::quiet();
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
   options.decode_type = neat::BoxDecodeType::YoloV26;
@@ -89,7 +87,7 @@ neat::Graph detector_graph(neat::Model& model, const sima_examples::Config& conf
 
   neat::Graph detections;
   detections.add(neat::nodes::Output(
-      "detections", neat::OutputOptions::EveryFrame(config.integer("app.queue_depth"))));
+      "detections", neat::OutputOptions::EveryFrame(config.integer("inference.queue_depth"))));
 
   neat::Graph model_graph = model.graph();
   neat::Graph graph;
@@ -126,14 +124,13 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
   decode.dec_fps = stream.fps;
-  decode.num_buffers = config.integer("app.decoder_buffers");
+  decode.num_buffers = config.integer("input.decoder_buffers");
   decode.input_buffers = 2;
   decode.decoder_tuning = "throughput-low-latency";
   decode.memory_opt = true;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
-  graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps"),
-                                 neat::CapsMemory::Any));
+  graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps")));
   graph.add(neat::nodes::Output("detector_frame"));
   return graph;
 }
@@ -149,12 +146,6 @@ neat::GraphLinkOptions detector_link(const sima_examples::Config& config, int in
   link.stream_id = stream_id(index);
   link.max_inflight_per_stream = config.integer("inference.max_inflight_per_stream");
   link.max_inflight_total = config.integer("inference.max_inflight_total");
-  return link;
-}
-
-neat::GraphLinkOptions video_link() {
-  neat::GraphLinkOptions link;
-  link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
   return link;
 }
 
@@ -177,47 +168,17 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 
 neat::GraphOptions graph_options(const sima_examples::Config& config) {
   neat::GraphOptions options;
-  options.advanced_execution.internal_queue_depth = config.integer("app.internal_queue_depth");
+  options.advanced_execution.internal_queue_depth =
+      config.integer("inference.internal_queue_depth");
   return options;
 }
 
 neat::RunOptions run_options(const sima_examples::Config& config) {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  options.queue_depth = config.integer("app.queue_depth");
+  options.queue_depth = config.integer("inference.queue_depth");
   options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
-}
-
-// Each stream's frame size and rate: the configured values, and a probe's for each 0. Every
-// stream has the same size, because the streams share one model input.
-std::vector<sima_examples::RtspStreamInfo> stream_info(const sima_examples::Config& config,
-                                                       const std::vector<std::string>& sources) {
-  const sima_examples::RtspStreamInfo configured{
-      config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")};
-  const bool tcp = config.boolean("input.rtsp.tcp");
-  std::map<std::string, sima_examples::RtspStreamInfo> by_url;
-  for (const auto& url : std::set<std::string>(sources.begin(), sources.end())) {
-    by_url[url] = sima_examples::probe_rtsp_stream_info(url, tcp, configured);
-  }
-  // Core gap: a model shared by several streams accepts one input size, and a stream of another
-  // size fails the build with "input spec mismatch".
-  const auto& first = by_url.begin()->second;
-  for (const auto& [url, stream] : by_url) {
-    if (stream.width != first.width || stream.height != first.height) {
-      throw std::runtime_error(
-          "every input.source stream needs the same frame size, because the streams share one "
-          "model: " +
-          by_url.begin()->first + " is " + std::to_string(first.width) + "x" +
-          std::to_string(first.height) + ", " + url + " is " + std::to_string(stream.width) + "x" +
-          std::to_string(stream.height));
-    }
-  }
-  std::vector<sima_examples::RtspStreamInfo> streams;
-  for (const auto& url : sources) {
-    streams.push_back(by_url.at(url));
-  }
-  return streams;
 }
 
 // The boxes in a detections sample, whose first tensor is the BBOX payload.
@@ -272,7 +233,10 @@ void send_detections(neat::Run& run, std::vector<neat::MetadataSender>& metadata
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
   const auto sources = config.string_list("input.source");
-  const auto streams = stream_info(config, sources);
+  // Each stream's frame size and rate: the configured values, and a probe's for each 0.
+  const auto streams = sima_examples::probe_rtsp_streams(
+      sources, config.boolean("input.rtsp.tcp"),
+      {config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")});
   const auto labels = sima_examples::load_labels(config.string("model.labels"));
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
   // Used by both the model and the box decode.
@@ -290,7 +254,7 @@ int run_app(const fs::path& config_path) {
     graph.connect(rtsp, decoder);
     graph.connect(decoder, detector, detector_link(config, index));
     if (config.boolean("output.video_enabled")) {
-      graph.connect(rtsp, groups::VideoSender(video_options(config, index)), video_link());
+      graph.connect(rtsp, groups::VideoSender(video_options(config, index)));
     }
     std::string error;
     metadata_senders.emplace_back(metadata_options(config, index), &error);

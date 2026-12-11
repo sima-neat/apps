@@ -39,6 +39,7 @@ input:
   width: 0                      # 0 reads each stream's frame size with a probe. Set a size
   height: 0                     # only for a stream that does not report one.
   fps: 20                       # Frames per second of every stream.
+  decoder_buffers: 16           # Decoded frames each stream's decoder keeps.
   rtsp:
     tcp: true                   # Receive RTSP over TCP.
     latency_ms: 100             # RTSP jitter buffer.
@@ -49,6 +50,8 @@ inference:
   max_detections: 50            # Boxes kept per frame.
   max_inflight_per_stream: 4    # Frames of one stream the model holds at once.
   max_inflight_total: 30        # Frames of all streams the model holds at once.
+  internal_queue_depth: 2       # Frames queued between the model's stages.
+  queue_depth: 4                # Detections waiting to be sent, and the run's queue depth.
 
 output:
   video_enabled: true           # Send each stream's video to Insight; false sends only boxes.
@@ -56,8 +59,3 @@ output:
     host: <insight-host-ip>     # Machine running Insight.
     video_port_base: 9000       # Stream i sends video to this port + i.
     metadata_port_base: 9100    # Stream i sends boxes to this port + i.
-
-app:
-  decoder_buffers: 16           # Decoded frames each stream's decoder keeps.
-  queue_depth: 4                # Detections waiting to be sent, and the run's queue depth.
-  internal_queue_depth: 2       # Frames queued between the model's stages.

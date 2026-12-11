@@ -68,7 +68,7 @@ Complete flow: [high-density-multi-stream-object-detector](../../../examples/obj
 | Output memory | `output_memory` | `output_memory` | `OutputMemory::Auto` | Whether pulled tensors share the producer's buffer or are copied into framework storage. | See [tensors.md](tensors.md); `ZeroCopy` is the fast path and the one that can stall the pipeline if you hold tensors too long. |
 | Input timeout | `input_timeout_ms` | `input_timeout_ms` | `-1` (framework default) | The output wait for input-mode `Graph::run()` and for the seeded build preflight. `Run::run()` and `Model::run()` ignore it and use their own per-call `timeout_ms`. | Leave it. Pass an explicit `timeout_ms` to the `pull()` or `run()` call instead, which is what every shipped example does. |
 | Startup preflight | `startup_preflight` | `startup_preflight` | `true` | For seeded `build(input, ...)` overloads only, pushes and pulls the seed once at build time so payload errors surface from `build()` rather than asynchronously. Core skips the probe for H.264 and H.265, where a decoder can need several frames. | Set `false` when the seed exists only to adapt caps or shape and you are latency-sensitive at startup; you then see first-sample failures through `pull()` or `last_error()`. Seedless and source builds ignore it. |
-| Advanced knobs | `advanced` | `advanced` | `RunAdvancedOptions{}` | Nested struct: `copy_input`, `max_input_bytes`, `sync_num_buffers_override`, `prepare_output_cpu_visible`. | `copy_input = true` when the buffer you push is short-lived and you cannot keep it alive. `max_input_bytes` to reject oversized pushes instead of failing deeper in. The other two are compatibility fields. |
+| Advanced knobs | `advanced` | `advanced` | `RunAdvancedOptions{}` | Nested struct: `copy_input`, `max_input_bytes`, `sync_num_buffers_override`. | `copy_input = true` when the buffer you push is short-lived and you cannot keep it alive. `max_input_bytes` to reject oversized pushes instead of failing deeper in. `sync_num_buffers_override` is a compatibility field. |
 | Input-drop callback | `on_input_drop` | `on_input_drop` | empty | Called with an `InputDropInfo` record when a pending input is discarded because the input format or regime changed. It is **not** called for overflow drops. | Add it to log or count the frames lost across a format change. It runs on a pipeline thread, so keep it short. There is no callback for frames dropped by `overflow_policy`. |
 | Build-time JSON export | `run_export` | `run_export` | `RunAutoExportOptions{}` (disabled) | Writes a topology snapshot as soon as the `Run` is built. | Useful as a CI artifact or for graph visualisation before any frame has been pushed. For final throughput and latency numbers, export after the run has drained instead. |
 
@@ -144,11 +144,30 @@ destructor stops the runtime. Dropping it earlier than you meant to — for
 example by letting a local go out of scope at the end of a setup function —
 tears the pipeline down.
 
+**Lines printed just before exit can be lost.** When Core
+starts GStreamer with `SIMA_GST_SUPPRESS_DEVICE_LOGS` left at its default of on,
+it moves fd 1 and fd 2 into pipes that a detached thread filters and forwards
+(`start_stdio_filter`). Output that reaches the pipe only during exit, such as
+the stdout buffer that `exit()` flushes, can be lost, because the process can
+end before the thread writes it. A terminal does not help a C++ program: glibc
+chooses stdout's buffering at the first write, which comes after the redirect
+in a program that prints only once its `Model` exists, so stdout is fully
+buffered even in a terminal run, and a line without a flush waits until exit.
+Python chooses at interpreter start, so it is line-buffered on a terminal and
+block-buffered on a pipe. Symptom: piped through `cat`, read by a test, or
+followed with `docker logs`, lines are missing until exit or lost at exit, and
+the exit code is 0. CI saw it after an RTSP MJPEG run, and a container run
+showed a C++ example's first line only at exit. Fix: flush each result line
+when you print it, with `std::endl` in C++ or `print(..., flush=True)` in
+Python, or start the program through `stdbuf -oL`, or set `PYTHONUNBUFFERED=1`.
+Flushing narrows the exit race but does not close it.
+`SIMA_GST_SUPPRESS_DEVICE_LOGS=0` skips the filter, and the device logs then
+reach the console.
+
 ## Used in
 
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — `Realtime`, `ZeroCopy`, `queue_depth` from config, `overflow_policy` left `Auto`
-- [depth-estimator](../../../examples/depth-estimation/depth-estimator/) — `Block`, explicit `queue_depth`, folder-of-images workload
-- [fastflow-anomaly-detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/)
+- [fastflow-anomaly-detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/) — `Realtime`, `ZeroCopy`, the model in the graph after `SimaDecode`
 - [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/)
 - [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/)
 
@@ -161,6 +180,8 @@ tears the pipeline down.
 - Python binding: `python/src/module.cpp`, `nb::class_<RunOptions>`,
   `nb::class_<RunAdvancedOptions>`, `nb::enum_<RunPreset>`, `nb::class_<Run>`
 - The preset depths and the sync defaults are runtime behavior, not header
-  values. They were read from Core at the commit below and are not part of the
-  published API.
-- Core commit: `c68a5241`
+  values. They were read from Core source and are not part of the published
+  API.
+- The stdout and stderr forwarding: `src/gst/GstInit.cpp`, `start_stdio_filter` (which
+  detaches its thread) and `install_stdio_filters` (installed while
+  `SIMA_GST_SUPPRESS_DEVICE_LOGS` is on).

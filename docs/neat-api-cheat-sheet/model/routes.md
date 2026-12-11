@@ -41,39 +41,32 @@ route, C++ has `stages::BoxDecode`; see [decoding.md](decoding.md).
 
 C++, from
 [`patchcore-anomaly-detector/src/cpp/main.cpp`](../../../examples/anomaly-detection/patchcore-anomaly-detector/src/cpp/main.cpp)
-(lines 795–797 and 814–817, de-indented). A branch splits the RTSP source
-into `"model"` and `"frame"`. The model's route sits behind a named `Input`
-endpoint, and its output feeds the `"embedding"` graph:
+(`features_graph`, de-indented). The model's default route takes
+the decoder's NV12 frames, and a named output after it is where the
+application pulls the patch features. `Latest()` keeps only the newest
+features, so a host slower than the stream skips frames:
 
 ```cpp
-simaai::neat::Graph model_graph("model");
-model_graph.connect(simaai::neat::nodes::Input("model"),
-                    model.graph(simaai::neat::Model::RouteOptions{}));
-rt.graph = simaai::neat::Graph("patchcore");
-rt.graph.connect(source, branch);
-rt.graph.connect(branch, model_graph);
-rt.graph.connect(model_graph, embedding_graph);
+neat::Graph graph("extractor");
+graph.add(model.graph());
+graph.add(neat::nodes::Output("features", neat::OutputOptions::Latest()));
 ```
 
 Python, from
-[`mipi-multi-model/src/python/main.py`](../../../examples/benchmarking/mipi-multi-model/src/python/main.py)
-(lines 172–178 and 188–189, de-indented). `CAMERA_BUFFER` is `"camera0"`,
-the `buffer_name` of the MIPI camera node. With Insight on, the frames reach
-the model through a branch output named `"images"` instead:
+[`mipi-multi-model/src/python/main.py`](../../../examples/multi-model/mipi-multi-model/src/python/main.py)
+(`model_graph`, de-indented). `camera_buffer` is the `buffer_name` of the
+MIPI camera's `CameraInputOptions`, Core's default `"camera"`. The route's
+first stage reads the camera's frames by that name, and a named output after
+the route is where the application pulls the results:
 
 ```python
 route = pyneat.ModelRouteOptions()
-route.include_input = False
-route.include_output = False
-route.upstream_name = "images" if connected_insight else CAMERA_BUFFER
-route.buffer_name = CAMERA_BUFFER
-route.name_suffix = "_camera0"
-route.advanced_execution.preprocess_target = "EV74"
-model_graph = model.graph(route)
-model_graph.add(pyneat.nodes.output(OUTPUT_NAME))
+route.upstream_name = camera_buffer
+graph = model.graph(route)
+graph.add(pyneat.nodes.output("results"))
 ```
 
-Complete flow: [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/),
+Complete flow: [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/),
 [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/)
 
 ## Options
@@ -101,8 +94,7 @@ field set in `advanced_execution` wins over the model's value, a non-`AUTO`
 `processcvu` target and a positive `processmla.output_pool_buffers` override
 the model's, and `async_queue_depth = 0` keeps the model's. On a DevKit,
 `preprocess_async = False` on the model and `True` on the route gave an
-asynchronous route. The MIPI Multi-Model example sets
-`advanced_execution.preprocess_target = "EV74"` on its camera route.
+asynchronous route.
 
 ### How an app gets a route
 
@@ -155,6 +147,39 @@ On a DevKit, `Input`, then the `Preprocess`, `Inference` and `Postprocess`
 fragments, then `Output` in one `Graph` returned the same six tensors as
 `model.run`.
 
+### YUYV input: `nodes::Preproc` with `input_color`
+
+YUYV frames, such as a USB camera's with `UsbCameraFormat::YUYV`, do not say
+which color matrix and range they use, and `Model::Options` has no field for
+them. Build the route from a `Preproc` node instead of `model.graph()`.
+`PreprocOptions(model)` (Python `pyneat.PreprocOptions(model)`) copies the
+model's planned preprocessing. `input_color` is
+`std::optional<ImageColorOptions>` (Python `pyneat.ImageColorOptions` or
+`None`). It is not set by default, is required for YUYV input and is rejected
+for any other input format. Core rebuilds the model's own preprocess nodes at
+build and keeps the authored `input_color`. From `yuyv_detector_graph` in
+`single-stream-object-detector`:
+
+```cpp
+neat::PreprocOptions preproc(model);
+preproc.input_color = camera.color;
+graph.add(neat::nodes::Preproc(preproc));
+graph.add(model.inference());
+graph.add(model.postprocess());
+```
+
+```python
+preproc = pyneat.PreprocOptions(model)
+preproc.input_color = camera.color
+graph.add(pyneat.nodes.preproc(preproc))
+graph.add(model.inference())
+graph.add(model.postprocess())
+```
+
+On a DevKit, this route returned detections from a USB camera's YUYV 640x480
+frames at 30 fps. The rejection of `input_color` for other input formats is
+read in the source.
+
 ### Hand-built routes: `groups::MLA`, `QuantTess` and `DetessDequant`
 
 Some models want their INT8 input tessellated: rearranged into the MLA's tile
@@ -166,12 +191,8 @@ pass that undoes the tile layout and converts INT8 back to float. Both are
 Neat places on the EV74 or the A65 (see `advanced_execution` on
 [model.md](model.md#options)).
 
-The [Face Detector](../../../examples/face-detection/face-detector/) loads
-its RetinaFace model with `preprocess.kind = InputKind::Tensor` and builds
-this chain by hand
-([`main.cpp`](../../../examples/face-detection/face-detector/src/cpp/main.cpp)
-lines 587–591, [`main.py`](../../../examples/face-detection/face-detector/src/python/main.py)
-lines 404–408):
+An application that loads a model with
+`preprocess.kind = InputKind::Tensor` can build this chain by hand:
 
 | Node | C++ | Python |
 |---|---|---|
@@ -187,7 +208,7 @@ geometry and its buffer counts. The constructors that take a `Model`
 stage the model's own route already planned and lock the buffer count to the
 model's. They throw when the route has no such stage, so you can only
 hand-build stages the planner chose, and `model.graph()` already contains
-them. Prefer `model.graph()` in new code.
+them. Prefer `model.graph()` in new code, except for YUYV input, above.
 
 `groups::MLA(model)` alone is the bare MLA stage. It takes the MLA's raw INT8
 input and returns raw INT8 output, so your application must quantize (and
@@ -275,28 +296,24 @@ change them.
 
 - `model.graph()` inside a `Graph`:
   [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/),
-  [MIPI Multi-Model](../../../examples/benchmarking/mipi-multi-model/) (Python,
-  with route names and placement),
+  [MIPI Multi-Model](../../../examples/multi-model/mipi-multi-model/) (with
+  `upstream_name` set to the camera's buffer name),
   [High-Density Multi-Stream Object Detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
   (Python),
-  [Multi-Stream BlazePose 3D](../../../examples/pose-estimation/multi-stream-blazepose3d/)
-  (Python),
-  [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/)
-- A `Model` passed to `Graph::add` or `connect`:
-  [Face Recognizer](../../../examples/face-recognition/face-recognizer/),
-  [Single-Stream Thermal Face Detector](../../../examples/face-detection/single-stream-thermal-face-detector/)
+  [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/),
+  [Single-Stream Thermal Face Detector](../../../examples/face-detection/single-stream-thermal-face-detector/),
+  [Face Recognizer](../../../examples/face-recognition/face-recognizer/)
 - `RouteOptions` passed to `build`:
-  [Depth Estimator](../../../examples/depth-estimation/depth-estimator/),
   [PCB Defect Detector](../../../examples/object-detection/pcb-defect-detector/),
-  [YOLO26 Object Detector](../../../examples/object-detection/yolo26-object-detector/),
-  [SSD-MobileNet Object Detector](../../../examples/object-detection/ssd-mobilenet-object-detector/),
-  [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/),
   [RF-DETR Detection and Segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/),
   [EfficientSAM3 Promptable Segmenter](../../../examples/segmentation/efficientsam3-promptable-segmenter/)
   (C++),
   [Neat GenAI Studio](../../../examples/genai/neat-genai-studio/) (Python)
-- `groups::MLA`, `QuantTess` and `DetessDequant`:
-  [Face Detector](../../../examples/face-detection/face-detector/)
+- `groups::MLA`, `QuantTess` and `DetessDequant`: no example builds this route
+  by hand
+- `nodes::Preproc` with `input_color`, `inference()` and `postprocess()`:
+  [Single-Stream Object Detector](../../../examples/object-detection/single-stream-object-detector/)
+  for a USB camera's YUYV frames
 
 ## Source
 
@@ -306,10 +323,11 @@ change them.
   `include/nodes/groups/ModelGroups.h`, `groups::MLA` and its siblings;
   `include/nodes/sima/QuantTess.h`, `QuantTessOptions` and `QuantTess`;
   `include/nodes/sima/DetessDequant.h`, `DetessDequantOptions` and
-  `DetessDequant`; `include/pipeline/Graph.h`, `Graph::add(const Model&)`
+  `DetessDequant`; `include/nodes/sima/Preproc.h`, `PreprocOptions::input_color`
+  and `nodes::Preproc`; `include/pipeline/Graph.h`, `Graph::add(const Model&)`
 - Python binding: `python/src/module.cpp`, `ModelRouteOptions`,
   `ModelStage`, `Model.graph`, `Model.graph_with_options`,
   `Model.fragment`, `Model.backend_fragment`, `Model.build_with_route_options`,
   `Model.execution_plan`, `groups.mla`, `QuantTessOptions`,
-  `DetessDequantOptions`, `nodes.quant_tess` and `nodes.detess_dequant`
-- Core commit: `6ed16525`
+  `DetessDequantOptions`, `nodes.quant_tess`, `nodes.detess_dequant`,
+  `PreprocOptions` and `nodes.preproc`

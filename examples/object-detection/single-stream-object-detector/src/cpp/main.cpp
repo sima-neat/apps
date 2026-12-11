@@ -13,7 +13,8 @@
 // limitations under the License.
 
 // Detects objects in one RTSP, HTTP MJPEG, or USB camera stream with YOLO26, shown in Insight.
-// The decoded frames feed the model. Insight receives the video and every frame's boxes.
+// The decoded frames, or a USB camera's YUYV frames, feed the model. Insight receives the video
+// and every frame's boxes.
 
 #include "neat.h"
 #include "sima_examples/config.h"
@@ -52,9 +53,14 @@ const std::map<std::string, neat::SimaDecodeType> kDecodeTypes = {
     {"h265", neat::SimaDecodeType::H265},
     {"mjpeg", neat::SimaDecodeType::MJPEG},
 };
-// The codec of each input type: HTTP and USB carry only MJPEG, and RTSP names it in input.codec.
+const std::map<std::string, neat::UsbCameraFormat> kUsbFormats = {
+    {"mjpeg", neat::UsbCameraFormat::MJPEG},
+    {"yuyv", neat::UsbCameraFormat::YUYV},
+};
+// The codec of each input type: HTTP carries only MJPEG, RTSP names it in input.codec, and a USB
+// camera names its capture format in input.usb.format.
 const std::map<std::string, std::string> kInputCodecs = {
-    {"rtsp", ""}, {"http", "mjpeg"}, {"usb", "mjpeg"}};
+    {"rtsp", ""}, {"http", "mjpeg"}, {"usb", ""}};
 
 fs::path parse_args(int argc, char** argv) {
   const fs::path adjacent_config = fs::path(argv[0]).parent_path() / "config.yaml";
@@ -72,16 +78,16 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// YOLO26 on the decoded frames: NV12, or NV16 from a 4:2:2 USB camera.
+// YOLO26 on the frames: NV12, NV16 from a 4:2:2 USB camera's JPEG, or the camera's YUYV.
 neat::Model::Options model_options(const sima_examples::Config& config,
                                    const sima_examples::RtspStreamInfo& stream,
                                    neat::FormatTag frame_format, int max_detections) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
-  options.preprocess.color_convert.input_format = frame_format == neat::FormatTag::NV16
-                                                      ? neat::PreprocessColorFormat::NV16
-                                                      : neat::PreprocessColorFormat::NV12;
+  options.preprocess.color_convert.input_format =
+      frame_format == neat::FormatTag::YUYV   ? neat::PreprocessColorFormat::YUYV
+      : frame_format == neat::FormatTag::NV16 ? neat::PreprocessColorFormat::NV16
+                                              : neat::PreprocessColorFormat::NV12;
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;
   options.preprocess.preset = neat::NormalizePreset::COCO_YOLO;
@@ -125,11 +131,12 @@ groups::HttpMjpegDecodedInputOptions http_options(const sima_examples::Config& c
   return options;
 }
 
-// One of the camera's MJPEG modes, exactly: width, height, and frame rate.
+// One of the camera's modes in input.usb.format, exactly: width, height, and frame rate.
 neat::UsbCameraInputOptions usb_camera_options(const sima_examples::Config& config,
                                                const sima_examples::RtspStreamInfo& stream) {
   neat::UsbCameraInputOptions options;
   options.camera_name = config.string("input.source");
+  options.format = config.choice("input.usb.format", kUsbFormats);
   options.width = static_cast<std::uint32_t>(stream.width);
   options.height = static_cast<std::uint32_t>(stream.height);
   options.framerate_num = static_cast<std::uint32_t>(stream.fps);
@@ -165,15 +172,35 @@ neat::Graph detector_graph(neat::Model& model) {
   return graph;
 }
 
+// YUYV frames -> model -> "detections" output. A YUYV frame does not say which color matrix and
+// range it uses, so the model's Preproc takes them from the camera.
+neat::Graph yuyv_detector_graph(neat::Model& model, const neat::UsbCameraInfo& camera) {
+  // Core candidate: Model options have no input color, so model.graph() cannot read YUYV frames
+  // and the route is built from the model's three stages.
+  neat::PreprocOptions preproc(model);
+  preproc.input_color = camera.color;
+  neat::Graph graph("detector");
+  graph.add(neat::nodes::Preproc(preproc));
+  graph.add(model.inference());
+  graph.add(model.postprocess());
+  graph.add(neat::nodes::Output("detections"));
+  return graph;
+}
+
 // RTSP H.264, H.265, and MJPEG and a USB camera's JPEG go to Insight as received; decoded HTTP
-// MJPEG frames are encoded as H.264.
+// MJPEG frames and a USB camera's YUYV frames are encoded as H.264.
 groups::VideoSenderOptions video_options(const sima_examples::Config& config,
                                          const std::string& input_type, const std::string& codec,
                                          const sima_examples::RtspStreamInfo& stream) {
+  neat::SimaEncodeOptions encode{.fps = stream.fps};
+  if (codec == "yuyv") {
+    // Fail instead of copying or converting a frame on the CPU before the encoder.
+    encode.input_policy = neat::EncoderInputPolicy::RequireDirect;
+  }
   // Core candidate: no HTTP MJPEG input keeps the stream encoded, so its decoded frames are
   // encoded again for Insight. Passthrough(MJPEG) carries RTP/JPEG, at most 2040 pixels per side.
-  auto options = input_type == "http"
-                     ? groups::VideoSenderOptions::FromRaw({.fps = stream.fps})
+  auto options = input_type == "http" || codec == "yuyv"
+                     ? groups::VideoSenderOptions::FromRaw(encode)
                      : groups::VideoSenderOptions::Passthrough(
                            sima_examples::lookup("input.codec", codec, kRtspCodecs));
   options.host = config.string("output.insight.host");
@@ -181,11 +208,20 @@ groups::VideoSenderOptions video_options(const sima_examples::Config& config,
   return options;
 }
 
-// Send the camera's newest JPEG, so a slow video sender cannot hold back the camera.
-neat::GraphLinkOptions camera_video_link() {
-  neat::GraphLinkOptions link;
-  link.policy = neat::GraphLinkPolicy::RealtimeLatestByStream;
-  return link;
+// YUYV frames -> NV12 in the encoder's layout -> H.264 to Insight.
+neat::Graph yuyv_video_graph(const neat::UsbCameraInfo& camera,
+                             const groups::VideoSenderOptions& options) {
+  neat::ColorConvertOptions convert;
+  convert.output_format = neat::ImageFormat::NV12;
+  convert.surface = neat::ImageSurfaceLayout::EncoderNv12;
+  convert.color = camera.color;
+  convert.color.output_siting = {neat::ImageChromaSiting::Cosited,
+                                 neat::ImageChromaSiting::Centered};
+  convert.input_colorimetry = camera.colorimetry;
+  neat::Graph graph("video");
+  graph.add(neat::nodes::ColorConvert(convert));
+  graph.add(groups::VideoSender(options));
+  return graph;
 }
 
 neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config) {
@@ -255,7 +291,7 @@ int run_app(const fs::path& config_path) {
   const std::string input_type = config.string("input.type");
   std::string codec = config.choice("input.type", kInputCodecs);
   if (codec.empty()) {
-    codec = config.string("input.codec");
+    codec = config.string(input_type == "usb" ? "input.usb.format" : "input.codec");
   }
   // Used by both the model and the box decode.
   const int max_detections = config.integer("inference.max_detections");
@@ -274,27 +310,34 @@ int run_app(const fs::path& config_path) {
   const auto camera =
       camera_options ? std::optional(neat::usb_camera_info(*camera_options)) : std::nullopt;
   const neat::FormatTag frame_format = camera ? camera->decoded_format : neat::FormatTag::NV12;
+  const bool yuyv = frame_format == neat::FormatTag::YUYV;
   const fs::path model_path = fs::absolute(config_path).parent_path() / config.string("model.path");
   neat::Model model(model_path.string(),
                     model_options(config, stream, frame_format, max_detections));
-  const neat::Graph detector = detector_graph(model);
-  const neat::Graph video = groups::VideoSender(video_options(config, input_type, codec, stream));
+  const neat::Graph detector = yuyv ? yuyv_detector_graph(model, *camera) : detector_graph(model);
+  const auto sender_options = video_options(config, input_type, codec, stream);
+  const neat::Graph video =
+      yuyv ? yuyv_video_graph(*camera, sender_options) : groups::VideoSender(sender_options);
 
   neat::Graph graph;
   neat::Graph frames;
   if (input_type == "http") {
     frames = groups::HttpMjpegDecodedInput(http_options(config, stream));
     graph.connect(frames, video);
+  } else if (yuyv) {
+    // A YUYV camera needs no decoder: its frames feed the sender and the model as captured.
+    frames = camera_graph(*camera_options, *camera);
+    graph.connect(frames, video);
   } else if (input_type == "usb") {
     const neat::Graph source = camera_graph(*camera_options, *camera);
     frames = decoder_graph(codec, stream, frame_format);
     graph.connect(source, frames);
-    graph.connect(source, video, camera_video_link());
+    graph.connect(source, video);
   } else {
     const neat::Graph source = groups::RtspEncodedInput(rtsp_options(config, stream));
     frames = decoder_graph(codec, stream, frame_format);
     graph.connect(source, frames);
-    // A plain link lets Core tee the encoded stream to the decoder and the video sender.
+    // Core tees H.264 or H.265 to the decoder and the video sender. RTSP MJPEG stays separate.
     graph.connect(source, video);
   }
   graph.connect(frames, detector);

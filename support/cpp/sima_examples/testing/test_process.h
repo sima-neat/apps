@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <functional>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -96,9 +97,9 @@ bool all_output_files_nonempty(const std::string& dir);
 int supported_image_count(const std::string& dir);
 
 // The output check for an application that annotates a directory of images: at
-// least `minimum` files, every one of them decoding as an image no smaller than
-// min_side on each side. Returns an empty string when the output is usable, and
-// otherwise the reason to print. `st_size > 0` passes on a truncated JPEG; this
+// least `minimum` image files, every one of them decoding as an image no smaller
+// than min_side on each side. Returns an empty string when the output is usable,
+// and otherwise the reason to print. `st_size > 0` passes on a truncated JPEG; this
 // does not. Nothing here asks the frames to differ, because two identical input
 // images correctly produce two identical outputs.
 std::string saved_frames_problem(const std::string& dir, int minimum, int min_side = 16);
@@ -116,5 +117,13 @@ std::string saved_frames_problem(const std::string& dir, int minimum, int min_si
 // nothing at all, is a failure rather than a pass carried by its neighbour.
 std::string streamed_frames_problem(const std::string& dir, int minimum, int expected_streams = 0,
                                     int min_side = 16);
+
+// Shared by test_process.cpp and test_frames.cpp only.
+namespace detail {
+bool is_output_file(const std::filesystem::directory_entry& entry);
+ProcessResult spawn_until_ready(const std::string& binary, const std::vector<std::string>& args,
+                                const std::function<bool()>& ready,
+                                const std::function<void()>& on_stopped, int timeout_ms);
+} // namespace detail
 
 } // namespace sima_examples::testing

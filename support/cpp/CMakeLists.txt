@@ -1,14 +1,14 @@
-if (NOT TARGET PkgConfig::YAML_CPP)
-  find_package(PkgConfig REQUIRED)
-  pkg_check_modules(YAML_CPP REQUIRED IMPORTED_TARGET yaml-cpp)
-endif()
+include("${CMAKE_CURRENT_LIST_DIR}/../../cmake/YamlCpp.cmake")
+sima_neat_apps_ensure_yaml_cpp()
 
 add_library(sima_neat_apps_support_runtime STATIC
-  sima_examples/asset_utils.cpp
+  sima_examples/anomaly_regions.cpp
   sima_examples/config.cpp
   sima_examples/example_utils.cpp
   sima_examples/obj_detection_utils.cpp
+  sima_examples/pose_egress.cpp
   sima_examples/rtsp_probe.cpp
+  sima_examples/segmentation_egress.cpp
 )
 add_library(SimaNeatApps::support_runtime ALIAS sima_neat_apps_support_runtime)
 
@@ -21,7 +21,7 @@ target_link_libraries(sima_neat_apps_support_runtime
 target_link_libraries(sima_neat_apps_support_runtime
   PUBLIC
     nlohmann_json::nlohmann_json
-    PkgConfig::YAML_CPP
+    SimaNeatApps::yaml_cpp
 )
 
 target_include_directories(sima_neat_apps_support_runtime
@@ -45,6 +45,7 @@ if (BUILD_TESTING)
     sima_examples/testing/source_cases.cpp
     sima_examples/testing/test_checks.cpp
     sima_examples/testing/test_config.cpp
+    sima_examples/testing/test_frames.cpp
     sima_examples/testing/test_process.cpp
   )
   add_library(SimaNeatApps::support_testing ALIAS sima_neat_apps_support_testing)
@@ -53,7 +54,7 @@ if (BUILD_TESTING)
       SimaNeatApps::support_runtime
       nlohmann_json::nlohmann_json
       PkgConfig::OPENCV
-      PkgConfig::YAML_CPP
+      SimaNeatApps::yaml_cpp
   )
   target_include_directories(sima_neat_apps_support_testing
     PUBLIC

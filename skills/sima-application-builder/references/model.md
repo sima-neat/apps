@@ -22,11 +22,13 @@ When the user names a model, look for a compiled package in the
 - Construct `Model(path, options)`. `input_specs()`, `output_specs()`, `metadata()`, and
   `info()` report the input and output contract.
 - **Decoded camera or RTSP frames:** set `preprocess.kind = InputKind::Image`,
-  `preprocess.enable = AutoFlag::On`, `preprocess.color_convert.input_format =
-  PreprocessColorFormat::NV12`, and the normalization `preprocess.preset` the model was trained
-  with (`COCO_YOLO` for YOLO, `ImageNet` for RF-DETR). The default `enable` is `Auto`, and both
-  reference examples set `On`. The model's preprocessing then resizes and converts each NV12
-  frame on the EV74, so the decoder can hand it frames at the stream's own size.
+  `preprocess.color_convert.input_format = PreprocessColorFormat::NV12`, and the normalization
+  `preprocess.preset` the model was trained with (`COCO_YOLO` for YOLO, `ImageNet` for RF-DETR).
+  Leave `preprocess.enable` and the color and normalize `enable` flags at `Auto`
+  (sima-neat/core#1283). These settings turn the color and normalize steps on. `COCO_YOLO`
+  also turns the resize on.
+  The model's preprocessing then converts each NV12 frame on the EV74, so the decoder can hand
+  it frames at the stream's own size.
 - **Images the application decodes itself,** such as an OpenCV `cv::Mat` or a NumPy array:
   set `preprocess.kind = InputKind::Image`, `preprocess.color_convert.input_format` to the
   image's pixel order (`BGR` for OpenCV), and the normalization the model was trained with,
@@ -35,6 +37,21 @@ When the user names a model, look for a compiled package in the
   normalization from the model package, so without either setting the MLA receives raw pixel
   values. That gives no error, only lower accuracy, so confirm that
   `resolved_preprocess_plan().effective.normalize.enable` is `On`.
+- **A model with one gray input channel** (SuperPoint) takes no NV12: pull the NV12 frames and
+  run their Y plane as `GRAY8` through a `Model::Runner`.
+- When frames reach the model as NV12, do not set `ResizeMode::Crop`: the run fails with
+  `[misconfig.kernel_request]`. Letterbox or stretch them.
+- When frames reach a model through `VideoConvert`, or `SimaDecode` with `raw_output = false`,
+  the model failed on a DevKit with `GstSimaMeta needs nonnegative frame-id and timestamp`.
+  Convert on the host and run a `Model::Runner`.
+- When you set `resize.mode` or `resize.pad_value`, also set `resize.enable = On`. Without it
+  the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
+  `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
+  itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
+- When the model was trained on BGR, set `preprocess.color_convert.output_format = BGR`, and give
+  `preprocess.normalize` mean and stddev in RGB order. They apply to pixels scaled to 0-1, so
+  divide 0-255 statistics by 255. A wrong order or scale gives no error, only lower accuracy, so
+  compare the outputs with a reference.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.
@@ -47,6 +64,16 @@ When the user names a model, look for a compiled package in the
   `Model::Options`. Core's `docs/reference/boxdecode_decode_types.md` defines each value.
   - `score_threshold`: the lowest score a box needs. Zero keeps zero-score boxes. The
     high-density example uses `0.30`.
+    - When a tracker consumes the decoded boxes, keep `score_threshold` at or below the
+      lowest score at which that tracker still matches a detection to an existing track.
+      ByteTrack-style matching has a second stage that continues a track from a detection
+      below the class's high threshold, down to its low threshold. Boxes the model drops
+      never reach that stage, so it becomes dead code: an object whose score dips goes
+      unmatched and its track is marked lost. A lost track publishes nothing, survives the
+      class's `max_missing_frames` frames and is then dropped, and only a detection at or
+      above the high threshold recovers its ID, so the track breaks or disappears for as
+      long as the object stays weak. Nothing reports the mismatch at runtime, so assert the
+      ordering in a test.
   - `top_k`: the most boxes per frame. Zero builds only when the model package supplies a cap.
     The high-density example uses `50`.
   - `nms_iou_threshold`: zero keeps the value the model package carries. When the package
@@ -80,10 +107,15 @@ When the user names a model, look for a compiled package in the
 - Pose decoders: choose by the box heads in `output_specs()`. 64-channel DFL box heads mean
   `YoloV8Pose`, and 4-channel l/t/r/b box heads mean `YoloV26Pose`. `YoloV26Pose` on a YOLOv8
   package returns valid-looking scores and wrong boxes.
-- Oriented boxes: `YoloV26Obb` requires `nms_iou_threshold = 0` and a positive `top_k`.
+- Oriented boxes: `YoloV26Obb` requires `nms_iou_threshold = 0` and a positive `top_k`. A
+  nonzero threshold fails the build with `YOLO26-OBB does not support per-tile NMS`.
   `YoloV8Obb`, used for YOLOv8 and YOLO11 oriented boxes, runs NMS and needs a nonzero
-  threshold. The `object-detection/multi-stream-obb-detector` example switches both values with
-  its model family.
+  threshold. When one application serves both families, pick the decoder from the model family
+  and set the threshold only for `YoloV8Obb`.
+- Oriented boxes need one scale on both axes. They work when the stream, scaled to the model
+  input, has whole-pixel sides, as 16:9 sizes do. With a 1024x1024 model input, such as
+  yolo26n_obb's, a 640x512 stream scales to 1024x819.2 and fails with
+  `oriented boxes require equal authoritative affine scales`.
 - `BoxDecodeType::Ssd` selects the supported prepared SSD recipes. It does not infer a decoder
   from tensor shapes.
 
@@ -112,13 +144,29 @@ When the user names a model, look for a compiled package in the
   covers drawing them.
 - `decode_superpoint` returns keypoints in model-input pixels until sima-neat/core#1328 is
   fixed. Scale them to the source frame with the width and height of
-  `Model::resolved_preprocess_plan().mla_contract`, as the
-  `feature-extraction/superpoint-feature-extractor` example does.
+  `Model::resolved_preprocess_plan().mla_contract`. This holds only after a `Stretch` resize
+  that runs, which needs `resize.enable = On`, as above. A letterbox needs its padding removed
+  first.
+- **A centered letterbox rounds the other axis up.** When the host maps boxes back to the frame,
+  or letterboxes images itself for the same model, it must place the image as Neat does. In Neat
+  Core 0.6.2, the axis with the smaller scale fills the input, which is the long side for a square
+  input. The other axis rounds up, computed in float32. The left or top padding is half the free
+  space, rounded down, and the right or bottom padding takes the rest. A 1000x563 frame in a
+  640x640 input fills 361 rows, with 139 rows above and 140 below.
 - **One read per result:** in C++, copy float values with `copy_dense_bytes_tight_to(...)`.
   `data_ptr<T>()` requires mapped CPU storage and throws `tensor storage is not mappable` on
   some outputs, such as the RF-DETR transformer's `Owned` results. In Python,
   `to_numpy(copy=False)` reads a CPU result in place. `copy_payload_bytes()` makes another
   copy.
+- **Keep a result, copy it:** a `to_numpy(copy=False)` view holds the output's zero-copy loan
+  while any array sharing its memory lives, and `np.ascontiguousarray` of a matching array is
+  the same memory. When an application keeps results, such as features collected over many
+  images, read each with `to_numpy(copy=True)`, because the run stops delivering once its
+  loan credits are used: `zero-copy output loan credits are exhausted`, after six
+  `Model.run` results with the default options.
+- `Tensor.from_numpy` rejects a read-only array, such as a NumPy view over the bytes from
+  `copy_payload_bytes()`, with `BufferError: Cannot export readonly array`. Pass a writable
+  array, for example a `.copy()` of only the plane you need.
 
 ## Run the model directly
 

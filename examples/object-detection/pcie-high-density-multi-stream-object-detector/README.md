@@ -14,41 +14,78 @@
 
 ## Concept
 
-Runs YOLO26 object detection across many RTSP streams using a host and Modalix PCIe card, then sends synchronized results to Insight.
+Runs YOLO26 object detection across 20, 30, or 60 RTSP streams with a host PC and a Modalix PCIe Card, and sends each stream's video and detections to Insight.
+
+The example has two programs. The host program receives the RTSP streams and sends the encoded video to the card and to Insight. The card program decodes every stream, runs one shared model, and returns each stream's boxes to the host, which sends them to Insight.
+
+```text
+How does a frame move through pcie-high-density-multi-stream-object-detector?
+
+  ┌──────────────────────┐   encoded frames   ┌──────────────────────┐
+  │ rtspsrc × N          │───────────────────►│ rtph264pay × N       │──────────────────────┐
+  └──────────────────────┘   latest frame     └──────────────────────┘                      │
+             │                                                                              │ video
+             │ frame ID, leaky                                                              │
+             ▼                                                                              ▼
+  ┌──────────────────────────────────────────┐       ┌──────────────────────┐         ┌───────────┐
+  │ neatpciehost                             │──────►│ send_detections × N  │────────►│ Insight   │
+  └──────────────────────────────────────────┘ boxes └──────────────────────┘ JSON    └───────────┘
+             │                          ▲
+             │ PCIe, per stream         │ PCIe, per stream
+             │                          │
+╭┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄╮
+┆ CARD RUN   ▼                          │          ┆
+┆ ┌──────────────────────┐              │          ┆
+┆ │ PCIeSrc              │              │          ┆
+┆ └──────────────────────┘              │          ┆
+┆            │ encoded frames           │          ┆
+┆            ▼                          │          ┆
+┆ ┌──────────────────────┐              │          ┆
+┆ │ SimaDecode × N       │              │          ┆
+┆ └──────────────────────┘              │          ┆
+┆            │ NV12, latest per stream  │          ┆
+┆            ▼                          │          ┆
+┆ ┌──────────────────────┐              │          ┆
+┆ │ YOLO26 Model         │              │          ┆
+┆ └──────────────────────┘              │          ┆
+┆            │ BBOX tensor              │          ┆
+┆            ▼                          │          ┆
+┆ ┌──────────────────────┐              │          ┆
+┆ │ PcieResultSink       │──────────────┘          ┆
+┆ └──────────────────────┘  BBOX per stream        ┆
+╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
+```
+
+- `rtspsrc` receives each stream once. Its encoded frames go to `rtph264pay`, which sends them to Insight unchanged, and to `neatpciehost`, which sends them to the card on that stream's PCIe channel.
+- The host stamps each frame with a frame ID before it goes to the card. Its queue to the card holds `inference.max_inflight_per_stream` frames and drops new ones while full. `send_detections` uses the ID the card returns to find the frame's presentation time, which Insight uses to pair the boxes with the video.
+- On the card, `PCIeSrc` has one output per stream. The link into the shared model keeps only the latest frame of each stream, so a slow stream cannot hold back the others.
+- `PcieResultSink` sends each stream's boxes back on that stream's PCIe channel. Core's `PCIeSink` takes one stream, so the card program provides this node.
+
+The three configs use the same programs and model:
+
+| Config | Streams | Input |
+| --- | ---: | --- |
+| `config.yaml` | 20 | 1280×720 at 30 FPS |
+| `config-30x720p20fps.yaml` | 30 | 1280×720 at 20 FPS |
+| `config-60x720p10fps.yaml` | 60 | 1280×720 at 10 FPS |
 
 ## Preview
 
 ![PCIe high-density detector preview](../../../portal/assets/examples/object-detection/pcie-high-density-multi-stream-object-detector/image.png)
 
-## How It Works
-
-The host receives each RTSP stream and sends the encoded video to both Insight and the card. The
-card decodes the video, runs the shared model, and returns detections, which the host publishes to
-Insight as metadata.
-
-```text
-Host machine                         Modalix PCIe Card
-============                         ==================
-N x RTSP/H.264  -- encoded video --> N decoders
-  +--> Insight video                 --> shared model
-                                      --> box decode/NMS
-Insight metadata <-- BBOX results -- neatpciesink
-```
-
 ## Prerequisites
 
-- An x86-64 Ubuntu host with the
-  [SiMa.ai PCIe driver](https://developer.sima.ai/hardware/getting-started/pcie-mode/driver-installation)
-  and matching Neat PCIe host development package.
-- `libyaml-cpp-dev` on the host, for the config reader: `sudo apt install libyaml-cpp-dev`.
-- A Modalix PCIe Card with a matching Neat Core installation.
-- Passwordless SSH access to the card using `~/.ssh/sima_neat_pcie_ed25519`.
-- 20, 30, or 60 H.264 RTSP sources and an Insight instance reachable from the host.
-- A source checkout of this Apps repository on the host.
+- An x86-64 Ubuntu 22.04 or 24.04 host with a Modalix PCIe Card and the [SiMa.ai PCIe driver](https://developer.sima.ai/hardware/getting-started/pcie-mode/driver-installation).
+- The Neat Library on the card, compatible with the selected Apps release.
+- Passwordless SSH from the host to the card with `~/.ssh/sima_neat_pcie_ed25519`. The PCIe host package installer in `Prepare the Host Application` sets it up.
+- `cmake`, a C++20 compiler, and `libyaml-cpp-dev` on the host: `sudo apt install cmake g++ libyaml-cpp-dev`.
+- A source checkout of this Apps repository on the host, at the revision of the card's Apps package. The installed bundle does not include the host program's source.
+- 20, 30, or 60 H.264 RTSP streams reachable from the host, each with exactly the frame size and a whole-number frame rate that the config sets, such as 30, not 29.97. Every profile uses 1280×720.
+- An [Insight](https://developer.sima.ai/software/tools/insight/) instance reachable from the host.
 
 ## Install Apps
 
-Install the precompiled card application on the Modalix PCIe Card:
+Install the precompiled card program on the Modalix PCIe Card:
 
 ```bash
 cd "$HOME"
@@ -57,192 +94,129 @@ cd prebuilt-apps
 APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
 ```
 
-The card binary is installed at
-`${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector`.
-
-To build the card application yourself, see
-[Development From Source](#development-from-source).
+The card program is installed at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector`, which is where the launcher on the host looks for it.
 
 ## Prepare the Model
 
-Download the YOLO26 nano detection model, `yolo26n`, with the `w8a8` variant from the [model browser](https://developer.sima.ai/models/) on the Modalix PCIe Card, and unpack it. The download needs `sima-cli` 2.1.20 or newer:
+On the card, download the YOLO26 nano detection model, `yolo26n`, with the `w8a8` variant, and unpack it. The download needs `sima-cli` 2.1.20 or newer:
 
 ```bash
-mkdir -p /workspace/models
-sima-cli models download --id yolo26n --variant w8a8 --output /workspace/models
-unzip -o /workspace/models/yolo26n/w8a8/yolo26n_w8a8_default.zip -d /workspace/models/yolo26n/w8a8
+sima-cli models download --id yolo26n --variant w8a8
+unzip -o models/yolo26n/w8a8/yolo26n_w8a8_default.zip -d models/yolo26n/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. Use the absolute path of the unpacked package for `model.path` in the configuration, not the ZIP file:
+The ZIP file holds the model package and its license. Set `model.path` to the absolute path of the unpacked package on the card, such as `/home/sima/prebuilt-apps/models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, because the launcher copies the config to another folder on the card.
 
-```text
-/workspace/models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz
+## Prepare the Host Application
+
+On the host, install the Neat PCIe host development package of the card's Neat version, which `dpkg -s sima-neat` prints on the card. Use the line for the host's Ubuntu release:
+
+```bash
+sima-cli neat install core/pciehost/ubuntu22/amd64@v<neat-version>
+sima-cli neat install core/pciehost/ubuntu24/amd64@v<neat-version>
 ```
 
-## Configure
-
-On the host, copy the profile closest to the intended workload:
-
-| Profile | Streams | Input |
-| --- | ---: | --- |
-| `config.yaml` | 20 | 1280x720 at 30 FPS |
-| `config-30x720p20fps.yaml` | 30 | 1280x720 at 20 FPS |
-| `config-60x720p10fps.yaml` | 60 | 1280x720 at 10 FPS |
+Then build the host program from the root of the Apps source checkout:
 
 ```bash
 APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
-cp "$APP_DIR/src/common/config-60x720p10fps.yaml" "$APP_DIR/src/common/config.local.yaml"
+cmake -S "${APP_DIR}/src/host" -B build-host-pcie -DCMAKE_BUILD_TYPE=Release
+cmake --build build-host-pcie --parallel
+```
+
+## Prepare Insight
+
+[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos from the Insight catalog, start the streams in the Insight Web UI, and copy their RTSP URLs into `input.source`. One URL may repeat in every entry, so a single Insight stream can feed all 20, 30, or 60 channels. The host receives the streams and sends the results, so use URLs and an Insight address that the host can reach, not `localhost` on another machine.
+
+Verify each source from the host, or from any workstation with FFmpeg installed:
+
+```bash
+ffprobe -v error \
+  -select_streams v:0 \
+  -show_entries stream=codec_name,width,height,avg_frame_rate,has_b_frames \
+  -of default=noprint_wrappers=1 \
+  <rtsp-url>
+```
+
+The result must report `h264`, `1280x720`, the selected profile's frame rate as a whole number, and no B-frames.
+
+## Configure
+
+On the host, copy the config of the profile you run:
+
+```bash
+cp "${APP_DIR}/src/common/config-60x720p10fps.yaml" "${APP_DIR}/src/common/config.local.yaml"
 ```
 
 Edit `config.local.yaml` and set:
 
-- `model.path` to the absolute model path on the card.
-- `streams` to exactly 20, 30, or 60 RTSP URLs.
-- `output.insight.host` to the Insight address.
-- `card.card_id` and `card.queue` if their defaults are not appropriate.
-
-The supplied profiles start RTSP streams 50 ms apart to avoid a simultaneous decoder startup
-burst. Set `input.startup_stagger_ms` to `0` to disable the ramp.
-
-The launcher copies this configuration to the card automatically.
-
-## Build the Host Application
-
-The host application is not precompiled. Install the PCIe host package for the host OS:
-
-```bash
-# Ubuntu 22.04
-sima-cli neat install core/pciehost/ubuntu22/amd64@v0.6.0
-
-# Ubuntu 24.04
-sima-cli neat install core/pciehost/ubuntu24/amd64@v0.6.0
-```
-
-Build the host application from the Apps repository root:
-
-```bash
-APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
-cmake -S "$APP_DIR/src/host" -B build-host-pcie -DCMAKE_BUILD_TYPE=Release
-cmake --build build-host-pcie --parallel
-```
-
-Use a source checkout matching the card's Apps package revision. The installed runtime bundle
-does not include `src/host` or the repository support files needed for this build.
+- `model.path`: the absolute path of the model package on the card.
+- `input.source`: one RTSP URL per stream, as many as the profile lists. The same URL may repeat.
+- `input.width`, `input.height`, `input.fps`: the size and rate of your streams, if they differ from the profile's. The card cannot reach the streams, so these values are not probed.
+- `output.insight.host`: the address of the machine running Insight.
+- `app.card_id`: the card's number, if the host has more than one card.
 
 ## Run
 
-Start both applications from the host:
+From the root of the Apps source checkout on the host, start both programs:
 
 ```bash
-./${APP_DIR}/run.sh \
-  --config ${APP_DIR}/src/common/config.local.yaml
+APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
+./${APP_DIR}/run.sh --config ${APP_DIR}/src/common/config.local.yaml
 ```
 
-The launcher uses the packaged card binary under
-`${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector`,
-waits for the card graph, and then starts the locally built host application.
+The launcher copies the config to the card, starts the card program at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector` on the card, waits for its graph, and then starts the host program built in `build-host-pcie`. Run `./${APP_DIR}/run.sh --help` for the card's address, user, key, and the paths of both programs.
 
-Press `Ctrl-C` once to stop the host first and the card second. Run `run.sh --help` for nondefault
-SSH, binary, timeout, or runtime-directory options.
+Press `Ctrl-C` once. The launcher stops the host program first and the card program second, and prints the host's final counts.
 
 ## Expected Result
 
-- Every active stream continues producing results.
-- Insight shows video and matching detections on the corresponding channels.
-- The 60-stream, 10 FPS profile targets approximately 600 aggregate FPS after startup. This rate has not been measured on a PCIe card.
+- Insight shows each stream's video with its detection boxes, on channel 0 for the first stream, channel 1 for the second, and so on.
+- On a Modalix PCIe Card with the `yolo26n` `w8a8` model, every profile returns about 600 results per second: 30 per stream with 20 streams, 20 with 30, and 10 with 60.
+- When stopped, the host prints `[host] final` with seven counts, summed over all streams: `frames_received` from the RTSP sources, `frames_admitted` to the card, `frames_dropped` while the queue to the card was full, before a stream's first keyframe, or after a stop, `frames_without_result` that got no result within 30 s, `results_matched` to their frame, `metadata_sent` to Insight, and `metadata_dropped` because the host's send buffer or result queue was full. While the card runs, a frame without a result is one it replaced with a newer frame of the same stream before the model reached it.
 
 ## Troubleshooting
 
-The launcher retains the card log after shutdown. Inspect it from the host with:
+The launcher keeps the card program's log. Read it from the host:
 
 ```bash
-ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@10.0.0.2 \
-  tail -n 100 /home/sima/tmp/pcie-high-density/card.log
+ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@<card-address> tail -n 100 tmp/pcie-high-density/card.log
 ```
 
-Do not restart only the host against an old card graph. Stop the launcher and start a new session.
+- `[host] failed: stream N stopped returning results for 60 s`: the card returned no result for stream `N` while it had frames to process. A card in this state does not recover. Stop the launcher and reboot the card before the next session.
+- `[host] teardown did not finish within 10 s, exiting without waiting for the card`: the card stopped answering. Reboot the card before the next session.
+- `The previous session did not stop cleanly`: a previous session had to kill the card program, which can leave the card's PCIe endpoint in a state that makes later sessions stall or crash the card. Reboot the card. `--allow-dirty-card` starts anyway, for debugging.
+- `[host] failed: ... not-negotiated` on every start: a stream's frame size or frame rate differs from `input.width`, `input.height`, and `input.fps`. Set them to the stream's values.
+- The 60-stream profile can fail right after a start, with `[host] failed: ... not-negotiated` or with `stream N stopped returning results` after 60 s, while the card's kernel log shows `Ran out of output buffers`. Stop the launcher and start it again.
+- `SoC Kernel Crashed` in the host's kernel log and no `veth-simaai` interface: power-cycle the host to recover the card. The card keeps its previous kernel log, which `journalctl -b -1 -k` shows on the card.
+- `CmaFree` near zero in the card's `/proc/meminfo`: lower `input.decoder_buffers` or `input.pcie.pool_size`.
 
-### Stalls and unclean stops
+## Performance
 
-The host application checks each stream independently and exits with an error when a stream has
-pending work or continued input but no result has come back for `runtime.stall_timeout_ms`
-(default: twice `pcie.result_timeout_ms`). Expired or dropped requests do not keep an idle stream
-marked as busy. Results received from the card count as progress even if the host later drops
-them from its dispatch queue. The error identifies the affected stream. A stalled
-card does not recover on its own: stop the launcher, then reboot the card before starting
-another session. If the host's own teardown exceeds `runtime.teardown_timeout_ms`, it stops
-waiting for the card and exits. Avoid pressing `Ctrl-C` a second time during shutdown: the host
-runs in its own session and the launcher drops its signal handlers while waiting for it, so a
-second interrupt terminates the launcher before it finishes stopping and cleaning up the card,
-leaving the card in the unclean state described below (reboot required).
+Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card with the MLA at 1 GHz, Platform 3.0.1, one 720p H.264 source repeated across every stream. Results are the detection messages Insight received per second, counted from its ingest statistics over 60 s after a 25 s warm-up:
 
-A card application that does not stop on `SIGINT` is killed. That can leave PCIe endpoint queue
-state behind (`si_pep_get_rqe: No context created for Data work queue`,
-`Ran out of output buffers` in the card `dmesg`), and later sessions may stall or crash the
-card. The launcher records such a stop in `card.dirty` under the card runtime directory and
-refuses to start until the card has been rebooted. Use `--allow-dirty-card` only for debugging.
-
-If the card's kernel crashes, the host driver logs `SoC Kernel Crashed` and the
-`veth-simaai` interface disappears; power-cycle the host to recover the card. The card keeps a
-persistent journal, so the previous boot's kernel log is available afterwards:
-
-```bash
-ssh sima@<card-ethernet-address> journalctl -b -1 -k
-```
-
-### Card memory per profile
-
-Each profile allocates decoder pools and PCIe receive pools from the card's CMA region
-(`CmaTotal` in `/proc/meminfo`, 1.8 GB on the Modalix PCIe Card). Approximate steady-state
-usage with `yolo26n` (`w8a8`):
-
-| Profile | CMA in use |
-| --- | ---: |
-| 20 x 720p30 | Not measured |
-| 30 x 720p20 | Not measured |
-| 60 x 720p10 | Not measured |
-
-Lower `input.decoder_buffers` or `pcie.pool_size` if `CmaFree` on the card approaches zero.
+| Profile | Results per second | Per stream | Card memory in use (CMA) |
+| --- | ---: | --- | ---: |
+| 20 × 720p30 | 599.9 | 29.99 to 30.02 | 0.6 GB |
+| 30 × 720p20 | 600.1 | 19.99 to 20.01 | 1.3 GB |
+| 60 × 720p10 | 596.8 | 9.95 to 9.96 | 1.6 GB |
 
 ## Source Files
 
-- `run.sh`: host-side launcher.
-- `src/common/`: shared configurations and parser.
-- `src/cpp/`: card graph and result demultiplexer.
+- `run.sh`: the launcher the host runs.
+- `src/common/`: the three configs.
+- `src/cpp/`: the card program, as reference source. `src/cpp/pre-built/` holds its binary.
 
 ## Development From Source
 
-The source checkout's native host build also registers return-layout unit tests. After building
-the host application, run:
+The host program's source is in `src/host/` of the source checkout, and the card program's in `src/cpp/`. To build the card program and its unit test, follow the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+
+The host build from `Prepare the Host Application` also builds the host's unit and end-to-end tests. The end-to-end test starts both programs through `run.sh` with the 20-stream config, once with video and once without, and needs the card program and model on the card, one 720p H.264 stream at a whole frame rate, and UDP ports 9000 to 9019 and 9100 to 9119 free on the host:
 
 ```bash
-ctest --test-dir build-host-pcie --output-on-failure -L unit
+ctest --test-dir build-host-pcie -L unit --output-on-failure
+SIMANEAT_TEST_RTSP_H264_URL=<rtsp-url> \
+SIMANEAT_TEST_RTSP_H264_FPS=<stream-fps> \
+SIMANEAT_APPS_PCIE_CARD_MODEL=<model-path-on-card> \
+ctest --test-dir build-host-pcie -L e2e --output-on-failure
 ```
-
-These tests check padded BBOX regions, malformed layout caps, and truncated allocations without
-requiring a card. The card-side unit suite checks per-stream stall detection and configuration
-bounds. Full runtime validation still requires a PCIe host/card pair, matching RTSP inputs, and
-verification that every Insight channel produces video and detection metadata.
-
-To build the card application from source, run on the Modalix PCIe Card:
-
-```bash
-cd "$HOME/apps"
-APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
-cmake \
-  -S ${APP_DIR}/src/cpp \
-  -B build-pcie-card \
-  -DCMAKE_BUILD_TYPE=Release
-cmake --build build-pcie-card --parallel
-```
-
-Then pass the resulting binary to the launcher:
-
-```bash
-./${APP_DIR}/run.sh \
-  --config ${APP_DIR}/src/common/config.local.yaml \
-  --card-binary /home/sima/apps/build-pcie-card/pcie-high-density-multi-stream-object-detector
-```
-
-For the complete repository workflow, see the
-[Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).

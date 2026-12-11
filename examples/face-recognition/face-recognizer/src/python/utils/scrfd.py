@@ -1,0 +1,87 @@
+"""SCRFD face detection on the host: the letterbox of a photo and the decode of the model's outputs.
+
+Mirrors utils/scrfd.h in the C++ implementation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import cv2
+import numpy as np
+from sima_examples.letterbox import Letterbox, letterbox
+from sima_examples.nms import keep_after_nms
+
+# Core gap: Neat Core 0.6.2 has no BoxDecodeType for SCRFD, so the host decodes its raw outputs.
+# scrfd_2.5g_bnkps: a 640x640 input, three strides, and two anchors per cell.
+INPUT_SIZE = 640
+STRIDES = (8, 16, 32)
+ANCHORS_PER_CELL = 2
+# Overlap at which non-maximum suppression drops the weaker face, as InsightFace's SCRFD uses.
+NMS_IOU = 0.4
+
+
+@dataclass
+class Face:
+    """A face in frame pixels with five landmarks (eyes, nose tip, mouth corners) and the gallery
+    index of the person it matches, or -1."""
+
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    score: float
+    landmarks: np.ndarray
+    class_id: int = -1
+
+
+def photo_input(rgb: np.ndarray) -> tuple[np.ndarray, Letterbox]:
+    """An RGB photo as the model input, preprocessed as the graph's frames are: letterboxed with
+    black bars, float32 in [0, 1]."""
+    fit = letterbox(rgb.shape[1], rgb.shape[0], INPUT_SIZE, INPUT_SIZE)
+    canvas = np.zeros((INPUT_SIZE, INPUT_SIZE, 3), dtype=np.float32)
+    scaled = cv2.resize(rgb, (fit.width, fit.height), interpolation=cv2.INTER_LINEAR)
+    canvas[fit.pad_top : fit.pad_top + fit.height, fit.pad_left : fit.pad_left + fit.width] = (
+        scaled / np.float32(255.0)
+    )
+    return canvas, fit
+
+
+def decode(
+    outputs: list[np.ndarray], fit: Letterbox, min_score: float, max_faces: int
+) -> list[Face]:
+    """The faces in SCRFD's nine outputs, best first: the score logits, the boxes, and the
+    landmarks at strides 8, 16, and 32. Boxes and landmarks come back in frame pixels."""
+    if len(outputs) != 9:
+        raise RuntimeError(f"expected 9 SCRFD outputs, got {len(outputs)}")
+    # sigmoid(logit) >= t is logit >= log(t / (1 - t)), so most anchors skip the exponential.
+    min_logit = np.log(np.float32(min_score) / np.float32(1.0 - min_score))
+    padding = np.array([fit.pad_left, fit.pad_top], dtype=np.float32)
+    scale = np.array([fit.scale_x, fit.scale_y], dtype=np.float32)
+    candidates = []
+    for index, stride in enumerate(STRIDES):
+        logits = np.asarray(outputs[index], dtype=np.float32).reshape(-1)
+        anchors = (INPUT_SIZE // stride) ** 2 * ANCHORS_PER_CELL
+        sizes = (logits.size, outputs[3 + index].size, outputs[6 + index].size)
+        if sizes != (anchors, anchors * 4, anchors * 10):
+            raise RuntimeError(f"unexpected SCRFD output sizes at stride {stride}")
+        keep = np.flatnonzero(logits >= min_logit)
+        # Both anchors of a cell take its top-left corner as their center.
+        rows, columns = np.divmod(keep // ANCHORS_PER_CELL, INPUT_SIZE // stride)
+        centers = np.stack([columns, rows], axis=1).astype(np.float32) * stride
+        # Boxes and landmarks are distances from the anchor center, in strides.
+        sides = np.asarray(outputs[3 + index], dtype=np.float32).reshape(-1, 4)[keep] * stride
+        points = np.asarray(outputs[6 + index], dtype=np.float32).reshape(-1, 5, 2)[keep] * stride
+        corners = np.hstack([centers - sides[:, :2], centers + sides[:, 2:]])
+        boxes = (corners - np.tile(padding, 2)) / np.tile(scale, 2)
+        landmarks = (centers[:, None, :] + points - padding) / scale
+        scores = 1.0 / (1.0 + np.exp(-logits[keep]))
+        candidates += [
+            Face(*map(float, box), float(score), points_xy)
+            for box, score, points_xy in zip(boxes, scores, landmarks)
+        ]
+
+    boxes = np.array([[face.x1, face.y1, face.x2, face.y2] for face in candidates], np.float32)
+    scores = np.array([face.score for face in candidates], np.float32)
+    keep = keep_after_nms(boxes.reshape(-1, 4), scores, NMS_IOU, max_faces)
+    return [candidates[i] for i in keep]

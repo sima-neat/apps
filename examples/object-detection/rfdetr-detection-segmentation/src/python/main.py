@@ -66,13 +66,11 @@ def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     """EV74 converts each NV12 frame to RGB, stretches it to the model input, and normalizes it."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
-    options.preprocess.enable = pyneat.AutoFlag.On
     options.preprocess.input_max_width = stream.width
     options.preprocess.input_max_height = stream.height
     options.preprocess.input_max_depth = 3
-    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.resize.mode = pyneat.ResizeMode.Stretch
-    options.preprocess.color_convert.enable = pyneat.AutoFlag.On
+    options.preprocess.resize.enable = pyneat.AutoFlag.On
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.RGB
     options.preprocess.preset = pyneat.NormalizePreset.ImageNet
@@ -178,7 +176,7 @@ def postprocess_options(config: Config, stream: RtspStreamInfo) -> postprocess.P
         height=stream.height,
         min_score=config.number("inference.min_score"),
         max_detections=config.integer("inference.max_detections"),
-        mask_threshold=config.number("app.mask_threshold"),
+        mask_threshold=config.number("inference.mask_threshold"),
         mask_grid_size=config.integer("app.mask_grid_size"),
     )
 

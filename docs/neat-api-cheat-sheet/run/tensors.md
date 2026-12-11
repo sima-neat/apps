@@ -61,7 +61,7 @@ run.push([tensor])
 arr = np.frombuffer(out_tensor.copy_dense_bytes_tight(), dtype=np.float32)
 ```
 
-Complete flow: [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/)
+Complete flow: [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/)
 
 ## Options
 
@@ -117,11 +117,11 @@ value.
 | Copy dense bytes | `copy_dense_bytes_tight()` | `copy_dense_bytes_tight()` | — | Returns a tight copy of a dense tensor's bytes. | The simple read path, and the only one in Python. Pair with `dense_bytes_tight()` to size a buffer. |
 | Copy payload bytes | `copy_payload_bytes()` | `copy_payload_bytes()` | — | Copies the payload including composite planes. | NV12 or I420 output you want as one block. |
 | Copy into your buffer | `copy_dense_bytes_tight_to(dst, n)`, `copy_payload_bytes_to(dst, n)` | not available | — | Same, into memory you own. | Avoiding an allocation per frame in C++. |
-| To numpy | not available | `to_numpy(copy=False)` | `copy=False` | Views the tensor as a numpy array through DLPack. | The idiomatic Python read. Pass `copy=True` when the array must outlive the tensor. |
-| From numpy | not available | `Tensor.from_numpy(array, copy=False, layout=None, image_format=None, memory=None, byte_format=None)` | `copy=False` | Builds a tensor from an array. | The idiomatic Python push path. `copy=True` when the array is transient. |
+| To numpy | not available | `to_numpy(copy=False)` | `copy=False` | Views the tensor as a numpy array through DLPack. The view holds the tensor's zero-copy loan for as long as any array sharing its memory lives, and `np.ascontiguousarray` or `astype(copy=False)` of an array that already has the layout and dtype returns that memory. | The idiomatic Python read. Pass `copy=True` when the array must outlive the tensor: a run whose outputs are still viewed stops delivering once its loan credits are used, with `zero-copy output loan credits are exhausted`, after six `Model.run` results with the default options. |
+| From numpy | not available | `Tensor.from_numpy(array, copy=False, layout=None, image_format=None, memory=None, byte_format=None)` | `copy=False` | Builds a tensor from an array. | The idiomatic Python push path. `copy=True` when the array is transient. `copy` matters only for `CPU` and `A65`: `EV74`, the default for `memory=None`, and `MLA` always copy. |
 | From torch | not available | `Tensor.from_torch(...)` / `from_pytorch(...)`, `to_torch(...)` | `copy=False` | PyTorch interop through DLPack; a non-CPU torch tensor is moved to CPU first. | Feeding a model from an existing torch pipeline. |
 | From a Python list | not available | `Tensor.from_list(data, shape=None, dtype=None, ...)` | copies | Builds from a sequence, routed through `from_numpy`. Int lists become `int32`, since `int64` is not a device dtype. | Small hand-written inputs and tests. |
-| From a `cv::Mat` | `Tensor::from_cv_mat(mat, fmt, memory)` | not available | — | Wraps an OpenCV matrix. | The C++ push path in the shipped examples. |
+| From a `cv::Mat` | `Tensor::from_cv_mat(mat, fmt, memory)` | not available | `fmt = BGR`, `memory = EV74` | Copies the matrix into `memory`. `from_cv_mat_view(mat, fmt)` wraps it on the CPU without a copy. | The C++ push path in the shipped examples. |
 | `cv::Mat` views | `map_cv_mat_view(fmt)`, `to_cv_mat_copy(fmt)` | not available | — | Mapping bundled with a non-owning `cv::Mat`, or a copy. | C++ post-processing with OpenCV. |
 | Move across devices | `to(Device)`, `cpu()`, `cvu()`, `mla(force)`, `to_cpu_if_needed()` | `cpu()`, `cvu()`, `mla(force=False)`, `to_cpu_if_needed()` | `force=False` | Returns the tensor on another device. | `cpu()` is the explicit conversion out of device storage. `to(Device)` is C++ only. |
 | Normalise layout | `contiguous()`, `clone()` | `contiguous()`, `clone()` | — | Compact copy, or an independent copy. | `contiguous()` before handing bytes to code that assumes row-major; `clone()` to break a loan. |
@@ -161,7 +161,12 @@ capability. Python reads either through DLPack (`to_numpy`, `to_torch`,
 
 **`__dlpack__` only supports dense tensors** and raises for composite ones, so
 an NV12 output cannot go straight to numpy. Use `copy_payload_bytes()` and do
-the plane arithmetic, as the fastflow example does.
+the plane arithmetic, as the superpoint example does.
+
+**Python's `copy_payload_bytes()` copies the frame twice.** In Neat Core 0.6.2
+the binding copies the payload into a C++ buffer with the C++
+`copy_payload_bytes()`, then copies that buffer into the `bytes` it returns.
+C++ reads the same planes with no copy through `map_nv12_read()`.
 
 **`__dlpack_device__` always reports CPU**, whatever `device` says. Call
 `cpu()` or `to_cpu_if_needed()` before handing a device tensor to numpy or
@@ -185,13 +190,20 @@ directly.
 **A retained zero-copy tensor stalls the pipeline.** Under
 `OutputMemory::ZeroCopy`, a pulled tensor and any `Mapping` over it hold a loan
 on the producer's buffer pool. Hold several frames' worth and the pool runs
-out, the producer blocks, and throughput collapses — with no error message.
-Symptom: frame rate drops to near zero after a few seconds, and nothing in the
-logs. Fix: scope the mapping tightly and copy out what you need to keep. Both
-shipped examples say so in a comment where they do it: patchcore scores while
-the read mapping owns the loan and releases it before drawing; superpoint notes
-that the CPU copy outlives the decoder loan held by the sample. If you must
-keep tensors, use `OutputMemory::Owned`, or `clone()` them.
+out and the producer blocks. Symptom: no output arrives, and after 5 seconds
+`Run::pull` logs `zero-copy output loan credits are exhausted` with the credit
+limit, six for `Model.run` with the default options. A Python
+`to_numpy(copy=False)` view holds the loan the same way. Fix: scope the
+mapping tightly and copy out what you need to keep. If you must keep tensors,
+use `OutputMemory::Owned`, `clone()` them, or in Python `to_numpy(copy=True)`.
+
+**A Python loop variable holds the previous sample across the next `pull`.**
+`sample = run.pull(...)` rebinds `sample` only after `pull` returns, so under
+`ZeroCopy` the previous sample's buffers stay loaned while the loop waits. A
+sample that carries a camera frame then slows the camera: on a Modalix DevKit,
+MLA 1 GHz, a 1920 × 1080 camera at 30 fps on a `RealtimeLatestByStream` link
+gave 20 results per second. Fix: `del sample` at the end of each iteration,
+which gave 30.
 
 **`strides_bytes` being empty does not mean "contiguous unknown".** It means
 compact row-major derived from `shape` and `dtype`. Code that checks
@@ -212,17 +224,24 @@ fails on a tensor that looks fine.
 Both examples check `is_contiguous()` first and fall back to a copy otherwise.
 `contiguous()` gives you a compact copy when you need one.
 
+**`Tensor.from_numpy` rejects a read-only array.** A NumPy view over
+`bytes`, such as one over `copy_payload_bytes()`, fails with
+`BufferError: Cannot export readonly array ...`, because pyneat exports
+through `__dlpack__()` without `max_version`. Fix: pass a writable array, for
+example a `.copy()` of only the plane you need.
+
 **`int64` numpy arrays are not a device dtype.** `from_list` maps Python int
 lists to `int32` for you, but `from_numpy` on an explicitly `int64` array does
 not. Cast before pushing.
 
 ## Used in
 
-- [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/) — `map_read()` guarded by `is_contiguous()` and `dense_bytes_tight()`, loan released before drawing
+- [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/) — `to_numpy(copy=True)` on `Model::run` outputs it keeps, C++ `copy_dense_bytes_tight_to`
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — `map_read()` with a copy fallback, `ZeroCopy` output
-- [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/) — `Tensor::from_cv_mat` with `TensorMemory::CPU`; Python `from_numpy`
-- [fastflow-anomaly-detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/) — Python `copy_payload_bytes()` into numpy, `TensorMemory.EV74`
-- [image-classification-explorer](../../../examples/classification/image-classification-explorer/) — Python `copy_dense_bytes_tight()` with an explicit dtype
+- [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/) — the Y plane of a pulled NV12 frame (C++ a `cv::Mat` view over `map_nv12_read()`, Python `planes` and `copy_payload_bytes`) as a `GRAY8` tensor in the default `TensorMemory::EV74`
+- [face-recognizer](../../../examples/face-recognition/face-recognizer/) — an NV12 frame converted to RGB from a `map_nv12_read()` view in C++ and from strided views of `copy_payload_bytes()` in Python, and C++ `copy_dense_bytes_tight_to` on the model outputs
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/): an NV16 frame's two planes read as strided views of `copy_payload_bytes()` and converted to RGB, Python
+- [image-classification-explorer](../../../examples/classification/image-classification-explorer/) — Python `to_numpy(copy=True)` and C++ `copy_dense_bytes_tight_to` (through `sima_examples::tensor_to_floats`) on the class scores `Model::run` returns
 
 ## Source
 
@@ -235,4 +254,3 @@ not. Cast before pushing.
   `nb::enum_<TensorMemory>`, `nb::enum_<OutputMemory>`;
   `python/pyneat/_wrappers.py` for `from_numpy`, `to_numpy`, `from_torch`,
   `to_torch`, `from_dlpack`, `from_list`
-- Core commit: `c68a5241`

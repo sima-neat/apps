@@ -66,13 +66,11 @@ fs::path parse_args(int argc, char** argv) {
 neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
-  options.preprocess.enable = neat::AutoFlag::On;
   options.preprocess.input_max_width = stream.width;
   options.preprocess.input_max_height = stream.height;
   options.preprocess.input_max_depth = 3;
-  options.preprocess.resize.enable = neat::AutoFlag::On;
   options.preprocess.resize.mode = neat::ResizeMode::Stretch;
-  options.preprocess.color_convert.enable = neat::AutoFlag::On;
+  options.preprocess.resize.enable = neat::AutoFlag::On;
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.color_convert.output_format = neat::PreprocessColorFormat::RGB;
   options.preprocess.preset = neat::NormalizePreset::ImageNet;
@@ -183,7 +181,7 @@ rfdetr::PostprocessOptions postprocess_options(const sima_examples::Config& conf
   options.height = stream.height;
   options.min_score = static_cast<float>(config.number("inference.min_score"));
   options.max_detections = config.integer("inference.max_detections");
-  options.mask_threshold = static_cast<float>(config.number("app.mask_threshold"));
+  options.mask_threshold = static_cast<float>(config.number("inference.mask_threshold"));
   options.mask_grid_size = config.integer("app.mask_grid_size");
   return options;
 }

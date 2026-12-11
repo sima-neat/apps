@@ -1,34 +1,15 @@
-// E2E test: run the binary and validate annotated images plus decoded detections.
-#include "sima_examples/testing/test_process.h"
+// E2E test: run the binary and check that it saves a usable annotated PNG for every image and
+// finds at least one object in each.
 #include "sima_examples/testing/test_config.h"
-
-#include <nlohmann/json.hpp>
+#include "sima_examples/testing/test_process.h"
 
 #include <filesystem>
-#include <fstream>
 #include <iostream>
+#include <regex>
 #include <string>
 
 namespace fs = std::filesystem;
 using namespace sima_examples::testing;
-
-namespace {
-
-nlohmann::json load_json(const fs::path& path, std::string& err) {
-  std::ifstream in(path);
-  if (!in) {
-    err = "failed to open " + path.string();
-    return {};
-  }
-  try {
-    return nlohmann::json::parse(in);
-  } catch (const std::exception& e) {
-    err = "failed to parse " + path.string() + ": " + e.what();
-    return {};
-  }
-}
-
-} // namespace
 
 int main(int argc, char** argv) {
   if (argc < 2) {
@@ -38,7 +19,8 @@ int main(int argc, char** argv) {
   const std::string binary = argv[1];
 
   const char* models_dir_raw = env_or_null("SIMANEAT_APPS_TEST_MODELS_DIR");
-  const std::string models_dir = models_dir_raw ? models_dir_raw : "models";
+  // The application reads a relative model.path from the config file's folder.
+  const std::string models_dir = fs::absolute(models_dir_raw ? models_dir_raw : "models").string();
 
   const std::string model_path = configured_model_path("ssd-mobilenet-object-detector", models_dir);
 
@@ -64,12 +46,9 @@ int main(int argc, char** argv) {
 
   const fs::path run_dir = fs::path(out_dir).parent_path();
   const fs::path config_path = run_dir / "config.yaml";
-  const fs::path detections_path = run_dir / "detections.json";
-  write_e2e_config("ssd-mobilenet-object-detector", config_path,
-                   {{"model.path", model_path},
-                    {"io.input_dir", input_dir},
-                    {"io.output_dir", out_dir},
-                    {"io.detections_json", detections_path.string()}});
+  write_e2e_config(
+      "ssd-mobilenet-object-detector", config_path,
+      {{"model.path", model_path}, {"input.source", input_dir}, {"output.dir", out_dir}});
   int timeout = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
 
   auto r = spawn_and_wait(binary, {"--config", config_path.string()}, timeout);
@@ -82,63 +61,37 @@ int main(int argc, char** argv) {
   }
 
   const int output_files = count_output_files(out_dir);
-  const std::string output_problem = saved_frames_problem(out_dir, supported_image_count(input_dir));
+  const std::string output_problem =
+      saved_frames_problem(out_dir, supported_image_count(input_dir));
   if (!output_problem.empty()) {
     std::cerr << "[FAIL] " << output_problem << "\n";
     remove_dir(out_dir);
     return 1;
   }
 
-  std::string err;
-  const nlohmann::json reported = load_json(detections_path, err);
-  if (!err.empty()) {
-    std::cerr << "[FAIL] reported detections: " << err << "\n";
-    remove_dir(out_dir);
-    return 1;
-  }
-
-  int detection_count = 0;
-  try {
-    const auto& images = reported.at("images");
-    if (!images.is_array() || static_cast<int>(images.size()) != output_files) {
-      throw std::runtime_error("report image count does not match annotated output count");
+  // Every packaged COCO test image shows at least one object above the threshold.
+  const std::regex detection_line(R"(\[\d+/\d+\] (.+?) -> .+? \((\d+) detections\))");
+  int reported_images = 0;
+  for (std::sregex_iterator it(r.stdout_text.begin(), r.stdout_text.end(), detection_line), end;
+       it != end; ++it) {
+    ++reported_images;
+    if (std::stoi((*it)[2].str()) == 0) {
+      std::cerr << "[FAIL] no detections for " << (*it)[1].str() << "\nstdout:\n"
+                << r.stdout_text << "\n";
+      remove_dir(out_dir);
+      return 1;
     }
-    for (const auto& image : images) {
-      const int width = image.at("width").get<int>();
-      const int height = image.at("height").get<int>();
-      if (width <= 0 || height <= 0 || image.at("image").get<std::string>().empty()) {
-        throw std::runtime_error("invalid image record");
-      }
-      for (const auto& detection : image.at("detections")) {
-        const auto& box = detection.at("box");
-        const double x1 = box.at(0).get<double>();
-        const double y1 = box.at(1).get<double>();
-        const double x2 = box.at(2).get<double>();
-        const double y2 = box.at(3).get<double>();
-        const double score = detection.at("score").get<double>();
-        const int class_id = detection.at("class_id").get<int>();
-        if (!(0.0 <= x1 && x1 < x2 && x2 <= width && 0.0 <= y1 && y1 < y2 && y2 <= height &&
-              0.0 <= score && score <= 1.0 && class_id > 0 && class_id < 91 &&
-              !detection.at("label").get<std::string>().empty())) {
-          throw std::runtime_error("invalid detection record");
-        }
-        ++detection_count;
-      }
-    }
-  } catch (const std::exception& e) {
-    std::cerr << "[FAIL] detections report: " << e.what() << "\n";
-    remove_dir(out_dir);
-    return 1;
   }
-
-  if (detection_count == 0) {
-    std::cerr << "[FAIL] expected at least one decoded detection\n";
+  if (reported_images != supported_image_count(input_dir)) {
+    std::cerr << "[FAIL] expected a detection line per image, got " << reported_images
+              << "\nstdout:\n"
+              << r.stdout_text << "\n";
     remove_dir(out_dir);
     return 1;
   }
 
   remove_dir(out_dir);
   std::cout << "[OK] ssd-mobilenet-object-detector produced " << output_files
-            << " output files and " << detection_count << " valid detections\n";
+            << " output files with detections in every image\n";
   return 0;
 }

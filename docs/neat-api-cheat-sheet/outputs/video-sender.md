@@ -29,7 +29,11 @@ Use `VideoSender` to show live video in Insight:
 - `Passthrough` when the frames reach the sender unchanged from an encoded
   source, such as an RTSP camera. It costs no decode or encode work.
 - `FromRaw` when the frames are raw: from a MIPI or USB camera, from a
-  decoder, or pushed by the application after it drew on them.
+  decoder, or pushed by the application after it drew on them. A USB camera's
+  YUYV frames go through a [ColorConvert](../inputs/color-convert.md) first.
+
+Connect the sender with a plain `connect`, with no `GraphLinkOptions`. The
+[GraphLinkOptions](../graph/links.md) page's Pitfalls say why.
 
 Use `SimaEncode` alone when the application needs the encoded frames itself,
 for example to pull them from an [Output](output-node.md). Use `UdpOutput`
@@ -39,40 +43,34 @@ through `VideoSender`.
 
 ## Minimal example
 
-Encode raw frames and send them to Insight on channel 0. In the example a
-`Branch` fills `Input("video")` with the frames decoded from the RTSP source,
-so the application does not push them itself. `Input` is explained on the
-Input page of this cheat sheet.
+Encode raw frames as H.264 and send them to Insight on channel 0. From
+`video_options` and `main` in `single-stream-object-detector`, joined. `frames`
+is the `HttpMjpegDecodedInput` group, whose decoded frames the sender encodes.
 
 C++
 
 ```cpp
-auto video_options =
-    simaai::neat::nodes::groups::VideoSenderOptions::FromRaw({.fps = runtime.output_fps});
-video_options.host = cfg.insight_host;
-video_options.channel = 0;
-video_options.video_port_base = cfg.video_port;
-simaai::neat::Graph video_graph("video");
-video_graph.connect(simaai::neat::nodes::Input("video"),
-                    simaai::neat::nodes::groups::VideoSender(video_options));
+neat::SimaEncodeOptions encode{.fps = stream.fps};
+auto options = groups::VideoSenderOptions::FromRaw(encode);
+options.host = config.string("output.insight.host");
+options.video_port_base = config.integer("output.insight.video_port_base");
+const neat::Graph video = groups::VideoSender(options);
+graph.connect(frames, video);
 ```
 
 Python
 
 ```python
 encode = pyneat.SimaEncodeOptions()
-encode.fps = fps
-video_options = pyneat.VideoSenderOptions.from_raw(encode)
-video_options.host = cfg.insight_host
-video_options.channel = 0
-video_options.video_port_base = cfg.video_port
-video_graph = pyneat.Graph("video")
-video_graph.connect(
-    pyneat.nodes.input("video"), pyneat.groups.video_sender(video_options)
-)
+encode.fps = stream.fps
+options = pyneat.VideoSenderOptions.from_raw(encode)
+options.host = config.string("output.insight.host")
+options.video_port_base = config.integer("output.insight.video_port_base")
+video = pyneat.groups.video_sender(options)
+graph.connect(frames, video)
 ```
 
-Complete flow: [single-stream-thermal-face-detector](../../../examples/face-detection/single-stream-thermal-face-detector/).
+Complete flow: the HTTP MJPEG input of [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/).
 For `Passthrough` from RTSP cameras, see
 [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/).
 
@@ -107,7 +105,9 @@ For `Passthrough` from RTSP cameras, see
 `FromRaw`.
 
 Read-only values: `video_port()` (`video_port` in Python), `fps()`,
-`is_raw_input()`, `is_encoded_input()`.
+`is_raw_input()`, `is_encoded_input()`. `FromRaw` copies
+`SimaEncodeOptions::input_policy` into the options, and neither language can
+read it back.
 
 `SimaEncodeOptions`, used by `FromRaw` and by `nodes::SimaEncode`. Fields
 marked "not set" are `std::optional` in C++ and `None` in Python.
@@ -124,6 +124,14 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 | IDR interval | `idr_interval` | `idr_interval` | Not set, the encoder's default | Frames between two IDR frames, the key frames a decoder can start from. `0` or more | Lower it when a viewer that connects late waits too long for the first picture |
 | Quality | `quality` | `quality` | Not set, `80` | JPEG quality, `1` to `100`. MJPEG only | Raise it for sharper frames, lower it to save bandwidth |
 | Output buffers | `num_buffers` | `num_buffers` | `-1`, the encoder's default | Encoded frames the encoder can hold, `1` to `20` | Leave it at `-1`. Core passes it to the encoder only when it is set, and no shipped example sets it |
+| Input policy | `input_policy` | `input_policy` | `EncoderInputPolicy::Compatible` | How raw input is admitted. See `EncoderInputPolicy` below | Frames from a `ColorConvert` with `ImageSurfaceLayout::EncoderNv12`, such as a USB camera's YUYV frames. `single-stream-object-detector` sets it for `input.usb.format: yuyv` |
+
+`EncoderInputPolicy`
+
+| Value | C++ | Python | What it does |
+|---|---|---|---|
+| Compatible | `EncoderInputPolicy::Compatible` | `pyneat.EncoderInputPolicy.Compatible` | Keeps NV12 the encoder can read in place, and converts or uploads other raw frames |
+| Require direct | `EncoderInputPolicy::RequireDirect` | `pyneat.EncoderInputPolicy.RequireDirect` | Never copies or converts a frame on the CPU, fails other input when the graph is built, and writes the input's colorimetry into the H.264 stream |
 
 `UdpOutputOptions`, for `nodes::UdpOutput`
 
@@ -147,6 +155,15 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 
 ## Pitfalls
 
+- **MJPEG sides must be multiples of 8, up to 2040.** RTP/JPEG carries each
+  side in 8-pixel units. With MJPEG, `Passthrough` and `FromRaw` fail on other
+  sizes. When the size is known at build and the Scheduler provides
+  `neatjpegudpsink`, the build fails with `VideoSender MJPEG: RTP/JPEG carries
+  widths and heights in multiples of 8 up to 2040`. RTSP MJPEG passthrough
+  always fits, because the source sends RTP/JPEG too: on a DevKit with Core
+  0.6.2, a 1276 × 716 RTSP source arrived as 1280 × 720 and passed
+  the capsfilter `n<index>_rtp_jpeg_dimensions`. Fix: use a camera mode or a
+  frame size such as 1280 × 720 or 1920 × 1080.
 - **Encoder settings on MJPEG.** `FromRaw` throws `SimaEncode: MJPEG does not
   accept bitrate, rate control, profile, level, GOP or IDR settings` when one
   of them is set. Changing `encoder.*` after `FromRaw` with MJPEG throws
@@ -160,6 +177,14 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 - **The resolution is fixed by the first frame.** `SimaEncode` takes its
   size from the first frames and keeps it for the whole run. It does not
   resize. If frame sizes change, scale them to one size before the sender.
+- **`RequireDirect` takes only what the encoder reads in place.** It needs
+  H.264, NV12 from a `ColorConvert` with `ImageSurfaceLayout::EncoderNv12`, an
+  even width and height, and an input frame rate equal to the integer `fps`.
+  Other input fails at build with
+  `Strict encoder ingress requires EncoderNv12 output from ColorConvert` or
+  `Strict encoder ingress requires an exact integer frame rate; fractional viewing is not supported`.
+  Another codec fails with `Strict VideoSender currently supports H.264 only`.
+  Read in the source, not verified on a device.
 - **Wrong port or host.** The video arrives nowhere and nothing fails, since
   UDP has no connection. Symptom: an empty Insight tile while the run reports
   no error. Check that `video_port_base + channel` and `host` match what
@@ -169,7 +194,8 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 
 `VideoSender` is used by most streaming examples, for example:
 
-- [single-stream-thermal-face-detector](../../../examples/face-detection/single-stream-thermal-face-detector/): `FromRaw`
+- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/): `FromRaw` for HTTP MJPEG and a USB camera's YUYV frames, `Passthrough` for RTSP and a USB camera's JPEG
+- [single-stream-thermal-face-detector](../../../examples/face-detection/single-stream-thermal-face-detector/): `Passthrough` of the H.264 stream its decoder also feeds to the model
 - [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/): `Passthrough`, one channel per stream
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/): `Passthrough` fused into the decoder pipeline
 
@@ -178,5 +204,7 @@ marked "not set" are `std::optional` in C++ and `None` in Python.
 ## Source
 
 - C++ headers: `include/nodes/groups/VideoSender.h`, `include/nodes/sima/SimaEncode.h`, `include/nodes/io/UdpOutput.h`, `include/nodes/groups/RtspCodec.h`
-- Python binding: `python/src/module.cpp`, `VideoSenderOptions`, `VideoSenderRtpOptions`, `VideoSenderEncoderOptions`, `SimaEncodeOptions`, `SimaEncodeType`, `RtspCodec`, `UdpOutputOptions`, `groups.video_sender`, `nodes.sima_encode`, `nodes.udp_output`
-- Core commit: `3f8b8d04`
+- Python binding: `python/src/module.cpp`, `VideoSenderOptions`, `VideoSenderRtpOptions`, `VideoSenderEncoderOptions`, `SimaEncodeOptions`, `SimaEncodeType`, `EncoderInputPolicy`, `RtspCodec`, `UdpOutputOptions`, `groups.video_sender`, `nodes.sima_encode`, `nodes.udp_output`
+- The MJPEG size check: `src/nodes/io/internal/JpegRtpUdpSink.cpp` (the build
+  error only for a sized input, and the running caps filter), and
+  `src/nodes/groups/RtspEncodedInput.cpp` (the MJPEG path, which sets no size).

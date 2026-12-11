@@ -102,11 +102,11 @@ SPS and PPS are the H.264 headers that a decoder needs before the first frame.
 | H.264 width | `h264_width` | `h264_width` | `-1` | Width written into the H.264 caps. With width, height and a frame rate all set, these caps are used even when `auto_caps_from_stream` is on | You know the stream size |
 | H.264 height | `h264_height` | `h264_height` | `-1` | Height written into the H.264 caps | Same as width |
 | Auto caps | `auto_caps_from_stream` | `auto_caps_from_stream` | `true` | Reads the H.264 size and frame rate from the stream when any of them is not set. For MJPEG, reads the frame rate from the RTSP session description when `source_fps` is not set | Set `false` only with width, height and frame rate all set, see the pitfalls |
-| Fallback FPS | `fallback_h264_fps` | `fallback_h264_fps` | `-1` | H.264 frame rate used when the stream does not carry one | The camera does not announce its frame rate and a later node needs one, for example an encoder |
+| Fallback FPS | `fallback_h264_fps` | `fallback_h264_fps` | `-1` | H.264 frame rate used when the stream does not carry one. No effect when `source_fps` or `h264_fps` is above 0 | The camera does not announce its frame rate and a later node needs one, for example an encoder |
 | Fallback width | `fallback_h264_width` | `fallback_h264_width` | `-1` | H.264 width used when the stream does not carry one | The camera does not announce its size |
 | Fallback height | `fallback_h264_height` | `fallback_h264_height` | `-1` | H.264 height used when the stream does not carry one | Same as fallback width |
 | Source FPS | `source_fps` | `source_fps` | `-1` | The frame rate the camera sends. Written into the caps for every codec | The camera does not announce its frame rate. Set the real rate, it does not change the rate |
-| Payload type | `payload_type` | `payload_type` | `-1` | Only RTP packets with this payload type are accepted. `-1` means the codec default: `96` for H.264 and H.265, `26` for MJPEG. `0` accepts any | Keep the default, which already matches the codec |
+| Payload type | `payload_type` | `payload_type` | `-1` | Only RTP packets with this payload type are accepted. `-1` means the codec default: `96` for H.264 and H.265, `26` for MJPEG. `0` accepts any | Keep the default when the camera sends the codec's default type. Set `0` when it may announce another dynamic type, because the default filters on 96 for H.265 too (`src/nodes/groups/internal/RtspCodecMapping.h`) |
 
 `RtspDecodedInputOptions`
 
@@ -185,6 +185,13 @@ parser. The tables above describe what Core does.
   `RtspDecodedInput`, the next set option is checked the same way: `h264_fps`
   against `dec_fps`, then `dec_fps` against `fallback_h264_fps`. Fix: set only
   `source_fps`.
+- **A whole-number `source_fps` on a fractional-rate H.265 stream.** `source_fps`
+  is an integer. Measured on Neat Core 0.6.2 with `RtspEncodedInput` and an H.265
+  stream at 30000/1001: `source_fps = 30` failed `build()` with
+  `[misconfig.media_caps] Two connected pipeline stages require incompatible media caps`
+  at the `rtspsrc` stage. The same stream ran without `source_fps`, and an H.264
+  stream at 30000/1001 ran with it. Fix: leave `source_fps` unset when the stream
+  announces its rate.
 - **Changing the frame rate with `output_caps.fps`.** With `source_fps` set and
   `use_videorate` off, an `output_caps.fps` of another value fails with
   `output_caps.fps conflicts with source_fps; use video_rate_fps for rate conversion`.
@@ -208,13 +215,13 @@ parser. The tables above describe what Core does.
 - [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`RtspEncodedInput` with `SimaDecode`, encoded stream to Insight)
 - [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`RtspEncodedInput`, `buffer_mode = "none"` with TCP)
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`RtspEncodedInput`, `drop_on_latency`, decoder tuning)
+- [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`RtspEncodedInput` with `SimaDecode`, one to four streams, encoded stream to Insight)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`RtspEncodedInput`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`RtspEncodedInput`)
-- [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/) (`RtspDecodedInput`)
-- [single-stream-thermal-face-detector](../../../examples/face-detection/single-stream-thermal-face-detector/) (`RtspDecodedInput`, `output_caps`)
+- [patchcore-anomaly-detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/) (`RtspEncodedInput` with `SimaDecode`, encoded stream to Insight)
+- [single-stream-thermal-face-detector](../../../examples/face-detection/single-stream-thermal-face-detector/) (`RtspEncodedInput` with `SimaDecode`, H.264 stream to Insight)
 
 ## Source
 
 - C++ header: `include/nodes/groups/RtspDecodedInput.h` (`RtspDecodedInputOptions`, `RtspDecodedInput`), `include/nodes/groups/RtspEncodedInput.h` (`RtspEncodedInputOptions`, `RtspEncodedInput`), `include/nodes/groups/RtspCodec.h` (`RtspCodec`)
 - Python binding: `python/src/module.cpp`, `RtspCodec`, `RtspEncodedInputOptions`, `RtspDecodedInputOptions`, `RtspDecodedInputOutputCaps`, `groups.rtsp_encoded_input`, `groups.rtsp_decoded_input`
-- Core commit: `b1f9556c`
