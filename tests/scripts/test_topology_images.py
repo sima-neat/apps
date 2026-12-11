@@ -38,6 +38,18 @@ def test_topology_specs_were_found() -> None:
     assert TOPOLOGY_SPECS, "no portal/assets/examples/*/*/topology.json"
 
 
+def test_every_example_has_a_topology_spec() -> None:
+    examples = {
+        (readme.parent.parent.name, readme.parent.name)
+        for readme in (APPS_ROOT / "examples").glob("*/*/README.md")
+    }
+    specs = {(spec.parent.parent.name, spec.parent.name) for spec in TOPOLOGY_SPECS}
+    missing = sorted(f"{category}/{example}" for category, example in examples - specs)
+    extra = sorted(f"{category}/{example}" for category, example in specs - examples)
+    assert not missing, f"examples missing topology.json: {missing}"
+    assert not extra, f"topology.json without a matching example: {extra}"
+
+
 @pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
 def test_committed_svg_matches_its_spec(spec: Path) -> None:
     svg = spec.with_suffix(".svg")
@@ -121,14 +133,18 @@ def normalized(text: str) -> str:
 def test_every_neat_part_appears_in_the_example_code(spec: Path) -> None:
     """A spec drifts from the code when nothing reads both, so each Neat part must be in main.
 
-    An example with no main of its own, such as docker/parallel-apps, draws how it deploys other
-    examples, and its Neat parts must be in the files under src/common that do it.
+    A multi-process Python example without src/*/main.py, such as neat-genai-studio, is checked
+    against its Python files under src/. An example with no main of its own, such as
+    docker/parallel-apps, draws how it deploys other examples, and its Neat parts must be in the
+    files under src/common that do it.
     """
     example = APPS_ROOT / "examples" / spec.parent.parent.name / spec.parent.name
     sources = list((example / "src").glob("*/main.py")) + list((example / "src").glob("*/main.cpp"))
     if not sources:
+        sources = sorted(p for p in (example / "src").rglob("*.py") if p.is_file())
+    if not sources:
         sources = sorted(p for p in (example / "src" / "common").glob("*") if p.is_file())
-    assert sources, f"no main.py, main.cpp, or src/common file under {example / 'src'}"
+    assert sources, f"no main.py, main.cpp, Python source, or src/common file under {example / 'src'}"
     code = "\n".join(path.read_text(encoding="utf-8") for path in sources)
     flat = normalized(code)
     for n in RENDER.load_spec(spec).nodes.values():

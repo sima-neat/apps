@@ -20,7 +20,7 @@ def write_readme(
     *,
     install: str,
     run: str,
-    concept: str = "Classifies one image with a compiled model and prints the result.",
+    concept: str | None = None,
     configure: str | None = (
         "Open `${APP_DIR}/src/common/config.yaml` and set `model.path`."
     ),
@@ -28,7 +28,14 @@ def write_readme(
     status: str = "stable",
     category: str = "classification",
     install_section: str = "Install Apps",
+    topology_svg: bool = True,
+    topology_spec: bool = True,
 ) -> Path:
+    if concept is None:
+        concept = (
+            "Classifies one image with a compiled model and prints the result.\n\n"
+            f"![sample graph topology](../../../portal/assets/examples/{category}/sample/topology.svg)"
+        )
     readme = tmp_path / "examples" / category / "sample" / "README.md"
     readme.parent.mkdir(parents=True)
     configure_section = (
@@ -85,6 +92,10 @@ See [CONTRIBUTING.md](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.m
     )
     preview.parent.mkdir(parents=True)
     preview.write_bytes(b"png")
+    if topology_svg:
+        (preview.parent / "topology.svg").write_text("<svg/>", encoding="utf-8")
+    if topology_spec:
+        (preview.parent / "topology.json").write_text("{}", encoding="utf-8")
     return readme
 
 
@@ -407,44 +418,57 @@ How does a frame move through sample?
 ```"""
 
 
-def write_topology(tmp_path: Path, *, svg: bool = True, spec: bool = True) -> None:
-    asset_dir = tmp_path / "portal" / "assets" / "examples" / "classification" / "sample"
-    if svg:
-        (asset_dir / "topology.svg").write_text("<svg/>", encoding="utf-8")
-    if spec:
-        (asset_dir / "topology.json").write_text("{}", encoding="utf-8")
+PLAIN_CONCEPT = "Classifies one image with a compiled model and prints the result."
 
 
 def test_readme_contract_accepts_topology_image(tmp_path: Path) -> None:
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=IMAGE_CONCEPT)
-    write_topology(tmp_path)
 
     assert validate_readme(readme) == []
 
 
-def test_readme_contract_skips_an_example_without_topology(tmp_path: Path) -> None:
-    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
+def test_readme_contract_requires_topology_for_every_example(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=PLAIN_CONCEPT,
+        topology_svg=False,
+        topology_spec=False,
+    )
 
-    assert validate_readme(readme) == []
+    errors = validate_readme(readme)
+    assert any("Concept must show the graph topology image" in e for e in errors)
+    assert any("Topology image does not exist" in e for e in errors)
+    assert any("Topology spec does not exist" in e for e in errors)
 
 
 def test_readme_contract_requires_topology_image_for_a_spec(tmp_path: Path) -> None:
-    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
-    write_topology(tmp_path)
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=PLAIN_CONCEPT)
 
     assert any("Concept must show the graph topology image" in e for e in validate_readme(readme))
 
 
 def test_readme_contract_rejects_topology_image_without_spec(tmp_path: Path) -> None:
-    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=IMAGE_CONCEPT)
-    write_topology(tmp_path, spec=False)
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=IMAGE_CONCEPT,
+        topology_spec=False,
+    )
 
     assert any("Topology spec does not exist" in e for e in validate_readme(readme))
 
 
 def test_readme_contract_rejects_an_orphan_topology_image(tmp_path: Path) -> None:
-    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
-    write_topology(tmp_path, spec=False)
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=PLAIN_CONCEPT,
+        topology_spec=False,
+    )
 
     errors = validate_readme(readme)
     assert any("Topology spec does not exist" in e for e in errors)
@@ -452,8 +476,13 @@ def test_readme_contract_rejects_an_orphan_topology_image(tmp_path: Path) -> Non
 
 
 def test_readme_contract_rejects_missing_topology_image(tmp_path: Path) -> None:
-    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=IMAGE_CONCEPT)
-    write_topology(tmp_path, svg=False)
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        concept=IMAGE_CONCEPT,
+        topology_svg=False,
+    )
 
     assert any("Topology image does not exist" in e for e in validate_readme(readme))
 
@@ -464,7 +493,6 @@ def test_readme_contract_rejects_a_text_flowgraph(tmp_path: Path, fence: str) ->
     flowgraph = FLOWGRAPH.replace("```text", fence).replace("```", closing)
     concept = f"{IMAGE_CONCEPT}\n\n{flowgraph}"
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
-    write_topology(tmp_path)
 
     assert any("not as a text flowgraph" in e for e in validate_readme(readme))
 
@@ -473,7 +501,6 @@ def test_readme_contract_rejects_a_text_flowgraph_without_a_title(tmp_path: Path
     flowgraph = "```text\nRTSP\n  ├─ encoded ─> VideoSender ─> Insight\n  └─ decode ─> model\n```"
     concept = f"{IMAGE_CONCEPT}\n\n{flowgraph}"
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
-    write_topology(tmp_path)
 
     assert any("not as a text flowgraph" in e for e in validate_readme(readme))
 
@@ -481,7 +508,6 @@ def test_readme_contract_rejects_a_text_flowgraph_without_a_title(tmp_path: Path
 def test_readme_contract_keeps_other_text_blocks_in_concept(tmp_path: Path) -> None:
     concept = f"{IMAGE_CONCEPT}\n\n```text\nmissing_hole, mouse_bite, short\n```"
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
-    write_topology(tmp_path)
 
     assert validate_readme(readme) == []
 
@@ -489,7 +515,6 @@ def test_readme_contract_keeps_other_text_blocks_in_concept(tmp_path: Path) -> N
 def test_readme_contract_keeps_a_code_block_with_arrows_in_concept(tmp_path: Path) -> None:
     concept = f"{IMAGE_CONCEPT}\n\n```python\ndef parse(line: str) -> str:\n    return line\n```"
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
-    write_topology(tmp_path)
 
     assert validate_readme(readme) == []
 
@@ -497,7 +522,6 @@ def test_readme_contract_keeps_a_code_block_with_arrows_in_concept(tmp_path: Pat
 def test_readme_contract_rejects_an_indented_text_flowgraph(tmp_path: Path) -> None:
     concept = f"{IMAGE_CONCEPT}\n\n    RTSP -> SimaDecode -> Model\n    Model -> Insight"
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
-    write_topology(tmp_path)
 
     assert any("not as a text flowgraph" in e for e in validate_readme(readme))
 
@@ -505,6 +529,5 @@ def test_readme_contract_rejects_an_indented_text_flowgraph(tmp_path: Path) -> N
 def test_readme_contract_keeps_an_indented_list_paragraph_in_concept(tmp_path: Path) -> None:
     concept = f"{IMAGE_CONCEPT}\n\n- The decoder feeds the model.\n\n    Each frame goes decoder -> model."
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
-    write_topology(tmp_path)
 
     assert validate_readme(readme) == []

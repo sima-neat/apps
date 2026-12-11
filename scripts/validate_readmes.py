@@ -100,7 +100,6 @@ FLOWGRAPH_ARROW_RE = re.compile(r"->|─>|→|▼")
 PLAIN_TEXT_INFOS = {"", "text", "txt", "plain", "plaintext"}
 INDENTED_CODE_RE = re.compile(r"^(?: {4}|\t)")
 LIST_ITEM_RE = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])(?:[ \t]|$)")
-TOPOLOGY_IMAGE_RE = re.compile(r"\(([^)]*topology\.svg)\)")
 
 
 def parse_metadata_table(content: str) -> dict[str, str] | None:
@@ -317,12 +316,11 @@ def validate_portal_content(
 
 
 def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path) -> list[str]:
-    """Require the topology image in Concept, and no text flowgraph beside it.
+    """Require the topology image and spec for every example, and no text flowgraph beside it.
 
     The spec, topology.json, is the source of the graph topology.
     agents/skills/apps-draw-topology-image writes it, and scripts/render_topology.py draws
-    topology.svg from it. An example needs the image once it has a spec, a reference to the
-    image, a topology.svg, or a text flowgraph, so an image left without its spec still fails.
+    topology.svg from it.
     """
     expected = f"portal/assets/examples/{asset_dir.parent.name}/{asset_dir.name}/topology.svg"
     errors = []
@@ -336,8 +334,6 @@ def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path)
     visible = HTML_COMMENT_RE.sub("", visible)
     spec = asset_dir / "topology.json"
     svg = (asset_dir / "topology.svg").resolve()
-    if not (errors or spec.is_file() or svg.is_file() or TOPOLOGY_IMAGE_RE.search(visible)):
-        return []
     images = [
         (readme_path.parent / raw.strip().strip("<>")).resolve()
         for raw in PREVIEW_IMAGE_RE.findall(visible)
