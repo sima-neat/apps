@@ -25,7 +25,7 @@ model, several models, or named inputs and outputs.
 
 When the application only runs a model on tensors it already holds, skip the
 graph. Use `Model::run()` for one call or `Model::build()` for a reusable runner,
-as [depth-estimator](../../../examples/depth-estimation/depth-estimator/) does. See
+as [yolo26-object-detector](../../../examples/object-detection/yolo26-object-detector/) does. See
 [Model](../model/model.md).
 
 Two ways to compose a graph:

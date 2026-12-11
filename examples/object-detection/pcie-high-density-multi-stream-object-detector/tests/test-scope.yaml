@@ -14,5 +14,7 @@ e2e:
     enabled: false
     reason: This application is C++ only.
   cpp:
-    enabled: false
-    reason: Runs from the PCIe host build with a card; Apps CI has no PCIe host and card pair.
+    enabled: true
+    requires_pcie_card: true  # Runs from the host build in the PCIe job, not on a DevKit.
+    models:
+      - yolo26n_w8a8_mpk

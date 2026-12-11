@@ -32,10 +32,11 @@ checks of flags and messages.
    `poll_messages` returns. Before the success condition, it returns false after one datagram
    per port, so a message spread over several datagrams can expire. After it, it returns true
    after one datagram from the lowest port, so the other ports starve.
-   An end-to-end test that needs hardware Apps CI lacks, such as a PCIe card or a MIPI camera,
-   makes the same assertions against an input whose results it can check. Register it in the
-   build that runs it, keep it off in `tests/test-scope.yaml` with that reason, and record its
-   manual run, commands and results, in the pull request.
+   A PCIe example's host tests run from its `src/host/` build. Register them there with the
+   `unit` and `e2e` labels, and set the key `CONTRIBUTING.md` "Test Scope" names. An end-to-end test that needs other hardware Apps CI
+   lacks, such as a MIPI camera, makes the same assertions against an input it can check.
+   Register it in the build that runs it. Keep it off in `tests/test-scope.yaml` with that
+   reason, and record its manual run, commands and results, in the pull request.
 3. Write unit tests for the example's own logic, with real inputs and exact expected values,
    such as RF-DETR's proposal ranking and mask polygons. Add one test that every shipped config
    loads, because a broken shipped config stops the customer at the first step.
@@ -66,6 +67,17 @@ A camera example's end-to-end test needs a known scene to check result entries, 
 person in view, whom every COCO model labels `person`. CI has no camera, so the example's
 `tests/test-scope.yaml` sets `enabled: false` with that reason for both languages, and the pull
 request records an end-to-end run by hand on a DevKit with the scene in view.
+
+## When the example needs a GenAI model
+
+The test harness downloads no LLiMa model: `scripts/download_models.sh` fails on a
+`source: huggingface` entry. Name the model and its `repo` under `models` in
+`tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
+that needs the model skips, with `skip_unless_e2e_ready`, unless the GenAI server the shipped
+config names answers, and the pull request records its run by hand on a DevKit with the server
+running. A second end-to-end test runs the example with the client set to a closed port and
+asserts what the README promises for a server that is not running, because that needs no
+model.
 
 ## Where other checks live
 

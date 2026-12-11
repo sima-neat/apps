@@ -29,15 +29,45 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
   model with `RealtimeLatestByStream`, so the model works on the newest frame, and to the sender
   with a plain link, so the video keeps every frame. On a DevKit with a 1920 × 1080 camera at
   30 fps, YOLO26n returned 30 results/s and Insight received 30 fps video.
+- **Camera to a model, to Insight, and to the host:** when the application also needs each
+  frame on the host, such as to crop the detected objects, branch the camera's frames as
+  the graph topologies reference describes ("A second model on crops of the detected
+  objects"). Link the camera into the `Branch` with `RealtimeLatestByStream`, and to the
+  sender with a plain link. The model then reads the `Input` named after its `Branch` output,
+  so add it with the default route: `upstream_name` is only for a model the camera feeds
+  directly. Release each pulled frame before the next pull, as the graph topologies reference
+  says ("Output memory").
 - **Camera modes above 1920 × 1080:** the model's preprocessing takes frames up to
   1920 × 1080 by default. For a larger mode, set `preprocess.input_max_width` and
   `input_max_height` to the mode's size.
 - **`Camera buffer is not one forwardable DMA-BUF and copying is disabled`:** the camera
   delivered a frame that is not one DMA-BUF, and Core's camera bridge refuses to copy it. Use the
   platform `libcamera` package, which delivers each frame as one DMA-BUF.
-- **USB webcam:** open it by a stable ID from `usb_camera_ids()` at an exact MJPEG mode the
-  camera lists. Call `usb_camera_info(options)` once and pass the result to `UsbCameraInput`.
-  Its `decoded_format` (NV12, or NV16 for 4:2:2 webcams) is the `SimaDecode` output format and
-  the model's preprocessing input format. Forward the JPEG frames to Insight with
-  `Passthrough(RtspCodec::MJPEG)`, which carries RTP/JPEG: at most 2040 pixels per side, in
-  multiples of 8, so pick a camera mode within that or the sender's caps fail to negotiate.
+- **USB webcam:** open it by a stable ID from `usb_camera_ids()` at an exact mode the camera
+  lists in `UsbCameraInputOptions::format`. Call `usb_camera_info(options)` once and pass the
+  result to `UsbCameraInput`.
+  - **MJPEG, the default:** the info's `decoded_format` (NV12, or NV16 for 4:2:2 webcams) is
+    the `SimaDecode` output format and the model's preprocessing input format. Forward the
+    JPEG frames to Insight with `Passthrough(RtspCodec::MJPEG)`, which carries RTP/JPEG: at
+    most 2040 pixels per side, in multiples of 8, so pick a camera mode within that or the
+    sender's caps fail to negotiate.
+  - **YUYV:** YUYV capture needs a Core that includes sima-neat/core#1277. Neat Core 0.6.2
+    lacks `UsbCameraFormat`, `PreprocessColorFormat::YUYV`, `PreprocOptions::input_color`,
+    `ColorConvertOptions::input_colorimetry`, and `EncoderInputPolicy`.
+    Set `format` to `UsbCameraFormat::YUYV` for an uncompressed mode. No decoder
+    runs, and Insight receives H.264 instead of RTP/JPEG. Uncompressed frames need more USB
+    bandwidth, so cameras usually list YUYV at lower resolutions or frame rates. The frames
+    carry no color matrix or range, and `Model::Options` has no field for them.
+    - Set `preprocess.color_convert.input_format = PreprocessColorFormat::YUYV`.
+    - Build the model route from `nodes::Preproc(PreprocOptions(model))` with `input_color`
+      set to the info's `color`, then `model.inference()` and `model.postprocess()`.
+    - For Insight, put a `ColorConvert` to `ImageFormat::NV12` with
+      `ImageSurfaceLayout::EncoderNv12`, and `color` and `input_colorimetry` from the info,
+      in one `Graph` with a `FromRaw` sender.
+    - Set that sender's `SimaEncodeOptions::input_policy` to
+      `EncoderInputPolicy::RequireDirect`. Core's `usb-camera-input.md` ("Capture YUYV") has
+      the code.
+    - That sender takes only H.264, an even width and height, and a camera frame rate equal
+      to the integer `fps`. Other input fails at build.
+    - `Preproc` on YUYV rejects antialiased sampling, fixed source arithmetic,
+      `ResizeMode::Crop`, and ROI lists.

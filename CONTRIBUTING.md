@@ -197,6 +197,16 @@ e2e:
 The first entry under `models` is the model the suite runs with; every entry is
 downloaded. `variants` are exercised only when `SIMANEAT_APPS_TEST_MODEL_VARIANTS=1`,
 which the nightly workflow sets, so a pull request run stays at one model per suite.
+A `source: huggingface` entry records a LLiMa model and its `repo`. The harness does not
+download it, so no suite lists it under its own `models`.
+
+A C++ e2e suite that runs from a `src/host/` build with a Modalix PCIe Card
+sets `e2e.cpp.requires_pcie_card: true`, and no other language accepts the key.
+DevKit shards leave the suite out, and the PCIe job in Vulcan CI runs it, as
+`tests/README.md` "PCIe host and card" says. The example's card unit test still
+runs on DevKits. Push runs skip the PCIe job, so a pull request that changes
+such an example or `scripts/ci/pcie/` records a Vulcan CI run with
+`nightly=true` and `pcie=true`.
 
 Disable unsupported coverage in `test-scope.yaml` and include a short reason
 for disabled e2e paths. Enabled coverage must have the matching test file:
