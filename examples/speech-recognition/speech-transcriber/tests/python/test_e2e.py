@@ -46,13 +46,17 @@ def test_whisper_translates_the_sample(
 ):
     model_path = models_dir / "whisper-small-a16w8"
     skip_unless_e2e_ready(model_path.exists(), f"whisper-small-a16w8 not found: {model_path}")
+    # With the language set to German, transcribing this English sample writes German, so only
+    # translating gives the English words.
     config = e2e_config_writer(
-        {"model": {"path": str(model_path)}, "inference": {"task": "translate"}}
+        {
+            "model": {"path": str(model_path)},
+            "inference": {"language": "de", "task": "translate"},
+        }
     )
 
     transcript = read_transcript(run_main(config, test_timeout_ms), "whisper-small-a16w8")
 
-    # The sample is English, so its translation into English holds the same words.
     missing = [word for word in EXPECTED_WORDS if word not in transcript]
     assert not missing, f"missing {missing} in: {transcript}"
 
