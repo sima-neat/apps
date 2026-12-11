@@ -24,7 +24,11 @@ assert SPEC.loader is not None
 sys.modules[SPEC.name] = RENDER  # dataclasses resolve annotations through sys.modules
 SPEC.loader.exec_module(RENDER)
 
-TOPOLOGY_SPECS = sorted((APPS_ROOT / "portal" / "assets" / "examples").glob("*/*/topology.json"))
+TOPOLOGY_SPECS = sorted((APPS_ROOT / "portal" / "assets" / "examples").glob("*/*/topology*.json"))
+
+
+def spec_id(spec: Path) -> str:
+    return spec.parent.name if spec.stem == "topology" else f"{spec.parent.name}/{spec.stem}"
 ALLOWED_COLORS = {
     color.lower()
     for color in (
@@ -43,14 +47,31 @@ def test_every_example_has_a_topology_spec() -> None:
         (readme.parent.parent.name, readme.parent.name)
         for readme in (APPS_ROOT / "examples").glob("*/*/README.md")
     }
-    specs = {(spec.parent.parent.name, spec.parent.name) for spec in TOPOLOGY_SPECS}
-    missing = sorted(f"{category}/{example}" for category, example in examples - specs)
-    extra = sorted(f"{category}/{example}" for category, example in specs - examples)
+    defaults = {
+        (spec.parent.parent.name, spec.parent.name)
+        for spec in TOPOLOGY_SPECS
+        if spec.stem == "topology"
+    }
+    all_owners = {(spec.parent.parent.name, spec.parent.name) for spec in TOPOLOGY_SPECS}
+    missing = sorted(f"{category}/{example}" for category, example in examples - defaults)
+    extra = sorted(f"{category}/{example}" for category, example in all_owners - examples)
     assert not missing, f"examples missing topology.json: {missing}"
-    assert not extra, f"topology.json without a matching example: {extra}"
+    assert not extra, f"topology spec without a matching example: {extra}"
 
 
-@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+def test_multi_mode_examples_label_every_topology_spec() -> None:
+    by_example: dict[Path, list[Path]] = {}
+    for spec in TOPOLOGY_SPECS:
+        by_example.setdefault(spec.parent, []).append(spec)
+    for asset_dir, specs in by_example.items():
+        if len(specs) <= 1:
+            continue
+        for spec in specs:
+            loaded = RENDER.load_spec(spec)
+            assert loaded.mode.strip(), f"{asset_dir.name}/{spec.name} needs a nonempty 'mode' label"
+
+
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=spec_id)
 def test_committed_svg_matches_its_spec(spec: Path) -> None:
     svg = spec.with_suffix(".svg")
     assert svg.is_file(), f"{svg} is missing: run scripts/render_topology.py {spec}"
@@ -59,7 +80,7 @@ def test_committed_svg_matches_its_spec(spec: Path) -> None:
     )
 
 
-@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=spec_id)
 def test_svg_uses_only_recorded_colors(spec: Path) -> None:
     text = spec.with_suffix(".svg").read_text(encoding="utf-8")
     colors = {c.lower() for c in re.findall(r"#[0-9a-fA-F]{6}\b", text)}
@@ -85,7 +106,7 @@ def overlaps(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
     return not (a[2] <= b[0] or a[0] >= b[2] or a[3] <= b[1] or a[1] >= b[3])
 
 
-@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=spec_id)
 def test_labels_cover_no_box_and_no_other_label(spec: Path) -> None:
     topology = RENDER.load_spec(spec)
     labels = placed_labels(topology)
@@ -96,7 +117,7 @@ def test_labels_cover_no_box_and_no_other_label(spec: Path) -> None:
         assert not any(overlaps(label, other) for other in labels[i + 1:]), f"labels overlap at {label}"
 
 
-@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=spec_id)
 def test_key_sits_below_every_box_and_label(spec: Path) -> None:
     topology = RENDER.load_spec(spec)
     lowest = max([n.y + n.h for n in topology.nodes.values()] + [box[3] for box in placed_labels(topology)])
@@ -111,7 +132,7 @@ POLICY_WORDS = re.compile(r"\b(latest|newest|oldest|every frame|leaky|drops?|hol
 CODE_NAME = re.compile(r"[a-z0-9]_[a-z0-9]|\(|/|::")
 
 
-@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=spec_id)
 def test_labels_follow_the_words_the_skill_sets(spec: Path) -> None:
     """agents/skills/apps-draw-topology-image "Words": plain words, no policies, no code names."""
     topology = RENDER.load_spec(spec)
@@ -129,7 +150,7 @@ def normalized(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
-@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("spec", TOPOLOGY_SPECS, ids=spec_id)
 def test_every_neat_part_appears_in_the_example_code(spec: Path) -> None:
     """A spec drifts from the code when nothing reads both, so each Neat part must be in main.
 

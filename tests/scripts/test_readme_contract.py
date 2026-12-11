@@ -531,3 +531,26 @@ def test_readme_contract_keeps_an_indented_list_paragraph_in_concept(tmp_path: P
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
 
     assert validate_readme(readme) == []
+
+
+def test_readme_contract_requires_every_mode_topology_in_concept(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
+    asset_dir = tmp_path / "portal" / "assets" / "examples" / "classification" / "sample"
+    (asset_dir / "topology-usb.json").write_text("{}", encoding="utf-8")
+    (asset_dir / "topology-usb.svg").write_text("<svg/>", encoding="utf-8")
+
+    errors = validate_readme(readme)
+    assert any("topology-usb.svg" in e for e in errors)
+
+
+def test_readme_contract_accepts_multiple_mode_topologies(tmp_path: Path) -> None:
+    concept = (
+        f"{IMAGE_CONCEPT}\n\n"
+        "![sample usb topology](../../../portal/assets/examples/classification/sample/topology-usb.svg)"
+    )
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN, concept=concept)
+    asset_dir = tmp_path / "portal" / "assets" / "examples" / "classification" / "sample"
+    (asset_dir / "topology-usb.json").write_text("{}", encoding="utf-8")
+    (asset_dir / "topology-usb.svg").write_text("<svg/>", encoding="utf-8")
+
+    assert validate_readme(readme) == []

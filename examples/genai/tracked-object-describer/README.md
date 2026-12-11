@@ -16,7 +16,9 @@
 
 Detects and tracks objects in one MIPI or USB camera stream with YOLO26 and ByteTrack, and sends the video and each track with a vision-language model's description to Insight.
 
-![tracked-object-describer graph topology](../../../portal/assets/examples/genai/tracked-object-describer/topology.svg)
+![tracked-object-describer graph topology (MIPI)](../../../portal/assets/examples/genai/tracked-object-describer/topology.svg)
+
+![tracked-object-describer graph topology (USB)](../../../portal/assets/examples/genai/tracked-object-describer/topology-usb.svg)
 
 A MIPI camera delivers raw NV12, which the sender encodes for Insight. A USB camera carries MJPEG, which goes to Insight as received, and the decoder's frames go to the Branch. Either way a Branch sends the frames two ways, to the model and to the host, and a Combine pairs each frame with the detections found in it, so a track is cropped from the frame it was found in. The application pulls those pairs, and one ByteTrack tracker per configured class gives every object of that class an ID that lasts across frames. Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 

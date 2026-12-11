@@ -1,5 +1,6 @@
 {
   "title": "How does a frame move through patchcore-anomaly-detector?",
+  "mode": "RTSP",
   "note": "Drawn for input.type rtsp, the default",
   "nodes": [
     {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0},

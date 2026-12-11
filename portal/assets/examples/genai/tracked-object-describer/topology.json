@@ -1,5 +1,6 @@
 {
   "title": "How does a frame move through tracked-object-describer?",
+  "mode": "MIPI",
   "note": "Drawn for input.type mipi, the default",
   "nodes": [
     {"id": "input", "label": "CameraInput", "kind": "neat", "row": 0, "col": 0},
