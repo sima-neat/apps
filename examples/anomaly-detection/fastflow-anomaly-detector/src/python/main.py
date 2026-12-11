@@ -55,7 +55,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def model_options(config: Config, stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """EV74 converts each NV12 frame, stretches it to the model input, and normalizes it.
+    """The DSP converts each NV12 frame, stretches it to the model input, and normalizes it.
 
     Stretching makes the map cover the whole frame, so a region scales back to the frame by
     its width and height. A square frame, as FastFlow is trained on, is not distorted.

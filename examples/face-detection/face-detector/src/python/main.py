@@ -74,7 +74,7 @@ def model_options(step: float, max_size: tuple[int, int]) -> pyneat.ModelOptions
 
 
 def image_tensor(bgr: np.ndarray) -> pyneat.Tensor:
-    return pyneat.Tensor.from_numpy(bgr, copy=True, image_format=pyneat.PixelFormat.BGR)
+    return pyneat.Tensor.from_numpy(bgr, image_format=pyneat.PixelFormat.BGR)
 
 
 def detect_faces(

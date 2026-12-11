@@ -57,7 +57,7 @@ local name, `<image>:<tag>`, and the container is stopped and removed as above.
 
 The container runs the DevKit's Core, and the binary was built against one Core. After a Neat
 install or update on the DevKit, build the binary again in an SDK with the new Core and deploy
-again. Stop every container before the install or update: the installer's EV74 firmware
+again. Stop every container before the install or update: the installer's DSP (EV74) firmware
 activation refuses to run while another Neat process holds the accelerator.
 
 ## Troubleshooting

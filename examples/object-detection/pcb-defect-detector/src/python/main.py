@@ -70,10 +70,7 @@ def run_options() -> pyneat.RunOptions:
 
 
 def bgr_tensor(image: np.ndarray) -> pyneat.Tensor:
-    """A BGR image as a tensor in the memory the model's preprocessing reads."""
-    return pyneat.Tensor.from_numpy(
-        image, copy=True, image_format=pyneat.PixelFormat.BGR, memory=pyneat.TensorMemory.EV74
-    )
+    return pyneat.Tensor.from_numpy(image, image_format=pyneat.PixelFormat.BGR)
 
 
 def detect_defects(runner: pyneat.ModelRunner, image: np.ndarray, max_detections: int) -> list:

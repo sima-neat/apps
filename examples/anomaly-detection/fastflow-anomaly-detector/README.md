@@ -51,7 +51,7 @@ How does a frame move through fastflow-anomaly-detector?
    └────────────────────────────┘                              └──────────────┘
 ```
 
-- `RtspEncodedInput` feeds both `VideoSender`, which passes the video to Insight as received, and `SimaDecode`, whose NV12 frames EV74 converts, stretches to the model input, and normalizes for FastFlow.
+- `RtspEncodedInput` feeds both `VideoSender` and `SimaDecode`. `VideoSender` passes the video to Insight as received. The DSP (EV74) converts the decoded NV12 frames, stretches them to the model input, and normalizes them for FastFlow.
 - FastFlow returns a square map with, for each pixel, the probability that it does not show a good part. On the host, connected regions at or above `app.anomaly_threshold` that cover at least `app.min_region_px` map pixels are the defects; smaller ones are the speckle a good part produces.
 - Each frame's defects go to Insight as `segmentation` metadata, one polygon per region labelled `anomaly` with the region's highest probability, at most `inference.max_detections` per frame. A good part sends no polygon.
 

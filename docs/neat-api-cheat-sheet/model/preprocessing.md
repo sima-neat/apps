@@ -14,13 +14,13 @@ board's machine-learning accelerator).
 You set it as `Model::Options::preprocess` (Python `ModelOptions.preprocess`)
 before you load the model. The options are an intent: you set only what you
 need, and a planner fills in the rest from the package. The image steps run on
-the EV74, the board's vision processor.
+the DSP (EV74), the board's vision processor.
 
 ## When to use it
 
 Set it when your application sends images: camera frames, decoded video or
 files read with OpenCV. Then the model takes an image of any size up to a
-limit, and Neat resizes, converts and normalizes it on the EV74, so your code
+limit, and Neat resizes, converts and normalizes it on the DSP, so your code
 does not.
 
 Leave it at its defaults when your application already produces the exact
@@ -83,7 +83,7 @@ layout the model declares, which `model.input_specs()` reports.
 | Maximum input channels | `input_max_depth` | `input_max_depth` | `0`: taken from the image format (3 for RGB or BGR) | Channel capacity of the input. | Some examples set `3` explicitly next to the width and height. Leave it otherwise. |
 | Resize | `resize` | `resize` | `ResizeSpec{}`: `Auto`, mode `Letterbox`, `pad_value` 114 | How the image is fitted to the model's input size. See [`ResizeSpec`](#resize-resizespec). | Set it when the model was trained with a specific fit: letterbox for YOLO, stretch for some depth models, center crop for ImageNet classifiers. |
 | Color conversion | `color_convert` | `color_convert` | `ColorConvertSpec{}`: `Auto` | The pixel format you send. See [`ColorConvertSpec`](#color-colorconvertspec). | Always set `input_format` on an image route: `BGR` for OpenCV frames, `RGB` for PIL or converted frames, `NV12` for decoded video or a camera. A gray-input model, such as SuperPoint, takes `GRAY8`, not `NV12`; see Pitfalls. |
-| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 - mean) / stddev` on the EV74. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
+| Normalization | `normalize` | `normalize` | `NormalizeSpec{}`: `Auto`, mean `{0, 0, 0}`, stddev `{1, 1, 1}`, no explicit stats | Per-channel `(pixel / 255 - mean) / stddev` on the DSP. See [`NormalizeSpec`](#normalize-normalizespec). | Set it, or `preset`, for every image route: without it the model receives unnormalized 0–255 values; see Pitfalls. Set your own mean and stddev for a model trained with other statistics, as the FastFlow example does. |
 | Quantization | `quantize` | `quantize` | `QuantizeSpec{}`: `Auto` | Conversion to the model's INT8 input. The package's scale and zero point replace any values you set. | Leave it. Setting `enable` selects a tensor route, and image-only options then fail. |
 | Tessellation | `tessellate` | `tessellate` | `TessellateSpec{}`: `Auto`, empty `slice_shape` | Rearranges the tensor into the MLA's tile layout. The package's tile shape replaces yours. | Leave it, for the same reason as `quantize`. |
 | Normalization preset | `preset` | `preset` | `NormalizePreset::None` | Fills normalization (and, for `COCO_YOLO`, the resize) with a known setup. See the [`NormalizePreset` values](#normalizepreset-values). | `ImageNet` for classifiers trained on ImageNet, such as ResNet-50. `COCO_YOLO` for YOLO detectors. |
@@ -166,8 +166,8 @@ the model wants a float32 tensor that you resized and normalized yourself:
 reports `graph_family = Disabled`, and `info().pre_kernels` lists `quantize`.
 
 With `kind = Image` and at least one image step on, through an image setting
-such as `input_format`, a resize request or a preset, Neat adds an
-EV74 image stage (`graph_family = Preproc`). `kind = Image` alone adds no
+such as `input_format`, a resize request or a preset, Neat adds a
+DSP image stage (`graph_family = Preproc`). `kind = Image` alone adds no
 image stage. Then:
 
 - the image may have any size up to `input_max_width` × `input_max_height`,
@@ -196,7 +196,7 @@ use `input_specs()` to know what to send.
 | C++ | Python | Meaning |
 |---|---|---|
 | `InputKind::Auto` | `pyneat.InputKind.Auto` | The planner decides: image if any image step is set, otherwise the package's route. |
-| `InputKind::Image` | `pyneat.InputKind.Image` | You send decoded images (UInt8 pixels in a tagged format). Neat adds the EV74 image stage. |
+| `InputKind::Image` | `pyneat.InputKind.Image` | You send decoded images (UInt8 pixels in a tagged format). Neat adds the DSP image stage. |
 | `InputKind::Tensor` | `pyneat.InputKind.Tensor` | You send tensors already shaped like the model input. Neat only adapts them (quantize, tessellate). |
 
 ### `NormalizePreset` values
@@ -277,9 +277,9 @@ use `input_specs()` to know what to send.
   with `preset = ImageNet` and otherwise the same options). SuperPoint without
   statistics kept only 20 % to 50 % of its keypoints. Fix: set a
   preset or explicit statistics, and check
-  `preprocess_plan().effective.normalize.enable` is `On`. On Core builds
-  after Neat Core 0.6.2 (core#1081), `resolved_preprocess_plan().warnings`
-  then holds `preprocess.normalize=Auto resolved Off: ...` for an image route.
+  `preprocess_plan().effective.normalize.enable` is `On`. When it resolves
+  off on an image route, `resolved_preprocess_plan().warnings` holds
+  `preprocess.normalize=Auto resolved Off. ...`.
   Its advice to set `normalize.enable=On` is the legacy spelling:
   `has_explicit_stats = true` replaces it.
 - **Mean and stddev alone do not turn normalization on.** With
@@ -305,18 +305,19 @@ use `input_specs()` to know what to send.
   is checked on its own: on a DevKit, a portrait 1080 × 1920 photo failed with
   `input height 1920 exceeds configured capacity 1080`. Fix: set
   `input_max_width` and `input_max_height` to your largest source.
-- **An unset resize letterboxes with black padding.** On Neat Core 0.6.2,
-  with `kind = Image` and the resize left off, the image is still fitted to
-  the model, but with pad `0`, not the `pad_value` default of 114. On ResNet-50
-  the scores matched an explicit `Letterbox` with `pad_value = 0` exactly, and
-  differed from `Stretch` and from `Letterbox` with pad 114. `mode` and
-  `pad_value` do not turn the resize on, so a `mode = Stretch` alone is not
-  applied, though the plan's `effective.resize.mode` shows it (core#1721).
+- **An unset resize letterboxes with black padding.** Measured on a DevKit with
+  a Neat Core 0.7 pre-release: with `kind = Image` and the resize left off,
+  the image is still fitted to the model, but with pad `0`, not the
+  `pad_value` default of 114. On ResNet-50 the scores matched an explicit
+  `Letterbox` with `pad_value = 0` exactly, and differed from `Stretch` and
+  from `Letterbox` with pad 114. `mode` and `pad_value` do not turn the resize
+  on, so a `mode = Stretch` alone is not applied, though the plan's
+  `effective.resize.mode` shows it (core#1721).
   Fix: also set `resize.enable = On`. `Crop`, a target size and the
   `COCO_YOLO` preset turn the resize on too.
-- **`Crop` rejects NV12 input.** On a DevKit with Platform 3.0.1 and Core
-  0.6.2, a ResNet-50 route fed camera NV12 frames failed at the first pull with
-  `[misconfig.kernel_request] The kernel request violates its operation
+- **`Crop` rejects NV12 input.** Measured on a DevKit with a Neat Core 0.7
+  pre-release: a ResNet-50 route fed camera NV12 frames failed in `build()`
+  with `[misconfig.kernel_request] The kernel request violates its operation
   contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
   the same frames. Fix: letterbox or stretch NV12 frames.
 - **YUYV input needs the camera's color.** `Model::Options` has no input
@@ -335,10 +336,11 @@ use `input_specs()` to know what to send.
   `None`, set `resize.mode` and `resize.enable = On`, and set the statistics
   yourself (mean 0 and stddev 1 with `has_explicit_stats = true` is what
   `COCO_YOLO` uses). This fix does not work together with YOLO box decoding.
-  On a DevKit with Neat Core 0.6.2, a `Stretch` resize with `decode_type =
-  YoloV26` failed when the pipeline was built, with `contract compilation
-  failed … BoxDecode kernel recipe: resize: explicit resize does not match
-  profile geometry`, also with `boxdecode_resize_mode = Stretch`. Without a
+  Measured on a DevKit with a Neat Core 0.7 pre-release: a `Stretch`
+  resize with `decode_type = YoloV26` failed when the pipeline was built, with
+  `contract compilation failed … BoxDecode kernel recipe: resize: explicit
+  resize does not match profile geometry`, also with
+  `boxdecode_resize_mode = Stretch`. Without a
   `decode_type`, the same route ran and returned the raw outputs.
 - **The wrong input kind fails clearly.** On the default tensor route, a UInt8
   image fails with `[misconfig.input_shape] Run::push: tensor format does not
@@ -351,8 +353,8 @@ use `input_specs()` to know what to send.
   `fixed image preprocessing requires the Preproc image route`.
 - **A centered letterbox rounds the other axis up.** When the host maps boxes
   back to the frame, or letterboxes images itself for the same model, it must
-  place the image as Neat does. On Neat Core 0.6.2, the axis with the smaller
-  scale fills the input, which is the long side for a square input. The other
+  place the image as Neat does. The axis with the smaller scale fills the
+  input, which is the long side for a square input. The other
   axis rounds up, computed in float32. The left or top padding is half the free
   space, rounded down, and the right or bottom padding takes the rest. A
   1000x563 frame in a 640x640 input fills 361 rows, with 139 rows above and 140

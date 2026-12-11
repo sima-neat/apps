@@ -116,7 +116,6 @@ def run_options() -> pyneat.RunOptions:
 
 
 def gray_tensor(gray: np.ndarray) -> pyneat.Tensor:
-    """A gray image as the model's input tensor, copied into EV74 memory, from_numpy's default."""
     return pyneat.Tensor.from_numpy(gray, image_format=pyneat.PixelFormat.GRAY8)
 
 
@@ -126,7 +125,7 @@ def luma(sample: pyneat.Sample, stream: RtspStreamInfo) -> pyneat.Tensor:
     # Core candidate: Preproc converts no YUV format to gray, and a VideoConvert before the model
     # drops the frame metadata Preproc needs, so the host hands the model the Y plane.
     # Core candidate: pyneat has no NV12 plane view. copy_payload_bytes copies the frame twice
-    # inside Core, the Y plane is copied once more (below), and gray_tensor copies it into EV74.
+    # inside Core, the Y plane is copied once more (below), and gray_tensor copies it again.
     tensors = [sample.tensor] if sample.kind == pyneat.SampleKind.Tensor else sample.tensors
     if not tensors:
         raise RuntimeError("decoded frame has no tensor")

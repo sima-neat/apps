@@ -110,10 +110,9 @@ None. Python has every field and both policy values.
   lost encoded frame also breaks the video until the next keyframe. Fix: connect
   the sender with a plain `connect`, whatever feeds it. That is an encoded source
   for `Passthrough`, or raw frames from a camera, a decoder, or a push for
-  `FromRaw`. Core 0.6.2's
-  `docs/develop-apps/advanced-concepts/application-design/video_sender.md` sets
-  a realtime link on this edge.
-  [core#1612](https://github.com/sima-neat/core/pull/1612) removes it.
+  `FromRaw`. Core's
+  `docs/develop-apps/advanced-concepts/application-design/video_sender.md`
+  connects the sender with a plain `connect` too.
   - A Modalix DevKit with Neat Core 0.6.2 ran N RTSP H.264 streams, each
     decoded into one shared model, with the sender fused. With 12 streams, the
     realtime link left 0.33 to 0.87% of metadata messages per run with no frame
@@ -192,14 +191,16 @@ None. Python has every field and both policy values.
   `yolo26m_pose` w8a8 also kept their source rates with both limits unset, the same
   as with 4 per stream and 16 in total. More streams, a slower model, or a faster
   source were not measured.
-- **A model fed by one decoder can hold more frames than the limit.** Measured on Neat Core
-  0.6.2, with each stream's decoder feeding its own model graph through its own
-  `RealtimeLatestByStream` link: with the model as the decoder output's only consumer, the link
-  registered no frame credit. With a second consumer, such as a `Latest()` output, that
-  consumer's pull released each frame's credit, which sits on the frame's shared storage
-  (`src/pipeline/runtime/RunCore.cpp`, `src/pipeline/runtime/EdgeRouter.cpp`). Neither case
-  bounded the model's frames, so bound them with `SimaDecodeOptions::num_buffers`. Several
-  streams sharing one model was not measured this way.
+- **A model fed by one decoder can hold more frames than the limit.** Measured on a DevKit with
+  a Neat Core 0.7 pre-release, with one stream's decoder feeding its own model graph through a
+  `RealtimeLatestByStream` link with `max_inflight_per_stream = 1`, and the results pulled every
+  0.5 s: with the model as the decoder output's only consumer, the link registered no frame
+  credit. With a second consumer, a `Latest()` output, that consumer released each frame's
+  credit, which sits on the frame's shared storage, when it pulled the frame or a newer frame
+  replaced it (`src/pipeline/runtime/RunCore.cpp`, `src/pipeline/runtime/EdgeRouter.cpp`). The
+  model then took consecutive frames while its results waited. Neither case bounded the model's
+  frames, so bound them with `SimaDecodeOptions::num_buffers`. Several streams sharing one model
+  was not measured this way.
 
 ## Used in
 

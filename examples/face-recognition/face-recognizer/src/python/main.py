@@ -48,7 +48,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def detector_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """SCRFD on the decoded frames: the EV74 letterboxes each NV12 frame to RGB in [0, 1]."""
+    """SCRFD on the decoded frames: the DSP letterboxes each NV12 frame to RGB in [0, 1]."""
     options = pyneat.ModelOptions()
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.input_max_width = stream.width
