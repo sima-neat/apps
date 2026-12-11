@@ -5,6 +5,7 @@
 #include "../../src/cpp/utils/report.h"
 #include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 #include "sima_examples/testing/test_process.h"
 
 #include <cmath>
@@ -31,7 +32,7 @@ bool is_inside(const fs::path& path, const fs::path& folder) {
 // The shipped config loads, and every path it names resolves from where main reads it.
 bool test_shipped_config_loads_and_its_paths_resolve() {
   const fs::path common_dir = "examples/classification/image-classification-explorer/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const auto entries = config.mapping_list("model");
   bool ok = expect_true(!entries.empty(), "the config lists at least one model");
   for (size_t i = 0; i < entries.size(); ++i) {

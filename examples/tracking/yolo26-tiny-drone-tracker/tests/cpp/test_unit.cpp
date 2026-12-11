@@ -5,6 +5,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/detection_egress.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <nlohmann/json.hpp>
 
@@ -54,7 +55,7 @@ std::vector<int> ids(const std::vector<TrackedDetection>& tracks) {
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_is_usable() {
   const fs::path common_dir = "examples/tracking/yolo26-tiny-drone-tracker/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const std::string codec = config.string("input.codec");
   const auto sources = config.string_list("input.source");
   bool ok = expect_true(!sources.empty() && sources.size() <= 4U,

@@ -6,6 +6,7 @@
 #include "sima_examples/labels.h"
 #include "sima_examples/nms.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <nlohmann/json.hpp>
 
@@ -112,7 +113,7 @@ std::string thrown_message(const std::vector<SplitHead>& heads) {
 bool test_shipped_config_names_the_model_labels_and_usable_values() {
   const fs::path common_dir =
       "examples/face-detection/single-stream-thermal-face-detector/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   bool ok = expect_true(fs::path(config.string("model.path")).filename() ==
                             "yolov5s_face_raw_split_mpk.tar.gz",
                         "model.path names the yolov5s-face package");

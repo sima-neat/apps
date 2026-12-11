@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -57,7 +57,7 @@ def ids(tracks) -> list[int]:
 
 def test_shipped_config_is_usable():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     # One to four streams, each on its own Insight channel.
     assert 1 <= len(config.string_list("input.source")) <= 4
     assert config.string("input.codec") in main_module.RTSP_CODECS

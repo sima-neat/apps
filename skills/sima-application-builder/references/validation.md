@@ -85,6 +85,15 @@ error. Check them with a short script that builds the options and graph objects,
   the DevKit software. Reinstall Neat as a set rather than mixing packages.
 - Image, video, audio, configuration, and output paths exist, or the application creates them.
 
+## Application config
+
+Some application configs ship placeholder values, such as `model.path: <model-path>`. Have the
+config reader stop when the application reads a value that is still a placeholder, because Core
+otherwise reports an unset `model.path` as a bad model archive, and its hint points at the
+export. One error lists every placeholder and the file. A placeholder is lowercase letters,
+digits, or hyphens in angle brackets, also inside a longer value. Check values, not comments. A
+key the application never reads does not stop it.
+
 ## From the Palette SDK to the DevKit
 
 An agent in the Palette SDK builds the application there or on the DevKit, and runs it on the

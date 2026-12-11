@@ -4,6 +4,7 @@
 #include "../../src/cpp/utils/visualize.h"
 #include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
 #include <stdexcept>
@@ -36,7 +37,7 @@ std::string error_of(Call call) {
 // The shipped config loads, and every path it names resolves from where main reads it.
 bool test_shipped_config_loads_and_its_paths_resolve() {
   const fs::path common_dir = "examples/depth-estimation/depth-estimator/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   // The packaged path reaches prebuilt-apps/models from the config file.
   bool ok = expect_true(is_inside(common_dir / config.string("model.path"), "models"),
                         "model.path is under models/");
