@@ -24,8 +24,12 @@ LABELS = (APPS_ROOT / "support" / "labels" / "coco80.txt").read_text().splitline
 FRAMES = 100
 # Above the shipped 0.30, so the scores show that the example applies inference.min_score.
 MIN_SCORE = 0.5
-# The USB case asks the camera for this MJPEG mode.
-USB_MODE = {"width": 1280, "height": 720, "fps": 30}
+# The mode each USB case asks the camera for, by input.usb.format. UVC cameras commonly list
+# YUYV at 640x480 and 30 fps.
+USB_MODES = {
+    "mjpeg": {"width": 1280, "height": 720, "fps": 30},
+    "yuyv": {"width": 640, "height": 480, "fps": 30},
+}
 
 SOURCE_CASES = [
     pytest.param({"type": "rtsp", "fixture": "rtsp_h264_url", "codec": "h264"}, id="rtsp-h264"),
@@ -36,7 +40,11 @@ SOURCE_CASES = [
         {"type": "http", "fixture": "http_mjpeg_url", "fps": 30, "ssl_strict": False},
         id="http-mjpeg",
     ),
-] + usb_camera_cases({"type": "usb", "fixture": "usb_camera_id"})
+] + usb_camera_cases(
+    {"type": "usb", "fixture": "usb_camera_id", "format": "mjpeg"}
+) + usb_camera_cases(
+    {"type": "usb", "fixture": "usb_camera_id", "format": "yuyv"}, "usb-camera-yuyv"
+)
 
 
 def _env_int(name: str, default: int) -> int:
@@ -62,7 +70,13 @@ def _frame_size(url: str) -> tuple[int, int]:
 def _input_section(source: dict, value: str) -> dict:
     """The input keys of the case's input type."""
     if source["type"] == "usb":
-        return {"type": "usb", "source": value, **USB_MODE}
+        usb_format = source["format"]
+        return {
+            "type": "usb",
+            "source": value,
+            "usb": {"format": usb_format},
+            **USB_MODES[usb_format],
+        }
     # An RTSP stream's size and rate come from the application's probe.
     width, height = (0, 0) if source["type"] == "rtsp" else _frame_size(value)
     inputs = {"type": source["type"], "source": value, "width": width, "height": height}
@@ -174,9 +188,12 @@ def test_publishes_insight_video_and_metadata(
             assert entry["label"] in LABELS, entry
             assert entry["confidence"] >= MIN_SCORE, entry
     # RTSP H.264 (RTP payload type 96), H.265 (98), and MJPEG (26) and a USB camera's JPEG (26)
-    # go to Insight as received; decoded HTTP frames are encoded as H.264 (96).
-    codec = "mjpeg" if source["type"] == "usb" else source.get("codec")
-    payload_type = 96 if source["type"] == "http" else {"h264": 96, "h265": 98, "mjpeg": 26}[codec]
+    # go to Insight as received; decoded HTTP frames and a USB camera's YUYV frames are encoded
+    # as H.264 (96).
+    codec = source["format"] if source["type"] == "usb" else source.get("codec")
+    payload_type = (
+        96 if source["type"] == "http" else {"h264": 96, "h265": 98, "mjpeg": 26, "yuyv": 96}[codec]
+    )
     assert headers and len(headers[0]) == 12 and headers[0][0] >> 6 == 2
     assert headers[0][1] & 0x7F == payload_type
     # Insight draws each message's boxes on the video frame its timestamp names.

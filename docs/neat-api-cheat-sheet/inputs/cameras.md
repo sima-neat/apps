@@ -6,9 +6,11 @@ These three APIs read live frames from a camera that is not an RTSP stream.
 
 - `CameraInput` is a node that reads a MIPI camera through libcamera and
   outputs raw frames, NV12 by default.
-- `UsbCameraInput` is a node that reads a USB (UVC) camera in one of its MJPEG
-  modes and outputs the camera's JPEG frames. A decoder after it turns them
-  into raw frames.
+- `UsbCameraInput` is a node that reads a USB (UVC) camera in one exact mode in
+  its `format`. With `UsbCameraFormat::MJPEG`, the default, it outputs the
+  camera's JPEG frames, and a decoder after it turns them into raw frames. With
+  `UsbCameraFormat::YUYV` it outputs packed YUYV frames (4:2:2, two bytes per
+  pixel) that need no decoder (Core develop since sima-neat/core#1277).
 - `HttpMjpegDecodedInput` is a group that reads an HTTP or HTTPS multipart
   MJPEG stream and decodes it. A group is a ready-made graph of several nodes
   that you add to your own graph as one piece.
@@ -19,9 +21,11 @@ frame rate that a node announces to the next node.
 ## When to use it
 
 Use `CameraInput` for a camera on the board's MIPI connector. Use
-`UsbCameraInput` for a USB camera, followed by `SimaDecode` with the format
-that `usb_camera_info()` reports. Use `HttpMjpegDecodedInput` for a camera or
-server that streams MJPEG over HTTP.
+`UsbCameraInput` for a USB camera. With MJPEG, follow it with `SimaDecode` with
+the format that `usb_camera_info()` reports. With YUYV, follow it with a
+`Preproc` whose `input_color` is set ([routes](../model/routes.md)) and, for
+video, a [ColorConvert](color-convert.md). Use `HttpMjpegDecodedInput` for a
+camera or server that streams MJPEG over HTTP.
 
 Do not use them for an RTSP camera. Use
 [RtspDecodedInput or RtspEncodedInput](rtsp.md). For frames that the
@@ -30,33 +34,37 @@ application produces itself, use [Input](input-node.md).
 ## Minimal example
 
 Open a USB camera once with `usb_camera_info()`, then pass the result to
-`UsbCameraInput` so the camera is not opened a second time.
-`usb_camera.decoded_format` is the format to give `SimaDecode`.
+`UsbCameraInput` so the camera is not opened a second time. For MJPEG,
+`camera.decoded_format` is the format to give `SimaDecode`. From
+`usb_camera_options`, `camera_graph` and `main` in
+`single-stream-object-detector`, joined.
 
 C++
 
 ```cpp
-simaai::neat::UsbCameraInputOptions opt;
-opt.camera_name = cfg.camera;
-opt.width = static_cast<std::uint32_t>(cfg.source_width);
-opt.height = static_cast<std::uint32_t>(cfg.source_height);
-opt.framerate_num = static_cast<std::uint32_t>(cfg.source_fps);
-const auto usb_camera = simaai::neat::usb_camera_info(opt);
-simaai::neat::Graph camera("usb_camera");
-camera.add(simaai::neat::nodes::UsbCameraInput(opt, usb_camera));
+neat::UsbCameraInputOptions options;
+options.camera_name = config.string("input.source");
+options.format = config.choice("input.usb.format", kUsbFormats);
+options.width = static_cast<std::uint32_t>(stream.width);
+options.height = static_cast<std::uint32_t>(stream.height);
+options.framerate_num = static_cast<std::uint32_t>(stream.fps);
+const neat::UsbCameraInfo camera = neat::usb_camera_info(options);
+neat::Graph graph("usb_camera");
+graph.add(neat::nodes::UsbCameraInput(options, camera));
 ```
 
 Python
 
 ```python
-opt = pyneat.UsbCameraInputOptions()
-opt.camera_name = cfg.camera
-opt.width = cfg.source_width
-opt.height = cfg.source_height
-opt.framerate_num = cfg.source_fps
-usb_camera = pyneat.usb_camera_info(opt)
-camera = pyneat.Graph("usb_camera")
-camera.add(pyneat.nodes.usb_camera_input(opt, usb_camera))
+options = pyneat.UsbCameraInputOptions()
+options.camera_name = config.string("input.source")
+options.format = config.choice("input.usb.format", USB_FORMATS)
+options.width = stream.width
+options.height = stream.height
+options.framerate_num = stream.fps
+camera = pyneat.usb_camera_info(options)
+graph = pyneat.Graph("usb_camera")
+graph.add(pyneat.nodes.usb_camera_input(options, camera))
 ```
 
 Complete flow, including `HttpMjpegDecodedInput`:
@@ -111,30 +119,47 @@ also called EV74, is the board's vision processor that runs preprocessing.
 `UsbCameraInputOptions`
 
 The fields have `CameraInputOptions`' names and defaults, but `camera_name` is
-required and there is no `format`.
+required and `format` is a `UsbCameraFormat`, not a string.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Camera name | `camera_name` | `camera_name` | `""` | Stable USB camera ID from `usb_camera_ids()`, for example `"/base/pci@7000000000-3.1:1.0-046d:08e5"`. The ID changes when the camera moves to another USB port | Always set it. Empty fails, see the pitfalls |
-| Width | `width` | `width` | `1920` | Width of an exact MJPEG mode of the camera | Your camera has no 1920x1080 MJPEG mode. `single-stream-object-detector` sets `1280` in its config |
-| Height | `height` | `height` | `1080` | Height of that MJPEG mode | Same as width. `single-stream-object-detector` sets `720` |
-| Frame rate numerator | `framerate_num` | `framerate_num` | `30` | Frame rate of that MJPEG mode, `framerate_num / framerate_den` | Match the camera's mode. `single-stream-object-detector` sets it from its config `fps` |
+| Width | `width` | `width` | `1920` | Width of an exact mode of the camera in `format` | Your camera has no 1920x1080 mode in `format`. Set a width the camera lists in that format |
+| Height | `height` | `height` | `1080` | Height of that mode | Same as width |
+| Frame rate numerator | `framerate_num` | `framerate_num` | `30` | Frame rate of that mode, `framerate_num / framerate_den` | Match the camera's mode. `single-stream-object-detector` sets it from its config `fps` |
 | Frame rate denominator | `framerate_den` | `framerate_den` | `1` | Denominator of the frame rate | Not changed in any shipped example; keep the default |
 | Buffer name | `buffer_name` | `buffer_name` | `"camera"` | Name that the CVU and MLA stages use to find this camera's frames. Empty fails | Not changed in any shipped example; keep the default |
 | Insert queue | `insert_queue` | `insert_queue` | `true` | Adds a small queue after the camera | Not changed in any shipped example; keep the default |
 | Leaky queue | `leaky_queue` | `leaky_queue` | `true` | The queue drops frames when it is full instead of holding the camera back | Not changed in any shipped example; keep the default |
 | Queue depth | `queue_depth` | `queue_depth` | `2` | Buffer limit of the queue. With `insert_queue`, the capture pool holds `queue_depth + 6` frames, at most `64`, so the largest value is `58` | Not changed in any shipped example; keep the default |
+| Format | `format` | `format` | `UsbCameraFormat::MJPEG` | Capture format. The mode must be one the camera lists for it | `YUYV` for uncompressed frames: no JPEG decode, and H.264 instead of RTP/JPEG to Insight. `single-stream-object-detector` sets it from `input.usb.format` |
+
+`UsbCameraFormat`
+
+| Value | C++ | Python | What it captures |
+|---|---|---|---|
+| MJPEG | `UsbCameraFormat::MJPEG` | `pyneat.UsbCameraFormat.MJPEG` | The camera's JPEG frames, for `SimaDecode` and `VideoSender` passthrough |
+| YUYV | `UsbCameraFormat::YUYV` | `pyneat.UsbCameraFormat.YUYV` | Packed UInt8 YUYV frames captured into device memory. Needs an even width |
 
 `UsbCameraInfo`, returned by `usb_camera_info(opt)`
 
-`usb_camera_info()` checks the options, finds the camera, checks the mode and
-reads one frame.
+`usb_camera_info()` checks the options, finds the camera and checks the mode in
+`opt.format`. For MJPEG it reads one frame. For YUYV it sets the mode without
+reading a frame and records the layout and color.
 
 | Field | C++ | Python | What it holds |
 |---|---|---|---|
-| Device | `device` | `device` | The `/dev/videoN` device that captures the MJPEG frames |
-| Decoded format | `decoded_format` | `decoded_format` | `NV12` for 4:2:0 JPEGs, `NV16` for 4:2:2 JPEGs. Give it to `SimaDecode` as `out_format` |
+| Device | `device` | `device` | The `/dev/videoN` device that captures in `format` |
+| Decoded format | `decoded_format` | `decoded_format` | `NV12` for 4:2:0 JPEGs, `NV16` for 4:2:2 JPEGs. Give it to `SimaDecode` as `out_format`. `YUYV` for a YUYV camera |
 | Node index | `node_index` | not available | sysfs index of `device` in its USB interface. `-1` when unknown |
+| Format | `format` | `format` | The capture format the info was checked for |
+| Row stride | `row_stride` | `row_stride` | Row pitch in bytes. `0` for MJPEG |
+| Storage bytes | `storage_bytes` | `storage_bytes` | Capacity of each capture buffer, not a per-frame length. `0` for MJPEG |
+| Color | `color` | `color` | `ImageColorOptions`: the camera's matrix and range. Give it to `PreprocOptions::input_color` and `ColorConvertOptions::color` |
+| Colorimetry | `colorimetry` | `colorimetry` | GStreamer colorimetry string. Empty for MJPEG. Give it to `ColorConvertOptions::input_colorimetry` |
+| Mode | `width`, `height`, `framerate_num`, `framerate_den` | the same | The mode the info was checked for |
+
+All fields are read-only in Python.
 
 `HttpMjpegDecodedInputOptions`
 
@@ -154,7 +179,7 @@ APU is the application processor, the board's general-purpose CPU.
 | Sync mode | `sync_mode` | `sync_mode` | `false` | `true` removes the queues that `insert_queue` adds | Not changed in any shipped example; keep the default |
 | Allocator type | `sima_allocator_type` | `sima_allocator_type` | `2` | Memory allocator for the decoded frames | Not changed in any shipped example; keep the default |
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format the decoder outputs. With `decoder_raw_output = true` it must be `NV12`, `I420` or `NV16`; see [decode-and-caps](decode-and-caps.md) | Not changed in any shipped example; keep the default |
-| Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder node, also used as the name of its output buffer. Empty gives `n<index>_decoder` | `single-stream-object-detector` sets `"decoder"` |
+| Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder node, also used as the name of its output buffer. Empty gives `n<index>_decoder` | Not changed in any shipped example; keep the default |
 | Raw output | `decoder_raw_output` | `decoder_raw_output` | `true` | `true` keeps decoded frames in SiMa memory | Not changed in any shipped example; keep the default |
 | Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `CVU` or `APU` | Not changed in any shipped example; keep the default |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | Not changed in any shipped example; keep the default |
@@ -163,7 +188,7 @@ APU is the application processor, the board's general-purpose CPU.
 | Decoder buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Not changed in any shipped example; keep the default |
 | Videoconvert | `use_videoconvert` | `use_videoconvert` | `false` | Adds a format converter after the decoder | Not changed in any shipped example; keep the default |
 | Videoscale | `use_videoscale` | `use_videoscale` | `false` | Adds a scaler after the decoder | Not changed in any shipped example; keep the default |
-| Output caps | `output_caps` | `output_caps` | Off | Fixes the caps at the end of the group. Same fields as `RtspDecodedInputOptions::output_caps`, see [rtsp](rtsp.md). Python class `pyneat.HttpMjpegDecodedInputOutputCaps` | The next node needs a fixed format, size and frame rate. `single-stream-object-detector` sets NV12, the frame size and the frame rate |
+| Output caps | `output_caps` | `output_caps` | Off | Fixes the caps at the end of the group. Same fields as `RtspDecodedInputOptions::output_caps`, see [rtsp](rtsp.md). Python class `pyneat.HttpMjpegDecodedInputOutputCaps` | The next node needs a fixed format, size and frame rate. `single-stream-object-detector` turns them on with the frame size and rate and keeps the default NV12 |
 | Extra fragment | `extra_fragment` | `extra_fragment` | `""` | A GStreamer text fragment added at the end of the group | Not changed in any shipped example; keep the default |
 | Strict TLS | `ssl_strict` | `ssl_strict` | `true` | `false` turns off strict TLS certificate checks | The server uses a self-signed HTTPS certificate: `single-stream-object-detector` documents `ssl_strict: false` for that in its config |
 | Source FPS | `source_fps` | `source_fps` | `-1` | Frame rate the server sends. Written into the caps and used as the decoder frame rate | The stream does not report a frame rate. `single-stream-object-detector` sets it from its config `fps`, where `0` detects it from the stream |
@@ -214,7 +239,8 @@ elements run in sync mode, but Core only removes the queues that
   on a zero `width`, `height`, `framerate_num` or `framerate_den` with
   `UsbCameraInput requires a nonzero width, height and frame rate`, and on an
   empty `buffer_name` with `UsbCameraInput requires a buffer_name`. Fix: take
-  the ID from `usb_camera_ids()` and set an exact MJPEG mode of the camera.
+  the ID from `usb_camera_ids()` and set an exact mode of the camera in the
+  selected format.
 - **`UsbCameraInput` queue too deep.** With `insert_queue = true`, a
   `queue_depth` above `58` fails with
   `UsbCameraInput queue_depth exceeds 58: the capture pool (queue_depth + 6) would exceed 64 buffers`.
@@ -222,12 +248,20 @@ elements run in sync mode, but Core only removes the queues that
 - **The USB camera is missing, busy or lacks the mode.** `UsbCameraInput` and
   `usb_camera_info()` throw when the camera is not connected, is in use, lacks
   the mode or sends no decodable frame. The message names the camera ID and
-  lists the connected IDs or the camera's MJPEG modes. Building a graph again
-  after the camera was unplugged, moved or renumbered also throws. Fix: call
+  lists the connected IDs or the camera's modes in the selected format.
+  Building a graph again after the camera was unplugged, moved or renumbered
+  also throws. Fix: call
   `usb_camera_info()` and `UsbCameraInput` again. Read in the source, not
   verified on a device.
+- **A YUYV info must match the options.** `UsbCameraInput(opt, info)` throws
+  `std::invalid_argument` when `info` was checked for another format or, for
+  YUYV, another mode. Fix: pass the same options to `usb_camera_info()` and
+  `UsbCameraInput`.
+- **YUYV needs an even width.** `usb_camera_info()` and `UsbCameraInput` throw
+  `UsbCameraInput: YUYV requires an even width`. Fix: pick a YUYV mode with an
+  even width.
 - **The USB camera decodes to NV16.** A 4:2:2 JPEG camera decodes to NV16, not
-  NV12. Fix: give `usb_camera.decoded_format` to `SimaDecode` as
+  NV12. Fix: give `camera.decoded_format` to `SimaDecode` as
   `out_format`, and set the model's preprocessing input format to match
   (`PreprocessColorFormat::NV16`). Read in the source, not verified on a
   device.
@@ -271,12 +305,11 @@ elements run in sync mode, but Core only removes the queues that
 
 ## Used in
 
-- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`UsbCameraInput` with `usb_camera_info()`, `HttpMjpegDecodedInput` with `output_caps`)
-- [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`UsbCameraInput`, `HttpMjpegDecodedInput`)
+- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`UsbCameraInput` with `usb_camera_info()`, MJPEG and YUYV capture, `HttpMjpegDecodedInput` with `output_caps`)
 - [mipi-multi-model](../../../examples/multi-model/mipi-multi-model/) (`CameraInput` whose `buffer_name` the model route reads)
 - [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`CameraInput` and `UsbCameraInput` in one example, chosen by `input.type`)
 
 ## Source
 
-- C++ header: `include/nodes/io/CameraInput.h` (`CameraInputOptions`, `CameraInput`, `CameraInputWithCaptureBuffers`), `include/nodes/io/UsbCameraInput.h` (`UsbCameraInputOptions`, `UsbCameraInfo`, `usb_camera_ids`, `usb_camera_info`, `UsbCameraInput`), `include/nodes/groups/HttpMjpegDecodedInput.h` (`HttpMjpegDecodedInputOptions`, `HttpMjpegDecodedInput`), `include/nodes/common/MultipartJpegDemux.h` (`MultipartHeaderCaptureOptions`), `include/builder/NextCpuPolicy.h` (APU)
-- Python binding: `python/src/module.cpp`, `CameraInputOptions`, `UsbCameraInputOptions`, `UsbCameraInfo`, `usb_camera_ids`, `usb_camera_info`, `MultipartHeaderCaptureOptions`, `HttpMjpegDecodedInputOptions`, `HttpMjpegDecodedInputOutputCaps`, `nodes.camera_input`, `nodes.usb_camera_input`, `groups.http_mjpeg_decoded_input`
+- C++ header: `include/nodes/io/CameraInput.h` (`CameraInputOptions`, `CameraInput`, `CameraInputWithCaptureBuffers`), `include/nodes/io/UsbCameraInput.h` (`UsbCameraFormat`, `UsbCameraInputOptions`, `UsbCameraInfo`, `usb_camera_ids`, `usb_camera_info`, `UsbCameraInput`), `include/nodes/groups/HttpMjpegDecodedInput.h` (`HttpMjpegDecodedInputOptions`, `HttpMjpegDecodedInput`), `include/nodes/common/MultipartJpegDemux.h` (`MultipartHeaderCaptureOptions`), `include/builder/NextCpuPolicy.h` (APU)
+- Python binding: `python/src/module.cpp`, `CameraInputOptions`, `UsbCameraFormat`, `UsbCameraInputOptions`, `UsbCameraInfo`, `usb_camera_ids`, `usb_camera_info`, `MultipartHeaderCaptureOptions`, `HttpMjpegDecodedInputOptions`, `HttpMjpegDecodedInputOutputCaps`, `nodes.camera_input`, `nodes.usb_camera_input`, `groups.http_mjpeg_decoded_input`
