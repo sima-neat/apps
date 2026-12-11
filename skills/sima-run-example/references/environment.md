@@ -42,10 +42,11 @@ The example folder is `examples/<category>/<example>`. Set
 README does.
 
 If no bundle holds the example, fetch only that example. In the SDK, run it under `/workspace`.
-Take the script from the same ref as the bundle, because an older script has no `--ref`:
+Always take the script from `main`, because the script of an older ref has no `--ref`.
+`--ref` picks the bundle:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/<ref>/scripts/get-example.sh | bash -s -- --ref <ref> <example>
+curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- --ref <ref> <example>
 cd <example>
 ```
 
