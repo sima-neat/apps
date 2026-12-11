@@ -61,12 +61,13 @@ application's stdout and Core's stderr are two streams. `dk container logs <name
 `ssh <devkit> docker logs <name>` carry them apart, so the merged output lists every stdout line
 first, and the application's first line stands above Core's `[1/4]`. `--follow` keeps the order
 of time, and so does `docker logs <name> 2>&1` run on the DevKit itself.
-Four kinds of line are expected in every container and harmless: GStreamer's
-`External plugin loader failed`, because its plugin scanner helper is not run,
-`Fontconfig error: Cannot load default config file`, because the image has no font
-configuration, `WARN:kernel-driver implies arch: Modalix`, which a native run prints too, and
-Core's own `[WARN]` advisories, such as the model preprocess planner's, which read as in a
-native run.
+Four log lines are expected in every container and harmless:
+
+- `External plugin loader failed`: GStreamer skips its plugin scanner helper inside the container.
+- `Fontconfig error: Cannot load default config file`: the image has no font configuration.
+- `WARN:kernel-driver implies arch: Modalix`: native runs print this too.
+- Core `[WARN]` advisories, such as the model preprocess planner's: these read the same as in a
+  native run.
 
 ## Several containers
 

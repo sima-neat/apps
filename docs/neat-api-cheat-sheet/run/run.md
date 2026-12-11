@@ -144,7 +144,7 @@ destructor stops the runtime. Dropping it earlier than you meant to — for
 example by letting a local go out of scope at the end of a setup function —
 tears the pipeline down.
 
-**Lines printed just before exit can be lost on a pipe or a file.** When Core
+**Lines printed just before exit can be lost.** When Core
 starts GStreamer with `SIMA_GST_SUPPRESS_DEVICE_LOGS` left at its default of on,
 it moves fd 1 and fd 2 into pipes that a detached thread filters and forwards
 (`start_stdio_filter`). Output that reaches the pipe only during exit, such as
