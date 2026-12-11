@@ -83,11 +83,11 @@ things have to agree:
   installed Core under `components.core`, and `tag` names its build. In the SDK shell,
   `/etc/sdk-release` names the Core the sysroot holds, which is the Core of a binary built in
   this SDK. An installed Apps bundle names the Core its pre-built binaries were built against in
-  `deps/neat-core.json`, under `spec`. Compare the build, not the library name alone: a binary
-  built against another build of the same `libsima_neat.so.<N>`, the name that
-  `readelf -d <binary> | grep NEEDED` prints, loads and runs and can still abort, at stop for
-  example, with `double free or corruption` and no shutdown line, natively as in a container.
-  A binary that needs a `libsima_neat.so.<N>` the DevKit's `/usr/lib` lacks does not load.
+  `deps/neat-core.json`, under `spec`. Compare the Core build, not just the library SONAME from
+  `readelf -d <binary> | grep NEEDED`. A binary built against a different build of the same
+  `libsima_neat.so.<N>` loads and runs, then can abort at stop with `double free or corruption`
+  and no shutdown line, both natively and in a container. A binary that needs a
+  `libsima_neat.so.<N>` missing from the DevKit's `/usr/lib` fails to load.
   When the builds differ, build the binary against the DevKit's Core or install that Core on
   the DevKit before you containerize. Running the application natively once and stopping it
   shows a mismatch before any image is built.

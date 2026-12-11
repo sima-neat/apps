@@ -79,7 +79,7 @@ def image_model_options() -> pyneat.ModelOptions:
 
 
 def stream_model_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """EV74 converts each NV12 frame, stretches it to the model input as image_input does on the
+    """The DSP converts each NV12 frame, stretches it to the model input as image_input does on the
     host, and normalizes it as ImageNet, so the bank's images and the stream match."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
@@ -95,7 +95,7 @@ def stream_model_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
 def image_input(bgr: np.ndarray) -> pyneat.Tensor:
     side = (MODEL_INPUT_SIDE, MODEL_INPUT_SIDE)
     rgb = cv2.cvtColor(cv2.resize(bgr, side, interpolation=cv2.INTER_LINEAR), cv2.COLOR_BGR2RGB)
-    return pyneat.Tensor.from_numpy(rgb, copy=True, image_format=pyneat.PixelFormat.RGB)
+    return pyneat.Tensor.from_numpy(rgb, image_format=pyneat.PixelFormat.RGB)
 
 
 def image_paths(folder: Path) -> list[Path]:

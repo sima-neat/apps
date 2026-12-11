@@ -57,7 +57,7 @@ local name, `<image>:<tag>`, and the container is stopped and removed as above.
 
 The container runs the DevKit's Core, and the binary was built against one Core. After a Neat
 install or update on the DevKit, build the binary again in an SDK with the new Core and deploy
-again. Stop every container before the install or update: the installer's EV74 firmware
+again. Stop every container before the install or update: the installer's DSP (EV74) firmware
 activation refuses to run while another Neat process holds the accelerator.
 
 ## Troubleshooting
@@ -69,13 +69,13 @@ activation refuses to run while another Neat process holds the accelerator.
 | The container exits at startup | Read `dk container logs <name>`. Configuration and model errors read as in a native run. A path that resolves outside the image after a config edit is the usual cause: check `WORKDIR` and the config's relative paths. |
 | `error while loading shared libraries`, or `libsima_neat.so.<N>` cannot be opened | A mount is missing, `/usr`, `/lib`, or `/etc/ld.so.cache`, or the binary needs a `libsima_neat.so.<N>` the DevKit lacks: compare `readelf -d <binary> \| grep NEEDED` in the SDK shell with `ls /usr/lib/libsima_neat.so.*` on the DevKit, and install the matching Core on the DevKit or build the binary against the DevKit's. |
 | `dk container logs <name>` shows Core's lines but none of the application's | The application's stdout waits in a buffer behind Core's redirect, as [run](run.md) explains. Use the `stdbuf -oL` and `PYTHONUNBUFFERED=1` entry points of the templates in [image](image.md). `--tty` does not help. |
-| The log shows `External plugin loader failed`, `Fontconfig error`, `WARN:kernel-driver implies arch`, or a Core `[WARN]` advisory | Expected, as [run](run.md) explains, and the same as in a native run. The application runs. |
+| The log shows `External plugin loader failed`, `Fontconfig error`, `WARN:kernel-driver implies arch`, or a Core `[WARN]` advisory | Expected in a container, as [run](run.md) explains. The application runs. |
 | `Container registry setup requires passwordless sudo on the DevKit` | The first deploy writes the DevKit's `insecure-registries` with `sudo -n`, as [setup](setup.md) explains. Give the DevKit user passwordless sudo, which `sima-cli sdk setup` offers, or add `<devkit-registry>` to `/etc/docker/daemon.json` on the DevKit yourself and restart Docker there. |
 | `Image <image> is for amd64, not ARM64` | The build ran without `--platform linux/arm64`. Build and push again. |
 | `docker buildx build` reports a missing file | Run the build from the folder that holds the files, because `COPY` paths are relative to it. |
-| `The local container registry is not configured for this SDK shell` | Run `sima-cli sdk setup --devkit <devkit-ip>` and open a new SDK shell, or build and run on the DevKit, as above. |
+| `The local container registry is not configured for this SDK shell` | Ask the user before rerunning `sima-cli sdk setup --devkit <devkit-ip>`, because setup recreates the SDK container and installs the SDK's Core on the DevKit, as [setup](setup.md) explains. Then open a new SDK shell, or build and run on the DevKit, as above. |
 | The DevKit cannot pull the image | `SIMA_DEVKIT_CONTAINER_REGISTRY` names an address the DevKit cannot reach, for example after the host changed network. Move the shell's pairing for one session or rerun setup, as [setup](setup.md) says, then deploy again, which rewrites the DevKit's `insecure-registries`. Or build and run on the DevKit, as above. |
-| `permission denied while trying to connect to the Docker daemon socket` on the DevKit | The user is not in group `docker` yet. Run `dk container setup`, then log out and in. |
+| `permission denied while trying to connect to the Docker daemon socket` on the DevKit | The shell does not hold group `docker` yet. If Docker was just installed, log out and back in so the new group applies. Otherwise ask the user before running Docker setup, as [setup](setup.md) explains, then log out and back in. |
 | The model load fails with `output_storage_unavailable`, or the container is killed for memory | The unpacked model fills the `/tmp` tmpfs, which takes RAM. Add the `SIMA_MPK_EXTRACT_ROOT` settings that [run](run.md) gives. |
 | `resource.device_memory_exhausted` | The running containers together exceed the shared device memory, as [run](run.md) explains. |
 | `docker stop` takes 10 seconds and the log shows no shutdown line | The application does not handle the container's stop signal. Set `--stop-signal` to the signal it handles as a clean shutdown. |

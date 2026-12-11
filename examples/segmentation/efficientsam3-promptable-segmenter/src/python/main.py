@@ -50,11 +50,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def ev74_tensor(array: np.ndarray) -> pyneat.Tensor:
-    """A model input in EV74 memory, built from the array with copy=False."""
-    return pyneat.Tensor.from_numpy(
-        array, copy=False, memory=pyneat.TensorMemory.EV74, layout=pyneat.TensorLayout.HWC
-    )
+def model_input(array: np.ndarray) -> pyneat.Tensor:
+    """A model input tensor copied from the array."""
+    return pyneat.Tensor.from_numpy(array, layout=pyneat.TensorLayout.HWC)
 
 
 def text_features(text_encoder: pyneat.Model, tokens: np.ndarray) -> np.ndarray:
@@ -63,8 +61,8 @@ def text_features(text_encoder: pyneat.Model, tokens: np.ndarray) -> np.ndarray:
     # The MLA cannot look up token ids, so the text encoder takes them one-hot.
     one_hot = np.zeros((1, TEXT_TOKENS, VOCAB_SIZE), np.float32)
     one_hot[0, np.arange(TEXT_TOKENS), tokens] = 1.0
-    encoder = text_encoder.build([ev74_tensor(one_hot)])
-    encoder.push([ev74_tensor(one_hot)])
+    encoder = text_encoder.build([model_input(one_hot)])
+    encoder.push([model_input(one_hot)])
     features = encoder.pull().tensors[0].to_numpy(copy=True)
     encoder.close()
     text = np.zeros((1, TEXT_TOKENS + 1, TEXT_DIM), np.float32)
@@ -172,23 +170,17 @@ def segment_frames(
 ) -> int:
     """Segment the newest frame whenever the model has room, and send every frame the nearest
     result, until `frames` results (0: no limit) or a stop signal; return the count."""
-    # A pushed tensor is built from its array with copy=False, so each frame on the model keeps
-    # its own array, and one more is filled meanwhile.
-    images = [
-        np.empty((efficientsam3.MODEL_SIZE, efficientsam3.MODEL_SIZE, 3), np.float32)
-        for _ in range(PIPELINE_DEPTH + 1)
-    ]
+    # `from_numpy` copies the array into DSP memory, so the array can be refilled after `push`.
+    image = np.empty((efficientsam3.MODEL_SIZE, efficientsam3.MODEL_SIZE, 3), np.float32)
     overlay = efficientsam3.OverlayClock()
     in_flight: deque[int] = deque()  # The presentation time, in ms, of each frame on the model.
-    pushed = processed = 0
+    processed = 0
     while not stop.is_set() and (frames == 0 or processed < frames):
         if len(in_flight) < PIPELINE_DEPTH:
             sample = newest_frame(run, overlay, 0 if in_flight else PULL_TIMEOUT_MS)
             if sample is not None:
-                image = images[pushed % len(images)]
                 efficientsam3.preprocess(nv12(sample.tensors[0]), image)
-                segmenter.push([ev74_tensor(image), text])
-                pushed += 1
+                segmenter.push([model_input(image), text])
                 in_flight.append(sample.pts_ns // 1_000_000)
                 continue
             if not in_flight:
@@ -228,8 +220,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     model_path = args.config.absolute().parent / config.string("model.path")
     text_encoder = pyneat.Model(str(model_path.with_name(TEXT_ENCODER_PACKAGE)))
-    text = ev74_tensor(text_features(text_encoder, tokens))
-    image = ev74_tensor(
+    text = model_input(text_features(text_encoder, tokens))
+    image = model_input(
         np.zeros((efficientsam3.MODEL_SIZE, efficientsam3.MODEL_SIZE, 3), np.float32)
     )
     segmenter = pyneat.Model(str(model_path)).build(

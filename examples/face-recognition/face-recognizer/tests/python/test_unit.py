@@ -105,7 +105,7 @@ def test_decode_returns_at_most_max_faces_best_first():
 
 
 def test_photo_input_matches_the_graph_preprocessing():
-    """A photo goes through the preprocessing the EV74 gives the frames, so a person's photo and
+    """A photo goes through the preprocessing the DSP gives the frames, so a person's photo and
     the same person in the stream give comparable embeddings."""
     red = np.zeros((100, 200, 3), dtype=np.uint8)
     red[:, :, 0] = 255

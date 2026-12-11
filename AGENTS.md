@@ -24,6 +24,7 @@ Claude Code and Codex discover every skill through `.claude/skills/` and `.agent
 which hold one link per skill folder and no copies. A new skill goes in its tree and gets a
 link in both folders. A repository skill's name starts with `apps-` and a customer skill's
 with `sima-`, because Claude Code lets a personal skill of the same name hide a project skill.
+`tests/scripts/test_agent_skills.py` checks the links and names.
 
 - Repository skills live in [`agents/skills/`](agents/skills/). Each one's description says
   when to use it.

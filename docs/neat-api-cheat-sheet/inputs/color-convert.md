@@ -3,7 +3,7 @@
 ## What it is
 
 `nodes::ColorConvert` is a node that converts raw frames from one pixel format
-to another on the EV74, the board's vision processor, without a CPU copy. It
+to another on the DSP (EV74), the board's vision processor, without a CPU copy. It
 keeps the frame size. `ImageColorOptions` tells it which YUV color matrix,
 range and chroma siting the frames use. Chroma siting is where each color
 sample sits relative to the brightness samples.

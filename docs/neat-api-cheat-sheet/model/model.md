@@ -82,13 +82,13 @@ The box-decoding fields (`decode_type`, `decode_type_option`,
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Preprocessing | `preprocess` | `preprocess` | Empty `PreprocessOptions`: no image preprocessing; the route keeps only the adapters the MPK requires, such as quantize | Describes the input you send (for example a camera frame) and how Neat turns it into the model's input tensor: resize, color conversion, normalization. | See [preprocessing.md](preprocessing.md). |
-| Class-map decode | `semantic_segmentation` | `semantic_segmentation` | Off: `enable = false`, `output_width = output_height = 0` (the model input size), `align_corners = false` | Replaces the dequantize or cast postprocess with a decode on the EV74 (the board's vision processor). It resizes the class scores to the output size and returns one class index per pixel: an `[N, H, W]` class map, UINT8 for up to 256 classes, INT32 above. | A SegFormer-style segmentation model whose raw output is per-class scores: enable it to get a class map instead of scores. Set `output_width` and `output_height` both to the camera frame size to label every source pixel. The constructor throws `std::invalid_argument` when the route cannot do it, for example when `decode_type` is set or only one dimension is set. |
+| Class-map decode | `semantic_segmentation` | `semantic_segmentation` | Off: `enable = false`, `output_width = output_height = 0` (the model input size), `align_corners = false` | Replaces the dequantize or cast postprocess with a decode on the DSP (EV74), the board's vision processor. It resizes the class scores to the output size and returns one class index per pixel: an `[N, H, W]` class map, UINT8 for up to 256 classes, INT32 above. | A SegFormer-style segmentation model whose raw output is per-class scores: enable it to get a class map instead of scores. Set `output_width` and `output_height` both to the camera frame size to label every source pixel. The constructor throws `std::invalid_argument` when the route cannot do it, for example when `decode_type` is set or only one dimension is set. |
 | Upstream element name | `upstream_name` | `upstream_name` | `"decoder"` (a video decoder) | Name of the pipeline element the route expects in front of its first stage. | Leave it for `run` and `build`. It matters when you join the model's route to another element by name in a `Graph`; see [routes.md](routes.md), where `RouteOptions::upstream_name` sets it per route. |
 | Name suffix | `name_suffix` | `name_suffix` | `""` | Text appended to every pipeline element name the model generates. | You load the same model twice in one process, for example once per camera, and want element names and diagnostics that do not collide. `RouteOptions::name_suffix` does the same per route. |
 | Keep unpacked files | `cleanup_extracted_model_data` | `cleanup_extracted_model_data` | `true` | `true` deletes the folder the archive was unpacked into when the process exits. `false` keeps it. | Set `false` while debugging, to read the unpacked contract (`etc/*_mpk.json`) and stage configuration files after the run. Leave `true` in production; see [What loading does](#what-loading-does). |
 | Diagnostics | `verbose` | `verbose` | `VerboseOptions{}`: level `Production`, progress messages on, every topic off | Which messages loading and route planning print. Presets are `VerboseOptions::quiet()`, `production()`, `debug_plugins()` and `debug_all()` (Python `pyneat.VerboseOptions.quiet()` and so on). Topics such as `planner`, `plugins` and `gstreamer` can be switched on one at a time. | `quiet()` for a headless service whose log should hold only your own messages, as the High-Density Multi-Stream Object Detector does by default. `planner = true` when the route is not what you expected: it prints the MPK stages in order and the adapters the planner chose. It covers loading only; see Pitfalls. |
 | Stop early | `inference_terminal` | `inference_terminal` | Full route: `mla_only = false`, every stop point unset | Ends the route before its last stage. `mla_only` stops after the MLA. `last_stage_index`, `last_stage_name`, `last_plugin_id` and `last_processor` stop after a stage picked by position, name, plugin or processor. Python type: `pyneat.InferenceTerminalPolicy`. | You want the raw MLA output, to debug a postprocess or to feed a next stage that needs only the MLA result. With `mla_only` on a DevKit, ResNet-50 returned one 1008-byte UINT8 buffer instead of 1000 float scores. |
-| Stage placement (older form) | `processcvu` | `processcvu` | `pre_run_target = "AUTO"`, `post_run_target = "AUTO"`, `async = true` (Python `async_`) | Where the model's pre- and postprocessing kernels run: `"EV74"`, `"A65"` (the Arm CPU) or `"AUTO"`. `AUTO` runs a stage on the EV74 whenever the EV74 can run it. Only the conversion steps after the MLA, such as dequantize (`Dequant`) and `DetessDequant`, go to the A65 when the A65 can run them. `async = true` submits these stages through the asynchronous path, which favors throughput. `async = false` set here has no effect; see Pitfalls. | Prefer `advanced_execution` in new code. With a `decode_type` set, the postprocessing is box decoding alone, which runs on the A65, so `post_run_target` changes nothing. To force the synchronous path, for example when you suspect the asynchronous one of a problem, set `advanced_execution.preprocess_async = false` instead. |
+| Stage placement (older form) | `processcvu` | `processcvu` | `pre_run_target = "AUTO"`, `post_run_target = "AUTO"`, `async = true` (Python `async_`) | Where the model's pre- and postprocessing kernels run: `"DSP"`, `"CPU"` or `"AUTO"`. `AUTO` runs a stage on the DSP whenever the DSP can run it. Only the conversion steps after the MLA, such as dequantize (`Dequant`) and `DetessDequant`, go to the CPU (the Arm Cortex-A65 cores, also called APU) when the CPU can run them. `async = true` submits these stages through the asynchronous path, which favors throughput. `async = false` set here has no effect (see Pitfalls). | Prefer `advanced_execution` in new code. With a `decode_type` set, the postprocessing is box decoding alone, which runs on the CPU, so `post_run_target` changes nothing. To force the synchronous path, for example when you suspect the asynchronous one of a problem, set `advanced_execution.preprocess_async = false` instead. |
 | MLA execution (older form) | `processmla` | `processmla` | `async = true` (Python `async_`), `output_pool_buffers = 0` (the runtime default of 4), `defer_output_invalidate = true` | `async = true` submits MLA work through the asynchronous path. `async = false` set here has no effect; see Pitfalls. `output_pool_buffers` sets how many MLA output buffers exist. `defer_output_invalidate` is kept for compatibility; `false` set here is ignored. | Raise `output_pool_buffers` when your code holds several model outputs at once, such as the tensors of previous frames, and the MLA has to wait for a free buffer. Prefer `advanced_execution` in new code. |
 | Prepared runner (retired) | `prepared_runner` | not available | Empty `mode`, `ring_depth = 0`, `profile = false`, empty `dequant_flags` | Kept only so older C++ code still compiles. Retired modes fail when the pipeline is built. | Never. Leave the default. |
 | Internal queue depth (older form) | `async_queue_depth` | not available | `0`: the framework default | Depth of the queues Neat inserts between model stages. | Prefer `advanced_execution.internal_queue_depth`, which is also the Python way to set it. |
@@ -100,8 +100,8 @@ and Python shows an unset field as `None`.
 
 | Field | Replaces | What it sets |
 |---|---|---|
-| `preprocess_target` | `processcvu.pre_run_target` | Where model-managed preprocessing runs: `"AUTO"`, `"A65"` or `"EV74"`. A placement the stage does not support is an error; Neat's own image preprocessing runs only on the EV74. |
-| `postprocess_target` | `processcvu.post_run_target` | Where postprocessing adapters such as dequantize run. It does not move box decoding, which runs on the A65. |
+| `preprocess_target` | `processcvu.pre_run_target` | Where model-managed preprocessing runs: `"AUTO"`, `"CPU"` or `"DSP"`. `"A65"`, `"EV74"` and `"CVU"` are deprecated aliases. A placement the stage does not support is an error. Neat's own image preprocessing runs only on the DSP. |
+| `postprocess_target` | `processcvu.post_run_target` | Where postprocessing adapters such as dequantize run. It does not move box decoding, which runs on the CPU. |
 | `preprocess_async` | `processcvu.async` (Python `async_`) | Asynchronous pre- and postprocessing stages. |
 | `inference_async` | `processmla.async` (Python `async_`) | Asynchronous MLA submissions. |
 | `inference_output_buffers` | `processmla.output_pool_buffers` | Number of MLA output buffers. |
@@ -238,6 +238,10 @@ These calls ask a loaded model about itself. All of them except
   which is `RuntimeError` in Python.
 - Python names `InferenceTerminalPolicy` and `PreprocessRequirements` without
   the `Model` prefix the naming rules predict.
+- Python warns (`DeprecationWarning`) when you set `"EV74"`, `"CVU"` or
+  `"A65"` on `processcvu.pre_run_target`, `post_run_target`,
+  `advanced_execution.preprocess_target` or `postprocess_target`. C++ takes
+  these strings without a warning.
 - A retired execution setting, such as `defer_output_cache_sync = false`,
   throws `std::invalid_argument` in C++ and `ValueError` in Python.
 
@@ -293,14 +297,15 @@ These calls ask a loaded model about itself. All of them except
   `describe_backend()`. Fix: set `advanced_execution.preprocess_async = false`
   and `inference_async = false`, which gave `async=false`.
 - **An unknown placement target is silently `AUTO`.**
-  `advanced_execution.preprocess_target = "GPU"` built without an error; Core
+  `advanced_execution.preprocess_target = "GPU"` built without an error. Core
   treats every unknown value as `"AUTO"`. Fix: write exactly `"AUTO"`,
-  `"A65"` or `"EV74"`.
-- **A target the stage cannot use fails at build.** On a YOLO26n image route,
-  `preprocess_target = "A65"` on the route threw `ValueError: processcvu stage
-  cannot run on explicitly requested target A65 (source=processcvu_pre).
-  Supported target(s): EV74.` Neat's image preprocessing runs only on the
-  EV74.
+  `"CPU"` or `"DSP"`.
+- **A target the stage cannot use fails at build.** An image route with
+  `preprocess_target = "CPU"` throws `ValueError` (C++
+  `std::invalid_argument`): `processcvu stage cannot run on explicitly
+  requested target CPU (source=processcvu_pre). Supported
+  target(s): DSP. Use AUTO or a supported target.` Neat's image preprocessing
+  runs only on the DSP.
 - **`defer_output_cache_sync = false` is rejected.** It threw `ValueError:
   processmla.defer_output_invalidate=false is retired (including
   advanced_execution.defer_output_cache_sync=false)`. Leave it unset.

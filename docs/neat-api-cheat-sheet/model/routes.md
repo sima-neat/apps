@@ -3,13 +3,14 @@
 ## What it is
 
 A model's route is the chain of stages a `Model` builds from its compiled
-package (an MPK, `*_mpk.tar.gz`; see [model.md](model.md)). A route has up to
-three portions: preprocessing (resize, color conversion and normalization on
-the EV74, the board's vision processor, then quantization to the INT8 numbers
-the MLA reads and, for some models, tessellation into the MLA's tile layout),
-MLA inference on the board's machine-learning accelerator, and
-postprocessing (dequantization back to float, or box decoding on the A65, the
-board's Arm CPU). `Model::run` and `Model::build` hide the route from you.
+package (an MPK, `*_mpk.tar.gz`, see [model.md](model.md)). A route has up to
+three portions: preprocessing, MLA inference, and postprocessing. Preprocessing
+runs on the DSP (EV74), the board's vision processor. It resizes, converts
+colors and normalizes, then quantizes to the INT8 numbers the MLA reads. For
+some models it also tessellates into the MLA's tile layout. MLA inference runs
+on the board's machine-learning accelerator. Postprocessing dequantizes back to
+float, or decodes boxes on the CPU (the Arm Cortex-A65 cores, also called APU).
+`Model::run` and `Model::build` hide the route from you.
 
 `Model::graph()` hands you the route as a `Graph` fragment: a piece of a Neat
 pipeline you place inside your own `Graph`, next to a camera or video input,
@@ -84,7 +85,8 @@ execution fields override `Model::Options` for this route only.
 | Name suffix | `name_suffix` | `name_suffix` | `""` | Appended to every element name the route generates: `quant_1` became `quant_cam0_2` on a DevKit. | Two routes of one model in one `Graph`, such as one per camera: give each its own suffix so element names, logs and diagnostics tell them apart. `Model::Options::name_suffix` does the same for every route of the model. |
 | Output and input name | `buffer_name` | `buffer_name` | `""`: the output endpoint is named after the model's unpacked folder | Names the route's aggregate output endpoint. With `include_input`, it also names the buffer of the added `Input` node. | Set a fixed name when another fragment connects to the model's output by name: the default name changes every run (see Pitfalls). The Core MIPI camera guide sets it to the camera's `buffer_name`, together with `upstream_name`. |
 | Build messages | `verbose` | not available | `VerboseOptions{}`: level `Production`, progress messages on | Which messages building the route prints, such as `[1/4] Initializing runtime...` to `[4/4] Graph ready`. It replaces the model's `verbose` for this route. | `VerboseOptions::quiet()` for a headless service whose log should hold only your own messages. In Python these lines cannot be switched off. |
-| Pre- and postprocess placement (coarse) | `processcvu_requested_run_target` | not available | `"AUTO"` | Where the model's pre- and postprocessing kernels run: `"AUTO"`, `"EV74"` or `"A65"`. `AUTO` runs a stage on the EV74 whenever the EV74 can run it; only the conversion steps after the MLA, such as `Dequant` and `DetessDequant`, go to the A65 when the A65 can run them. | Prefer `advanced_execution.preprocess_target` and `postprocess_target`, which override it. Keep it only in older C++ code. |
+| Pre- and postprocess placement (coarse) | `processcvu_requested_run_target` | not available | `"AUTO"` | Where the model's pre- and postprocessing kernels run: `"AUTO"`, `"DSP"` or `"CPU"`. `AUTO` runs a stage on the DSP whenever the DSP can run it. Only the conversion steps after the MLA, such as `Dequant` and `DetessDequant`, go to the CPU when the CPU can run them. `"EV74"`, `"CVU"` and `"A65"` are deprecated aliases. | Prefer `advanced_execution.preprocess_target` and `postprocess_target`, which override it. Keep it only in older C++ code. |
+| Output node options | `output` | `output` | `OutputOptions{}` | The options of the `Output` node that `include_output` adds, and that `build` always adds: buffering, dropping, clock sync and tensor placement. Their meaning is on the [Output](../outputs/output-node.md) page. | Set `output.placement = OutputPlacement::DSP` (Python `pyneat.ModelRouteOptions().output.placement = pyneat.OutputPlacement.DSP`) on a `build` whose results the application pushes into a separately built graph or `Model::Runner` whose input stage runs on the DSP, which `AUTO` picks whenever the DSP can run it. The results then need no `dsp()` copy. The failures with and without it are on the [Output](../outputs/output-node.md) page. Ignored when no `Output` node is added. |
 
 The other execution fields are the same structures as on `Model::Options`:
 `processcvu`, `processmla`, `prepared_runner` and `async_queue_depth` (C++
@@ -115,13 +117,15 @@ again. On a DevKit it took a few hundred milliseconds and printed the
 ### What a route contains
 
 The default route of the two packages on a DevKit, read with
-`model.execution_plan()`. Each node's `runs_on` names the unit:
+`model.execution_plan()`. Each node's `runs_on` names the unit, with the
+hardware names Core still prints there: `EV74` for the DSP, `A65` for the CPU,
+and `MLA`:
 
 | Model and options | Preprocess | Inference | Postprocess |
 |---|---|---|---|
-| YOLO26n, default `Model::Options` | `Quant` on the EV74 | MLA | `Dequant` on the A65: six float32 head tensors |
-| YOLO26n, BGR image preprocessing with `COCO_YOLO` ([preprocessing.md](preprocessing.md)) and `decode_type = YoloV26` ([decoding.md](decoding.md)) | `Preproc` on the EV74: resize, color conversion, normalization and quantization in one kernel | MLA | `SimaBoxDecode` on the A65 |
-| ResNet-50, default `Model::Options` | `Quant` on the EV74 | MLA | `Dequant` on the A65: one `[1, 1000]` float32 tensor |
+| YOLO26n, default `Model::Options` | `Quant` on `EV74` | `MLA` | `Dequant` on `A65`: six float32 head tensors |
+| YOLO26n, BGR image preprocessing with `COCO_YOLO` ([preprocessing.md](preprocessing.md)) and `decode_type = YoloV26` ([decoding.md](decoding.md)) | `Preproc` on `EV74`: resize, color conversion, normalization and quantization in one kernel | `MLA` | `SimaBoxDecode` on `A65` |
+| ResNet-50, default `Model::Options` | `Quant` on `EV74` | `MLA` | `Dequant` on `A65`: one `[1, 1000]` float32 tensor |
 
 `describe()` on the fragment lists the same nodes. `include_input` added
 `Input` before them and `include_output` added `Output` after them; nothing
@@ -188,7 +192,7 @@ planner puts `QuantTess` before the MLA: one kernel pass that quantizes float
 input to INT8 and tessellates it. After the MLA it puts `DetessDequant`: one
 pass that undoes the tile layout and converts INT8 back to float. Both are
 `processcvu` kernels, the model-managed pre- and postprocessing kernels that
-Neat places on the EV74 or the A65 (see `advanced_execution` on
+Neat places on the DSP or the CPU (see `advanced_execution` on
 [model.md](model.md#options)).
 
 An application that loads a model with

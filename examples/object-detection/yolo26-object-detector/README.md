@@ -19,7 +19,7 @@ Detects objects in a folder of images with YOLO26 and saves copies annotated wit
 ![yolo26-object-detector graph topology](../../../portal/assets/examples/object-detection/yolo26-object-detector/topology.svg)
 
 - The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. The run accepts images up to Neat's default input limit of 1920x1080.
-- Neat letterboxes each image to the model's 640x640 input on the EV74 and scales the pixels to 0 to 1 (`COCO_YOLO`).
+- Neat letterboxes each image to the model's 640x640 input on the DSP (EV74) and scales the pixels to 0 to 1 (`COCO_YOLO`).
 - Neat's YOLO26 decoder turns the model's heads into boxes in the image's pixels, keeps those above `inference.min_score`, removes overlapping boxes of the same class above `inference.nms_iou`, and returns at most `inference.max_detections`.
 - The application draws each image's boxes with their labels from `model.labels` and saves the result under `output.dir`.
 

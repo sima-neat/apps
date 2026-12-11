@@ -101,7 +101,7 @@ def patch_layer_norm(graph) -> int:
 
 
 def samples(root: Path, height: int, width: int) -> list[np.ndarray]:
-    """Good images the way the CVU feeds the model: bilinear resize, RGB, 0..1, NHWC."""
+    """Good images the way the DSP feeds the model: bilinear resize, RGB, 0..1, NHWC."""
     paths = sorted(p for p in root.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp"))
     images = [cv2.cvtColor(cv2.resize(cv2.imread(str(p)), (width, height)), cv2.COLOR_BGR2RGB) for p in paths[:50]]
     return [image[None].astype(np.float32) / 255.0 for image in images]

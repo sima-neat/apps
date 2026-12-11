@@ -22,8 +22,8 @@ All values are for the whole board, not for your application alone. The
 Terms used on this page:
 
 - **MLA**: the machine learning accelerator that runs the compiled model.
-- **EV74**: the vector processor that does image preprocessing in front of
-  the MLA.
+- **DSP (EV74)**: the board's vision processor, which does image preprocessing
+  in front of the MLA. Telemetry keeps the name `ev74` in its field names.
 - **Power rail**: one supply line of the board. Sentinel reports power per
   rail and for the whole SoM.
 - **Die**: the silicon chip. Die sensors are temperature sensors on it.
@@ -196,8 +196,8 @@ support, and are listed in the header named under Source.
 | `cpu_usage_pct` | CPU use of the board's CPU. Each sample averages the interval before it, so `maximum` is the busiest interval |
 | `cpu_cores_usage_pct` | The same per CPU core. One busy core shows here when the average stays low |
 | `mla_memory_mib` | DMA buffers the MLA holds, in MiB. With nothing else running this is the model's MLA memory |
-| `ev74_memory_mib` | DMA buffers EV74 holds, in MiB. A buffer shared by EV74 and the MLA counts here only |
-| `linux_memory_used_mib` | Memory the whole board uses, in MiB. It includes every process and EV74's buffers. Do not add it to the two above |
+| `ev74_memory_mib` | DMA buffers the DSP holds, in MiB. A buffer shared by the DSP and the MLA counts here only |
+| `linux_memory_used_mib` | Memory the whole board uses, in MiB. It includes every process and the DSP's buffers. Do not add it to the two above |
 
 Each entry above except `status`, the version and the counters is a
 `TelemetryStats` with `key`, `label`, `unit`, `samples`, `mean`, `minimum`,
