@@ -18,7 +18,7 @@ languages. There are no separate C++ and Python pages.
 | `graph/` | `Graph`, `GraphOptions`, links between nodes, link policies, `Branch` and `Combine`, queues and overflow policies |
 | `run/` | `Run`, `RunOptions`, run presets, push and pull, samples, tensors, tensor memory |
 | `model/` | `Model`, model options, route options, preprocessing, box decoding, benchmarking |
-| `inputs/` | The `Input` node, RTSP and HTTP inputs, cameras, decoding, caps, PCIe |
+| `inputs/` | The `Input` node, RTSP and HTTP inputs, cameras, decoding, caps, PCIe, color conversion |
 | `outputs/` | The `Output` node, `VideoSender`, `MetadataSender`, GenAI, measuring |
 
 Every page follows [TEMPLATE.md](TEMPLATE.md).
@@ -54,6 +54,7 @@ Every page follows [TEMPLATE.md](TEMPLATE.md).
 - [Cameras](inputs/cameras.md): `CameraInput`, `UsbCameraInput`, `HttpMjpegDecodedInput`, reading MIPI, USB and HTTP MJPEG cameras
 - [Decode and caps](inputs/decode-and-caps.md): `SimaDecode`, `CapsRaw`, `CapsMemory`, `VideoConvert`, `VideoScale`, `VideoRate`, decoding and fixing the frame format
 - [PCIe](inputs/pcie.md): `PCIeSrc`, receiving streams from the PC that a Modalix PCIe card is plugged into
+- [ColorConvert](inputs/color-convert.md): `nodes::ColorConvert`, `ColorConvertOptions`, `ImageColorOptions`, converting raw frames to another pixel format or the encoder's layout
 
 ### Outputs, GenAI and measuring
 

@@ -6,6 +6,9 @@
 
 #pragma once
 
+#include "sima_examples/letterbox.h"
+#include "sima_examples/nms.h"
+
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
 
@@ -40,39 +43,11 @@ struct Face {
   int class_id = -1;
 };
 
-// Where a frame lands in the model input: scaled to `width` x `height` pixels at `pad_left`,
-// `pad_top`. Frame pixels times `scale_x` and `scale_y` are model-input pixels.
-struct Letterbox {
-  int width = 0;
-  int height = 0;
-  int pad_left = 0;
-  int pad_top = 0;
-  float scale_x = 1.0f;
-  float scale_y = 1.0f;
-};
-
-// The letterbox of a `width` x `height` frame, centered as Neat Core 0.6.2 places it: the long
-// side fills the input, and the short side rounds up in float32.
-inline Letterbox letterbox(int width, int height) {
-  Letterbox fit;
-  fit.width = kInputSize;
-  fit.height = kInputSize;
-  if (height < width) {
-    fit.height = static_cast<int>(std::ceil(float(height * kInputSize) / float(width)));
-  } else {
-    fit.width = static_cast<int>(std::ceil(float(width * kInputSize) / float(height)));
-  }
-  fit.pad_left = (kInputSize - fit.width) / 2;
-  fit.pad_top = (kInputSize - fit.height) / 2;
-  fit.scale_x = static_cast<float>(fit.width) / static_cast<float>(width);
-  fit.scale_y = static_cast<float>(fit.height) / static_cast<float>(height);
-  return fit;
-}
-
 // An RGB photo as the model input, preprocessed as the graph's frames are: letterboxed with black
 // bars, float32 in [0, 1].
-inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& rgb) {
-  const Letterbox fit = letterbox(rgb.cols, rgb.rows);
+inline std::pair<cv::Mat, sima_examples::Letterbox> photo_input(const cv::Mat& rgb) {
+  const sima_examples::Letterbox fit =
+      sima_examples::letterbox(rgb.cols, rgb.rows, kInputSize, kInputSize);
   cv::Mat scaled;
   cv::resize(rgb, scaled, cv::Size(fit.width, fit.height), 0, 0, cv::INTER_LINEAR);
   cv::Mat canvas(kInputSize, kInputSize, CV_32FC3, cv::Scalar::all(0));
@@ -81,20 +56,11 @@ inline std::pair<cv::Mat, Letterbox> photo_input(const cv::Mat& rgb) {
   return {canvas, fit};
 }
 
-// Intersection over union of two faces' boxes.
-inline float overlap(const Face& a, const Face& b) {
-  const float width = std::max(0.0f, std::min(a.x2, b.x2) - std::max(a.x1, b.x1));
-  const float height = std::max(0.0f, std::min(a.y2, b.y2) - std::max(a.y1, b.y1));
-  const float intersection = width * height;
-  const float area_union =
-      (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - intersection;
-  return area_union > 0.0f ? intersection / area_union : 0.0f;
-}
-
 // The faces in SCRFD's nine outputs, best first: the score logits, the boxes, and the landmarks
 // at strides 8, 16, and 32. Boxes and landmarks come back in frame pixels.
 inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
-                                const Letterbox& fit, float min_score, int max_faces) {
+                                const sima_examples::Letterbox& fit, float min_score,
+                                int max_faces) {
   if (outputs.size() != 9) {
     throw std::runtime_error("expected 9 SCRFD outputs, got " + std::to_string(outputs.size()));
   }
@@ -140,17 +106,20 @@ inline std::vector<Face> decode(const std::vector<std::vector<float>>& outputs,
     }
   }
 
-  std::stable_sort(candidates.begin(), candidates.end(),
-                   [](const Face& a, const Face& b) { return a.score > b.score; });
+  std::vector<sima_examples::Box> boxes;
+  std::vector<float> scores;
+  boxes.reserve(candidates.size());
+  scores.reserve(candidates.size());
+  for (const Face& candidate : candidates) {
+    boxes.push_back({candidate.x1, candidate.y1, candidate.x2, candidate.y2});
+    scores.push_back(candidate.score);
+  }
+  const std::vector<std::size_t> keep =
+      sima_examples::keep_after_nms(boxes, scores, kNmsIou, max_faces);
   std::vector<Face> faces;
-  for (const auto& candidate : candidates) {
-    if (static_cast<int>(faces.size()) == max_faces) {
-      break;
-    }
-    if (std::all_of(faces.begin(), faces.end(),
-                    [&](const Face& face) { return overlap(candidate, face) <= kNmsIou; })) {
-      faces.push_back(candidate);
-    }
+  faces.reserve(keep.size());
+  for (const std::size_t i : keep) {
+    faces.push_back(candidates[i]);
   }
   return faces;
 }

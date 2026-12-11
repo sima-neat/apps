@@ -75,9 +75,10 @@ run.push([tensor])
 ```
 
 To feed a model, take the options from the model instead of writing them by
-hand: `model.input_appsrc_options(true)` returns the format, size, memory
+hand: `model.input_appsrc_options(...)` returns the format, size, memory
 policy and preprocessing metadata that the model expects. See
-[face-detector](../../../examples/face-detection/face-detector/).
+[multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/),
+which passes `false`.
 
 ## Options
 
@@ -180,7 +181,6 @@ does.
 
 ## Used in
 
-- [face-detector](../../../examples/face-detection/face-detector/) (`model.input_appsrc_options(true)`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (default options, named after the `Branch` output that feeds the model)
 - [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (default options, named after the `Branch` output that feeds the model, Python)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`model.input_appsrc_options(false)`, one input per model)
