@@ -2,8 +2,8 @@
 the new audio and 2 s after it, and keeps no state between windows. A greedy token-and-duration
 (TDT) decoder turns each window's new rows into text on the CPU.
 
-Every size comes from runtime_config.json, processor_config.json, and frontend.npz, which sit
-beside the encoder MPK.
+Every size comes from runtime_config.json, processor_config.json, and frontend.npz, in the model/
+folder beside the encoder MPK.
 """
 
 from __future__ import annotations
@@ -56,7 +56,7 @@ class ParakeetTdt_0_6b_v3:  # noqa: N801 - named for the model
     LANGUAGES = None
 
     def __init__(self, model_path: Path, language: str, languages: list[str]) -> None:
-        package = model_path.parent
+        package = model_path.parent / "model"
         self.runtime = json.loads((package / "runtime_config.json").read_text(encoding="utf-8"))
         processor = json.loads((package / "processor_config.json").read_text(encoding="utf-8"))
         self.frontend = read_frontend(package, processor["feature_extractor"])

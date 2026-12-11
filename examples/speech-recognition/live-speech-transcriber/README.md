@@ -62,7 +62,7 @@ sima-cli models download --id parakeet_tdt_0_6b_v3 --variant w8a16
 unzip -o models/parakeet_tdt_0_6b_v3/w8a16/parakeet_tdt_0_6b_v3_w8a16_default.zip -d models/parakeet_tdt_0_6b_v3/w8a16
 ```
 
-The ZIP file holds a `model/` folder with the encoder package, `parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz`, and the runtime files the application reads beside it: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder, `predictor_cpu_int8.onnx` and `joiner_cpu_int8.onnx`. Keep them in one folder.
+The ZIP file holds the encoder package, `parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz`, and beside it a `model/` folder with the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder, `predictor_cpu_int8.onnx` and `joiner_cpu_int8.onnx`. Keep them as the ZIP file unpacks them.
 
 For Nemotron, replace `parakeet_tdt_0_6b_v3` with `nemotron_3_5_asr_streaming_0_6b_320ms` or `nemotron_3_5_asr_streaming_0_6b_80ms` in both commands. The 80 ms model returns text sooner, and the 320 ms model is more accurate.
 
@@ -72,18 +72,18 @@ For Fluid Speech Pro, a Parakeet TDT 0.6B v3 fine-tune, replace `parakeet_tdt_0_
 
 | `model.id` | Model | `model.path` | Role |
 | --- | --- | --- | --- |
-| `parakeet` | `parakeet_tdt_0_6b_v3` (`w8a16`) | `../../../../../models/parakeet_tdt_0_6b_v3/w8a16/model/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz` | Default |
-| `parakeet` | `fluid_speech_pro_verbatim` (`w8a16`) | `../../../../../models/fluid_speech_pro_verbatim/w8a16/model/fluid_speech_pro_verbatim_w8a16_mpk.tar.gz` | Supported |
-| `parakeet` | `fluid_speech_pro_clean` (`w8a16`) | `../../../../../models/fluid_speech_pro_clean/w8a16/model/fluid_speech_pro_clean_w8a16_mpk.tar.gz` | Supported |
-| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_320ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_320ms/w8a16/model/nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz` | Supported |
-| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_80ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_80ms/w8a16/model/nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz` | Supported |
+| `parakeet` | `parakeet_tdt_0_6b_v3` (`w8a16`) | `../../../../../models/parakeet_tdt_0_6b_v3/w8a16/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz` | Default |
+| `parakeet` | `fluid_speech_pro_verbatim` (`w8a16`) | `../../../../../models/fluid_speech_pro_verbatim/w8a16/fluid_speech_pro_verbatim_w8a16_mpk.tar.gz` | Supported |
+| `parakeet` | `fluid_speech_pro_clean` (`w8a16`) | `../../../../../models/fluid_speech_pro_clean/w8a16/fluid_speech_pro_clean_w8a16_mpk.tar.gz` | Supported |
+| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_320ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_320ms/w8a16/nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz` | Supported |
+| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_80ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_80ms/w8a16/nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz` | Supported |
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml`.
 
 - `model.id`: `parakeet` for Parakeet and Fluid Speech Pro, or `nemotron`.
-- `model.path`: the model's encoder package, with its runtime files beside it. The table above lists each.
+- `model.path`: the model's encoder package, with its runtime files in the `model/` folder beside it. The table above lists each.
 - `input.type`: `file` or `microphone`.
 - `input.source`: for `file`, a 16 kHz mono 16-bit PCM WAV file. The shipped `assets/datasets/speech/sample.wav` is 42 s of English speech. For `microphone`, a capture device name such as `plughw:CARD=I3000,DEV=0`. List the names on the DevKit:
 
@@ -124,7 +124,7 @@ Parakeet adds words after each encoder call, every 2 s of audio, and Nemotron ev
 - `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`: convert the file with the ffmpeg command above.
 - `model.id: unknown value`: set `parakeet` or `nemotron`.
 - `inference.language: unknown value '<code>' for nemotron`: Nemotron does not support that language. Use a code from the file the error names, such as `en`, or `auto`.
-- `No such file or directory` for `runtime_config.json` or an ONNX file: keep the encoder package and its runtime files in one folder, as the ZIP file unpacks them.
+- `No such file or directory` for `runtime_config.json` or an ONNX file: keep the `model/` folder beside the encoder package, as the ZIP file unpacks them.
 - `No module named 'onnxruntime'` or `'tokenizers'`: install `requirements.txt` into the `pyneat` environment.
 - `audio open error: Device or resource busy`: another program records from the microphone, such as Insight's Test microphone. Stop it and run again.
 - `audio open error: No such device`: the microphone is unplugged, or `input.source` names another device. List the names with the `arecord -L` command above.
