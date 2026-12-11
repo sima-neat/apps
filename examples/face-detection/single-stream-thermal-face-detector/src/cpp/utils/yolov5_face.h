@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "sima_examples/nms.h"
+
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -167,34 +169,6 @@ inline void decode_level(const ChannelsLast& box_head, const ChannelsLast& landm
   }
 }
 
-inline float iou(const Face& a, const Face& b) {
-  const float overlap_w = std::max(0.0f, std::min(a.x2, b.x2) - std::max(a.x1, b.x1));
-  const float overlap_h = std::max(0.0f, std::min(a.y2, b.y2) - std::max(a.y1, b.y1));
-  const float overlap = overlap_w * overlap_h;
-  const float area_a = std::max(0.0f, a.x2 - a.x1) * std::max(0.0f, a.y2 - a.y1);
-  const float area_b = std::max(0.0f, b.x2 - b.x1) * std::max(0.0f, b.y2 - b.y1);
-  const float union_area = area_a + area_b - overlap;
-  return union_area > 0.0f ? overlap / union_area : 0.0f;
-}
-
-// Greedy non-maximum suppression, highest score first, stopping at `max_detections`.
-inline std::vector<Face> keep_after_nms(std::vector<Face> faces, float nms_iou,
-                                        int max_detections) {
-  std::stable_sort(faces.begin(), faces.end(),
-                   [](const Face& a, const Face& b) { return a.score > b.score; });
-  std::vector<Face> kept;
-  for (const Face& face : faces) {
-    if (static_cast<int>(kept.size()) >= max_detections) {
-      break;
-    }
-    if (std::none_of(kept.begin(), kept.end(),
-                     [&](const Face& other) { return iou(other, face) > nms_iou; })) {
-      kept.push_back(face);
-    }
-  }
-  return kept;
-}
-
 // The faces in the model's six split heads, in model canvas pixels, after NMS.
 inline std::vector<Face> decode_faces(const std::vector<SplitHead>& heads, float min_score,
                                       float nms_iou, int max_detections) {
@@ -221,7 +195,22 @@ inline std::vector<Face> decode_faces(const std::vector<SplitHead>& heads, float
     decode_level(level_heads.at(kBoxChannels), level_heads.at(kLandmarkChannels), level++,
                  min_score, candidates);
   }
-  return keep_after_nms(std::move(candidates), nms_iou, max_detections);
+  std::vector<sima_examples::Box> boxes;
+  std::vector<float> scores;
+  boxes.reserve(candidates.size());
+  scores.reserve(candidates.size());
+  for (const Face& face : candidates) {
+    boxes.push_back({face.x1, face.y1, face.x2, face.y2});
+    scores.push_back(face.score);
+  }
+  const std::vector<std::size_t> keep =
+      sima_examples::keep_after_nms(boxes, scores, nms_iou, max_detections);
+  std::vector<Face> faces;
+  faces.reserve(keep.size());
+  for (const std::size_t i : keep) {
+    faces.push_back(candidates[i]);
+  }
+  return faces;
 }
 
 // Canvas pixels to frame pixels. Boxes are clipped to the frame, landmarks are not.

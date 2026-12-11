@@ -5,11 +5,12 @@ Mirrors utils/scrfd.h in the C++ implementation.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import cv2
 import numpy as np
+from sima_examples.letterbox import Letterbox, letterbox
+from sima_examples.nms import keep_after_nms
 
 # Core gap: Neat Core 0.6.2 has no BoxDecodeType for SCRFD, so the host decodes its raw outputs.
 # scrfd_2.5g_bnkps: a 640x640 input, three strides, and two anchors per cell.
@@ -34,49 +35,16 @@ class Face:
     class_id: int = -1
 
 
-@dataclass(frozen=True)
-class Letterbox:
-    """Where a frame lands in the model input: scaled to `width` x `height` pixels at
-    `pad_left`, `pad_top`. Frame pixels times `scale_x` and `scale_y` are model-input pixels."""
-
-    width: int
-    height: int
-    pad_left: int
-    pad_top: int
-    scale_x: float
-    scale_y: float
-
-
-def letterbox(width: int, height: int) -> Letterbox:
-    """The letterbox of a `width` x `height` frame, centered as Neat Core 0.6.2 places it: the
-    long side fills the input, and the short side rounds up in float32."""
-    if height < width:
-        fit = (INPUT_SIZE, math.ceil(np.float32(height * INPUT_SIZE) / np.float32(width)))
-    else:
-        fit = (math.ceil(np.float32(width * INPUT_SIZE) / np.float32(height)), INPUT_SIZE)
-    pads = ((INPUT_SIZE - fit[0]) // 2, (INPUT_SIZE - fit[1]) // 2)
-    return Letterbox(*fit, *pads, fit[0] / width, fit[1] / height)
-
-
 def photo_input(rgb: np.ndarray) -> tuple[np.ndarray, Letterbox]:
     """An RGB photo as the model input, preprocessed as the graph's frames are: letterboxed with
     black bars, float32 in [0, 1]."""
-    fit = letterbox(rgb.shape[1], rgb.shape[0])
+    fit = letterbox(rgb.shape[1], rgb.shape[0], INPUT_SIZE, INPUT_SIZE)
     canvas = np.zeros((INPUT_SIZE, INPUT_SIZE, 3), dtype=np.float32)
     scaled = cv2.resize(rgb, (fit.width, fit.height), interpolation=cv2.INTER_LINEAR)
     canvas[fit.pad_top : fit.pad_top + fit.height, fit.pad_left : fit.pad_left + fit.width] = (
         scaled / np.float32(255.0)
     )
     return canvas, fit
-
-
-def overlap(a: Face, b: Face) -> float:
-    """Intersection over union of two faces' boxes."""
-    width = max(0.0, min(a.x2, b.x2) - max(a.x1, b.x1))
-    height = max(0.0, min(a.y2, b.y2) - max(a.y1, b.y1))
-    intersection = width * height
-    union = (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - intersection
-    return intersection / union if union > 0.0 else 0.0
 
 
 def decode(
@@ -113,10 +81,7 @@ def decode(
             for box, score, points_xy in zip(boxes, scores, landmarks)
         ]
 
-    faces: list[Face] = []
-    for candidate in sorted(candidates, key=lambda face: face.score, reverse=True):
-        if len(faces) == max_faces:
-            break
-        if all(overlap(candidate, face) <= NMS_IOU for face in faces):
-            faces.append(candidate)
-    return faces
+    boxes = np.array([[face.x1, face.y1, face.x2, face.y2] for face in candidates], np.float32)
+    scores = np.array([face.score for face in candidates], np.float32)
+    keep = keep_after_nms(boxes.reshape(-1, 4), scores, NMS_IOU, max_faces)
+    return [candidates[i] for i in keep]
