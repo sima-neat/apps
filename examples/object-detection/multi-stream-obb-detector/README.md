@@ -16,37 +16,9 @@
 
 Runs one YOLO26, YOLOv8, or YOLO11 oriented-box detector on several RTSP streams of top-down aerial video. Each stream's video and rotated boxes go to Insight on their own channel.
 
+![multi-stream-obb-detector graph topology](../../../portal/assets/examples/object-detection/multi-stream-obb-detector/topology.svg)
+
 An oriented bounding box (OBB) turns with the object. It fits ships, planes, and vehicles seen from above, which an upright box would cover with mostly background. The model detects the 15 DOTA classes in `support/labels/dota15.txt`, such as plane, ship, storage tank, and small vehicle.
-
-```text
-How does a frame move through multi-stream-obb-detector?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
-┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
-┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
-┆             │ encoded frames                                    ┆    │ video
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ SimaDecode × N       │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ NV12, latest/stream                               ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ YOLO OBB Model       │  one model for every stream           ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ BBOX_OBB_V1 tensor                                ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ Output "detections"  │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    │
-              ▼ pull                                                   ▼
-   ┌──────────────────────┐   rotated boxes as JSON             ┌──────────────┐
-   │ MetadataSender × N   │────────────────────────────────────►│ Insight      │
-   └──────────────────────┘                                     └──────────────┘
-```
 
 Each stream is read once. Its encoded frames go to Insight unchanged, and only the branch to the model is decoded. Every stream's decoder feeds the same model. The link into the model keeps each stream's newest frames and tags them with the stream's ID. One pull loop on `detections` sends each result to its stream's channel.
 

@@ -16,37 +16,7 @@
 
 Estimates 17-point COCO poses in up to four RTSP streams with one shared YOLO26 Pose model, and sends each stream's video and poses to Insight.
 
-```text
-How does a frame move through multi-stream-pose-estimator?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                       ┆
-┆  ┌──────────────────────────┐  every frame        ┌──────────────────┐    ┆
-┆  │ RtspEncodedInput × N     │────────────────────►│ VideoSender × N  │────┼─────┐
-┆  └──────────────────────────┘                     └──────────────────┘    ┆     │
-┆             │ encoded frames                                              ┆     │
-┆             ▼                                                             ┆     │ video
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ SimaDecode × N           │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-┆             │ NV12, latest/stream                                         ┆     │
-┆             ▼                                                             ┆     │
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ YOLO26 Pose Model        │                                             ┆     │
-┆  │ (shared)                 │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-┆             │ pose tensor                                                 ┆     │
-┆             ▼                                                             ┆     │
-┆  ┌──────────────────────────┐                                             ┆     │
-┆  │ Output "poses"           │                                             ┆     │
-┆  └──────────────────────────┘                                             ┆     │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
-              ▼ pull, decode_pose, route by stream_id                             │
-   ┌──────────────────────────┐                                                   ▼
-   │ MetadataSender × N       │   poses as JSON                             ┌───────────┐
-   │                          │────────────────────────────────────────────►│ Insight   │
-   └──────────────────────────┘                                             └───────────┘
-```
+![multi-stream-pose-estimator graph topology](../../../portal/assets/examples/pose-estimation/multi-stream-pose-estimator/topology.svg)
 
 Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
 The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.

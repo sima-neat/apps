@@ -16,31 +16,7 @@
 
 Estimates the depth of every image in a folder with Depth Anything 3 Small, and saves each image next to its depth map and the model's confidence in it.
 
-```text
-How does an image move through depth-estimator?
-
-   ┌──────────────────────────────────────────────┐
-   │ Image folder, input.source                   │
-   └──────────────────────────────────────────────┘
-╭┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN   ▼ one BGR image at a time, model.run            ┆
-┆  ┌──────────────────────────────────────────────┐     ┆
-┆  │ Model, model.path                            │     ┆
-┆  │ cover 280 x 504 or 378 x 504, center crop    │     ┆
-┆  │ ImageNet normalize, MLA                      │     ┆
-┆  └──────────────────────────────────────────────┘     ┆
-╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-        ▼ depth, depth_conf
-   ┌──────────────────────────────────────────────┐
-   │ depth_view (utils/visualize)                 │
-   │ image | depth, Inferno | confidence, gray    │
-   └──────────────────────────────────────────────┘
-        │ one PNG per image
-        ▼
-   ┌──────────────────────────────────────────────┐
-   │ output.dir/<image name>.png                  │
-   └──────────────────────────────────────────────┘
-```
+![depth-estimator graph topology](../../../portal/assets/examples/depth-estimation/depth-estimator/topology.svg)
 
 - The application sends each image as read, at any size up to 1920 x 1080, with `model.run`, which sends one image and waits for its outputs.
 - Neat prepares the image as the model expects: its `Crop` resize scales the image with antialiased bilinear sampling until it covers the model input, 280 x 504 or 378 x 504 pixels (height x width), and cuts out the center. It then normalizes the image with the ImageNet mean and standard deviation and runs the model on the MLA.

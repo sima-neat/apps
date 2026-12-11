@@ -1,0 +1,35 @@
+{
+  "title": "How does a frame move through multi-stream-blazepose3d?",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "count": "N", "kind": "neat", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "count": "N", "kind": "neat", "row": 0, "col": 2},
+    {"id": "decode", "label": "SimaDecode", "count": "N", "kind": "neat", "row": 1, "col": 0},
+    {"id": "output", "label": "Output", "count": "N", "kind": "neat", "detail": "frames", "row": 2, "col": 0},
+    {"id": "track", "label": "Track people", "count": "N", "kind": "app", "row": 3, "col": 0},
+    {"id": "yolo", "label": "Model", "kind": "neat", "detail": "YOLO26", "row": 3, "col": 1},
+    {"id": "crop", "label": "Crop each person", "kind": "app", "row": 4, "col": 0},
+    {"id": "blaze", "label": "Model", "kind": "neat", "detail": "BlazePose Heavy", "row": 5, "col": 0},
+    {"id": "landmarks", "label": "Landmarks from the tensors", "kind": "app", "row": 6, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "count": "N", "kind": "neat", "row": 7, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 7, "col": 2}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "encoded frames"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "output", "label": "NV12 frames"},
+    {"from": "output", "to": "track", "label": "pull, NV12 frame"},
+    {"from": "track", "to": "yolo", "label": "push, NV12 frame"},
+    {"from": "yolo", "to": "track", "label": "pull, box tensor"},
+    {"from": "track", "to": "crop", "label": "person boxes"},
+    {"from": "crop", "to": "blaze", "label": "push, RGB crops"},
+    {"from": "blaze", "to": "landmarks", "label": "pull, landmark tensors"},
+    {"from": "landmarks", "to": "meta", "label": "push, 2D and 3D landmarks"},
+    {"from": "meta", "to": "insight", "label": "landmarks as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "output"]},
+    {"call": "model.build()", "nodes": ["yolo"]},
+    {"call": "model.build()", "nodes": ["blaze"]}
+  ]
+}
