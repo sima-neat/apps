@@ -147,6 +147,39 @@ On a DevKit, `Input`, then the `Preprocess`, `Inference` and `Postprocess`
 fragments, then `Output` in one `Graph` returned the same six tensors as
 `model.run`.
 
+### YUYV input: `nodes::Preproc` with `input_color`
+
+YUYV frames, such as a USB camera's with `UsbCameraFormat::YUYV`, do not say
+which color matrix and range they use, and `Model::Options` has no field for
+them. Build the route from a `Preproc` node instead of `model.graph()`.
+`PreprocOptions(model)` (Python `pyneat.PreprocOptions(model)`) copies the
+model's planned preprocessing. `input_color` is
+`std::optional<ImageColorOptions>` (Python `pyneat.ImageColorOptions` or
+`None`). It is not set by default, is required for YUYV input and is rejected
+for any other input format. Core rebuilds the model's own preprocess nodes at
+build and keeps the authored `input_color`. From `yuyv_detector_graph` in
+`single-stream-object-detector`:
+
+```cpp
+neat::PreprocOptions preproc(model);
+preproc.input_color = camera.color;
+graph.add(neat::nodes::Preproc(preproc));
+graph.add(model.inference());
+graph.add(model.postprocess());
+```
+
+```python
+preproc = pyneat.PreprocOptions(model)
+preproc.input_color = camera.color
+graph.add(pyneat.nodes.preproc(preproc))
+graph.add(model.inference())
+graph.add(model.postprocess())
+```
+
+On a DevKit, this route returned detections from a USB camera's YUYV 640x480
+frames at 30 fps. The rejection of `input_color` for other input formats is
+read in the source.
+
 ### Hand-built routes: `groups::MLA`, `QuantTess` and `DetessDequant`
 
 Some models want their INT8 input tessellated: rearranged into the MLA's tile
@@ -179,7 +212,7 @@ geometry and its buffer counts. The constructors that take a `Model`
 stage the model's own route already planned and lock the buffer count to the
 model's. They throw when the route has no such stage, so you can only
 hand-build stages the planner chose, and `model.graph()` already contains
-them. Prefer `model.graph()` in new code.
+them. Prefer `model.graph()` in new code, except for YUYV input, above.
 
 `groups::MLA(model)` alone is the bare MLA stage. It takes the MLA's raw INT8
 input and returns raw INT8 output, so your application must quantize (and
@@ -282,6 +315,9 @@ change them.
   [Neat GenAI Studio](../../../examples/genai/neat-genai-studio/) (Python)
 - `groups::MLA`, `QuantTess` and `DetessDequant`:
   [Face Detector](../../../examples/face-detection/face-detector/)
+- `nodes::Preproc` with `input_color`, `inference()` and `postprocess()`:
+  [Single-Stream Object Detector](../../../examples/object-detection/single-stream-object-detector/)
+  for a USB camera's YUYV frames
 
 ## Source
 
@@ -291,9 +327,11 @@ change them.
   `include/nodes/groups/ModelGroups.h`, `groups::MLA` and its siblings;
   `include/nodes/sima/QuantTess.h`, `QuantTessOptions` and `QuantTess`;
   `include/nodes/sima/DetessDequant.h`, `DetessDequantOptions` and
-  `DetessDequant`; `include/pipeline/Graph.h`, `Graph::add(const Model&)`
+  `DetessDequant`; `include/nodes/sima/Preproc.h`, `PreprocOptions::input_color`
+  and `nodes::Preproc`; `include/pipeline/Graph.h`, `Graph::add(const Model&)`
 - Python binding: `python/src/module.cpp`, `ModelRouteOptions`,
   `ModelStage`, `Model.graph`, `Model.graph_with_options`,
   `Model.fragment`, `Model.backend_fragment`, `Model.build_with_route_options`,
   `Model.execution_plan`, `groups.mla`, `QuantTessOptions`,
-  `DetessDequantOptions`, `nodes.quant_tess` and `nodes.detess_dequant`
+  `DetessDequantOptions`, `nodes.quant_tess`, `nodes.detess_dequant`,
+  `PreprocOptions` and `nodes.preproc`

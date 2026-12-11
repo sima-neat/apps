@@ -1171,8 +1171,12 @@ def test_vulcan_runtime_gate_uses_packaged_core_without_customer_dependencies():
 
     artifacts = yaml.safe_load(workflow)["jobs"]["build"]["with"]["artifact_path"]
     assert artifacts == "_vulcan-build-artifacts"
-    assert "tar -xOzf" in workflow
-    assert "prebuilt-apps/deps/neat-core.json" in workflow
+    # The DevKit steps read the packaged Core through the shared runtime-candidate helper.
+    helper = (APPS_ROOT / "scripts/ci/runtime_candidate.sh").read_text(encoding="utf-8")
+    assert "source scripts/ci/runtime_candidate.sh" in workflow
+    assert 'bundle_core "${runtime_archive}"' in workflow
+    assert "tar -xOzf" in helper
+    assert "prebuilt-apps/deps/neat-core.json" in helper
     assert "--neat-core-version" in workflow
     assert "NEAT_APPS_SKIP_DEPENDENCIES=1" in workflow
     assert (
