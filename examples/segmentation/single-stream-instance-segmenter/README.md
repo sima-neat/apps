@@ -16,40 +16,7 @@
 
 Segment the objects in one H.264, H.265, or MJPEG RTSP stream with a YOLO26 segmentation model and view each instance's outline in Insight.
 
-```text
-How does a frame move through single-stream-instance-segmenter?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded, as received ┌─────────────┐ ┆
-┆  │ RtspEncodedInput     │──────────────────────►│ VideoSender │─────┐
-┆  └──────────────────────┘                       └─────────────┘ ┆   │
-┆             │ encoded frames                                    ┆   │ video
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ SimaDecode           │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ NV12, newest 4                                    ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ YOLO26 Seg Model     │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-┆             │ boxes and masks                                   ┆   │
-┆             ▼                                                   ┆   │
-┆  ┌──────────────────────┐                                       ┆   │
-┆  │ Output "segments"    │                                       ┆   │
-┆  └──────────────────────┘                                       ┆   │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯   │
-              ▼ pull, decode_segmentation                             │
-   ┌────────────────────────────┐                                     │
-   │ segmentation_egress        │                                     │
-   └────────────────────────────┘                                     │
-              │ polygons, within 32 KB                                │
-              ▼                                                       ▼
-   ┌────────────────────────────┐  JSON                        ┌──────────────┐
-   │ MetadataSender             │─────────────────────────────►│ Insight      │
-   └────────────────────────────┘                              └──────────────┘
-```
+![single-stream-instance-segmenter graph topology](../../../portal/assets/examples/segmentation/single-stream-instance-segmenter/topology.svg)
 
 - `RtspEncodedInput` feeds both `VideoSender`, which sends the encoded stream to Insight as received, and `SimaDecode`. The plain link sends every frame, so each result has its frame in Insight.
 - A 4-frame queue keeps the newest decoded frames and drops the oldest when the model falls behind. The model letterboxes each NV12 frame onto its 640x640 input and decodes the instances on the device: boxes in frame pixels and a 160x160 mask grid each.

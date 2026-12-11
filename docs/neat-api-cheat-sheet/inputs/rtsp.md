@@ -117,9 +117,9 @@ decoder frame rate. The fields below are its own, in header order.
 
 SiMa memory is buffer memory that the board's processors can read directly.
 Zero-copy output means the next node reads the decoder's frame memory
-directly, without a copy. CVU, also called EV74, is the board's vision
-processor that runs preprocessing. APU is the application processor, the
-board's general-purpose CPU.
+directly, without a copy. The DSP (EV74), the board's vision processor, runs
+preprocessing. The CPU (the Arm Cortex-A65 cores, also called APU) is the
+board's general-purpose processor.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
@@ -127,7 +127,7 @@ board's general-purpose CPU.
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format the decoder outputs. With `decoder_raw_output = true` it must be `NV12`, `I420`, or `NV16` for MJPEG; with `false` any raw format works. `I420` turns off zero-copy output, so each frame is copied before the next node gets it | The next node needs `I420`, or a 4:2:2 MJPEG camera should output `NV16` |
 | Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder node, also used as the name of its output buffer. Empty gives `n<index>_decoder` | You look up the decoder by name, for example in logs or in a graph description |
 | Raw output | `decoder_raw_output` | `decoder_raw_output` | `true` | `true` keeps decoded frames in SiMa memory. `false` outputs them in system memory | Not changed in any shipped example; keep the default |
-| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `CVU` or `APU` | `high-density-multi-stream-object-detector` sets `CVU` on its own `SimaDecode`. Otherwise keep the default |
+| Decoder next element | `decoder_next_element` | `decoder_next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. The legacy `CVU` and `APU` still work | `high-density-multi-stream-object-detector` sets `DSP` on its own `SimaDecode`. Otherwise keep the default |
 | Videoconvert | `use_videoconvert` | `use_videoconvert` | `false` | Adds a format converter after the decoder | Not changed in any shipped example; keep the default |
 | Videoscale | `use_videoscale` | `use_videoscale` | `false` | Adds a scaler after the decoder | Not changed in any shipped example; keep the default |
 | Output caps | `output_caps` | `output_caps` | Off | Fixes the caps at the end of the group. See the `OutputCaps` table | The next node needs a fixed format, size and frame rate, for example a model input |
@@ -135,7 +135,7 @@ board's general-purpose CPU.
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. For MJPEG, `output_caps.width` is used when this is `-1` and `use_videoscale` is off | H.265 and MJPEG cameras whose size the decoder must know. The examples set it for those codecs |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames | Same as decode width |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. Also a fallback source frame rate | Use `source_fps` instead. Both together must be equal |
-| Decoder buffers | `num_buffers` | `num_buffers` | `-1` (decoder default) | How many decoded frames the decoder can hold | The model and preview keep frames while the decoder needs free ones, for example the rfdetr example sets `32` on its own `SimaDecode` for MJPEG |
+| Decoder buffers | `num_buffers` | `num_buffers` | `-1` (decoder default) | How many decoded frames the decoder can hold | The model and preview keep frames while the decoder needs free ones, for example the multi-stream-multi-model example sets `12` on each stream's `SimaDecode` |
 | Videorate | `use_videorate` | `use_videorate` | `false` | Adds a node that drops frames to lower the rate to `video_rate_fps`. It never repeats frames | The next node needs a lower frame rate than the camera sends |
 | Videorate FPS | `video_rate_fps` | `video_rate_fps` | `-1` | Frame rate that videorate outputs. `-1` means the source frame rate | Set the rate you need. Requires `use_videorate = true` |
 | Decoder input buffers | `decoder_input_buffers` | `decoder_input_buffers` | `-1` (decoder default) | How many encoded frames the decoder can queue | Many streams on one board. The high-density example sets the matching `SimaDecode` option from its config |
@@ -186,8 +186,9 @@ parser. The tables above describe what Core does.
   against `dec_fps`, then `dec_fps` against `fallback_h264_fps`. Fix: set only
   `source_fps`.
 - **A whole-number `source_fps` on a fractional-rate H.265 stream.** `source_fps`
-  is an integer. Measured on Neat Core 0.6.2 with `RtspEncodedInput` and an H.265
-  stream at 30000/1001: `source_fps = 30` failed `build()` with
+  is an integer. Measured on a DevKit with a Neat Core 0.7 pre-release, with
+  `RtspEncodedInput` and an H.265 stream at 30000/1001: `source_fps = 30` failed
+  `build()` with
   `[misconfig.media_caps] Two connected pipeline stages require incompatible media caps`
   at the `rtspsrc` stage. The same stream ran without `source_fps`, and an H.264
   stream at 30000/1001 ran with it. Fix: leave `source_fps` unset when the stream

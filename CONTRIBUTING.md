@@ -65,10 +65,18 @@ runs as written from `prebuilt-apps/`. Optional sections go in these places:
 - `Expected Result`, `Troubleshooting`, and `Performance` after `Run`
 
 Keep each section minimal and precise. `Concept` starts with the one- or
-two-sentence portal summary, then shows the graph topology as a flowgraph in a
-`text` code block, drawn as `agents/references/flowgraph.md` describes: the
-inputs, decoders, models, outputs, and senders the entrypoint connects, and the
-link policies between them. `Configure` names only the keys the
+two-sentence portal summary, then shows the graph topology as an image,
+`topology.svg`: the Neat APIs the entrypoint connects, the application code between
+them, and what is outside the application, such as Insight.
+`agents/skills/apps-draw-topology-image` says what the image shows and draws it from
+its spec, `topology.json`, which is the source of the graph. `Concept` draws no text
+flowgraph beside the image. The image and its spec live in
+`portal/assets/examples/<category>/<example>/` next to the preview image. The
+README reference shows the image on GitHub, and the Apps Portal shows it under the
+example's title (with mode tabs when an example has `topology-<mode>.svg` variants for
+alternate input modes), because `scripts/generate_catalog.py` populates `topologies` and
+`topology_path`. `scripts/validate_readmes.py` requires the spec, the image, and its
+`Concept` link for every example and mode variant, and fails a `Concept` that draws a text flowgraph. `Configure` names only the keys the
 customer edits, one bullet each, with the value or where it comes from. Explain
 behavior in `Concept`, and list error messages with their fixes in
 `Troubleshooting`.
@@ -211,6 +219,14 @@ downloaded. `variants` are exercised only when `SIMANEAT_APPS_TEST_MODEL_VARIANT
 which the nightly workflow sets, so a pull request run stays at one model per suite.
 A `source: huggingface` entry records a LLiMa model and its `repo`. The harness does not
 download it, so no suite lists it under its own `models`.
+
+A C++ e2e suite that runs from a `src/host/` build with a Modalix PCIe Card
+sets `e2e.cpp.requires_pcie_card: true`, and no other language accepts the key.
+DevKit shards leave the suite out, and the PCIe job in Vulcan CI runs it, as
+`tests/README.md` "PCIe host and card" says. The example's card unit test still
+runs on DevKits. Push runs skip the PCIe job, so a pull request that changes
+such an example or `scripts/ci/pcie/` records a Vulcan CI run with
+`nightly=true` and `pcie=true`.
 
 Disable unsupported coverage in `test-scope.yaml` and include a short reason
 for disabled e2e paths. Enabled coverage must have the matching test file:

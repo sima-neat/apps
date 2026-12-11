@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="597" height="836" viewBox="0 0 597 836" role="img" aria-label="How does an image move through image-classification-explorer?">
+<title>How does an image move through image-classification-explorer?</title>
+<rect x="0.5" y="0.5" width="596" height="835" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does an image move through image-classification-explorer?</text>
+<rect x="14" y="320" width="244.7" height="88" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M136.3 146 L136.3 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M136.3 210 L131.8 202 L140.8 202 Z" fill="#5f6972"/>
+<path d="M136.3 270 L136.3 326" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M136.3 334 L131.8 326 L140.8 326 Z" fill="#5f6972"/>
+<path d="M136.3 394 L136.3 450" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M136.3 458 L131.8 450 L140.8 450 Z" fill="#5f6972"/>
+<path d="M352.3 488 L252.7 488" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M244.7 488 L252.7 483.5 L252.7 492.5 Z" fill="#5f6972"/>
+<path d="M136.3 518 L136.3 574" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M136.3 582 L131.8 574 L140.8 574 Z" fill="#5f6972"/>
+<path d="M136.3 642 L136.3 698" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M136.3 706 L131.8 698 L140.8 698 Z" fill="#5f6972"/>
+<rect x="142.3" y="169.8" width="74.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="179.7" y="182.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">image file</text>
+<rect x="142.3" y="293.8" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="196.9" y="306.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, BGR image</text>
+<rect x="142.3" y="417.8" width="129.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="207.2" y="430.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, class scores</text>
+<rect x="257.7" y="465.5" width="81.6" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="298.5" y="478" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">class names</text>
+<rect x="142.3" y="541.8" width="81.6" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="183.2" y="554.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">top classes</text>
+<rect x="142.3" y="665.8" width="102.3" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="193.5" y="678.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">classes as CSV</text>
+<rect x="26" y="312" width="87.2" height="16" fill="#ffffff"/>
+<text x="69.6" y="324" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.run()</text>
+<rect x="28" y="86" width="216.7" height="60" rx="8" fill="#D26728"/>
+<text x="136.3" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Image files</text>
+<rect x="28" y="210" width="216.7" height="60" rx="8" fill="#D1CEE6"/>
+<text x="136.3" y="245.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Read the image</text>
+<rect x="28" y="334" width="216.7" height="60" rx="8" fill="#A4CC2D"/>
+<text x="136.3" y="361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="136.3" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">ImageNet classifiers</text>
+<rect x="28" y="458" width="216.7" height="60" rx="8" fill="#D1CEE6"/>
+<text x="136.3" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Top class and label</text>
+<rect x="352.3" y="458" width="216.7" height="60" rx="8" fill="#D26728"/>
+<text x="460.7" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Labels file</text>
+<rect x="28" y="582" width="216.7" height="60" rx="8" fill="#D1CEE6"/>
+<text x="136.3" y="617.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Compare the models</text>
+<rect x="28" y="706" width="216.7" height="60" rx="8" fill="#D26728"/>
+<text x="136.3" y="741.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">CSV file</text>
+<line x1="28" y1="782" x2="569" y2="782" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="132.9" y="797" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="156.9" y="806" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="233.7" y="797" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="257.7" y="806" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="387.3" y="797" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="411.3" y="806" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>

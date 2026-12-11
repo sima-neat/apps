@@ -27,8 +27,8 @@ When the user names a model, look for a compiled package in the
   Leave `preprocess.enable` and the color and normalize `enable` flags at `Auto`
   (sima-neat/core#1283). These settings turn the color and normalize steps on. `COCO_YOLO`
   also turns the resize on.
-  The model's preprocessing then converts each NV12 frame on the EV74, so the decoder can hand
-  it frames at the stream's own size.
+  The model's preprocessing then converts each NV12 frame on the DSP (EV74), so the decoder
+  can hand it frames at the stream's own size.
 - **Images the application decodes itself,** such as an OpenCV `cv::Mat` or a NumPy array:
   set `preprocess.kind = InputKind::Image`, `preprocess.color_convert.input_format` to the
   image's pixel order (`BGR` for OpenCV), and the normalization the model was trained with,
@@ -48,6 +48,10 @@ When the user names a model, look for a compiled package in the
   the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
   `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
   itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
+- When the model was trained on BGR, set `preprocess.color_convert.output_format = BGR`, and give
+  `preprocess.normalize` mean and stddev in RGB order. They apply to pixels scaled to 0-1, so
+  divide 0-255 statistics by 255. A wrong order or scale gives no error, only lower accuracy, so
+  compare the outputs with a reference.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.
@@ -144,11 +148,11 @@ When the user names a model, look for a compiled package in the
   that runs, which needs `resize.enable = On`, as above. A letterbox needs its padding removed
   first.
 - **A centered letterbox rounds the other axis up.** When the host maps boxes back to the frame,
-  or letterboxes images itself for the same model, it must place the image as Neat does. In Neat
-  Core 0.6.2, the axis with the smaller scale fills the input, which is the long side for a square
-  input. The other axis rounds up, computed in float32. The left or top padding is half the free
-  space, rounded down, and the right or bottom padding takes the rest. A 1000x563 frame in a
-  640x640 input fills 361 rows, with 139 rows above and 140 below.
+  or letterboxes images itself for the same model, it must place the image as Neat does. The axis
+  with the smaller scale fills the input, which is the long side for a square input. The other
+  axis rounds up, computed in float32. The left or top padding is half the free space, rounded
+  down, and the right or bottom padding takes the rest. A 1000x563 frame in a 640x640 input
+  fills 361 rows, with 139 rows above and 140 below.
 - **One read per result:** in C++, copy float values with `copy_dense_bytes_tight_to(...)`.
   `data_ptr<T>()` requires mapped CPU storage and throws `tensor storage is not mappable` on
   some outputs, such as the RF-DETR transformer's `Owned` results. In Python,

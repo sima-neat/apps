@@ -16,30 +16,7 @@
 
 Runs one detection, segmentation, or pose model on a MIPI camera. Insight shows the video with each box, outline, or skeleton.
 
-```text
-How does a frame move through mipi-multi-model?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  NV12 frames     ┌──────────────────┐ ┆
-┆  │ CameraInput          │─────────────────►│ VideoSender      │──────┐
-┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
-┆             │ NV12, latest frame                                ┆    │ video
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ Model                │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ result tensors                                    ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ Output "results"     │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    │
-              ▼ pull                                                   ▼
-   ┌──────────────────────┐   results as JSON                   ┌──────────────┐
-   │ MetadataSender       │────────────────────────────────────►│ Insight      │
-   └──────────────────────┘                                     └──────────────┘
-```
+![mipi-multi-model graph topology](../../../portal/assets/examples/multi-model/mipi-multi-model/topology.svg)
 
 - One process runs one `Model`, the one that `model.id` and `model.path` in the config select. `model.id` also selects the model's preprocessing and the decode of its results.
 - `CameraInput` reads the camera mode that `input.width`, `input.height`, and `input.fps` set, as NV12 frames. The model reads the camera's frames by the camera's buffer name. Core's camera bridge refuses CPU copies: the run stops on a frame it would have to copy.

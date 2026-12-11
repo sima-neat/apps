@@ -1,0 +1,28 @@
+{
+  "title": "How does a frame move through single-stream-object-detector?",
+  "mode": "RTSP",
+  "note": "Drawn for input.type rtsp, the default",
+  "nodes": [
+    {"id": "input", "label": "RtspEncodedInput", "kind": "neat", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 1},
+    {"id": "decode", "label": "SimaDecode", "kind": "neat", "row": 1, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "row": 2, "col": 0, "detail": "YOLO26"},
+    {"id": "output", "label": "Output", "kind": "neat", "row": 3, "col": 0, "detail": "detections"},
+    {"id": "boxes", "label": "Boxes from the tensor", "kind": "app", "row": 4, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "neat", "row": 5, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 5, "col": 1}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "encoded frames"},
+    {"from": "input", "to": "decode", "label": "encoded frames"},
+    {"from": "decode", "to": "model", "label": "NV12 frames"},
+    {"from": "model", "to": "output", "label": "box tensors"},
+    {"from": "output", "to": "boxes", "label": "pull, box tensor"},
+    {"from": "boxes", "to": "meta", "label": "push, boxes"},
+    {"from": "meta", "to": "insight", "label": "boxes as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "decode", "model", "output"]}
+  ]
+}

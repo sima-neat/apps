@@ -3,13 +3,14 @@
 ## What it is
 
 A model's route is the chain of stages a `Model` builds from its compiled
-package (an MPK, `*_mpk.tar.gz`; see [model.md](model.md)). A route has up to
-three portions: preprocessing (resize, color conversion and normalization on
-the EV74, the board's vision processor, then quantization to the INT8 numbers
-the MLA reads and, for some models, tessellation into the MLA's tile layout),
-MLA inference on the board's machine-learning accelerator, and
-postprocessing (dequantization back to float, or box decoding on the A65, the
-board's Arm CPU). `Model::run` and `Model::build` hide the route from you.
+package (an MPK, `*_mpk.tar.gz`, see [model.md](model.md)). A route has up to
+three portions: preprocessing, MLA inference, and postprocessing. Preprocessing
+runs on the DSP (EV74), the board's vision processor. It resizes, converts
+colors and normalizes, then quantizes to the INT8 numbers the MLA reads. For
+some models it also tessellates into the MLA's tile layout. MLA inference runs
+on the board's machine-learning accelerator. Postprocessing dequantizes back to
+float, or decodes boxes on the CPU (the Arm Cortex-A65 cores, also called APU).
+`Model::run` and `Model::build` hide the route from you.
 
 `Model::graph()` hands you the route as a `Graph` fragment: a piece of a Neat
 pipeline you place inside your own `Graph`, next to a camera or video input,
@@ -84,7 +85,8 @@ execution fields override `Model::Options` for this route only.
 | Name suffix | `name_suffix` | `name_suffix` | `""` | Appended to every element name the route generates: `quant_1` became `quant_cam0_2` on a DevKit. | Two routes of one model in one `Graph`, such as one per camera: give each its own suffix so element names, logs and diagnostics tell them apart. `Model::Options::name_suffix` does the same for every route of the model. |
 | Output and input name | `buffer_name` | `buffer_name` | `""`: the output endpoint is named after the model's unpacked folder | Names the route's aggregate output endpoint. With `include_input`, it also names the buffer of the added `Input` node. | Set a fixed name when another fragment connects to the model's output by name: the default name changes every run (see Pitfalls). The Core MIPI camera guide sets it to the camera's `buffer_name`, together with `upstream_name`. |
 | Build messages | `verbose` | not available | `VerboseOptions{}`: level `Production`, progress messages on | Which messages building the route prints, such as `[1/4] Initializing runtime...` to `[4/4] Graph ready`. It replaces the model's `verbose` for this route. | `VerboseOptions::quiet()` for a headless service whose log should hold only your own messages. In Python these lines cannot be switched off. |
-| Pre- and postprocess placement (coarse) | `processcvu_requested_run_target` | not available | `"AUTO"` | Where the model's pre- and postprocessing kernels run: `"AUTO"`, `"EV74"` or `"A65"`. `AUTO` runs a stage on the EV74 whenever the EV74 can run it; only the conversion steps after the MLA, such as `Dequant` and `DetessDequant`, go to the A65 when the A65 can run them. | Prefer `advanced_execution.preprocess_target` and `postprocess_target`, which override it. Keep it only in older C++ code. |
+| Pre- and postprocess placement (coarse) | `processcvu_requested_run_target` | not available | `"AUTO"` | Where the model's pre- and postprocessing kernels run: `"AUTO"`, `"DSP"` or `"CPU"`. `AUTO` runs a stage on the DSP whenever the DSP can run it. Only the conversion steps after the MLA, such as `Dequant` and `DetessDequant`, go to the CPU when the CPU can run them. `"EV74"`, `"CVU"` and `"A65"` are deprecated aliases. | Prefer `advanced_execution.preprocess_target` and `postprocess_target`, which override it. Keep it only in older C++ code. |
+| Output node options | `output` | `output` | `OutputOptions{}` | The options of the `Output` node that `include_output` adds, and that `build` always adds: buffering, dropping, clock sync and tensor placement. Their meaning is on the [Output](../outputs/output-node.md) page. | Set `output.placement = OutputPlacement::DSP` (Python `pyneat.ModelRouteOptions().output.placement = pyneat.OutputPlacement.DSP`) on a `build` whose results the application pushes into a separately built graph or `Model::Runner` whose input stage runs on the DSP, which `AUTO` picks whenever the DSP can run it. The results then need no `dsp()` copy. The failures with and without it are on the [Output](../outputs/output-node.md) page. Ignored when no `Output` node is added. |
 
 The other execution fields are the same structures as on `Model::Options`:
 `processcvu`, `processmla`, `prepared_runner` and `async_queue_depth` (C++
@@ -115,13 +117,15 @@ again. On a DevKit it took a few hundred milliseconds and printed the
 ### What a route contains
 
 The default route of the two packages on a DevKit, read with
-`model.execution_plan()`. Each node's `runs_on` names the unit:
+`model.execution_plan()`. Each node's `runs_on` names the unit, with the
+hardware names Core still prints there: `EV74` for the DSP, `A65` for the CPU,
+and `MLA`:
 
 | Model and options | Preprocess | Inference | Postprocess |
 |---|---|---|---|
-| YOLO26n, default `Model::Options` | `Quant` on the EV74 | MLA | `Dequant` on the A65: six float32 head tensors |
-| YOLO26n, BGR image preprocessing with `COCO_YOLO` ([preprocessing.md](preprocessing.md)) and `decode_type = YoloV26` ([decoding.md](decoding.md)) | `Preproc` on the EV74: resize, color conversion, normalization and quantization in one kernel | MLA | `SimaBoxDecode` on the A65 |
-| ResNet-50, default `Model::Options` | `Quant` on the EV74 | MLA | `Dequant` on the A65: one `[1, 1000]` float32 tensor |
+| YOLO26n, default `Model::Options` | `Quant` on `EV74` | `MLA` | `Dequant` on `A65`: six float32 head tensors |
+| YOLO26n, BGR image preprocessing with `COCO_YOLO` ([preprocessing.md](preprocessing.md)) and `decode_type = YoloV26` ([decoding.md](decoding.md)) | `Preproc` on `EV74`: resize, color conversion, normalization and quantization in one kernel | `MLA` | `SimaBoxDecode` on `A65` |
+| ResNet-50, default `Model::Options` | `Quant` on `EV74` | `MLA` | `Dequant` on `A65`: one `[1, 1000]` float32 tensor |
 
 `describe()` on the fragment lists the same nodes. `include_input` added
 `Input` before them and `include_output` added `Output` after them; nothing
@@ -147,6 +151,39 @@ On a DevKit, `Input`, then the `Preprocess`, `Inference` and `Postprocess`
 fragments, then `Output` in one `Graph` returned the same six tensors as
 `model.run`.
 
+### YUYV input: `nodes::Preproc` with `input_color`
+
+YUYV frames, such as a USB camera's with `UsbCameraFormat::YUYV`, do not say
+which color matrix and range they use, and `Model::Options` has no field for
+them. Build the route from a `Preproc` node instead of `model.graph()`.
+`PreprocOptions(model)` (Python `pyneat.PreprocOptions(model)`) copies the
+model's planned preprocessing. `input_color` is
+`std::optional<ImageColorOptions>` (Python `pyneat.ImageColorOptions` or
+`None`). It is not set by default, is required for YUYV input and is rejected
+for any other input format. Core rebuilds the model's own preprocess nodes at
+build and keeps the authored `input_color`. From `yuyv_detector_graph` in
+`single-stream-object-detector`:
+
+```cpp
+neat::PreprocOptions preproc(model);
+preproc.input_color = camera.color;
+graph.add(neat::nodes::Preproc(preproc));
+graph.add(model.inference());
+graph.add(model.postprocess());
+```
+
+```python
+preproc = pyneat.PreprocOptions(model)
+preproc.input_color = camera.color
+graph.add(pyneat.nodes.preproc(preproc))
+graph.add(model.inference())
+graph.add(model.postprocess())
+```
+
+On a DevKit, this route returned detections from a USB camera's YUYV 640x480
+frames at 30 fps. The rejection of `input_color` for other input formats is
+read in the source.
+
 ### Hand-built routes: `groups::MLA`, `QuantTess` and `DetessDequant`
 
 Some models want their INT8 input tessellated: rearranged into the MLA's tile
@@ -155,15 +192,11 @@ planner puts `QuantTess` before the MLA: one kernel pass that quantizes float
 input to INT8 and tessellates it. After the MLA it puts `DetessDequant`: one
 pass that undoes the tile layout and converts INT8 back to float. Both are
 `processcvu` kernels, the model-managed pre- and postprocessing kernels that
-Neat places on the EV74 or the A65 (see `advanced_execution` on
+Neat places on the DSP or the CPU (see `advanced_execution` on
 [model.md](model.md#options)).
 
-The [Face Detector](../../../examples/face-detection/face-detector/) loads
-its RetinaFace model with `preprocess.kind = InputKind::Tensor` and builds
-this chain by hand
-([`main.cpp`](../../../examples/face-detection/face-detector/src/cpp/main.cpp)
-lines 587–591, [`main.py`](../../../examples/face-detection/face-detector/src/python/main.py)
-lines 404–408):
+An application that loads a model with
+`preprocess.kind = InputKind::Tensor` can build this chain by hand:
 
 | Node | C++ | Python |
 |---|---|---|
@@ -179,7 +212,7 @@ geometry and its buffer counts. The constructors that take a `Model`
 stage the model's own route already planned and lock the buffer count to the
 model's. They throw when the route has no such stage, so you can only
 hand-build stages the planner chose, and `model.graph()` already contains
-them. Prefer `model.graph()` in new code.
+them. Prefer `model.graph()` in new code, except for YUYV input, above.
 
 `groups::MLA(model)` alone is the bare MLA stage. It takes the MLA's raw INT8
 input and returns raw INT8 output, so your application must quantize (and
@@ -280,8 +313,11 @@ change them.
   [EfficientSAM3 Promptable Segmenter](../../../examples/segmentation/efficientsam3-promptable-segmenter/)
   (C++),
   [Neat GenAI Studio](../../../examples/genai/neat-genai-studio/) (Python)
-- `groups::MLA`, `QuantTess` and `DetessDequant`:
-  [Face Detector](../../../examples/face-detection/face-detector/)
+- `groups::MLA`, `QuantTess` and `DetessDequant`: no example builds this route
+  by hand
+- `nodes::Preproc` with `input_color`, `inference()` and `postprocess()`:
+  [Single-Stream Object Detector](../../../examples/object-detection/single-stream-object-detector/)
+  for a USB camera's YUYV frames
 
 ## Source
 
@@ -291,9 +327,11 @@ change them.
   `include/nodes/groups/ModelGroups.h`, `groups::MLA` and its siblings;
   `include/nodes/sima/QuantTess.h`, `QuantTessOptions` and `QuantTess`;
   `include/nodes/sima/DetessDequant.h`, `DetessDequantOptions` and
-  `DetessDequant`; `include/pipeline/Graph.h`, `Graph::add(const Model&)`
+  `DetessDequant`; `include/nodes/sima/Preproc.h`, `PreprocOptions::input_color`
+  and `nodes::Preproc`; `include/pipeline/Graph.h`, `Graph::add(const Model&)`
 - Python binding: `python/src/module.cpp`, `ModelRouteOptions`,
   `ModelStage`, `Model.graph`, `Model.graph_with_options`,
   `Model.fragment`, `Model.backend_fragment`, `Model.build_with_route_options`,
   `Model.execution_plan`, `groups.mla`, `QuantTessOptions`,
-  `DetessDequantOptions`, `nodes.quant_tess` and `nodes.detess_dequant`
+  `DetessDequantOptions`, `nodes.quant_tess`, `nodes.detess_dequant`,
+  `PreprocOptions` and `nodes.preproc`

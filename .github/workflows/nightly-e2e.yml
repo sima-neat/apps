@@ -2,7 +2,9 @@ name: Apps Nightly Integration
 
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 3 * * 1-6"
+    # Sunday's run adds the PCIe job, as the PCIe hosts are few and shared.
+    - cron: "0 3 * * 0"
   workflow_dispatch:
     inputs:
       branch:
@@ -29,6 +31,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       APPS_BRANCH: ${{ inputs.branch || 'develop' }}
       NIGHTLY_REQUEST: ${{ github.run_id }}-${{ github.run_attempt }}
+      APPS_PCIE: ${{ github.event.schedule == '0 3 * * 0' }}
     steps:
       # Dispatch on develop so the shared Vulcan workflows read its source,
       # SDK manifest and Modalix runner requirements, rather than main's.
@@ -37,8 +40,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Older branches reject an unknown input, so pcie is sent only when true.
+          pcie=()
+          [[ "${APPS_PCIE}" != true ]] || pcie=(-f pcie=true)
           gh workflow run vulcan-ci.yml --ref "${APPS_BRANCH}" \
-            -f nightly=true -f nightly_request="${NIGHTLY_REQUEST}"
+            -f nightly=true -f nightly_request="${NIGHTLY_REQUEST}" "${pcie[@]}"
 
           expected_title="Apps Nightly Integration ${APPS_BRANCH} (${NIGHTLY_REQUEST})"
           for attempt in {1..30}; do

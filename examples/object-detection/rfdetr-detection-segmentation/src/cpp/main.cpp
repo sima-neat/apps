@@ -62,7 +62,7 @@ fs::path parse_args(int argc, char** argv) {
   return config_path;
 }
 
-// EV74 converts each NV12 frame to RGB, stretches it to the model input, and normalizes it.
+// The DSP converts each NV12 frame to RGB, stretches it to the input, and normalizes it.
 neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& stream) {
   neat::Model::Options options;
   options.preprocess.kind = neat::InputKind::Image;
@@ -74,15 +74,6 @@ neat::Model::Options backbone_options(const sima_examples::RtspStreamInfo& strea
   options.preprocess.color_convert.input_format = neat::PreprocessColorFormat::NV12;
   options.preprocess.color_convert.output_format = neat::PreprocessColorFormat::RGB;
   options.preprocess.preset = neat::NormalizePreset::ImageNet;
-  options.processcvu.pre_run_target = "EV74";
-  options.processcvu.post_run_target = "A65";
-  return options;
-}
-
-neat::Model::Options transformer_options() {
-  neat::Model::Options options;
-  options.processcvu.pre_run_target = "A65";
-  options.processcvu.post_run_target = "A65";
   return options;
 }
 
@@ -132,10 +123,13 @@ neat::Graph backbone_graph(neat::Model& backbone) {
   neat::QueueOptions newest_frames;
   newest_frames.max_buffers = 4;
   newest_frames.overflow_policy = neat::OverflowPolicy::KeepLatest;
+  neat::OutputOptions output = neat::OutputOptions::EveryFrame(8);
+  // The transformer's DSP input stage reads these features in place.
+  output.placement = neat::OutputPlacement::DSP;
   neat::Graph graph("inference");
   graph.add(neat::nodes::Queue(newest_frames));
   graph.add(backbone.graph());
-  graph.add(neat::nodes::Output("backbone", neat::OutputOptions::EveryFrame(8)));
+  graph.add(neat::nodes::Output("backbone", output));
   return graph;
 }
 
@@ -149,7 +143,6 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 neat::RunOptions run_options() {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }
 
@@ -168,8 +161,7 @@ neat::TensorList transformer_seed(neat::Model& transformer) {
     for (const auto dimension : spec.shape) {
       elements *= static_cast<std::size_t>(dimension);
     }
-    seed.push_back(neat::Tensor::from_vector(std::vector<float>(elements), spec.shape,
-                                             neat::TensorMemory::EV74));
+    seed.push_back(neat::Tensor::from_vector(std::vector<float>(elements), spec.shape));
   }
   return seed;
 }
@@ -199,20 +191,13 @@ std::vector<float> float_values(const neat::Tensor& tensor) {
 // The transformer's input for one frame: the backbone features and the best proposals.
 neat::Sample transformer_sample(const neat::Sample& backbone_result,
                                 const std::vector<int64_t>& proposals_shape) {
-  neat::Tensor feature = backbone_result.tensors.at(0);
-  if (feature.storage && (feature.storage->kind == neat::StorageKind::CpuOwned ||
-                          feature.storage->kind == neat::StorageKind::CpuExternal)) {
-    // The transformer reads its features from device memory; a device-backed feature map
-    // passes without a copy.
-    feature = feature.cvu();
-  }
   const auto best = rfdetr::top_proposals(float_values(backbone_result.tensors.at(1)),
                                           float_values(backbone_result.tensors.at(2)),
                                           static_cast<int>(proposals_shape.at(1)));
   neat::Sample sample;
   sample.kind = neat::SampleKind::TensorSet;
-  sample.tensors = {feature,
-                    neat::Tensor::from_vector(best, proposals_shape, neat::TensorMemory::EV74)};
+  sample.tensors = {backbone_result.tensors.at(0),
+                    neat::Tensor::from_vector(best, proposals_shape)};
   sample.frame_id = backbone_result.frame_id;
   sample.stream_id = backbone_result.stream_id;
   sample.stream_label = backbone_result.stream_label;
@@ -307,8 +292,7 @@ int run_app(const fs::path& config_path) {
   std::string transformer_name = backbone_path.filename().string();
   transformer_name.replace(transformer_name.find("_backbone_mpk"), 13, "_decoder_mpk");
   neat::Model backbone(backbone_path.string(), backbone_options(stream));
-  neat::Model transformer((backbone_path.parent_path() / transformer_name).string(),
-                          transformer_options());
+  neat::Model transformer((backbone_path.parent_path() / transformer_name).string());
   const std::vector<int64_t> proposals_shape = transformer.input_specs().at(1).shape;
   const int mask_size = model_id.starts_with("seg-")
                             ? static_cast<int>(transformer.output_specs().at(2).shape.at(1))

@@ -16,6 +16,8 @@
 
 Runs six Neat applications side by side in Docker containers on one Modalix DevKit, each sending live video and results to its own Insight channel.
 
+![parallel-apps graph topology](../../../portal/assets/examples/docker/parallel-apps/topology.svg)
+
 The six are instance segmentation, RF-DETR object detection, multi-class tracking, pose estimation, tiny-drone tracking, and BlazePose 3D. You install the Apps bundle in the Neat SDK, pack each example into an ARM64 image, and push the images to the SDK's container registry. The DevKit pulls them from there. Each image holds only the example's binary, its `src/common` files, the shared label files, and its model. The working directory in the image mirrors the Apps root, so the relative model and label paths in a shipped config resolve as they do in a normal run. Each container mounts the DevKit's installed Neat and system libraries read-only and gets the accelerator and video codec devices. All six share the DevKit's machine learning accelerator (MLA).
 
 ## Preview

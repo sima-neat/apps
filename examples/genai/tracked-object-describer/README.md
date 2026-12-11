@@ -16,67 +16,9 @@
 
 Detects and tracks objects in one MIPI or USB camera stream with YOLO26 and ByteTrack, and sends the video and each track with a vision-language model's description to Insight.
 
-```text
-How does a frame move through tracked-object-describer?
+![tracked-object-describer graph topology (MIPI)](../../../portal/assets/examples/genai/tracked-object-describer/topology.svg)
 
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN, input.type mipi                                                              ┆
-┆  ┌────────────────────────────────┐                                               ┆
-┆  │ CameraInput                    │  NV12 frames,       ┌──────────────────────┐  ┆
-┆  │                                │────────────────────►│ VideoSender          │──┼─────┐
-┆  └────────────────────────────────┘  every frame        └──────────────────────┘  ┆     │
-┆             │ NV12 frames, latest                                                 ┆     │ video
-┆             ▼                                                                     ┆     │
-┆  ┌────────────────────────────────┐                                               ┆     │
-┆  │ Branch "decoded"               │───────────────┐                               ┆     │
-┆  └────────────────────────────────┘               │ frames, "frame"               ┆     │
-┆             │ frames, "detector"                  │                               ┆     │
-┆             ▼                                     │                               ┆     │
-┆  ┌────────────────────────────────┐               │                               ┆     │
-┆  │ YOLO26 Model                   │               │                               ┆     │
-┆  └────────────────────────────────┘               │                               ┆     │
-┆             │ BBOX tensor                         │                               ┆     │
-┆             ▼                                     │                               ┆     │
-┆  ┌────────────────────────────────┐               │                               ┆     │
-┆  │ Output "detections"            │               │                               ┆     │
-┆  └────────────────────────────────┘               │                               ┆     │
-┆             │ BBOX tensor                         │                               ┆     │
-┆             ▼                                     ▼                               ┆     │
-┆  ┌────────────────────────────────────────────────────────────────┐               ┆     │
-┆  │ Combine "tracked" (pairs a frame with its detections)          │               ┆     │
-┆  └────────────────────────────────────────────────────────────────┘               ┆     │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
-              ▼ pull, decode_bbox_tensor                                                  │
-   ┌────────────────────────────────┐                                                     │
-   │ MultiClassTracker              │                                                     │
-   │ (ByteTracker per class)        │                                                     │
-   └────────────────────────────────┘                                                     │
-              │ boxes with track IDs                                                      │
-              ├──────────────┐ a new track's crop                                         │
-              │              ▼                                                            │
-              │    ┌──────────────────────┐ crop, prompts ┌───────────────────────┐       │
-              │    │ TrackDescriber       │──────────────►│ genai_server.py       │       │
-              │    │ (worker thread)      │◄──────────────│ (own process)         │       │
-              │    └──────────────────────┘ description   └───────────────────────┘       │
-              │              │ description per track ID                                   │
-              ▼              ▼                                                            ▼
-   ┌────────────────────────────────┐   tracks as JSON,                              ┌─────────┐
-   │ MetadataSender                 │───────────────────────────────────────────────►│ Insight │
-   └────────────────────────────────┘   label: description                           └─────────┘
-
-With input.type usb, the camera's own JPEG goes to Insight, and the decoded frames feed
-the same Branch, so the model and the host each read them:
-
- ┌────────────────────────────────┐  camera JPEG,       ┌──────────────────────┐
- │ UsbCameraInput                 │────────────────────►│ VideoSender          │
- └────────────────────────────────┘  every frame        └──────────────────────┘
-            │ camera JPEG
-            ▼
- ┌────────────────────────────────┐
- │ SimaDecode                     │
- └────────────────────────────────┘
-            │ NV12, or NV16 from a 4:2:2 camera, to the Branch "decoded"
-```
+![tracked-object-describer graph topology (USB)](../../../portal/assets/examples/genai/tracked-object-describer/topology-usb.svg)
 
 A MIPI camera delivers raw NV12, which the sender encodes for Insight. A USB camera carries MJPEG, which goes to Insight as received, and the decoder's frames go to the Branch. Either way a Branch sends the frames two ways, to the model and to the host, and a Combine pairs each frame with the detections found in it, so a track is cropped from the frame it was found in. The application pulls those pairs, and one ByteTrack tracker per configured class gives every object of that class an ID that lasts across frames. Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 

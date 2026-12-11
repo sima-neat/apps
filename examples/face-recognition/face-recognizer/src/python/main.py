@@ -26,6 +26,7 @@ else:
 
 from sima_examples import detection_egress
 from sima_examples.config import Config, lookup
+from sima_examples.letterbox import letterbox
 from sima_examples.nv12 import nv12_to_rgb
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_stream_info
 from sima_examples.stop_signals import stop_on_signals
@@ -47,7 +48,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def detector_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """SCRFD on the decoded frames: the EV74 letterboxes each NV12 frame to RGB in [0, 1]."""
+    """SCRFD on the decoded frames: the DSP letterboxes each NV12 frame to RGB in [0, 1]."""
     options = pyneat.ModelOptions()
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.input_max_width = stream.width
@@ -180,7 +181,7 @@ def send_faces(
 ) -> int:
     """Send every frame's faces and names to Insight until inference.frames (0: no limit) or a
     stop signal; return the frame count."""
-    fit = scrfd.letterbox(stream.width, stream.height)
+    fit = letterbox(stream.width, stream.height, scrfd.INPUT_SIZE, scrfd.INPUT_SIZE)
     min_score = config.number("inference.min_score")
     threshold = config.number("app.match_threshold")
     margin = config.number("app.match_margin")

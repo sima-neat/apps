@@ -16,45 +16,9 @@
 
 Runs YOLO26 object detection across 20, 30, or 60 RTSP streams with a host PC and a Modalix PCIe Card, and sends each stream's video and detections to Insight.
 
+![pcie-high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/pcie-high-density-multi-stream-object-detector/topology.svg)
+
 The example has two programs. The host program receives the RTSP streams and sends the encoded video to the card and to Insight. The card program decodes every stream, runs one shared model, and returns each stream's boxes to the host, which sends them to Insight.
-
-```text
-How does a frame move through pcie-high-density-multi-stream-object-detector?
-
-  ┌──────────────────────┐   encoded frames   ┌──────────────────────┐
-  │ rtspsrc × N          │───────────────────►│ rtph264pay × N       │──────────────────────┐
-  └──────────────────────┘   latest frame     └──────────────────────┘                      │
-             │                                                                              │ video
-             │ frame ID, leaky                                                              │
-             ▼                                                                              ▼
-  ┌──────────────────────────────────────────┐       ┌──────────────────────┐         ┌───────────┐
-  │ neatpciehost                             │──────►│ send_detections × N  │────────►│ Insight   │
-  └──────────────────────────────────────────┘ boxes └──────────────────────┘ JSON    └───────────┘
-             │                          ▲
-             │ PCIe, per stream         │ PCIe, per stream
-             │                          │
-╭┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄╮
-┆ CARD RUN   ▼                          │          ┆
-┆ ┌──────────────────────┐              │          ┆
-┆ │ PCIeSrc              │              │          ┆
-┆ └──────────────────────┘              │          ┆
-┆            │ encoded frames           │          ┆
-┆            ▼                          │          ┆
-┆ ┌──────────────────────┐              │          ┆
-┆ │ SimaDecode × N       │              │          ┆
-┆ └──────────────────────┘              │          ┆
-┆            │ NV12, latest per stream  │          ┆
-┆            ▼                          │          ┆
-┆ ┌──────────────────────┐              │          ┆
-┆ │ YOLO26 Model         │              │          ┆
-┆ └──────────────────────┘              │          ┆
-┆            │ BBOX tensor              │          ┆
-┆            ▼                          │          ┆
-┆ ┌──────────────────────┐              │          ┆
-┆ │ PcieResultSink       │──────────────┘          ┆
-┆ └──────────────────────┘  BBOX per stream        ┆
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-```
 
 - `rtspsrc` receives each stream once. Its encoded frames go to `rtph264pay`, which sends them to Insight unchanged, and to `neatpciehost`, which sends them to the card on that stream's PCIe channel.
 - The host stamps each frame with a frame ID before it goes to the card. Its queue to the card holds `inference.max_inflight_per_stream` frames and drops new ones while full. `send_detections` uses the ID the card returns to find the frame's presentation time, which Insight uses to pair the boxes with the video.
@@ -211,11 +175,12 @@ Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card with the MLA at 1 GHz, P
 
 The host program's source is in `src/host/` of the source checkout, and the card program's in `src/cpp/`. To build the card program and its unit test, follow the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
 
-The host build from `Prepare the Host Application` also builds the host's unit and end-to-end tests. The end-to-end test starts both programs through `run.sh` with the 20-stream config, once with video and once without, and needs the card program and model on the card, one 720p 30 FPS H.264 stream, and UDP ports 9000 to 9019 and 9100 to 9119 free on the host:
+The host build from `Prepare the Host Application` also builds the host's unit and end-to-end tests. The end-to-end test starts both programs through `run.sh` with the 20-stream config, once with video and once without, and needs the card program and model on the card, one 720p H.264 stream at a whole frame rate, and UDP ports 9000 to 9019 and 9100 to 9119 free on the host:
 
 ```bash
 ctest --test-dir build-host-pcie -L unit --output-on-failure
 SIMANEAT_TEST_RTSP_H264_URL=<rtsp-url> \
+SIMANEAT_TEST_RTSP_H264_FPS=<stream-fps> \
 SIMANEAT_APPS_PCIE_CARD_MODEL=<model-path-on-card> \
 ctest --test-dir build-host-pcie -L e2e --output-on-failure
 ```

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1081.1" height="430" viewBox="0 0 1081.1 430" role="img" aria-label="How does parallel-apps run six examples on one DevKit?">
+<title>How does parallel-apps run six examples on one DevKit?</title>
+<rect x="0.5" y="0.5" width="1080.1" height="429" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does parallel-apps run six examples on one DevKit?</text>
+<text x="28" y="78.5" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">Each container holds one example's binary, config, labels, and model; the DevKit lends it the rest</text>
+<path d="M281.9 122 L388.4 122" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M396.4 122 L388.4 126.5 L388.4 117.5 Z" fill="#5f6972"/>
+<path d="M523.4 144 L523.4 200" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M523.4 208 L518.9 200 L527.9 200 Z" fill="#5f6972"/>
+<path d="M281.9 230 L388.4 230" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M396.4 230 L388.4 234.5 L388.4 225.5 Z" fill="#5f6972"/>
+<path d="M650.3 230 L791.2 230" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M799.2 230 L791.2 234.5 L791.2 225.5 Z" fill="#5f6972"/>
+<path d="M523.4 316 L523.4 260" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M523.4 252 L527.9 260 L518.9 260 Z" fill="#5f6972"/>
+<path d="M926.1 316 L926.1 284 L537.4 284 L537.4 260" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M537.4 252 L541.9 260 L532.9 260 Z" fill="#5f6972"/>
+<rect x="298.3" y="99.5" width="81.6" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="339.1" y="112" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push images</text>
+<rect x="529.4" y="167.8" width="129.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="594.2" y="180.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull image, deploy</text>
+<rect x="294.9" y="207.5" width="88.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="339.1" y="220" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">H.264 stream</text>
+<rect x="663.3" y="207.5" width="122.9" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="724.7" y="220" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">video and results</text>
+<rect x="529.4" y="285.4" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="583.9" y="297.9" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">read-only mount</text>
+<rect x="684" y="261.5" width="95.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="731.7" y="274" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">device access</text>
+<rect x="28" y="100" width="253.9" height="44" rx="8" fill="#D1CEE6"/>
+<text x="154.9" y="127.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Build six images</text>
+<rect x="396.4" y="100" width="253.9" height="44" rx="8" fill="#D26728"/>
+<text x="523.4" y="127.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">SDK container registry</text>
+<rect x="28" y="208" width="253.9" height="44" rx="8" fill="#D26728"/>
+<text x="154.9" y="235.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">RTSP source × 6</text>
+<rect x="396.4" y="208" width="253.9" height="44" rx="8" fill="#D1CEE6"/>
+<text x="523.4" y="235.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Example container × 6</text>
+<rect x="799.2" y="208" width="253.9" height="44" rx="8" fill="#D26728"/>
+<text x="926.1" y="235.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Insight</text>
+<rect x="396.4" y="316" width="253.9" height="44" rx="8" fill="#A4CC2D"/>
+<text x="523.4" y="343.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">DevKit's installed Neat</text>
+<rect x="799.2" y="316" width="253.9" height="44" rx="8" fill="#D26728"/>
+<text x="926.1" y="343.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">MLA, CVU, video codecs</text>
+<line x1="28" y1="376" x2="1053.1" y2="376" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="374.9" y="391" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="398.9" y="400" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="475.7" y="391" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="499.7" y="400" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="629.3" y="391" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="653.3" y="400" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>
