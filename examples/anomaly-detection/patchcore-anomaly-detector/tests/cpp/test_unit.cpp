@@ -5,6 +5,7 @@
 #include "../../src/cpp/utils/memory_bank.h"
 #include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <opencv2/core.hpp>
 
@@ -27,7 +28,7 @@ const fs::path kCommonDir = "examples/anomaly-detection/patchcore-anomaly-detect
 
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_names_a_supported_model_and_input() {
-  const auto config = sima_examples::Config::load(kCommonDir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
   const std::string type = config.string("input.type");
   const std::string codec = config.string("input.codec");
   bool ok =
@@ -54,7 +55,7 @@ bool test_shipped_config_names_a_supported_model_and_input() {
 }
 
 bool test_shipped_calibration_settings_are_in_range() {
-  const auto config = sima_examples::Config::load(kCommonDir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
   const fs::path nominal = config.string("app.nominal_images_dir");
   std::size_t images = 0;
   for (const auto& entry : fs::directory_iterator(nominal)) {

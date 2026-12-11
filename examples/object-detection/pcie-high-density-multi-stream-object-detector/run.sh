@@ -207,6 +207,14 @@ remote_exec() {
   ssh "${SSH_OPTIONS[@]}" "${CARD_TARGET}" "$1"
 }
 
+# ssh exits with 255 when it cannot reach the card, and with the card script's status otherwise.
+die_on_card_failure() {
+  local status="$1"
+  local failure="$2"
+  [[ "${status}" -ne 255 ]] || die "could not reach ${CARD_TARGET} over ssh"
+  [[ "${status}" -eq 0 ]] || die "${failure}; its log is above, and its config is ${CONFIG_PATH}"
+}
+
 wait_for_local_exit() {
   local pid="$1"
   local timeout="$2"
@@ -357,6 +365,7 @@ scp "${SCP_OPTIONS[@]}" "${CONFIG_PATH}" "${CARD_TARGET}:${REMOTE_CONFIG}"
 CARD_STARTED=1
 
 echo "Starting card application..."
+start_status=0
 remote_exec "
 set -eu
 : >${REMOTE_LOG_Q}
@@ -367,20 +376,22 @@ echo \"\${pid}\" >${REMOTE_PID_FILE_Q}
 sleep 1
 if ! kill -0 \"\${pid}\" 2>/dev/null; then
   echo 'Card application exited during startup.' >&2
-  tail -n 50 ${REMOTE_LOG_Q} >&2
+  cat ${REMOTE_LOG_Q} >&2
   rm -f ${REMOTE_PID_FILE_Q}
   exit 1
 fi
-"
+" || start_status=$?
+die_on_card_failure "${start_status}" "card application exited at start"
 
 echo "Waiting up to ${READINESS_TIMEOUT}s for the card graph..."
-if ! remote_exec "
+ready_status=0
+remote_exec "
 remaining=${READINESS_TIMEOUT}
 while [[ \"\${remaining}\" -gt 0 ]]; do
   pid=\$(cat ${REMOTE_PID_FILE_Q} 2>/dev/null || true)
   if ! [[ \"\${pid}\" =~ ^[1-9][0-9]*$ ]] || ! kill -0 \"\${pid}\" 2>/dev/null; then
     echo 'Card application exited before becoming ready.' >&2
-    tail -n 50 ${REMOTE_LOG_Q} >&2
+    cat ${REMOTE_LOG_Q} >&2
     exit 1
   fi
   if grep -Fq 'Graph ready' ${REMOTE_LOG_Q}; then
@@ -390,11 +401,10 @@ while [[ \"\${remaining}\" -gt 0 ]]; do
   remaining=\$((remaining - 1))
 done
 echo 'Timed out waiting for the card graph.' >&2
-tail -n 50 ${REMOTE_LOG_Q} >&2
+tail -n 200 ${REMOTE_LOG_Q} >&2
 exit 1
-"; then
-  die "card application did not become ready"
-fi
+" || ready_status=$?
+die_on_card_failure "${ready_status}" "card application did not become ready"
 
 echo "Card graph is ready. Starting host application..."
 echo "Press Ctrl+C to stop the host and card applications."

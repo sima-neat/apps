@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -31,12 +31,12 @@ STREAM = main_module.RtspStreamInfo(1920, 1080, 30)
 
 
 def _shipped_config():
-    return main_module.Config.load(COMMON_DIR / "config.yaml")
+    return shipped_config(COMMON_DIR / "config.yaml")
 
 
 def test_shipped_config_names_a_supported_input_model_and_labels():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     assert config.string("input.type") in main_module.INPUT_TYPES
     # A camera is opened in the mode the config names, so every value has to be set.
     for key in ("input.width", "input.height", "input.fps"):

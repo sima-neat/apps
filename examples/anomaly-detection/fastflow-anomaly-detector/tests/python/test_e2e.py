@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 from tests.utils.metadata_json_listener import MetadataJsonListener
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
@@ -114,7 +114,7 @@ def test_the_model_preprocesses_as_fastflow_was_trained(e2e_model_path):
     import pyneat
 
     main = load_example_main(EXAMPLE_DIR, "fastflow_anomaly_detector_main")
-    config = main.Config.load(EXAMPLE_DIR / "src" / "common" / "config.yaml")
+    config = shipped_config(EXAMPLE_DIR / "src" / "common" / "config.yaml")
     options = main.model_options(config, main.RtspStreamInfo(1280, 720, 30))
     resolved = pyneat.Model(str(e2e_model_path), options).resolved_preprocess_plan()
     plan = resolved.effective

@@ -17,8 +17,14 @@ using ConfigEntries = std::map<std::string, std::vector<ConfigScalars>>;
 // Locate examples/*/<example_name>/src/common/config.yaml from the apps root.
 std::filesystem::path example_common_config_path(const std::string& example_name);
 
-// Load the shipped src/common/config.yaml for an example.
+// Load the shipped src/common/config.yaml for an example, placeholders included, as the e2e
+// writers copy it.
 const Config& example_common_config(const std::string& example_name);
+
+// The shipped config at path read as an edited copy: each placeholder in a value holds its test
+// value, such as 127.0.0.1 for <insight-host-ip>, so a unit test reads every key. A placeholder
+// without a test value throws with its name. Mirrors shipped_config in tests/utils/config_cases.py.
+Config shipped_config(const std::filesystem::path& path);
 
 // Resolve the configured model filename under the active test model directory.
 std::string configured_model_path(const std::string& example_name, const std::string& models_dir);

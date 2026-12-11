@@ -3,6 +3,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/pose_egress.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
 #include <string>
@@ -22,7 +23,7 @@ constexpr std::size_t kDataByteLimit = 65507 - 1024;
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_is_usable() {
   const fs::path common_dir = kExampleDir / "src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const std::string codec = config.string("input.codec");
   const auto sources = config.string_list("input.source");
   bool ok = expect_true(!sources.empty() && sources.size() <= 4U,
@@ -63,7 +64,8 @@ bool test_shipped_config_is_usable() {
 
 // inference.max_detections poses with four-digit coordinates fit one message.
 bool test_the_most_poses_a_frame_keeps_fit_one_metadata_message() {
-  const auto config = sima_examples::Config::load(kExampleDir / "src/common/config.yaml");
+  const auto config =
+      sima_examples::testing::shipped_config(kExampleDir / "src/common/config.yaml");
   const auto rows = static_cast<std::size_t>(config.integer("inference.max_detections"));
   std::vector<float> boxes;
   std::vector<float> keypoints;

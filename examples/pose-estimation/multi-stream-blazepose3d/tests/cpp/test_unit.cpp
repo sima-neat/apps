@@ -4,6 +4,7 @@
 #include "../../src/cpp/utils/pose.h"
 #include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <array>
 #include <cmath>
@@ -54,7 +55,7 @@ RawOutputs raw_outputs(const std::vector<std::array<float, 2>>& points) {
 
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_loads() {
-  const auto config = sima_examples::Config::load(kCommonDir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
   const auto sources = config.string_list("input.source");
   bool ok = expect_true(!sources.empty() && sources.size() <= 4, "one to four streams");
   ok &=
