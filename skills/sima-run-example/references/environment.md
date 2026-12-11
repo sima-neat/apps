@@ -41,20 +41,25 @@ that holds the example:
 5. on the DevKit, `~/prebuilt-apps/`, then `~/<example>/` when it holds `examples/` and
    `deps/neat-apps.json`
 
+When the user explicitly names a branch or tag, reuse a local bundle or folder only when
+`neat-apps.ref` in its `deps/neat-apps.json` equals that ref. Treat a missing file as a
+mismatch and fetch the requested ref instead.
+
 The example folder is `examples/<category>/<example>`. Set
 `APP_DIR=examples/<category>/<example>` and run every command from the bundle root, as the
 README does.
 
-If no bundle holds the example, fetch only that example. In the SDK, run it under `/workspace`.
-Always take the script from `main`, because the script of an older ref has no `--ref`.
-`--ref` picks the bundle:
+If no matching bundle holds the example, fetch only that example. In the SDK, run it under
+`/workspace`. Always take the script from `main`, because the script of an older ref has no
+`--ref`. `--ref` picks the bundle:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- --ref <ref> <example>
 cd <example>
 ```
 
-`<ref>` is `main` unless the user named a branch or tag. To replace a folder that
+`<ref>` is `main` unless the user named a branch or tag. If `<example>/` already exists for
+another ref, pass `--dest <folder>` and enter that folder. To replace a folder that
 `get-example.sh` fetched earlier, pass `--force` only when the user asks to refresh it. That
 keeps its `models/`.
 
