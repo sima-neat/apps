@@ -13,7 +13,7 @@ config keys, behavior, tests, publication, and where a lesson goes.
 | `CONTRIBUTING.md` | people who add or change an example | never | the example layout, README contract, test registration, and commands |
 | `docs/neat-api-cheat-sheet/` | contributors' agents | never | one page per Core API, with its options, defaults, and C++ and Python differences |
 | `agents/` | agents that maintain this repository | never | the rules, the coding style, repository skills in `agents/skills/`, and references in `agents/references/` |
-| `skills/` | customers' agents | alone, through sima-cli | customer skills for building and tuning a Neat application |
+| `skills/` | customers' agents | alone, through sima-cli | customer skills for building, tuning, and containerizing a Neat application |
 
 `skills/` stands alone for its reader: it links Core paths and public URLs, never `agents/`,
 `docs/neat-api-cheat-sheet/`, or another file of this repository.
@@ -29,9 +29,11 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
   when to use it.
 - Customer skills, used here too:
   [`sima-application-builder`](skills/sima-application-builder/SKILL.md) to judge how an
-  example uses inputs, graphs, runs, and options, and
+  example uses inputs, graphs, runs, and options,
   [`sima-application-optimizer`](skills/sima-application-optimizer/SKILL.md) to judge copies,
-  queues, buffers, and throughput.
+  queues, buffers, and throughput, and
+  [`sima-application-containerizer`](skills/sima-application-containerizer/SKILL.md) to judge
+  how an example is packaged and run in Docker on a DevKit.
 
 ## References
 

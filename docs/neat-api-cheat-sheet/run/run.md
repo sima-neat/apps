@@ -149,13 +149,20 @@ starts GStreamer with `SIMA_GST_SUPPRESS_DEVICE_LOGS` left at its default of on,
 it moves fd 1 and fd 2 into pipes that a detached thread filters and forwards
 (`start_stdio_filter`). Output that reaches the pipe only during exit, such as
 the stdout buffer that `exit()` flushes, can be lost, because the process can
-end before the thread writes it. On a terminal, stdout is line-buffered, so
-each line reaches the pipe when it is printed. Symptom: piped through `cat` or
-read by a test, the last lines are missing and the exit code is 0. CI saw it
-after an RTSP MJPEG run. Fix: flush each result line when you print it, with
-`std::endl` in C++ or `print(..., flush=True)` in Python. This narrows the race
-but does not close it. `SIMA_GST_SUPPRESS_DEVICE_LOGS=0` skips the filter, and
-the device logs then reach the console.
+end before the thread writes it. A terminal does not help a C++ program: glibc
+chooses stdout's buffering at the first write, which comes after the redirect
+in a program that prints only once its `Model` exists, so stdout is fully
+buffered even in a terminal run, and a line without a flush waits until exit.
+Python chooses at interpreter start, so it is line-buffered on a terminal and
+block-buffered on a pipe. Symptom: piped through `cat`, read by a test, or
+followed with `docker logs`, lines are missing until exit or lost at exit, and
+the exit code is 0. CI saw it after an RTSP MJPEG run, and a container run
+showed a C++ example's first line only at exit. Fix: flush each result line
+when you print it, with `std::endl` in C++ or `print(..., flush=True)` in
+Python, or start the program through `stdbuf -oL`, or set `PYTHONUNBUFFERED=1`.
+Flushing narrows the exit race but does not close it.
+`SIMA_GST_SUPPRESS_DEVICE_LOGS=0` skips the filter, and the device logs then
+reach the console.
 
 ## Used in
 
