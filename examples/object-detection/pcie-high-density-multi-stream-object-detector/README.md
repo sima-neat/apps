@@ -129,7 +129,7 @@ APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
 ./${APP_DIR}/run.sh --config ${APP_DIR}/src/common/config.local.yaml
 ```
 
-The launcher copies the config to the card, starts the card program at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector` on the card, waits for its graph, and then starts the host program built in `build-host-pcie`. Run `./${APP_DIR}/run.sh --help` for the card's address, user, key, and the paths of both programs.
+The launcher copies the config to the card, starts the card program at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector` on the card, waits for its graph, and then starts the host program built in `build-host-pcie`. Run `./${APP_DIR}/run.sh --help` for the card's address, user, key, and the paths of both programs. An error from the card names the card's copy of the config. Fix the file you passed to `run.sh` and run it again.
 
 Press `Ctrl-C` once. The launcher stops the host program first and the card program second, and prints the host's final counts.
 

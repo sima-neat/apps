@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -50,7 +50,7 @@ def heads_with_faces(faces: list[tuple[int, tuple[float, float]]]) -> list[np.nd
 
 def test_shipped_config_names_the_model_labels_and_usable_values():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     model_path = COMMON_DIR / config.string("model.path")
     assert model_path.name == "yolov5s_face_raw_split_mpk.tar.gz"
     # The packaged path reaches prebuilt-apps/models from the config file.

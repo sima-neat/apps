@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 from tests.utils.output_assertions import (
     assert_saved_frames_are_usable,
     supported_image_files,
@@ -66,7 +66,7 @@ def test_the_model_preprocesses_images_as_ssd_was_trained(e2e_model_path):
     import pyneat
 
     main = load_example_main(EXAMPLE_DIR, "ssd_mobilenet_object_detector_main")
-    config = main.Config.load(EXAMPLE_DIR / "src" / "common" / "config.yaml")
+    config = shipped_config(EXAMPLE_DIR / "src" / "common" / "config.yaml")
     labels = main.load_labels(EXAMPLE_DIR.parents[2] / config.string("model.labels"))
     options = main.model_options(config, len(labels), config.integer("inference.max_detections"))
     resolved = pyneat.Model(str(e2e_model_path), options).resolved_preprocess_plan()

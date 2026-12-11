@@ -5,6 +5,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
 #include <string>
@@ -18,7 +19,7 @@ namespace {
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_names_a_supported_model_camera_mode_and_labels() {
   const fs::path common_dir = "examples/multi-model/mipi-multi-model/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   bool ok = expect_true(config.string("model.id") == "yolo26", "the shipped model is yolo26");
   const fs::path model_path = common_dir / config.string("model.path");
   ok &= expect_true(model_path.filename() == "yolo26n_w8a8_mpk.tar.gz",

@@ -3,6 +3,7 @@ such as one `model` entry per stream."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypeVar
@@ -10,6 +11,11 @@ from typing import Any, TypeVar
 import yaml
 
 T = TypeVar("T")
+
+# A value the user still has to set, such as `<model-path>`, also inside a longer value such as
+# `rtsp://<rtsp-source-ip>:<port>/<stream-name>`. Mirrors kPlaceholderPattern in
+# support/cpp/sima_examples/config.h.
+PLACEHOLDER = re.compile(r"<[a-z0-9-]+>")
 
 
 def _flatten(mapping: dict[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -21,6 +27,26 @@ def _flatten(mapping: dict[str, Any], prefix: str = "") -> dict[str, Any]:
         else:
             values[path] = value
     return values
+
+
+def _unset_values(value: Any, key: str = "") -> list[tuple[str, str]]:
+    """Each string value that holds a placeholder, with its key, such as `input.source[0]`, in
+    file order."""
+    if isinstance(value, dict):
+        return [
+            found
+            for child, item in value.items()
+            for found in _unset_values(item, f"{key}.{child}" if key else str(child))
+        ]
+    if isinstance(value, list):
+        return [
+            found
+            for index, item in enumerate(value)
+            for found in _unset_values(item, f"{key}[{index}]")
+        ]
+    if isinstance(value, str) and PLACEHOLDER.search(value):
+        return [(key, value)]
+    return []
 
 
 def _shown(value: Any) -> str:
@@ -45,7 +71,8 @@ def lookup(key: str, value: str, table: Mapping[str, T]) -> T:
 
 
 class Config:
-    """The values of one config file. Every key the example reads must be present.
+    """The values of one config file. Every key the example reads must be present, and a value
+    it reads that is still a placeholder, such as `<model-path>`, raises.
 
     An entry of `mapping_list` is a Config too: its getters take a field, such as `path`, and
     its errors name the entry, such as `model[1].path`.
@@ -53,10 +80,17 @@ class Config:
     Mirrors `sima_examples::Config` in support/cpp/sima_examples/config.h.
     """
 
-    def __init__(self, path: Path, values: dict[str, Any], prefix: str = "") -> None:
+    def __init__(
+        self,
+        path: Path,
+        values: dict[str, Any],
+        prefix: str = "",
+        unset: list[tuple[str, str]] | None = None,
+    ) -> None:
         self.path = path
         self._values = values
         self._prefix = prefix
+        self._unset = unset or []
 
     @classmethod
     def load(cls, path: Path) -> Config:
@@ -64,10 +98,27 @@ class Config:
             raw = yaml.safe_load(handle) or {}
         if not isinstance(raw, dict):
             raise TypeError(f"{path} must hold a mapping")
-        return cls(path, _flatten(raw))
+        return cls(path, _flatten(raw), unset=_unset_values(raw))
+
+    def _check_set(self, key: str) -> None:
+        """Raise when the value at `key`, or an item of its list, is still a placeholder. The error
+        lists those first, then every other placeholder in the file, so one edit fixes them all.
+        A field of a `mapping_list` entry, such as `model[1].path`, counts only when it is read."""
+        item_key = re.compile(rf"{re.escape(key)}\[[0-9]+\]")
+        read = [item for item in self._unset if item[0] == key or item_key.fullmatch(item[0])]
+        if read:
+            rest = [item for item in self._unset if item not in read]
+            # A block scalar's newlines would break the one-line-per-value list.
+            shown = [(name, value.replace("\n", "\\n")) for name, value in read + rest]
+            lines = "".join(f"  {name} = {value}\n" for name, value in shown)
+            raise ValueError(
+                f"{self.path.name} has unset values:\n{lines}Set them in {self.path}."
+            )
 
     def _value(self, key: str, kind: type, kind_name: str) -> Any:
         key = self._prefix + key
+        # First, as in C++, so the two agree on any key that names placeholders.
+        self._check_set(key)
         if key not in self._values:
             raise ValueError(f"{self.path} is missing {key}")
         value = self._values[key]
@@ -107,6 +158,7 @@ class Config:
     def mapping_list(self, key: str) -> list[Config]:
         """A non-empty list of mappings, one Config per entry, such as `model[1]`."""
         key = self._prefix + key
+        self._check_set(key)
         if key not in self._values:
             if any(name.startswith(f"{key}.") for name in self._values):
                 raise ValueError(f"{key} must be a list of mappings, got a mapping")
@@ -121,5 +173,5 @@ class Config:
             entry = f"{key}[{index}]."
             if not isinstance(value, dict):
                 raise ValueError(f"{key}[{index}] must be a mapping, got {_shown(value)}")
-            entries.append(Config(self.path, _flatten(value, entry), entry))
+            entries.append(Config(self.path, _flatten(value, entry), entry, self._unset))
         return entries

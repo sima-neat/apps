@@ -5,6 +5,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
 #include <iostream>
@@ -20,7 +21,7 @@ namespace {
 // The values the application reads from the shipped config are usable.
 bool test_shipped_config_is_usable() {
   const fs::path common_dir = "examples/segmentation/single-stream-instance-segmenter/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const fs::path model_path = common_dir / config.string("model.path");
   bool ok = expect_true(model_path.filename() == "yolo26m_seg_w16a16_mpk.tar.gz",
                         "model.path names the default package");

@@ -9,6 +9,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/letterbox.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -44,7 +45,7 @@ double sigmoid(double logit) {
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_is_usable() {
   const fs::path common_dir = "examples/face-recognition/face-recognizer/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   // The packaged paths reach prebuilt-apps/models from the config file.
   bool ok = true;
   std::map<std::string, fs::path> paths;

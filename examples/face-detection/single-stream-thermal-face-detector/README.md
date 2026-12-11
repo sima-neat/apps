@@ -162,8 +162,8 @@ application publishes only the five landmarks, not those boxes.
 ## Troubleshooting
 
 - A missing or mistyped config key stops the application with the key's name, such as
-  `input.source`. An unedited placeholder, such as `<insight-host-ip>`, fails when the
-  application probes the stream or opens the sender.
+  `input.source`. An unedited placeholder, such as `<insight-host-ip>`, stops the application
+  when it reads that key, with an error that lists every unset key and the config file.
 - `failed to probe RTSP frame size` means the stream did not report its size from the target;
   verify the RTSP URL from the board itself, or set `input.width`, `input.height`, and
   `input.fps`.

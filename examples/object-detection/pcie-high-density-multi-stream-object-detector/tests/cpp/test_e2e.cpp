@@ -273,7 +273,8 @@ int run_case(const Case& test_case, const std::string& url, const std::string& c
   const fs::path config_path = dir / "config.yaml";
   const fs::path launcher_log = dir / "launcher.log";
   const fs::path app_root = PCIE_HIGH_DENSITY_APP_ROOT;
-  const auto profile = sima_examples::Config::load(app_root / "src" / "common" / test_case.profile);
+  const auto profile =
+      sima_examples::testing::shipped_config(app_root / "src" / "common" / test_case.profile);
   const int streams = static_cast<int>(profile.string_list("input.source").size());
   // The card cannot probe the stream, so the test sets input.fps to the stream's whole frame rate,
   // which the Colo step exports, as the README's Troubleshooting says.

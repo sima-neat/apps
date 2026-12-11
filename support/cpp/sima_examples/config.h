@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace sima_examples {
@@ -28,8 +29,14 @@ const T& lookup(const std::string& key, const std::string& value,
   return it->second;
 }
 
+// A value the user still has to set, such as <model-path>, also inside a longer value such as
+// rtsp://<rtsp-source-ip>:<port>/<stream-name>. Mirrors PLACEHOLDER in support/python.
+inline constexpr const char* kPlaceholderPattern = "<[a-z0-9-]+>";
+
 // The values of one config.yaml, read by dotted key such as "input.rtsp.tcp". A mapping_list()
 // entry is a Config too, whose getters take a field and whose errors name the entry.
+// Every keyed getter throws when the value it reads is still a placeholder, such as
+// <model-path>. scalars() returns the values as written.
 class Config {
 public:
   static Config load(const std::filesystem::path& path);
@@ -63,6 +70,9 @@ private:
   friend struct ConfigLoader;
 
   std::string require_key(const std::string& key) const;
+  // Throws when the value at name, or an item of it, is still a placeholder: those first, then
+  // every other placeholder in the file. Mirrors Config._check_set in support/python.
+  void check_set(const std::string& name) const;
 
   std::filesystem::path path_;
   // "model[1]." for an entry of mapping_list("model"), "" for the file itself.
@@ -74,6 +84,8 @@ private:
   std::map<std::string, std::vector<Config>> mapping_lists_;
   // The error mapping_list() throws for a list whose item i is not a mapping.
   std::map<std::string, std::string> non_mapping_items_;
+  // Each value that holds a placeholder, with its key, such as input.source[0], in file order.
+  std::vector<std::pair<std::string, std::string>> unset_;
 };
 
 std::string trim_copy(const std::string& value);

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -23,7 +23,7 @@ LABELS = ["N/A", "person"] + ["N/A"] * 89
 
 def test_shipped_config_names_a_supported_model_stream_and_labels():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     assert config.string("model.id") == "det-small"
     model_path = COMMON_DIR / config.string("model.path")
     # The decoder package sits next to the backbone that model.path names.

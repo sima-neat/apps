@@ -6,6 +6,7 @@
 #include "sima_examples/anomaly_regions.h"
 #include "sima_examples/config.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <nlohmann/json.hpp>
 #include <opencv2/core.hpp>
@@ -25,7 +26,7 @@ namespace {
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_names_a_supported_model_and_input() {
   const fs::path common_dir = "examples/anomaly-detection/fastflow-anomaly-detector/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const std::string model_id = config.string("model.id");
   const std::string codec = config.string("input.codec");
   bool ok = expect_true(model_id == "fastflow_demo" || model_id == "anomalib",
