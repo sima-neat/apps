@@ -135,7 +135,7 @@ Python `pyneat.ColorConvertSpec`.
 | Field | Default | What it controls | When to set it |
 |---|---|---|---|
 | `enable` (legacy, core#1283) | `Auto` | Turns color conversion on. `Auto` turns it on when you set a format. | Leave it. |
-| `input_format` | `PreprocessColorFormat::Auto`: RGB | The pixel format you send. It must match the format the input tensor is tagged with, or `run` fails with `Tensor image format mismatch`. | Every image route: `BGR` for OpenCV, `NV12` for video and cameras, `GRAY8` for a gray model. |
+| `input_format` | `PreprocessColorFormat::Auto`: RGB | The pixel format you send. It must match the format the input tensor is tagged with, or `run` fails with `Tensor image format mismatch`. | Every image route: `BGR` for OpenCV, `NV12` for video and cameras, `GRAY8` for a gray model, `YUYV` for a USB camera's uncompressed frames. |
 | `output_format` | `Auto`: what the model takes | The format handed to the model. | The MIPI multi-model example sets `RGB` explicitly after NV12 input for SSD. Usually leave it. |
 
 ### Normalize: `NormalizeSpec`
@@ -218,6 +218,7 @@ use `input_specs()` to know what to send.
 | `NV12` | `pyneat.PreprocessColorFormat.NV12` | YUV 4:2:0, a Y plane and an interleaved UV plane. What video decoders and cameras produce. |
 | `I420` | `pyneat.PreprocessColorFormat.I420` | YUV 4:2:0 with three separate planes. |
 | `NV16` | `pyneat.PreprocessColorFormat.NV16` | YUV 4:2:2, a Y plane and an interleaved UV plane. Some cameras produce it. |
+| `YUYV` | `pyneat.PreprocessColorFormat.YUYV` | Packed YUV 4:2:2 (Y0 U Y1 V), input only: what `UsbCameraInput` captures with `UsbCameraFormat::YUYV`. The frames carry no color matrix or range, so the route needs `PreprocOptions::input_color`. See [routes.md](routes.md). |
 
 ### `ResizeMode` values
 
@@ -316,6 +317,13 @@ use `input_specs()` to know what to send.
   `[misconfig.kernel_request] The kernel request violates its operation
   contract`, with or without `shorter_side`. `Letterbox` and `Stretch` ran on
   the same frames. Fix: letterbox or stretch NV12 frames.
+- **YUYV input needs the camera's color.** `Model::Options` has no input
+  color. `model.graph()` on YUYV frames fails with
+  `YUYV requires explicit input color; pass usb_camera_info(...).color to Preproc`.
+  Fix: build the route from `Preproc`, `inference()` and `postprocess()`, as
+  [routes.md](routes.md) shows. YUYV input also rejects antialiased sampling,
+  fixed source arithmetic, `ResizeMode::Crop` and ROI lists. Read in the
+  source, not verified on a device.
 - **A gray model does not take NV12.** On a DevKit, the run failed to start
   with `Gray output requires Gray/RGB/BGR input; no implicit YUV conversion`. Fix: send
   the frames' Y plane as a `GRAY8` tensor and set `input_format = GRAY8`.
@@ -351,7 +359,7 @@ use `input_specs()` to know what to send.
 ## Used in
 
 - [YOLO26 Object Detector](../../../examples/object-detection/yolo26-object-detector/): BGR images, `COCO_YOLO`
-- [Single-Stream Object Detector](../../../examples/object-detection/single-stream-object-detector/): NV12 or NV16 video frames, input capacity set to the frame size
+- [Single-Stream Object Detector](../../../examples/object-detection/single-stream-object-detector/): NV12 or NV16 video frames or a USB camera's YUYV frames, input capacity set to the frame size
 - [YOLO26 Tiny Drone Tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/): NV12 video frames from up to four streams, input capacity set to the stream size, `COCO_YOLO`
 - [Depth Estimator](../../../examples/depth-estimation/depth-estimator/): BGR images of any size within the default capacity, `Crop` without `shorter_side` and `BilinearAntialiased` to cover the Depth Anything 3 Small input and cut out its center, `ImageNet` preset
 - [PatchCore Anomaly Detector](../../../examples/anomaly-detection/patchcore-anomaly-detector/): `ImageNet` preset on RGB images resized on the host and on NV12 frames with `Stretch` and `resize.enable = On`

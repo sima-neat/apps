@@ -118,7 +118,7 @@ Environment:
   SIMANEAT_TEST_RTSP_FACES_URL      Face stream for the face-recognizer e2e
   SIMANEAT_TEST_HTTP_MJPEG_URL      Single HTTP MJPEG stream URL
   SIMANEAT_TEST_HTTP_MJPEG_URLS     Comma-separated HTTP MJPEG URLs
-  SIMANEAT_TEST_USB_CAMERA          USB camera ID for the single-stream usb_camera e2e (DevKit only)
+  SIMANEAT_TEST_USB_CAMERA          USB camera ID for the single-stream usb_camera and usb_camera_yuyv e2e (DevKit only)
   SIMANEAT_APPS_TEST_TIMEOUT_MS     Timeout in ms (default: 180000)
   SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS  Receiver warmup progress timeout (default: 90000)
   SIMANEAT_APPS_HIGH_DENSITY_STREAM_PROGRESS_TIMEOUT_MS   Receiver measurement progress timeout (default: 30000)
