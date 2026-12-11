@@ -80,7 +80,7 @@ neat::Graph decoder_graph(const sima_examples::Config& config, int index) {
   const int fps = config.integer("input.fps");
   neat::SimaDecodeOptions decode;
   decode.decoder_name = "pcie_decoder_" + std::to_string(index);
-  decode.next_element = "CVU";
+  decode.next_element = "DSP";
   decode.dec_width = width;
   decode.dec_height = height;
   decode.dec_fps = fps;

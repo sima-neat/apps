@@ -46,9 +46,11 @@ option and show each default. Set only the options whose default does not fit. C
 - `source_fps` declares the rate for H.265 and MJPEG too. Set it when the stream does not
   announce one, as some MJPEG cameras do not.
 - `source_fps`, `SimaDecodeOptions::dec_fps`, and the `CapsRaw` rate are whole numbers. Leave
-  them unset for a stream that announces its rate. On Neat Core 0.6.2, a probed 30 for a
-  30000/1001 stream failed caps negotiation: always with `source_fps` on H.265, and in some runs
-  with `dec_fps` on H.264. `CapsRaw` leaves the rate open for `0` as for `-1`.
+  them unset for a stream that announces its rate. A probed 30 for a 30000/1001 stream can fail
+  caps negotiation. Measured on a DevKit with a Neat Core 0.7 pre-release: `source_fps = 30`
+  on H.265 failed at the RTSP source in every run. On Neat Core 0.6.2, `dec_fps = 30` on H.264
+  failed in some runs; a re-encoded 30000/1001 clip did not reproduce that on 0.6.2 or 0.7.
+  `CapsRaw` leaves the rate open for `0` as for `-1`.
 
 `SimaDecodeOptions` (Python `pyneat.SimaDecodeOptions`) for `nodes::SimaDecode`:
 
@@ -58,8 +60,9 @@ option and show each default. Set only the options whose default does not fit. C
   `dec_height` to the stream's own size. The model's preprocessing resizes later. Leave `dec_fps`
   at its default for a stream that announces its rate, as the item on whole-number rates above
   says. Some examples still set it from the probed rate.
-- `next_element` selects the decoder's downstream consumer, `"CVU"` or `"APU"`. The
-  high-density example sets `"CVU"`, where its frames go to the model's EV74 preprocessing.
+- `next_element` selects the decoder's downstream consumer: `"DSP"` for the DSP (EV74) or
+  `"CPU"`, in upper case. The legacy `"CVU"` and `"APU"` still work. The high-density
+  example sets `"DSP"`, where its frames go to the model's DSP preprocessing.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
   buffer named by `Model::Options::upstream_name`, `"decoder"` by default.
 - `num_buffers`, `input_buffers`, `decoder_tuning`, and `memory_opt` trade memory for
@@ -152,21 +155,40 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   Check each model's `input_specs()` so the formats match.
 - **A second model on crops of the detected objects:** the face recognizer shows the pattern.
   - Branch the decoded frames to the detector and to `graphs::Combine`, which pairs each frame
-    with the detector's `Output` by frame ID. In Neat Core 0.6.2, a `Branch` output connects
-    straight to the `Combine` input of the same name, with no `Output` between them.
+    with the detector's `Output` by frame ID. A `Branch` output connects straight to the
+    `Combine` input of the same name, with no `Output` between them.
   - Pull the pair, crop each object from that frame on the host, and call `Model::run` once per
     crop. Pass a timeout, because the default waits forever.
 - **Two models with host work between them:** the RF-DETR example shows the pattern.
   - The first model runs in the `Graph` and ends at `Output("backbone")`. The second runs as a
-    `Model::Runner`, built with a seed of zero tensors shaped by `input_specs()` in
-    `TensorMemory::EV74` and with `RunOptions::output_memory = OutputMemory::Owned`.
+    `Model::Runner`, built with a seed of zero tensors shaped by `input_specs()` and with
+    `RunOptions::output_memory = OutputMemory::Owned`.
+  - Set `OutputOptions::placement = OutputPlacement::DSP` (Python
+    `pyneat.OutputPlacement.DSP`) on the first model's `Output` when the application pushes
+    the pulled tensors into a separately built graph or `Model::Runner` whose input stage runs
+    on the DSP, which `AUTO` picks whenever the DSP can run it. Core plans each graph on its
+    own, so it cannot see that consumer. Without the placement, that stage fails with
+    `Buffer memory is not accessible to the selected device`, as measured on a Modalix DevKit.
+    With a CPU input stage, a DMA-BUF tensor pushes as it is, and the placement only adds CPU
+    work. A tensor in host memory, such as an `Owned` result, fails that push with
+    `CPU-backed Tensor pushed into a device-visible DSP/DMS route` unless `dsp()` copies it
+    first. With `DSP`, Core allocates the output in DSP-accessible memory, and the pulled
+    tensor passes without a copy. In the RF-DETR example, `AUTO` puts the transformer's input
+    stage on the DSP. For a first model built with `Model::build`, set
+    `RouteOptions::output.placement` (Python `pyneat.ModelRouteOptions().output.placement`).
+  - Leave the first `Run`'s `RunOptions::output_memory` at the default `Auto`. Its build
+    rejects `Owned` with DSP placement. The second runner keeps `Owned`.
+  - Two kinds of output cannot take the placement: one with no Core-allocated tensor before
+    it, and one whose tensors reuse imported memory, such as pushed input or decoded frames.
+    Keep `Auto` there and copy the pulled tensor with `dsp()`.
+  - A forwarded sample keeps its loan on the first model's buffer until the second model
+    consumes it. When the samples in hand, queued for the second model and in flight in it
+    use up the first `Run`'s loans, its `pull()` waits and logs
+    `zero-copy output loan credits exhausted` until a loan returns.
   - A feeder thread pulls each first-model result from the `Run`, computes on the host, and
     pushes a new `Sample` of kind `TensorSet` to the runner. Copy the frame identity from the
     pulled `Sample` to the pushed one: `frame_id`, `stream_id`, `stream_label`, `input_seq`,
     `orig_input_seq`, `pts_ns`, `dts_ns`, `duration_ns`, and `attributes`.
-  - A tensor passed on from the first model may sit in CPU storage (`StorageKind::CpuOwned` or
-    `CpuExternal`). Move it with `cvu()` before pushing it to a model that reads device memory.
-    A device tensor passes without a copy.
   - The main thread pulls the runner's results. To stop, set the stop flag, call the runner's
     `close_input()` to release a push that is waiting, join the feeder, then close the runner
     and the `Run`.
@@ -205,8 +227,8 @@ run = graph.build(run_options)
 - Each decoder subgraph ends at `Output("detector_frame")`, the name of the detector's `Input`.
 - Every stream sharing the model needs the same frame size, and the same frame rate when a
   branch declares a rate: `source_fps` (H.265), `dec_fps`, or the `CapsRaw` rate. A stream of
-  another size fails `build()` with `input spec mismatch for port 'in' (width)`. On Neat Core
-  0.6.2, another declared rate fails it with `branch output caps differ for framerate`. Read each
+  another size fails `build()` with `input spec mismatch for port 'in' (width)`. Another
+  declared rate fails it with `branch output caps differ for framerate`. Read each
   stream's size before building, as the example does with its RTSP probe.
 - `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
   and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
@@ -254,7 +276,7 @@ Changing these values for speed belongs to the `sima-application-optimizer` skil
    - Python: `run.pull("name", timeout_ms)` returns `None` on a timeout and on a closed run.
      After `None`, stop when `run.last_error()` is set or `run.running()` is false, and
      otherwise pull again. On a graph with one output, also stop when `run.can_pull()` is
-     false: on a Core with sima-neat/core#1431 that means the output reached end of stream.
+     false: that means the output reached end of stream.
 
 Pushing from one thread and pulling from another is safe. Several threads pushing into the same
 `Run` must take turns behind one lock.
@@ -284,6 +306,6 @@ plane at its `byte_offset` and `strides_bytes`. A slice of `copy_payload_bytes()
 720p rows are unpadded and only the colors shift there.
 
 In C++, `map_nv12_read()` gives views of the Y and UV planes with no copy, and
-`cv::cvtColorTwoPlane` converts from them. Python has no plane view: in Neat Core 0.6.2,
+`cv::cvtColorTwoPlane` converts from them. Python has no plane view:
 `copy_payload_bytes()` copies the frame twice, and the planes are strided views of those bytes.
 The Apps examples read them with `nv12_planes` from their shared library.

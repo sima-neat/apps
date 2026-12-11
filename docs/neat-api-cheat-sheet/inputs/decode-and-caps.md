@@ -27,9 +27,9 @@ fixed format, size or frame rate.
 
 Use `VideoScale` only for resizes outside a model. For a model input, use the
 model's preprocessing resize (`PreprocessOptions::resize`), which runs on the
-CVU. CVU, also called EV74, is the board's vision processor that runs
-preprocessing. Use `VideoConvert` when the next node needs a pixel format that
-the decoder cannot output. Use `VideoRate` to lower the frame rate.
+DSP (EV74), the board's vision processor. Use `VideoConvert` when the next node
+needs a pixel format that the decoder cannot output. Use `VideoRate` to lower
+the frame rate.
 
 ## Minimal example
 
@@ -75,8 +75,8 @@ Complete flow: [multi-stream-object-detector](../../../examples/object-detection
 `SimaDecodeOptions`
 
 SiMa memory is buffer memory that the board's processors can read directly.
-The MLA (Machine Learning Accelerator) runs the model. APU is the application
-processor, the board's general-purpose CPU.
+The MLA (Machine Learning Accelerator) runs the model. The CPU (the Arm
+Cortex-A65 cores, also called APU) is the board's general-purpose processor.
 
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
@@ -85,11 +85,11 @@ processor, the board's general-purpose CPU.
 | Output format | `out_format` | `out_format` | `NV12` | Pixel format of the decoded frames. With `raw_output = true`: `NV12`, `I420`, or `NV16` for JPEG and MJPEG. With `false`, any raw format. `I420` turns off zero-copy output | A 4:2:2 USB camera: `single-stream-object-detector` sets `usb_camera_info().decoded_format`, which can be `NV16` |
 | Decoder name | `decoder_name` | `decoder_name` | `""` | Name of the decoder, also used as the name of its output buffer. Empty names it `n<index>_decoder` | The examples set `"decoder"`, because a `Model` reads the buffer named by `Model::Options::upstream_name`, which is `"decoder"` by default |
 | Raw output | `raw_output` | `raw_output` | `true` | `true` outputs the decoder's frames in SiMa memory. `false` adds a format converter and outputs `out_format` in system memory | Not changed in any shipped example; keep the default |
-| Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `CVU` or `APU` | `high-density-multi-stream-object-detector` sets `CVU` for decoded frames that go to the model |
+| Next element | `next_element` | `next_element` | `""` | Tells the decoder which processor reads its output: `DSP` or `CPU`, in upper case. The legacy `CVU` and `APU` still work | `high-density-multi-stream-object-detector` sets `DSP` for decoded frames that go to the model |
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |
-| Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `rfdetr-detection-segmentation` sets `32` for MJPEG "while inference and preview retain frames" |
+| Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `multi-stream-multi-model` sets `12` to bound the frames each stream's model holds |
 | Input buffers | `input_buffers` | `input_buffers` | `-1` | How many encoded frames the decoder can queue. `-1` keeps the decoder default | `high-density-multi-stream-object-detector` sets `2` from its config |
 | Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset. The high-density example accepts `auto`, `default`, `low-memory` and `throughput-low-latency` | Many streams on one board. `high-density-multi-stream-object-detector` sets `throughput-low-latency` in its config |
 | Memory optimization | `memory_opt` | `memory_opt` | `false` | Turns on the decoder's memory-optimized path | `high-density-multi-stream-object-detector` sets `true` together with the `low-memory` or `throughput-low-latency` tuning |
@@ -161,6 +161,8 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   `30000/1001` and no `source_fps`: `dec_fps = 30` failed `build()` at the
   decoder with `[misconfig.media_caps] ... incompatible media caps` in 2 of 16
   runs. With no rate in `dec_fps`, `CapsRaw`, and `source_fps`, 11 runs passed.
+  A re-encoded clip at 30000/1001 did not reproduce the failure in 16 runs on
+  0.6.2 or 64 runs on a Neat Core 0.7 pre-release.
   On a Modalix PCIe Card, a stream at 29.97 FPS behind `CapsRaw` at 30 stopped
   the graph with `not-negotiated`, and so does any stream whose size or rate
   differs from the caps. On H.265, the failing option was `source_fps`, see the
@@ -178,12 +180,12 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
 
 - [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`SimaDecode` after `RtspEncodedInput`, `CapsRaw` NV12)
 - [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`next_element`, `input_buffers`, `decoder_tuning`, `memory_opt`)
-- [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`num_buffers` for MJPEG)
+- [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`SimaDecode` after `RtspEncodedInput`, size and rate from the stream probe)
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`SimaDecode` MJPEG after `UsbCameraInput`)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (one `SimaDecode` per stream, each feeding its own model, `num_buffers` 12 to bound the frames each model holds)
 - [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`SimaDecode` after `RtspEncodedInput`, `CapsRaw` NV12)
 
 ## Source
 
-- C++ header: `include/nodes/sima/SimaDecode.h` (`SimaDecodeType`, `SimaDecodeOptions`, `SimaDecode`), `include/nodes/common/Caps.h` (`CapsRaw`, `CapsNV12SysMem`, `CapsI420`), `include/contracts/ContractTypes.h` (`CapsMemory`), `include/nodes/common/VideoConvert.h`, `include/nodes/common/VideoScale.h`, `include/nodes/common/VideoRate.h`, `include/builder/NextCpuPolicy.h` (APU)
+- C++ header: `include/nodes/sima/SimaDecode.h` (`SimaDecodeType`, `SimaDecodeOptions`, `SimaDecode`), `include/nodes/common/Caps.h` (`CapsRaw`, `CapsNV12SysMem`, `CapsI420`), `include/contracts/ContractTypes.h` (`CapsMemory`), `include/nodes/common/VideoConvert.h`, `include/nodes/common/VideoScale.h`, `include/nodes/common/VideoRate.h`, `include/builder/NextCpuPolicy.h` (`NextCpuDomain::CPU`)
 - Python binding: `python/src/module.cpp`, `SimaDecodeType`, `SimaDecodeOptions`, `CapsMemory`, `nodes.sima_decode`, `nodes.caps_raw`, `nodes.format_filter`, `nodes.caps_nv12_sys_mem`, `nodes.video_convert`, `nodes.video_scale`, `nodes.video_rate`

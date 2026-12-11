@@ -63,7 +63,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
-    """EV74 converts each NV12 frame to RGB, stretches it to the model input, and normalizes it."""
+    """The DSP converts each NV12 frame to RGB, stretches it to the input, and normalizes it."""
     options = pyneat.ModelOptions()
     options.preprocess.kind = pyneat.InputKind.Image
     options.preprocess.input_max_width = stream.width
@@ -74,15 +74,6 @@ def backbone_options(stream: RtspStreamInfo) -> pyneat.ModelOptions:
     options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
     options.preprocess.color_convert.output_format = pyneat.PreprocessColorFormat.RGB
     options.preprocess.preset = pyneat.NormalizePreset.ImageNet
-    options.processcvu.pre_run_target = "EV74"
-    options.processcvu.post_run_target = "A65"
-    return options
-
-
-def transformer_options() -> pyneat.ModelOptions:
-    options = pyneat.ModelOptions()
-    options.processcvu.pre_run_target = "A65"
-    options.processcvu.post_run_target = "A65"
     return options
 
 
@@ -130,10 +121,13 @@ def backbone_graph(backbone: pyneat.Model) -> pyneat.Graph:
     newest_frames = pyneat.QueueOptions()
     newest_frames.max_buffers = 4
     newest_frames.overflow_policy = pyneat.OverflowPolicy.KeepLatest
+    output = pyneat.OutputOptions.every_frame(8)
+    # The transformer's DSP input stage reads these features in place.
+    output.placement = pyneat.OutputPlacement.DSP
     graph = pyneat.Graph("inference")
     graph.add(pyneat.nodes.queue(newest_frames))
     graph.add(backbone.graph())
-    graph.add(pyneat.nodes.output("backbone", pyneat.OutputOptions.every_frame(8)))
+    graph.add(pyneat.nodes.output("backbone", output))
     return graph
 
 
@@ -147,7 +141,6 @@ def metadata_options(config: Config) -> pyneat.MetadataSenderOptions:
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 
 
@@ -161,11 +154,7 @@ def transformer_run_options() -> pyneat.RunOptions:
 def transformer_seed(transformer: pyneat.Model) -> list[pyneat.Tensor]:
     """Zero tensors shaped like the transformer's inputs, which the build runs once."""
     return [
-        pyneat.Tensor.from_numpy(
-            np.zeros(tuple(spec.shape), dtype=np.float32),
-            copy=True,
-            memory=pyneat.TensorMemory.EV74,
-        )
+        pyneat.Tensor.from_numpy(np.zeros(tuple(spec.shape), dtype=np.float32))
         for spec in transformer.input_specs()
     ]
 
@@ -186,13 +175,6 @@ def transformer_sample(
 ) -> pyneat.Sample:
     """The transformer's input for one frame: the backbone features and the best proposals."""
     feature, scores, proposals = backbone_result.tensors
-    if feature.storage.kind in (
-        pyneat.StorageKind.CpuOwned,
-        pyneat.StorageKind.CpuExternal,
-    ):
-        # The transformer reads its features from device memory; a device-backed feature map
-        # passes without a copy.
-        feature = feature.cvu()
     best = postprocess.top_proposals(
         scores.to_numpy(copy=False), proposals.to_numpy(copy=False), proposals_shape[1]
     )
@@ -200,9 +182,7 @@ def transformer_sample(
     sample.kind = pyneat.SampleKind.TensorSet
     sample.tensors = [
         feature,
-        pyneat.Tensor.from_numpy(
-            best.reshape(proposals_shape), copy=True, memory=pyneat.TensorMemory.EV74
-        ),
+        pyneat.Tensor.from_numpy(best.reshape(proposals_shape)),
     ]
     for name in FRAME_IDENTITY:
         setattr(sample, name, getattr(backbone_result, name))
@@ -304,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
         backbone_path.name.replace("_backbone_mpk", "_decoder_mpk")
     )
     backbone = pyneat.Model(str(backbone_path), backbone_options(stream))
-    transformer = pyneat.Model(str(transformer_path), transformer_options())
+    transformer = pyneat.Model(str(transformer_path))
     proposals_shape = list(transformer.input_specs()[1].shape)
     segmentation = model_id.startswith("seg-")
     mask_size = int(transformer.output_specs()[2].shape[1]) if segmentation else 0
