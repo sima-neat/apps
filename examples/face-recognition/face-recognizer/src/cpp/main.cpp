@@ -19,6 +19,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/detection_egress.h"
 #include "sima_examples/example_utils.h"
+#include "sima_examples/letterbox.h"
 #include "sima_examples/pull_status.h"
 #include "sima_examples/rtsp_probe.h"
 #include "sima_examples/stop_signals.h"
@@ -227,7 +228,8 @@ recognition::Gallery build_gallery(const sima_examples::Config& config,
 int send_faces(neat::Run& run, neat::Model& arcface, const recognition::Gallery& gallery,
                neat::MetadataSender& metadata_sender, const sima_examples::RtspStreamInfo& stream,
                const sima_examples::Config& config, const std::atomic<bool>& stop) {
-  const scrfd::Letterbox fit = scrfd::letterbox(stream.width, stream.height);
+  const sima_examples::Letterbox fit =
+      sima_examples::letterbox(stream.width, stream.height, scrfd::kInputSize, scrfd::kInputSize);
   const auto min_score = static_cast<float>(config.number("inference.min_score"));
   const double threshold = config.number("app.match_threshold");
   const double margin = config.number("app.match_margin");
