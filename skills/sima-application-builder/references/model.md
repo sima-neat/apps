@@ -48,18 +48,10 @@ When the user names a model, look for a compiled package in the
   the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
   `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
   itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
-- When the model was trained on BGR, set `preprocess.color_convert.output_format = BGR`.
-  Left at `Auto`, a BGR model with BGR input received RGB on a DevKit, with no error.
-- When you set `preprocess.normalize.mean` or `stddev` for a BGR model, give the values in RGB
-  order, that is, the BGR values reversed, in the scale of the path. The default path computes
-  `(pixel / 255 - mean) / stddev`, so a BGR mean of `{104, 117, 123}` in pixel values is mean
-  `{123/255, 117/255, 104/255}` with stddev `{1/255, 1/255, 1/255}`. Values in 0-255, such as
-  mean `{123, 117, 104}` with stddev `{1, 1, 1}`, need `rescale_factor = 1`, which selects
-  fixed source arithmetic. Core gives normalization coefficients in semantic RGB order, even
-  for BGR output
-  ([image transforms](https://github.com/sima-neat/core/blob/main/docs/develop-apps/advanced-concepts/data-model-contracts/image-transforms.md)).
-  Compare the model's outputs with a reference, because a wrong order or scale gives no error,
-  only lower accuracy.
+- When the model was trained on BGR, set `preprocess.color_convert.output_format = BGR`, and give
+  `preprocess.normalize` mean and stddev in RGB order. They apply to pixels scaled to 0-1, so
+  divide 0-255 statistics by 255. A wrong order or scale gives no error, only lower accuracy, so
+  compare the outputs with a reference.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.
