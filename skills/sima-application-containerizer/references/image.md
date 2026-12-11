@@ -120,17 +120,19 @@ docker buildx build --platform linux/arm64 \
   --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .
 ```
 
-Stage the files the `Dockerfile` copies in a folder of their own, in the layout the `COPY`
-lines name, and run the build in the SDK shell from that folder: `COPY` paths are relative to
-it, and the build sends the whole folder to Docker, so a bundle root, with every model and
-example, is the wrong place. `--push` sends the image to the SDK's registry, and the DevKit
+Stage the files the `Dockerfile` copies in their own folder, using the layout the `COPY` lines
+name. Run the build in the SDK shell from that folder. `COPY` paths resolve from the build
+folder, and Docker sends the whole folder as context, so avoid running from a bundle root that
+holds every model and example. `--push` sends the image to the SDK's registry, and the DevKit
 pulls it from there. To check the paths of step 2 before a push, run the same build once with
 `--output type=local,dest=<folder>` in place of `--push`, and read that folder: it holds the
-image's files. To list the pushed tags, query the registry's API:
+image's files. To list the pushed tags from the SDK shell, query the registry's API:
 `curl -s http://$SIMA_DEVKIT_CONTAINER_REGISTRY/v2/<image>/tags/list`.
-In the SDK shell, `localhost` is the shell's own container, whatever the host runs, so the
-query uses the address the DevKit pulls from, which the host answers on as well. The same
-command works on the DevKit. A push puts nothing on the DevKit: `docker images` there, and
-`dk container images`, list an image once `dk container deploy` or `docker pull` pulled it.
+In the SDK shell, `localhost` is the shell's own container, so the query uses the address the
+DevKit pulls from, which the host answers on as well. On the DevKit, `SIMA_DEVKIT_CONTAINER_REGISTRY`
+is unset, so substitute the `<devkit-registry>` address printed in the SDK shell:
+`curl -s http://<devkit-registry>/v2/<image>/tags/list`. A push puts nothing on the DevKit:
+`docker images` there, and `dk container images`, list an image once `dk container deploy` or
+`docker pull` pulled it.
 An image name holds lowercase letters, digits, and separators only. Without the SDK shell, the
 same staged folder builds on the DevKit itself, as [operate](operate.md) says.
