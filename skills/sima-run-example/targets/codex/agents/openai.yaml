@@ -1,4 +1,0 @@
-interface:
-  display_name: "SiMa Run Example"
-  short_description: "Run a Neat Apps example on a DevKit and show its result"
-  default_prompt: "Use $sima-run-example to run a Neat Apps example on the DevKit and show where its result is."
