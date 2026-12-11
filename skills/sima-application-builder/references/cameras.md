@@ -52,7 +52,9 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
     most 2040 pixels per side, in multiples of 8, so pick a camera mode within that or the
     sender's caps fail to negotiate.
   - **YUYV:** YUYV capture needs a Core that includes sima-neat/core#1277. Neat Core 0.6.2
-    has none of the names below. Set `format` to `UsbCameraFormat::YUYV` for an uncompressed mode. No decoder
+    lacks `UsbCameraFormat`, `PreprocessColorFormat::YUYV`, `PreprocOptions::input_color`,
+    `ColorConvertOptions::input_colorimetry`, and `EncoderInputPolicy`.
+    Set `format` to `UsbCameraFormat::YUYV` for an uncompressed mode. No decoder
     runs, and Insight receives H.264 instead of RTP/JPEG. Uncompressed frames need more USB
     bandwidth, so cameras usually list YUYV at lower resolutions or frame rates. The frames
     carry no color matrix or range, and `Model::Options` has no field for them.
