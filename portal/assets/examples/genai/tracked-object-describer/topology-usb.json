@@ -13,7 +13,7 @@
     {"id": "boxes", "label": "Boxes from the tensor", "kind": "app", "row": 6, "col": 0},
     {"id": "track", "label": "Track objects", "kind": "app", "row": 7, "col": 0},
     {"id": "describe", "label": "Describe new tracks", "kind": "app", "row": 7, "col": 1},
-    {"id": "server", "label": "VLM server process", "kind": "app", "row": 7, "col": 2},
+    {"id": "vlm", "label": "VisionLanguageModel", "kind": "neat", "row": 7, "col": 2},
     {"id": "meta", "label": "MetadataSender", "kind": "neat", "row": 8, "col": 0},
     {"id": "insight", "label": "Insight", "kind": "external", "row": 8, "col": 3}
   ],
@@ -28,7 +28,7 @@
     {"from": "combine", "to": "boxes", "label": "pull, frame and box tensors"},
     {"from": "boxes", "to": "track", "label": "boxes"},
     {"from": "track", "to": "describe", "label": "new tracks' crops"},
-    {"from": "describe", "to": "server", "label": "crop, prompts"},
+    {"from": "describe", "to": "vlm", "label": "push, crop and prompts"},
     {"from": "track", "to": "meta", "label": "push, tracks and descriptions"},
     {"from": "meta", "to": "insight", "label": "tracks as JSON"},
     {"from": "video", "to": "insight", "label": "video"}
