@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.unit
 
 def test_shipped_config_is_usable():
     """The values the application reads from the shipped config are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     model_path = COMMON_DIR / config.string("model.path")
     assert model_path.name == "yolo26m_seg_w16a16_mpk.tar.gz"
     # The packaged path reaches prebuilt-apps/models from the config file.

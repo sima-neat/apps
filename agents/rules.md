@@ -132,6 +132,7 @@ Place each piece of code by the first question it answers yes to:
   sources live in `tests/scripts/` and run on the source checkout. The PCIe job is the
   exception: it builds a PCIe example's `src/host/` program and its tests from the source
   checkout, as the example's README says, and runs them against the installed card bundle.
+  Tests for `skills/*/scripts/` live in `tests/scripts/` and run on the source checkout too.
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
   validation for a pull request description, resolve the Core the branch uses. A detached
@@ -213,7 +214,12 @@ Place each piece of code by the first question it answers yes to:
 `skills/sima-application-builder`, `skills/sima-application-optimizer`, and
 `skills/sima-application-containerizer` teach customers' agents the public Neat APIs for any
 project: inputs, graph topologies, runs, options, tuning, and running the application in a
-container on a DevKit. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
+container on a DevKit. `skills/sima-run-example` runs an installed example from its README,
+`config.yaml`, and Insight, so it depends on the
+[README contract](../CONTRIBUTING.md#readme-contract). A README change that alters what the
+example needs, such as its input, catalog video, FPS, keys, or `Expected Result`, keeps that
+contract, and a change to the contract updates the skill's references in the same pull
+request. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
 `agents/`, `docs/neat-api-cheat-sheet/`, or other repository files.
 
 `docs/neat-api-cheat-sheet/` holds one page per Core API, with its options, defaults, and C++
@@ -234,6 +240,7 @@ Every pull request feeds what its work taught back into these files:
   | An API option, default, error, or behavior | Its page in `docs/neat-api-cheat-sheet/`, following `docs/neat-api-cheat-sheet/TEMPLATE.md` |
   | A node, link, or topology pattern, and when to choose it | `skills/sima-application-builder/references/` |
   | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
+  | How to measure a KPI on a DevKit | `skills/sima-application-optimizer/references/measurement.md` |
   | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-application-containerizer/references/` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 

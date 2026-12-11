@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.utils.config_cases import config_writer, load_example_main, write_config
+from tests.utils.config_cases import config_writer, load_example_main, shipped_config, write_config
 
 pytestmark = pytest.mark.unit
 
@@ -63,3 +63,37 @@ def test_write_config_root_replaces_the_baseline(tmp_path):
         "mapping",
     ]
     assert yaml.safe_load(write(tmp_path).read_text()) == {"model": {"path": "model.tar.gz"}}
+
+
+def test_shipped_config_sets_each_placeholder_to_its_test_value(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        "input:\n  source:\n    - <rtsp-url-2>\n"
+        "  url: rtsp://<rtsp-source-ip>:<port>/<stream-name>   # <not-a-value>\n"
+        "output:\n  host: <insight-host-ip>\n",
+        encoding="utf-8",
+    )
+    config = shipped_config(path)
+    assert config.string_list("input.source") == ["rtsp://127.0.0.1/2"]
+    assert config.string("input.url") == "rtsp://127.0.0.1:8554/stream"
+    assert config.string("output.host") == "127.0.0.1"
+
+
+def test_shipped_config_names_a_placeholder_without_a_test_value(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text("model:\n  path: <new-model-path>\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="<new-model-path>, which has no test value"):
+        shipped_config(path)
+
+
+@pytest.mark.parametrize(
+    "path",
+    sorted(
+        path
+        for path in (Path(__file__).resolve().parents[2] / "examples").glob("*/*/src/common/*.yaml")
+        if path.parts[-4] != "neat-genai-studio"
+    ),
+    ids=lambda path: f"{path.parts[-4]}/{path.name}",
+)
+def test_every_shipped_placeholder_has_a_test_value(path):
+    shipped_config(path)

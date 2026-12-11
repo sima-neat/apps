@@ -2,8 +2,8 @@ id: sima-application-builder
 name: SiMa Application Builder
 version: 0.2.2
 agents: [codex, claude]
-description: Build Neat applications in the Palette SDK or on DevKit after choosing the public API shape.
+description: Plan a Neat application with the customer, pick a model by the customer's KPIs, and build it in the Palette SDK or on a DevKit.
 compatibility:
   env_types: [sdk, board]
   env_subtypes: [palette, modalix]
-  min_cli_version: 2.1.20
+  min_cli_version: 2.1.22

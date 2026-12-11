@@ -7,6 +7,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <arpa/inet.h>
 #include <gst/app/gstappsink.h>
@@ -47,7 +48,7 @@ bool test_shipped_profiles_load_with_usable_values() {
       {"config.yaml", 20}, {"config-30x720p20fps.yaml", 30}, {"config-60x720p10fps.yaml", 60}};
   bool ok = true;
   for (const auto& [filename, stream_count] : profiles) {
-    const auto config = sima_examples::Config::load(common_dir / filename);
+    const auto config = sima_examples::testing::shipped_config(common_dir / filename);
     const int streams = static_cast<int>(config.string_list("input.source").size());
     ok &= expect_true(streams == stream_count, filename + " lists every stream of its profile");
     ok &= expect_true(!config.string("model.path").empty(), filename + " names a model");

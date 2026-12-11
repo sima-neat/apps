@@ -7,6 +7,7 @@
 #include "sima_examples/image_folder.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <opencv2/core.hpp>
 
@@ -36,7 +37,7 @@ simaai::neat::Box box(float x1, float y1, float x2, float y2, int class_id) {
 
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_names_the_model_labels_and_folders() {
-  const auto config = sima_examples::Config::load(kCommonDir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
   const fs::path model_path = kCommonDir / config.string("model.path");
   bool ok = expect_true(model_path.filename() == "yolo26n_plc_mpk.tar.gz",
                         "model.path names the PCB defect package");
@@ -71,7 +72,7 @@ bool test_shipped_config_names_the_model_labels_and_folders() {
 
 // CI downloads the package the shipped config names.
 bool test_test_scope_downloads_the_configured_model() {
-  const auto config = sima_examples::Config::load(kCommonDir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
   const auto scope = sima_examples::Config::load(kExampleDir / "tests" / "test-scope.yaml");
   return expect_true(scope.string("models.yolo26n_plc.file") ==
                          fs::path(config.string("model.path")).filename().string(),

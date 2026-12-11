@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 COMMON_DIR = EXAMPLE_DIR / "src" / "common"
@@ -25,7 +25,7 @@ pytestmark = pytest.mark.unit
 
 def test_shipped_config_loads_and_its_paths_resolve():
     """The shipped config loads, and every path it names resolves from where main reads it."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     entries = config.mapping_list("model")
     assert entries
     for entry in entries:

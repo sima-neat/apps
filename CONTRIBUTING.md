@@ -82,6 +82,18 @@ customer edits, one bullet each, with the value or where it comes from. Explain
 behavior in `Concept`, and list error messages with their fixes in
 `Troubleshooting`.
 
+The `sima-run-example` customer skill runs an example from its README alone, so
+the README states every input the run needs:
+
+- An RTSP example names, in `Prepare Insight`, the Insight catalog asset it was
+  made for by its `path` in `/api/media-catalog`, such as
+  `parking_garage_cars/1080p30/1080p30_h264.mp4`, and the FPS to stream it at.
+  When no catalog video fits, it says so and says what video to use.
+- An image example names its folder under `assets/datasets/`, and the config's
+  `input.source` holds the same folder.
+- `Expected Result` shows the lines the run prints, and for files, the folder
+  and the file name pattern, so an agent can check the run.
+
 The installed workflow must:
 
 - install the latest Apps runtime with `sima-cli neat install apps`, or fetch the

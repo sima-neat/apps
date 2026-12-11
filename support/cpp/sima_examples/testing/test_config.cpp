@@ -5,9 +5,12 @@
 #include <filesystem>
 #include <iterator>
 #include <map>
+#include <regex>
 #include <stdexcept>
 #include <sstream>
 #include <vector>
+
+#include <unistd.h>
 
 namespace sima_examples::testing {
 namespace {
@@ -23,6 +26,33 @@ std::string full_key(const std::string& example_name, const std::string& section
                      const std::string& key) {
   (void)example_name;
   return section + "." + key;
+}
+
+// The test value of each placeholder a shipped config holds, such as an edited copy would hold,
+// and <rtsp-url-N> reads as rtsp://127.0.0.1/N. The same table as PLACEHOLDER_TEST_VALUES in
+// tests/utils/config_cases.py.
+const std::map<std::string, std::string> kPlaceholderTestValues = {
+    {"insight-host-ip", "127.0.0.1"},
+    {"rtsp-source-ip", "127.0.0.1"},
+    {"port", "8554"},
+    {"stream-name", "stream"},
+    {"model-path", "model_mpk.tar.gz"},
+    {"llima-model-dir", "llima-model"}};
+
+std::string placeholder_test_value(const std::string& name, const fs::path& path) {
+  static const std::regex rtsp_url("rtsp-url-([0-9]+)");
+  std::smatch url;
+  if (std::regex_match(name, url, rtsp_url)) {
+    return "rtsp://127.0.0.1/" + url[1].str();
+  }
+  const auto it = kPlaceholderTestValues.find(name);
+  if (it == kPlaceholderTestValues.end()) {
+    throw std::runtime_error(path.string() + " holds <" + name +
+                             ">, which has no test value: add it to kPlaceholderTestValues in "
+                             "support/cpp/sima_examples/testing/test_config.cpp and to its "
+                             "Python copy");
+  }
+  return it->second;
 }
 
 void require_present(const Config& config, const std::string& key) {
@@ -244,6 +274,51 @@ const Config& example_common_config(const std::string& example_name) {
   return it->second;
 }
 
+Config shipped_config(const fs::path& path) {
+  std::ifstream in(path);
+  if (!in) {
+    throw std::runtime_error("failed to open config file: " + path.string());
+  }
+  static const std::regex comment("(^|\\s)#");
+  static const std::regex placeholder(kPlaceholderPattern);
+  std::string filled;
+  std::string line;
+  while (std::getline(in, line)) {
+    std::smatch found;
+    const std::size_t cut = std::regex_search(line, found, comment)
+                                ? static_cast<std::size_t>(found.position(0) + found.length(0) - 1)
+                                : line.size();
+    std::string rest = line.substr(0, cut);
+    while (std::regex_search(rest, found, placeholder)) {
+      const std::string name = found.str(0).substr(1, found.length(0) - 2);
+      filled += found.prefix().str() + placeholder_test_value(name, path);
+      rest = found.suffix().str();
+    }
+    filled += rest + line.substr(cut) + "\n";
+  }
+  // Removes the copy's folder however the load ends.
+  struct RemovedAtExit {
+    fs::path dir;
+    ~RemovedAtExit() {
+      std::error_code ignored;
+      fs::remove_all(dir, ignored);
+    }
+  };
+  static int copies = 0;
+  const RemovedAtExit folder{
+      fs::temp_directory_path() /
+      ("sima-shipped-config-" + std::to_string(getpid()) + "-" + std::to_string(copies++))};
+  fs::create_directories(folder.dir);
+  const fs::path copy = folder.dir / path.filename();
+  std::ofstream out(copy);
+  out << filled;
+  out.close();
+  if (!out) {
+    throw std::runtime_error("failed to write " + copy.string());
+  }
+  return Config::load(copy);
+}
+
 std::vector<std::string> configured_model_paths(const std::string& example_name,
                                                 const std::string& models_dir) {
   std::vector<std::string> paths;
@@ -254,10 +329,15 @@ std::vector<std::string> configured_model_paths(const std::string& example_name,
     return paths;
   }
 
-  const Config& config = example_common_config(example_name);
-  std::string configured = config.string_or("model.path", "");
-  if (configured.empty()) {
-    configured = config.string_or("model", "");
+  // The value as written, as tests/utils/e2e_config.py reads it: a placeholder such as
+  // <model-path> names no file under models_dir, so the suite skips as for a missing model.
+  const std::map<std::string, std::string> scalars = example_common_config(example_name).scalars();
+  std::string configured;
+  for (const std::string key : {"model.path", "model"}) {
+    const auto it = scalars.find(key);
+    if (configured.empty() && it != scalars.end() && it->second != "null") {
+      configured = it->second;
+    }
   }
   if (!configured.empty()) {
     paths.push_back((fs::path(models_dir) / fs::path(configured).filename()).string());

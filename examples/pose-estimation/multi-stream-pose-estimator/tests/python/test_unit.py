@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.utils.config_cases import load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
@@ -27,7 +27,7 @@ DATA_BYTE_LIMIT = 65507 - 1024
 
 def test_shipped_config_is_usable():
     """The checks the application leaves to its config: the values it reads are usable."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     # One to four streams, each on its own Insight channel.
     assert 1 <= len(config.string_list("input.source")) <= 4
     assert config.string("input.codec") in main_module.RTSP_CODECS
@@ -53,7 +53,7 @@ def test_shipped_config_is_usable():
 
 def test_the_most_poses_a_frame_keeps_fit_one_metadata_message():
     """inference.max_detections poses with four-digit coordinates fit one message."""
-    config = main_module.Config.load(COMMON_DIR / "config.yaml")
+    config = shipped_config(COMMON_DIR / "config.yaml")
     rows = config.integer("inference.max_detections")
     boxes = np.tile(np.array([-1000.5, -1000.5, 3839.5, 2159.5, 0.123, 0.0], np.float32), (rows, 1))
     keypoints = np.full((rows, 17, 3), -1000.5, np.float32)

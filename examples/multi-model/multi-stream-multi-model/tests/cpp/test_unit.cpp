@@ -12,6 +12,7 @@
 #include "sima_examples/testing/test_process.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -71,17 +72,20 @@ std::vector<ConfigScalars> shipped_models() {
 }
 
 // The last stderr line for the shipped config with `models` as its entries, the test's directory
-// as <dir>. The set frame size and rate skip the probe, so no source is needed.
+// as <dir>. The set frame size and rate skip the probe, so no source is needed, and the set
+// stream URLs and Insight host are not placeholders.
 std::string run_error(const std::string& binary, const std::string& test_name,
                       const std::vector<ConfigScalars>& models, std::string* all = nullptr) {
   const std::string dir = create_test_scratch_dir(kExampleName, test_name);
   const fs::path config_path = fs::path(dir) / "config.yaml";
+  const auto shipped = shipped_config(example_common_config_path(kExampleName));
   // The writer keeps only the shipped scalars, so the test passes the streams too.
-  write_e2e_config(
-      kExampleName, config_path,
-      {{"input.width", "1280"}, {"input.height", "720"}, {"input.fps", "30"}},
-      {{"input.source", example_common_config(kExampleName).string_list("input.source")}},
-      {{"model", models}});
+  write_e2e_config(kExampleName, config_path,
+                   {{"input.width", "1280"},
+                    {"input.height", "720"},
+                    {"input.fps", "30"},
+                    {"output.insight.host", shipped.string("output.insight.host")}},
+                   {{"input.source", shipped.string_list("input.source")}}, {{"model", models}});
   const ProcessResult result = spawn_and_wait(binary, {"--config", config_path.string()}, 60000);
   remove_dir(dir);
   std::string text = result.stderr_text;
@@ -103,10 +107,26 @@ std::string run_error(const std::string& binary, const std::string& test_name,
   return line;
 }
 
+// The config as it ships stops at the first placeholder main reads and names each unset key.
+bool test_shipped_config_stops_on_its_placeholders(const std::string& binary) {
+  const ProcessResult result = spawn_and_wait(
+      binary, {"--config", "examples/multi-model/multi-stream-multi-model/src/common/config.yaml"},
+      60000);
+  const std::string& error = result.stderr_text;
+  const std::string header = "has unset values:\n";
+  const std::string first = "  input.source[0] = <rtsp-url-1>\n";
+  const auto at = error.find(header);
+  return expect_true(result.exit_code == 1 && at != std::string::npos &&
+                         error.compare(at + header.size(), first.size(), first) == 0 &&
+                         error.find("\n  output.insight.host = <insight-host-ip>\n") !=
+                             std::string::npos,
+                     "the shipped config names its unset keys, input.source[0] first: " + error);
+}
+
 // The checks the application leaves to its config: the values it reads are usable.
 bool test_shipped_config_is_usable() {
   const fs::path common_dir = "examples/multi-model/multi-stream-multi-model/src/common";
-  const auto config = sima_examples::Config::load(common_dir / "config.yaml");
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
   const auto sources = config.string_list("input.source");
   bool ok = expect_true(!sources.empty() && sources.size() <= 4U,
                         "the shipped config lists one to four streams");
@@ -633,6 +653,7 @@ int main(int argc, char** argv) {
   ok &= test_paused_camera_waits_without_a_limit();
   ok &= test_mapping_list_reads_each_entry_by_field();
   ok &= test_mapping_list_rejects_what_is_not_a_list_of_mappings();
+  ok &= test_shipped_config_stops_on_its_placeholders(binary);
   ok &= test_model_needs_one_entry_per_stream(binary);
   ok &= test_unknown_model_id_names_the_entry_and_the_choices(binary);
   ok &= test_detection_model_without_labels_names_the_entry(binary);
