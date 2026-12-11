@@ -16,49 +16,7 @@
 
 Transcribes a microphone or a 16 kHz mono WAV file with Parakeet TDT or Nemotron ASR Streaming, and streams the text onto one line as the speech arrives.
 
-```text
-How does audio move through live-speech-transcriber?
-
-   ┌────────────────────────────────┐
-   │ file_blocks or                 │
-   │ microphone_blocks (utils/)     │
-   └────────────────────────────────┘
-                    │ 100 ms blocks of 16 kHz samples
-                    ▼
-   ┌────────────────────────────────┐
-   │ Parakeet windows or            │
-   │ Nemotron chunks                │
-   └────────────────────────────────┘
-                    │ inputs as BF16 tensors
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN               ▼                        ┆
-┆  ┌────────────────────────────────┐        ┆
-┆  │ Input "features"               │◄───┐   ┆
-┆  └────────────────────────────────┘    │   ┆
-┆                   │ BF16 tensors       │   ┆
-┆                   ▼                    │   ┆
-┆  ┌────────────────────────────────┐    │   ┆
-┆  │ Encoder Model, MLA only        │    │   ┆
-┆  └────────────────────────────────┘    │   ┆
-┆                   │ encoded rows       │   ┆
-┆                   ▼                    │   ┆
-┆  ┌────────────────────────────────┐    │   ┆
-┆  │ Output "encoded"               │────┘   ┆
-┆  └────────────────────────────────┘ states ┆
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-                    ▼ new encoded rows
-   ┌────────────────────────────────┐
-   │ TdtGreedyDecoder or            │
-   │ RnntGreedyDecoder,             │
-   │ ONNX Runtime on the CPU        │
-   └────────────────────────────────┘
-                    │ text so far
-                    ▼
-   ┌────────────────────────────────┐
-   │ terminal: the words each step  │
-   │ adds, streamed onto one line   │
-   └────────────────────────────────┘
-```
+![live-speech-transcriber graph topology](../../../portal/assets/examples/speech-recognition/live-speech-transcriber/topology.svg)
 
 - `model.id` picks the model's class, and each class holds that model's whole Neat flow: `ParakeetTdt_0_6b_v3` in `utils/parakeet.py` and `Nemotron_3_5_AsrStreaming_0_6b` in `utils/nemotron.py`. Each model splits the audio, carries state, and decodes in its own way, so `main.py` only reads the config, picks the audio source, and prints the words each step adds.
 - `input.type` picks the audio source in `utils/audio_source.py`: `file_blocks` reads the WAV file, and `microphone_blocks` records from the microphone with `arecord`. Both hand the model 100 ms blocks, and each model's class collects them until a chunk or a window is complete. A thread reads `arecord`, so the microphone loses no audio while a model loads or decodes.

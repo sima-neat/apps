@@ -16,30 +16,7 @@
 
 Detects objects in a folder of images with YOLO26 and saves copies annotated with boxes, labels, and confidence scores.
 
-```text
-How does an image move through yolo26-object-detector?
-
-   ┌──────────────────────────────────────────────┐
-   │ Image folder, input.source                   │
-   └──────────────────────────────────────────────┘
-        │ one BGR image at a time, runner.run
-╭┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN   ▼ from model.build                             ┆
-┆  ┌──────────────────────────────────────────────┐    ┆
-┆  │ YOLO26 Model                                 │    ┆
-┆  │ letterbox, COCO_YOLO, MLA, YOLO26 box decode │    ┆
-┆  └──────────────────────────────────────────────┘    ┆
-╰┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯
-        ▼ BBOX tensor, decode_bbox_tensor
-   ┌──────────────────────────────────────────────┐
-   │ draw_detections (support/image_folder)       │
-   └──────────────────────────────────────────────┘
-        │ boxes drawn
-        ▼
-   ┌──────────────────────────────────────────────┐
-   │ output.dir, one <image>_yolo26.png per image │
-   └──────────────────────────────────────────────┘
-```
+![yolo26-object-detector graph topology](../../../portal/assets/examples/object-detection/yolo26-object-detector/topology.svg)
 
 - The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. The run accepts images up to Neat's default input limit of 1920x1080.
 - Neat letterboxes each image to the model's 640x640 input on the DSP (EV74) and scales the pixels to 0 to 1 (`COCO_YOLO`).

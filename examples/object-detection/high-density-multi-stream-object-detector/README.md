@@ -16,45 +16,11 @@
 
 Runs one YOLO26 detector across 20, 30, or 60 RTSP streams and sends synchronized video and detection metadata to Insight.
 
-```text
-How does a frame move through high-density-multi-stream-object-detector?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                             ┆
-┆  ┌──────────────────────┐  encoded frames  ┌──────────────────┐ ┆
-┆  │ RtspEncodedInput × N │─────────────────►│ VideoSender × N  │──────┐
-┆  └──────────────────────┘  every frame     └──────────────────┘ ┆    │
-┆             │ encoded frames                                    ┆    │ video
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ SimaDecode × N       │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ NV12, latest/stream                               ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ YOLO26 Model         │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-┆             │ BBOX tensor                                       ┆    │
-┆             ▼                                                   ┆    │
-┆  ┌──────────────────────┐                                       ┆    │
-┆  │ Output "detections"  │                                       ┆    │
-┆  └──────────────────────┘                                       ┆    │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯    │
-              ▼ pull                                                   ▼
-   ┌──────────────────────┐   boxes as JSON                     ┌──────────────┐
-   │ MetadataSender × N   │────────────────────────────────────►│ Insight      │
-   └──────────────────────┘                                     └──────────────┘
-```
+![high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/high-density-multi-stream-object-detector/topology.svg)
 
 Unlike the general multi-stream detector, this application tunes the pipeline for high stream counts.
 
-Each RTSP source is depacketized once, then Core fuses two branches into the same source pipeline:
-
-```text
-RTSP H.264/H.265
-  ├─ encoded edge ─> VideoSender ─> Insight video channel N
-  └─ decode ─> shared YOLO26 detector ─> timestamped metadata ─> channel N
-```
+Each RTSP source is depacketized once, then Core fuses two branches into the same source pipeline: the encoded video to `VideoSender`, and the decode to the shared YOLO26 detector, whose timestamped metadata goes to the stream's channel.
 
 The application expresses this fan-out with ordinary `Graph::connect()` and starts it with ordinary `Graph::build()`. Core fuses the eligible topology internally. `VideoSender` consumes the read-only encoded access unit before the decoder, so the application does not open a second RTSP session, copy a decoded EV buffer, run an encoder, or shuttle encoded frames through appsink/appsrc. The UDP sender uses `async=false` so its sink cannot hold the shared live pipeline in `PAUSED` while waiting for preroll from every stream. The encoded edge is a plain link. Core drops no frame before the sender, so each metadata message has its frame in Insight unless the network loses the RTP packets. A slow Insight channel can hold back that stream's source and decoder.
 

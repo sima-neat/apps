@@ -1,0 +1,24 @@
+{
+  "title": "How does audio move through live-speech-transcriber?",
+  "note": "Drawn for model.id parakeet, the default",
+  "nodes": [
+    {"id": "source", "label": "WAV file or microphone", "kind": "external", "row": 0, "col": 0},
+    {"id": "features", "label": "Audio windows to features", "kind": "app", "row": 1, "col": 0},
+    {"id": "input", "label": "Input", "kind": "neat", "row": 2, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "Parakeet TDT encoder", "row": 3, "col": 0},
+    {"id": "output", "label": "Output", "kind": "neat", "detail": "encoded", "row": 4, "col": 0},
+    {"id": "decode", "label": "Decode text on the CPU", "kind": "app", "row": 5, "col": 0},
+    {"id": "terminal", "label": "Terminal", "kind": "external", "row": 6, "col": 0}
+  ],
+  "edges": [
+    {"from": "source", "to": "features", "label": "16 kHz audio"},
+    {"from": "features", "to": "input", "label": "push, feature tensors"},
+    {"from": "input", "to": "model", "label": "feature tensors"},
+    {"from": "model", "to": "output", "label": "encoded tensor"},
+    {"from": "output", "to": "decode", "label": "pull, encoded tensor"},
+    {"from": "decode", "to": "terminal", "label": "new words"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "model", "output"]}
+  ]
+}

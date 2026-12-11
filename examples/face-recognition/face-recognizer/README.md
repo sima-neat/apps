@@ -16,53 +16,7 @@
 
 Names the known people in one RTSP H.264 or H.265 stream with SCRFD face detection and ArcFace recognition. Insight receives the video with each face's box and name.
 
-```text
-How does a frame move through face-recognizer?
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                  ┆
-┆  ┌────────────────────────────┐  encoded frames ┌──────────────────┐ ┆
-┆  │ RtspEncodedInput           │────────────────►│ VideoSender      │─────────┐
-┆  │ (H.264, H.265)             │  every frame    └──────────────────┘ ┆       │
-┆  └────────────────────────────┘                                      ┆       │
-┆                 │ encoded frames                                     ┆       │
-┆                 ▼                                                    ┆       │
-┆  ┌────────────────────────────┐                                      ┆       │
-┆  │ SimaDecode                 │                                      ┆       │
-┆  └────────────────────────────┘                                      ┆       │
-┆                 │ NV12 frames                                        ┆       │
-┆                 ▼                                                    ┆       │
-┆  ┌────────────────────────────┐  NV12 frames, "frame"                ┆       │
-┆  │ Branch "decoded"           │───────────────────────────┐          ┆       │
-┆  └────────────────────────────┘                           │          ┆       │ video
-┆                 │ NV12 frames                             │          ┆       │
-┆                 ▼                                         │          ┆       │
-┆  ┌────────────────────────────┐                           │          ┆       │
-┆  │ SCRFD Model                │                           │          ┆       │
-┆  └────────────────────────────┘                           │          ┆       │
-┆                 │ nine tensors                            │          ┆       │
-┆                 ▼                                         ▼          ┆       │
-┆  ┌────────────────────────────┐  detections     ┌──────────────────┐ ┆       │
-┆  │ Output "detections"        │────────────────►│ Combine "faces", │ ┆       │
-┆  └────────────────────────────┘                 │ by frame         │ ┆       │
-┆                                                 └──────────────────┘ ┆       │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄╯       │
-                                                            │ pull, by frame   │
-   ┌────────────────────┐    ┌──────────────────────┐gallery│                  │
-   │ SCRFD Model        │◄──►│ build_gallery        │─────┐ │                  │
-   │ (photo tensors)    │    │ once at start        │     │ │                  │
-   └────────────────────┘    └──────────────────────┘     ▼ ▼                  │
-   ┌────────────────────────────┐                 ┌──────────────────┐         │
-   │ ArcFace Model              │  aligned faces  │ send_faces       │         │
-   │ (Model.run per face)       │◄───────────────►│                  │         │
-   └────────────────────────────┘  embeddings     └──────────────────┘         │
-                                                            │ boxes and names  │
-                                                            │ as JSON          │
-                                                            ▼                  │
-                                                  ┌──────────────────┐     ┌───▼─────┐
-                                                  │ MetadataSender   │────►│ Insight │
-                                                  └──────────────────┘     └─────────┘
-```
+![face-recognizer graph topology](../../../portal/assets/examples/face-recognition/face-recognizer/topology.svg)
 
 - At start, `build_gallery` reads one folder of photos per person. For each photo, SCRFD finds the best face and its five landmarks. ArcFace turns the aligned face into a 512-value embedding. The application averages each person's embeddings.
 - `RtspEncodedInput` feeds both `VideoSender`, which passes the encoded video to Insight unchanged, and `SimaDecode`.

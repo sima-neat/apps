@@ -16,9 +16,9 @@
 
 <In one or two plain-English sentences, say what the application does and produces. Name the main model or model family when useful. Keep this paragraph under 200 characters because the portal uses it as the card summary.>
 
-```text
-<Flowgraph of the graph topology, drawn as agents/references/flowgraph.md describes.>
-```
+![<example> graph topology](../../../portal/assets/examples/<category>/<example>/topology.svg)
+
+<The graph topology image, drawn with agents/skills/apps-draw-topology-image. Then one line per part or link the reader should notice, such as a link that drops frames.>
 
 ## Preview
 

@@ -16,30 +16,7 @@
 
 Transcribes a 16 kHz mono WAV file with Whisper, or translates its speech into English, and prints the text as Whisper writes it.
 
-```text
-How does audio move through speech-transcriber?
-
-   ┌────────────────────────────────┐
-   │ read_wav (sima_examples.wav)   │
-   └────────────────────────────────┘
-                    │ 16 kHz samples
-                    ▼
-   ┌────────────────────────────────┐
-   │ speech_clips (utils/)          │
-   └────────────────────────────────┘
-                    │ clips of up to 30 s, cut at quiet moments
-                    ▼
-   ┌────────────────────────────────┐
-   │ pyneat.genai.ASRModel          │
-   │ stream() per clip              │
-   └────────────────────────────────┘
-                    │ text pieces
-                    ▼
-   ┌────────────────────────────────┐
-   │ terminal: the words each piece │
-   │ adds, streamed onto one line   │
-   └────────────────────────────────┘
-```
+![speech-transcriber graph topology](../../../portal/assets/examples/speech-recognition/speech-transcriber/topology.svg)
 
 - `main.py` holds the whole Neat flow: it loads the model folder with `pyneat.genai.ASRModel`, and sends each clip as a `GenerationRequest` whose `audio` is a float32 tensor tagged as 16 kHz mono audio, with the language and the task.
 - Whisper hears at most 30 s per request. `speech_clips` in `utils/whisper.py` cuts each clip at the quietest 100 ms in the last 5 s of its 30 s, so long audio needs few cuts and a cut falls between words when the speaker pauses, and the application sends no request for a clip without speech.

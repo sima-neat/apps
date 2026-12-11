@@ -16,52 +16,7 @@
 
 Segments whatever a text prompt names, such as a person or a red car, in one RTSP H.264 or H.265 stream with EfficientSAM3, and sends the video and the instance outlines to Insight.
 
-```text
-How does a frame move through efficientsam3-promptable-segmenter?
-
-   ┌──────────────────────┐
-   │ CLIP tokenizer       │  app.prompt, once at startup
-   └──────────────────────┘
-              │ 16 token ids, one-hot
-              ▼
-   ┌──────────────────────┐
-   │ text encoder Model   │
-   └──────────────────────┘
-              │ text features, kept for every frame
-
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN                                                                  ┆
-┆  ┌──────────────────────┐  NV12 frames       ┌──────────────────┐    ┆
-┆  │ RtspDecodedInput     │───────────────────►│ VideoSender      │─────────────┐
-┆  └──────────────────────┘  encoded as H.264  └──────────────────┘    ┆        │
-┆             │ NV12 frames                                            ┆        │
-┆             ▼                                                        ┆        │
-┆  ┌──────────────────────┐                                            ┆        │
-┆  │ Output "frames"      │                                            ┆        │ video
-┆  └──────────────────────┘  holds 8, drops the oldest                 ┆        │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯        │
-              ▼ pull, newest frame                                              │
-   ┌──────────────────────┐                                                     │
-   │ preprocess           │                                                     │
-   └──────────────────────┘                                                     │
-              │ 1008x1008 RGB                                                   │
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮        │
-┆ MODEL RUN, up to 3 frames at a time                                  ┆        │
-┆             ▼                                                        ┆        │
-┆  ┌──────────────────────┐                                            ┆        │
-┆  │ EfficientSAM3 Model  │◄── text features                           ┆        │
-┆  └──────────────────────┘                                            ┆        │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯        │
-              ▼ boxes, mask logits                                              │
-   ┌──────────────────────┐                                                     │
-   │ segments_of          │                                                     │
-   └──────────────────────┘                                                     │
-              │ outlines as JSON, nearest result per frame                      │
-              ▼                                                                 ▼
-   ┌──────────────────────┐                                                ┌─────────┐
-   │ MetadataSender       │───────────────────────────────────────────────►│ Insight │
-   └──────────────────────┘                                                └─────────┘
-```
+![efficientsam3-promptable-segmenter graph topology](../../../portal/assets/examples/segmentation/efficientsam3-promptable-segmenter/topology.svg)
 
 - At startup the CLIP tokenizer splits `app.prompt` into tokens, and the text encoder turns them into text features once. The prompt is a short noun phrase of at most 14 tokens, about ten words.
 - `RtspDecodedInput` feeds `VideoSender`, which encodes the decoded frames as H.264 for Insight, and the `frames` output. The video and the metadata carry timestamps from the same frames.

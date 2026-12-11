@@ -1,0 +1,21 @@
+{
+  "title": "How does parallel-apps run six examples on one DevKit?",
+  "note": "Each container holds one example's binary, config, labels, and model; the DevKit lends it the rest",
+  "nodes": [
+    {"id": "build", "label": "Build six images", "kind": "app", "row": 0, "col": 0},
+    {"id": "registry", "label": "SDK container registry", "kind": "external", "row": 0, "col": 1},
+    {"id": "rtsp", "label": "RTSP source", "count": "6", "kind": "external", "row": 1, "col": 0},
+    {"id": "container", "label": "Example container", "count": "6", "kind": "app", "row": 1, "col": 1},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 1, "col": 2},
+    {"id": "neat", "label": "DevKit's installed Neat", "kind": "neat", "row": 2, "col": 1},
+    {"id": "devices", "label": "MLA, CVU, video codecs", "kind": "external", "row": 2, "col": 2}
+  ],
+  "edges": [
+    {"from": "build", "to": "registry", "label": "push images"},
+    {"from": "registry", "to": "container", "label": "pull image, deploy"},
+    {"from": "rtsp", "to": "container", "label": "H.264 stream"},
+    {"from": "container", "to": "insight", "label": "video and results"},
+    {"from": "neat", "to": "container", "label": "read-only mount"},
+    {"from": "devices", "to": "container", "label": "device access"}
+  ]
+}

@@ -14,6 +14,8 @@
 ## Concept
 Runs language, vision-language, and speech models on a Modalix device as the board-side backend for the GenAI tab in Neat Insight, with an OpenAI-compatible API.
 
+![neat-genai-studio graph topology](../../../portal/assets/examples/genai/neat-genai-studio/topology.svg)
+
 The Studio has no user interface of its own. Insight's **GenAI** tab is the UI:
 it relays every call to this backend, which listens on `https://<board-ip>:5000`.
 That address serves only the API: a browser shows a short JSON status there,

@@ -16,65 +16,13 @@
 
 Detects objects in one RTSP, HTTP MJPEG, or USB camera stream with YOLO26 and sends synchronized video and detection metadata to Insight.
 
-```text
-How does a frame move through single-stream-object-detector?
+![single-stream-object-detector graph topology (RTSP)](../../../portal/assets/examples/object-detection/single-stream-object-detector/topology.svg)
 
-╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╮
-┆ RUN, input.type rtsp                                                              ┆
-┆  ┌────────────────────────────────┐  H.264, H.265,      ┌──────────────────────┐  ┆
-┆  │ RtspEncodedInput               │────────────────────►│ VideoSender          │──┼─────┐
-┆  └────────────────────────────────┘  MJPEG as received  └──────────────────────┘  ┆     │
-┆             │ encoded frames                                                      ┆     │ video
-┆             ▼                                                                     ┆     │
-┆  ┌────────────────────────────────┐                                               ┆     │
-┆  │ SimaDecode                     │                                               ┆     │
-┆  └────────────────────────────────┘                                               ┆     │
-┆             │ NV12 frames                                                         ┆     │
-┆             ▼                                                                     ┆     │
-┆  ┌────────────────────────────────┐                                               ┆     │
-┆  │ YOLO26 Model                   │                                               ┆     │
-┆  └────────────────────────────────┘                                               ┆     │
-┆             │ BBOX tensor                                                         ┆     │
-┆             ▼                                                                     ┆     │
-┆  ┌────────────────────────────────┐                                               ┆     │
-┆  │ Output "detections"            │                                               ┆     │
-┆  └────────────────────────────────┘                                               ┆     │
-╰┄┄┄┄┄┄┄┄┄┄┄┄┄│┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄╯     │
-              ▼ pull, decode_bbox_tensor                                                  ▼
-   ┌────────────────────────────────┐                                                ┌─────────┐
-   │ MetadataSender                 │───────────────────────────────────────────────►│ Insight │
-   └────────────────────────────────┘   boxes as JSON                                └─────────┘
+![single-stream-object-detector graph topology (HTTP MJPEG)](../../../portal/assets/examples/object-detection/single-stream-object-detector/topology-http.svg)
 
-With input.type http, one group receives and decodes the MJPEG stream:
+![single-stream-object-detector graph topology (USB MJPEG)](../../../portal/assets/examples/object-detection/single-stream-object-detector/topology-usb-mjpeg.svg)
 
- ┌────────────────────────────────┐  NV12 frames,       ┌──────────────────────┐
- │ HttpMjpegDecodedInput          │────────────────────►│ VideoSender          │
- └────────────────────────────────┘  encoded as H.264   └──────────────────────┘
-            │ NV12 frames to the YOLO26 Model, as above
-
-With input.type usb and input.usb.format mjpeg, the camera's own JPEG goes to Insight:
-
- ┌────────────────────────────────┐  camera JPEG,       ┌──────────────────────┐
- │ UsbCameraInput                 │────────────────────►│ VideoSender          │
- └────────────────────────────────┘  every frame        └──────────────────────┘
-            │ camera JPEG
-            ▼
- ┌────────────────────────────────┐
- │ SimaDecode                     │
- └────────────────────────────────┘
-            │ NV12, or NV16 from a 4:2:2 camera, to the YOLO26 Model
-
-With input.type usb and input.usb.format yuyv, the camera's uncompressed frames need no decoder:
-
- ┌────────────────────────────────┐  YUYV frames,       ┌──────────────────────┐
- │ UsbCameraInput                 │────────────────────►│ ColorConvert         │
- └────────────────────────────────┘  every frame        └──────────────────────┘
-            │ YUYV frames to the YOLO26 Model                       │ NV12 frames
-                                                                    ▼
-                                                        ┌──────────────────────┐
-                                                        │ VideoSender          │
-                                                        └──────────────────────┘
-```
+![single-stream-object-detector graph topology (USB YUYV)](../../../portal/assets/examples/object-detection/single-stream-object-detector/topology-usb-yuyv.svg)
 
 An RTSP stream, H.264, H.265, or MJPEG, goes to Insight as received, while the decoder feeds the model; MJPEG travels as RTP/JPEG, at most 2040 pixels per side. An HTTP MJPEG stream is decoded once and its frames are encoded as H.264 for Insight, because Core has no HTTP input that keeps the stream encoded. A USB camera's own JPEG goes to Insight unchanged, and only the model reads the decoded frame. With `input.usb.format: yuyv`, the camera sends uncompressed frames instead: the model reads them as captured, and `ColorConvert` lays them out as NV12 for the `VideoSender`, which encodes them as H.264. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
 
