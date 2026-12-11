@@ -48,6 +48,10 @@ When the user names a model, look for a compiled package in the
   the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
   `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
   itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
+- When the model was trained on BGR, set `preprocess.color_convert.output_format = BGR`, and give
+  `preprocess.normalize` mean and stddev in RGB order. They apply to pixels scaled to 0-1, so
+  divide 0-255 statistics by 255. A wrong order or scale gives no error, only lower accuracy, so
+  compare the outputs with a reference.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset. The archive's
   Cast, Quant, and Tess adapters stay automatic, and `preprocess.enable = Off` does not select
   MLA-only execution. Core's `model.mdx` covers raw tensor input.

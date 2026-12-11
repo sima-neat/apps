@@ -192,9 +192,10 @@ Place each piece of code by the first question it answers yes to:
 
 ## Skills and cheat sheet
 
-`skills/sima-application-builder` and `skills/sima-application-optimizer` teach customers'
-agents the public Neat APIs for any project: inputs, graph topologies, runs, options, and
-tuning. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
+`skills/sima-application-builder`, `skills/sima-application-optimizer`, and
+`skills/sima-application-containerizer` teach customers' agents the public Neat APIs for any
+project: inputs, graph topologies, runs, options, tuning, and running the application in a
+container on a DevKit. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
 `agents/`, `docs/neat-api-cheat-sheet/`, or other repository files.
 
 `docs/neat-api-cheat-sheet/` holds one page per Core API, with its options, defaults, and C++
@@ -215,6 +216,7 @@ Every pull request feeds what its work taught back into these files:
   | An API option, default, error, or behavior | Its page in `docs/neat-api-cheat-sheet/`, following `docs/neat-api-cheat-sheet/TEMPLATE.md` |
   | A node, link, or topology pattern, and when to choose it | `skills/sima-application-builder/references/` |
   | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
+  | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-application-containerizer/references/` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 
 - **Lift:** a cheat sheet pitfall or behavior that changes how any application should be
