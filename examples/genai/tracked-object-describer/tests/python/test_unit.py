@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import importlib.util
-import io
 import json
 import re
-import sys
 import threading
 import time
-import urllib.request
 import weakref
 from pathlib import Path
 from types import SimpleNamespace
@@ -303,46 +299,62 @@ def test_the_published_message_carries_the_track_id_and_its_label():
     assert entry["bbox"] == [100.0, 100.0, 100.0, 200.0]
 
 
-def test_shipped_config_names_a_usable_vlm_server():
+def test_shipped_config_names_a_usable_vlm():
     """The VLM settings the application leaves to its config, including the pacing the shared
     MLA needs: more than one description in flight costs detection frame rate (#805)."""
     config = _shipped_config()
     assert isinstance(config.boolean("app.describe"), bool)
-    assert config.string("genai.host")
-    assert 1 <= config.integer("genai.port") <= 65535
-    # GenAI Studio binds these, and two servers cannot bind one port.
-    assert config.integer("genai.port") not in (9997, 9998, 5000)
-    assert config.string("genai.model")
-    assert config.integer("genai.max_tokens") > 0
-    assert config.integer("app.max_pending_descriptions") >= 1
-    assert config.number("app.description_interval_seconds") >= 0
-    for key in ("genai.system_prompt", "genai.user_prompt"):
-        assert config.string(key).strip()
+    assert config.string("genai.model_dir")
+    options = main_module.describer_options(config)
+    assert options.max_new_tokens > 0
+    assert options.max_pending_descriptions >= 1
+    assert options.description_interval_seconds >= 0
+    assert options.system_prompt.strip() and options.user_prompt.strip()
 
 
-def test_no_describer_runs_without_a_vlm(tmp_path):
-    """app.describe false tracks with plain labels and asks for no server."""
-    shipped = (COMMON_DIR / "config.yaml").read_text()
-    without_vlm = tmp_path / "config.yaml"
-    without_vlm.write_text(shipped.replace("describe: true", "describe: false", 1))
+def test_a_vlm_directory_that_does_not_exist_is_rejected_by_name(tmp_path):
+    """The model loads from genai.model_dir as written, so a wrong path names the key rather
+    than failing inside the model loader."""
+    text = re.sub(
+        r"^  model_dir: .*$",
+        f"  model_dir: {tmp_path / 'missing'}",
+        (COMMON_DIR / "config.yaml").read_text(),
+        count=1,
+        flags=re.M,
+    )
+    (tmp_path / "config.yaml").write_text(text)
+    with pytest.raises(ValueError, match="genai.model_dir is not a directory"):
+        main_module.vision_language_model(main_module.Config.load(tmp_path / "config.yaml"))
 
-    assert main_module.configured_describer(main_module.Config.load(without_vlm)) is None
-    assert main_module.configured_describer(_shipped_config()) is not None
+
+class _Vlm:
+    """Stands in for the VLM: answers each request from `answers` in order, raising an answer
+    that is an exception, and keeps every request it was given."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.requests = []
+
+    def run(self, request):
+        self.requests.append(request)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return SimpleNamespace(text=answer)
 
 
-def _describer(**overrides):
+def _describer(vlm=None, **overrides):
     options = dict(
-        host="127.0.0.1",
-        port=9997,
-        model="test-model",
         system_prompt="s",
         user_prompt="u",
-        max_tokens=8,
+        max_new_tokens=8,
         max_pending_descriptions=4,
         description_interval_seconds=0.0,
     )
     options.update(overrides)
-    return describer_module.TrackDescriber(describer_module.DescriberOptions(**options))
+    return describer_module.TrackDescriber(
+        vlm if vlm is not None else _Vlm(), describer_module.DescriberOptions(**options)
+    )
 
 
 def _wait_until_idle(describer):
@@ -457,21 +469,6 @@ def test_an_nv16_frame_converts_row_by_row_without_its_padding(stride):
     assert np.all(rgb[height // 2 :] == 255)
 
 
-def test_the_genai_server_reads_its_address_and_model_from_the_shipped_config():
-    """genai_server.py is the README's first Run command, and no end-to-end test runs in CI,
-    so a key it misnames would otherwise stop the customer there."""
-    spec = importlib.util.spec_from_file_location(
-        "tracked_object_describer_genai_server", EXAMPLE_DIR / "src" / "python" / "genai_server.py"
-    )
-    server_module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(server_module)
-    config = _shipped_config()
-    options = server_module.server_options(config)
-    assert options.host == config.string("genai.host")
-    assert options.port == config.integer("genai.port")
-    assert config.string("genai.model_dir")
-
-
 def test_work_in_flight_counts_against_the_limit():
     """A crop the worker has taken off the queue still holds the MLA, so counting only the
     queue would allow one more request than app.max_pending_descriptions names."""
@@ -497,13 +494,11 @@ def test_the_interval_paces_tracks_that_appear_in_one_frame():
     assert 2 not in describer._requested  # noqa: SLF001
 
 
-@pytest.mark.parametrize("content", ["  ", None, 7, {"text": "red coat"}])
-def test_a_reply_with_no_text_counts_as_a_failure_and_frees_the_track(monkeypatch, content):
-    """A reply with no text leaves nothing to draw, so it is reported and the track can be
-    asked about again instead of staying reserved, or labeled with `None`."""
-    reply = json.dumps({"choices": [{"message": {"content": content}}]}).encode("utf-8")
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *_args, **_kwargs: io.BytesIO(reply))
-    describer = _describer()
+@pytest.mark.parametrize("text", ["", "  "])
+def test_an_answer_with_no_text_counts_as_a_failure_and_frees_the_track(text):
+    """An answer with no text leaves nothing to draw, so it is reported and the track can be
+    asked about again instead of staying reserved, or labeled with nothing."""
+    describer = _describer(_Vlm(text))
     describer.start()
     try:
         describer.request(1, np.zeros((16, 16, 3), dtype=np.uint8))
@@ -511,6 +506,7 @@ def test_a_reply_with_no_text_counts_as_a_failure_and_frees_the_track(monkeypatc
     finally:
         describer.close()
     assert describer.failures == 1
+    assert describer.last_failure == "the model returned no description"
     assert describer.descriptions() == {}
     assert describer.wants(1)
 
@@ -523,7 +519,7 @@ def test_a_track_that_keeps_failing_is_given_up_after_three_requests():
         assert describer.wants(1), f"the track was given up before request {attempt}"
         describer.request(1, object())
         _finish_request(describer)
-        describer._failed(1)  # noqa: SLF001
+        describer._failed(1, "failed")  # noqa: SLF001
     assert describer.failures == 3
     assert not describer.wants(1)
     assert describer.wants(2)
@@ -535,7 +531,7 @@ def test_untried_tracks_are_asked_about_before_one_that_failed(monkeypatch):
     describer = _describer(description_interval_seconds=60.0)
     describer.request(1, object())
     _finish_request(describer)
-    describer._failed(1)  # noqa: SLF001
+    describer._failed(1, "failed")  # noqa: SLF001
     describer._last_request_at = 0.0  # noqa: SLF001 - the interval has passed
 
     frame = np.zeros((480, 640, 3), dtype=np.uint8)
@@ -558,51 +554,38 @@ def test_a_given_up_track_is_asked_about_again_once_its_failures_are_forgotten(m
     for _ in range(3):
         describer.request(1, object())
         _finish_request(describer)
-        describer._failed(1)  # noqa: SLF001
+        describer._failed(1, "failed")  # noqa: SLF001
     assert not describer.wants(1)
     describer.request(2, object())
     _finish_request(describer)
-    describer._failed(2)  # noqa: SLF001
+    describer._failed(2, "failed")  # noqa: SLF001
     assert describer.wants(1)
 
 
-def test_the_worker_describes_one_track_after_another_within_a_limit_of_one(monkeypatch):
+def test_the_worker_describes_one_track_after_another_within_a_limit_of_one():
     """The shipped limit is one, so a request the worker never released would end every later
-    description. Each request names the model and carries the crop as a JPEG."""
-    posted = []
-
-    def reply(request, timeout):
-        posted.append(json.loads(request.data))
-        answer = {"choices": [{"message": {"content": f" description {len(posted)} "}}]}
-        return io.BytesIO(json.dumps(answer).encode("utf-8"))
-
-    monkeypatch.setattr(urllib.request, "urlopen", reply)
-    describer = _describer(max_pending_descriptions=1)
+    description. Each request carries both prompts, the token cap, and the crop as its image."""
+    vlm = _Vlm(" description 1 ", " description 2 ")
+    describer = _describer(vlm, max_pending_descriptions=1)
     describer.start()
     try:
-        for track_id in (1, 2):
-            describer.request(track_id, np.zeros((16, 16, 3), dtype=np.uint8))
+        crops = {1: np.zeros((16, 24, 3), np.uint8), 2: np.zeros((8, 8, 3), np.uint8)}
+        for track_id, crop in crops.items():
+            describer.request(track_id, crop)
             _wait_until_idle(describer)
     finally:
         describer.close()
     assert describer.descriptions() == {1: "description 1", 2: "description 2"}
     assert describer.described == 2 and describer.failures == 0
-    assert [body["model"] for body in posted] == ["test-model", "test-model"]
-    assert posted[0]["max_tokens"] == 8
-    image = posted[0]["messages"][1]["content"][0]["image_url"]["url"]
-    assert image.startswith("data:image/jpeg;base64,")
+    first = vlm.requests[0]
+    assert (first.system_prompt, first.prompt, first.max_new_tokens) == ("s", "u", 8)
+    assert [(image.height(), image.width()) for image in first.images] == [(16, 24)]
 
 
-def test_a_reply_without_an_answer_is_a_failed_request_and_the_worker_goes_on(monkeypatch):
-    """A reply with no choices must not end the worker thread, or every later track would wait
+def test_a_failed_generation_is_a_failed_request_and_the_worker_goes_on():
+    """A generation pyneat fails must not end the worker thread, or every later track would wait
     for a description that never comes."""
-    replies = iter([{"choices": []}, {"choices": [{"message": {"content": "red coat"}}]}])
-    monkeypatch.setattr(
-        urllib.request,
-        "urlopen",
-        lambda *_args, **_kwargs: io.BytesIO(json.dumps(next(replies)).encode("utf-8")),
-    )
-    describer = _describer()
+    describer = _describer(_Vlm(RuntimeError("generation failed"), "red coat"))
     describer.start()
     try:
         for track_id in (1, 2):
@@ -611,4 +594,30 @@ def test_a_reply_without_an_answer_is_a_failed_request_and_the_worker_goes_on(mo
     finally:
         describer.close()
     assert describer.failures == 1
+    assert describer.last_failure == "generation failed"
     assert describer.descriptions() == {2: "red coat"}
+
+
+def test_close_waits_for_the_description_in_flight():
+    """A thread inside a pyneat call when the process exits aborts it (core#1652), so close()
+    returns only once the model has answered the request it was given."""
+    started, release = threading.Event(), threading.Event()
+
+    class _SlowVlm:
+        def run(self, _request):
+            started.set()
+            assert release.wait(5.0), "the test never released the model"
+            return SimpleNamespace(text="late")
+
+    describer = _describer(_SlowVlm())
+    describer.start()
+    describer.request(1, np.zeros((16, 16, 3), dtype=np.uint8))
+    assert started.wait(5.0), "the worker never took the request"
+    closer = threading.Thread(target=describer.close)
+    closer.start()
+    closer.join(0.5)
+    assert closer.is_alive(), "close() returned while the model was still generating"
+    release.set()
+    closer.join(5.0)
+    assert not closer.is_alive(), "close() did not return once the model answered"
+    assert describer.descriptions() == {1: "late"}

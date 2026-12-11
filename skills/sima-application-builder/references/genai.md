@@ -15,14 +15,17 @@ classic `*_mpk.tar.gz` archive. `include/neat/genai.h`, `include/genai/`, and Co
 | Runs GenAI as one stage inside a larger `Graph` | `genai::graphs::VisionLanguage(...)` or `genai::graphs::SpeechTranscriber(...)` |
 
 Direct in-process calls are the simplest path for embedded logic and tests. Choose
-`GenAIServer` when the boundary is HTTP. Choose it also when the same process already holds a
-Neat `Model`: a GenAI model and a Neat `Model` cannot be built in one process
-([core#1564](https://github.com/sima-neat/core/issues/1564)). With the GenAI model built first,
-building the `Model`'s graph ends the process after `get_handle:FATAL:cannot respecify argc/argv`.
-With the `Model` built first, loading the GenAI model raises
-`RuntimeError: Failed to connect MLA-RT`. The two share the MLA across processes, so an
-application that detects and then generates runs the GenAI model behind `GenAIServer` in its own
-process and calls it over HTTP.
+`GenAIServer` when the boundary is HTTP. An application that detects and then generates holds
+its GenAI model beside its Neat `Model` in one process from Neat Core 0.7.0, as
+`examples/genai/tracked-object-describer` does: it loads a `VisionLanguageModel` after the
+detector's `Model` and calls `run()` from a worker thread, so a generation never blocks the pull
+loop. On Neat Core 0.6.2 and older the second of the two fails to open the MLA
+([core#1564](https://github.com/sima-neat/core/issues/1564)): with the GenAI model built first,
+building the `Model`'s graph ends the process after `get_handle:FATAL:cannot respecify argc/argv`,
+and with the `Model` built first, loading the GenAI model raises
+`RuntimeError: Failed to connect MLA-RT`. On those versions the GenAI side runs behind
+`GenAIServer` in its own process. Either way the two share the MLA, so bound and pace generation
+as the optimizer skill's "Pace GenAI generation against inference" describes.
 
 ## GenAIModel
 

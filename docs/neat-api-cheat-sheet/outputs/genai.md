@@ -43,7 +43,8 @@ Use `GenAIServer` when other programs, a browser, or another device should call
 the model over HTTP. Core's guide recommends it for most applications.
 
 Use `VisionLanguageModel` or `ASRModel` directly when your own process owns the
-model call, for example a script that answers one question about one image.
+model call, for example a script that answers one question about one image, or
+an application that detects with a `Model` and describes what it found.
 
 Use `genai::graphs::VisionLanguage(...)` or `genai::graphs::SpeechTranscriber(...)`
 when the model is one stage in a larger `Graph`. See the language and graph
@@ -289,15 +290,16 @@ running.
 
 ## Pitfalls
 
-- **A GenAI model and a Neat `Model` cannot be built in one process.**
-  Whichever is second fails on the MLA handle. With the GenAI model first,
-  building the `Model`'s graph ends the program after
+- **A GenAI model and a Neat `Model` share one process from Neat Core 0.7.0.**
+  On 0.6.2 and older, whichever is second fails on the MLA handle: with the
+  GenAI model first, building the `Model`'s graph ends the program after
   `get_handle:FATAL:cannot respecify argc/argv`, and no `try` block catches
-  it. With the `Model` first, loading the GenAI model raises
-  `RuntimeError: Failed to connect MLA-RT`. The two share the MLA across
-  processes, so run the GenAI side behind `GenAIServer` in its own process
-  and call it over HTTP. Core issue
-  [#1564](https://github.com/sima-neat/core/issues/1564).
+  it; with the `Model` first, loading the GenAI model raises
+  `RuntimeError: Failed to connect MLA-RT`. On those versions run the GenAI
+  side behind `GenAIServer` in its own process and call it over HTTP. Core
+  issue [#1564](https://github.com/sima-neat/core/issues/1564). In one
+  process a frame can wait behind queued generation, so bound how much
+  generation is outstanding, as tracked-object-describer does.
 - **`start()` with a busy port throws** `GenAIServer failed to listen on
   <host>:<port>`. The server keeps its models, so pick a free port in a new
   `GenAIServerOptions` or free the port and call `start()` again.
@@ -356,10 +358,10 @@ running.
 ## Used in
 
 - [neat-genai-studio](../../../examples/genai/neat-genai-studio/) (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
-- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`GenAIServerOptions` with `host` and `port`, then `GenAIServer` with `add_model`, `start`, `stop`, in `src/python/genai_server.py`, Python)
+- [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`VisionLanguageModel` beside a `Model` in one process, with `run`; `GenerationRequest` with `system_prompt`, `prompt`, `images` and `max_new_tokens`, in `src/python/utils/describer.py`; Python)
 
-No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`,
-`GenerationStream`, or the graph fragments.
+No shipped example uses C++, `GenAIModel`, `GenerationStream`, or the graph
+fragments.
 
 ## Source
 
