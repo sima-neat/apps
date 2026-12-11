@@ -172,12 +172,13 @@ class Spec:
     nodes: dict[str, Node]
     edges: list[Edge]
     builds: list[Build] = field(default_factory=list)
+    mode: str = ""
 
 
 # Parts the code names with a string, such as run.pull("frames"); the box quotes the name.
 NAMED_PARTS = {"Output", "Branch", "Combine"}
 
-SPEC_KEYS = {"title", "note", "nodes", "edges", "builds"}
+SPEC_KEYS = {"title", "note", "mode", "nodes", "edges", "builds"}
 BUILD_KEYS = {"call", "nodes"}
 NODE_KEYS = {"id", "label", "kind", "row", "col", "count", "detail"}
 EDGE_KEYS = {"from", "to", "label"}
@@ -279,7 +280,7 @@ def load_spec(path: Path) -> Spec:
         builds.append(build)
 
     return Spec(title=text_field(str(path), raw, "title"), note=text_field(str(path), raw, "note"),
-                nodes=nodes, edges=edges, builds=builds)
+                mode=text_field(str(path), raw, "mode"), nodes=nodes, edges=edges, builds=builds)
 
 
 def layout(spec: Spec) -> tuple[float, float]:

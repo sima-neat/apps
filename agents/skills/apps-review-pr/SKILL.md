@@ -71,12 +71,13 @@ finding against the current diff.
 - **Models:** the README's model source matches the example's `tests/test-scope.yaml` and
   follows the order `CONTRIBUTING.md` gives.
 - **Documentation:** read every added, changed, or deleted Markdown file as customer content.
-  Whenever an example changes, verify that its `topology.json` and `topology.svg` still match
-  what the code connects, even if the pull request did not touch them, and require updates in
-  the same pull request whenever its graph, models, inputs, outputs, or services change. Check
-  that `Concept` shows `topology.svg`, as `agents/skills/apps-draw-topology-image` says, with
-  no text flowgraph beside it. Check that the README guidance reproduces every step a customer
-  needs to prepare, configure, run, and verify the changed example.
+  Whenever an example changes, verify that its `topology.json` and `topology.svg` (and any
+  `topology-<mode>.{json,svg}` variants for alternate input modes) still match what the code
+  connects, even if the pull request did not touch them, and require updates in the same pull
+  request whenever its graph, models, inputs, outputs, or services change. Check that `Concept`
+  shows every topology image, as `agents/skills/apps-draw-topology-image` says, with no text
+  flowgraph beside it. Check that the README guidance reproduces every step a customer needs
+  to prepare, configure, run, and verify the changed example.
 - **Tests:** they follow `agents/skills/apps-write-example-tests/SKILL.md`. Each advertised behavior
   maps to an end-to-end assertion in both languages. Stateful examples test failure,
   replacement, stop, cleanup, and restart.

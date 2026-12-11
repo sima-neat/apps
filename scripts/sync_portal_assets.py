@@ -121,6 +121,14 @@ def main() -> int:
         topology_path = example.get("topology_path")
         if topology_path:
             example["topology_path"] = copy_asset(topology_path)
+        synced_topologies: list[dict[str, str]] = []
+        for entry in example.get("topologies", []):
+            path = entry.get("path")
+            synced = copy_asset(path) if path else None
+            if synced:
+                synced_topologies.append({"label": entry.get("label", ""), "path": synced})
+        if synced_topologies:
+            example["topologies"] = synced_topologies
 
         synced_asset_paths: list[str] = []
         for asset_path in example.get("asset_paths", []):

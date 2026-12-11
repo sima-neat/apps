@@ -318,11 +318,11 @@ def validate_portal_content(
 def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path) -> list[str]:
     """Require the topology image and spec for every example, and no text flowgraph beside it.
 
-    The spec, topology.json, is the source of the graph topology.
-    agents/skills/apps-draw-topology-image writes it, and scripts/render_topology.py draws
-    topology.svg from it.
+    The spec, topology.json (and any topology-<mode>.json variants for alternate input modes),
+    is the source of the graph topology. agents/skills/apps-draw-topology-image writes it, and
+    scripts/render_topology.py draws the matching SVG from it.
     """
-    expected = f"portal/assets/examples/{asset_dir.parent.name}/{asset_dir.name}/topology.svg"
+    prefix = f"portal/assets/examples/{asset_dir.parent.name}/{asset_dir.name}"
     errors = []
     visible, blocks = split_fenced_code_with_info(concept)
     indented = [("", block) for block in indented_code_blocks(HTML_COMMENT_RE.sub("", visible))]
@@ -332,21 +332,27 @@ def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path)
             "move the graph to topology.json with agents/skills/apps-draw-topology-image"
         )
     visible = HTML_COMMENT_RE.sub("", visible)
-    spec = asset_dir / "topology.json"
-    svg = (asset_dir / "topology.svg").resolve()
     images = [
         (readme_path.parent / raw.strip().strip("<>")).resolve()
         for raw in PREVIEW_IMAGE_RE.findall(visible)
     ]
-    if svg not in images:
-        errors.append(f"Concept must show the graph topology image: ![...]({expected})")
-    if not svg.is_file():
-        errors.append(f"Topology image does not exist: {expected}")
-    if not spec.is_file():
-        errors.append(
-            f"Topology spec does not exist: {expected[: -len('.svg')]}.json; "
-            "draw it with agents/skills/apps-draw-topology-image"
-        )
+    stems = {"topology"}
+    if asset_dir.is_dir():
+        stems.update(p.stem for p in asset_dir.glob("topology-*.json"))
+        stems.update(p.stem for p in asset_dir.glob("topology-*.svg"))
+    for stem in sorted(stems, key=lambda s: (s != "topology", s)):
+        expected = f"{prefix}/{stem}.svg"
+        spec = asset_dir / f"{stem}.json"
+        svg = (asset_dir / f"{stem}.svg").resolve()
+        if svg not in images:
+            errors.append(f"Concept must show the graph topology image: ![...]({expected})")
+        if not svg.is_file():
+            errors.append(f"Topology image does not exist: {expected}")
+        if not spec.is_file():
+            errors.append(
+                f"Topology spec does not exist: {prefix}/{stem}.json; "
+                "draw it with agents/skills/apps-draw-topology-image"
+            )
     return errors
 
 

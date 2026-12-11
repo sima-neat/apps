@@ -483,7 +483,18 @@ function DetailPage({ catalog }) {
   const githubUrl = githubUrlForExample(example);
   const displayName = example?.name || example?.binary_name || decodedId;
   const previewImage = example?.image_path ? portalAssetUrl(example.image_path) : "";
-  const topologyImage = example?.topology_path ? portalAssetUrl(example.topology_path) : "";
+  const topologies = useMemo(() => {
+    if (example?.topologies?.length) {
+      return example.topologies
+        .filter((item) => item?.path)
+        .map((item) => ({ label: item.label || "Default", src: portalAssetUrl(item.path) }));
+    }
+    return example?.topology_path
+      ? [{ label: "Default", src: portalAssetUrl(example.topology_path) }]
+      : [];
+  }, [example]);
+  const [activeTopologyIndex, setActiveTopologyIndex] = useState(0);
+  const activeTopology = topologies[activeTopologyIndex] || topologies[0] || null;
   const summaryHtml = marked.parseInline(example?.summary || "No summary available.");
   const docPanelRef = useRef(null);
   const [activeSection, setActiveSection] = useState("");
@@ -505,6 +516,7 @@ function DetailPage({ catalog }) {
   }, [example]);
 
   useEffect(() => {
+    setActiveTopologyIndex(0);
     setActiveSection(groups[0]?.id || "");
     const target = document.getElementById(window.location.hash.slice(1));
     if (target) target.scrollIntoView();
@@ -592,11 +604,36 @@ function DetailPage({ catalog }) {
         ) : null}
       </header>
 
-      {topologyImage ? (
+      {activeTopology ? (
         <figure id="graph-topology" className="detail-topology">
-          <figcaption>Graph topology</figcaption>
+          <div className="detail-topology-header">
+            <figcaption>Graph topology</figcaption>
+            {topologies.length > 1 ? (
+              <div className="detail-topology-tabs" role="tablist" aria-label="Graph topology input modes">
+                {topologies.map((item, index) => (
+                  <button
+                    key={item.src}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === activeTopologyIndex}
+                    className={`detail-topology-tab${index === activeTopologyIndex ? " active" : ""}`}
+                    onClick={() => setActiveTopologyIndex(index)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <div className="detail-topology-scroll">
-            <img src={topologyImage} alt={`${displayName} graph topology`} />
+            <img
+              src={activeTopology.src}
+              alt={
+                topologies.length > 1
+                  ? `${displayName} graph topology (${activeTopology.label})`
+                  : `${displayName} graph topology`
+              }
+            />
           </div>
         </figure>
       ) : null}

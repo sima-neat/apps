@@ -37,8 +37,12 @@ example's image has the same style.
    ```
 
    The Apps Portal hides `Concept`, so it shows the image under the example's title from the
-   catalog's `topology_path`, which `scripts/generate_catalog.py` sets when `topology.svg`
-   exists.
+   catalog's `topologies` list (and `topology_path`), which `scripts/generate_catalog.py` builds
+   from `topology.svg` and any `topology-<mode>.svg` variants. When an example builds different
+   graphs for different input modes (such as `rtsp`, `http`, `usb` MJPEG, `usb` YUYV, or
+   `image_dir`), write `topology.json` for the default mode and `topology-<mode>.json` for each
+   alternate mode, set `"mode"` on every spec for the portal's mode tabs, and reference every
+   rendered SVG in `Concept`.
 7. Commit `topology.json` and `topology.svg` together.
    `python3 scripts/render_topology.py --check <spec>` fails when the SVG does not match its
    spec.
@@ -127,6 +131,9 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
 
 - `title` is the question the graph answers: "How does a frame move through `<example>`?", or
   "How does an image move through `<example>`?" for an example that reads image files.
+- `mode` is optional on a single-graph example and required on every spec of an example with
+  multiple topology files (`topology.json` plus `topology-<mode>.json`): a short tab label for
+  the Apps Portal, such as `"RTSP"`, `"USB MJPEG"`, `"USB YUYV"`, or `"Image folder"`.
 - `note` is optional, one short line drawn under the title for what applies to the whole
   image: the config choice drawn when the config selects among several, such as `input.type`
   or `model.id`, with the others named in the README, or which program runs which part when
@@ -168,4 +175,4 @@ Text is ink `#0b1220`, and lines and edge labels are grey `#5f6972`, on a white 
 `#dfe3e6` border, so the image reads the same in the portal's light and dark themes.
 
 To change the style, change `scripts/render_topology.py` and this section together, then
-render every spec again: `python3 scripts/render_topology.py portal/assets/examples/*/*/topology.json`.
+render every spec again: `python3 scripts/render_topology.py portal/assets/examples/*/*/topology*.json`.
