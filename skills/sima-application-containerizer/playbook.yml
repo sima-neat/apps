@@ -1,0 +1,9 @@
+id: sima-application-containerizer
+name: SiMa Application Containerizer
+version: 0.1.0
+agents: [codex, claude]
+description: Package a working Neat application as an ARM64 Docker image in the Palette SDK, push it to the SDK's registry, and run, watch, and stop it on a Modalix DevKit.
+compatibility:
+  env_types: [sdk, board]
+  env_subtypes: [palette, modalix]
+  min_cli_version: 2.1.20

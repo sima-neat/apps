@@ -1,6 +1,6 @@
 ---
 name: sima-application-builder
-description: Build or change a Neat application with the public C++ or Python APIs. Use for a `Model` on inputs the application supplies, a `Graph` over camera, file, or RTSP sources, multi-stream or multi-model graphs, Insight output, GenAI models, and Docker packaging.
+description: Build or change a Neat application with the public C++ or Python APIs. Use for a `Model` on inputs the application supplies, a `Graph` over camera, file, or RTSP sources, multi-stream or multi-model graphs, Insight output, and GenAI models.
 ---
 
 # SiMa Application Builder
@@ -59,9 +59,9 @@ the public APIs. The project's own rules decide layout, configuration, and packa
    `SIGTERM`, and `SIGHUP` by setting a stop flag that every pull loop checks between pulls,
    and closes every `Run` and `Model::Runner` on every exit path. For
    Insight video and metadata or a local window, read
-   [application output](references/application-output.md). For Docker, read
-   [containers](references/containers.md). For the C++ CMake file and the configure and build
-   commands, read the C++ build section of [validation](references/validation.md). Done when
+   [application output](references/application-output.md). For the C++ CMake file and the
+   configure and build commands, read the C++ build section of
+   [validation](references/validation.md). Done when
    the application builds against the installed headers (C++), or, in Python, when every options object it uses has been
    constructed and every field set on the target without an error. An import alone does not
    check attribute names. Check them with a short script that builds the options and graph
@@ -78,6 +78,8 @@ the public APIs. The project's own rules decide layout, configuration, and packa
 
 - Measuring or raising throughput, lowering latency, and removing copies belong to the
   `sima-application-optimizer` skill.
+- Packaging the application as a Docker image and running it as a container on the DevKit
+  belong to the `sima-application-containerizer` skill.
 - Compiling a model belongs to the Model Compiler or LLiMa documentation. To download a model
   that is already compiled, follow [Model](references/model.md).
 - A PCIe host application uses the `simaai::neat::pcie` and `pyneatpcie` APIs on the host,

@@ -1,6 +1,5 @@
-// E2E test for face-detector.
-// Runs the binary with a real RetinaFace model and a local image folder, and verifies it exits
-// successfully and produces annotated output images.
+// E2E test for face-detector: runs the binary with a real RetinaFace model on a local image
+// folder and checks that it exits 0 and writes annotated images.
 #include "sima_examples/testing/test_process.h"
 #include "sima_examples/testing/test_config.h"
 
@@ -20,7 +19,8 @@ int main(int argc, char** argv) {
 
   // Resolve model directory (same env var used by Python tests).
   const char* models_dir_raw = env_or_null("SIMANEAT_APPS_TEST_MODELS_DIR");
-  const std::string models_dir = models_dir_raw ? models_dir_raw : "models";
+  // The application reads a relative model.path from the config file's folder.
+  const std::string models_dir = fs::absolute(models_dir_raw ? models_dir_raw : "models").string();
 
   const std::string model_path = configured_model_path("face-detector", models_dir);
 
@@ -45,9 +45,8 @@ int main(int argc, char** argv) {
   const fs::path config_path = fs::path(out_dir).parent_path() / "config.yaml";
   write_e2e_config("face-detector", config_path,
                    {{"model.path", model_path},
-                    {"io.input_dir", input_dir},
-                    {"io.output_dir", out_dir},
-                    {"runtime.num_runs", "1"}});
+                    {"input.source", input_dir},
+                    {"output.dir", out_dir}});
 
   int timeout = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 30000);
 
