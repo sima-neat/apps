@@ -37,8 +37,10 @@ processed, such as the link to a `VideoSender`.
   model with preprocessing, `MLA` for direct model input, `CPU` for CPU work.
 - The old processor names are deprecated aliases with the same meaning: `TensorMemory::EV74` and
   `A65`, `Tensor::cvu()`, and the target strings `"EV74"`, `"A65"`, `"CVU"` and `"APU"`. Use
-  `DSP`, `CPU`, `dsp()`, `"DSP"` and `"CPU"`. Python warns with `DeprecationWarning`. C++ warns
-  at compile time for the enum names and `cvu()`, and takes the strings without a warning.
+  `DSP`, `CPU`, `dsp()`, `"DSP"` and `"CPU"`. Python warns with `DeprecationWarning` for the
+  enum names, `cvu()`, and `"EV74"`, `"CVU"` and `"A65"` on model execution targets, and takes
+  decoder `next_element` strings without a warning. C++ warns at compile time for the enum names
+  and `cvu()`, and takes the strings without a warning.
 
 ## Send every frame to the VideoSender
 

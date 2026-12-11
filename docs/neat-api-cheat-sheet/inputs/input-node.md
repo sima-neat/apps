@@ -112,7 +112,7 @@ policy and preprocessing metadata that the model expects. See
 | SiMa pool (deprecated) | `use_simaai_pool` | `use_simaai_pool` | `true` | Old switch for SiMa memory. `false` means `SystemMemory` | Never in new code. Use `memory_policy` |
 | Pool min buffers | `pool_min_buffers` | `pool_min_buffers` | `1` | Minimum buffers in the input pool | Rarely |
 | Pool max buffers | `pool_max_buffers` | `pool_max_buffers` | `2` | Maximum buffers in the input pool. A synchronous build is the one-frame-in, one-result-out build that `Graph::run(inputs)` makes; `build(seed)` is not one. In a synchronous build, when both pool options keep their defaults, Core raises this to the largest buffer count of the pipeline. A value you set is kept | More frames must be in flight at once, for example a model input shared by several streams |
-| Memory policy | `memory_policy` | `memory_policy` | `InputMemoryPolicy::Auto` | Where Core allocates input buffers. See the `InputMemoryPolicy` table | Keep `Auto`. Set `SystemMemory` when the whole graph runs on the board's CPU. Set `Ev74` or `Dms0` only together with tensors created in that memory, otherwise `push()` fails with `CPU-backed Tensor pushed into a device-visible EV74/DMS route` |
+| Memory policy | `memory_policy` | `memory_policy` | `InputMemoryPolicy::Auto` | Where Core allocates input buffers. See the `InputMemoryPolicy` table | Keep `Auto`. Set `SystemMemory` when the whole graph runs on the board's CPU. Set `Ev74` or `Dms0` only together with tensors created in that memory, otherwise `push()` fails with `CPU-backed Tensor pushed into a device-visible DSP/DMS route` |
 | Buffer name | `buffer_name` | `buffer_name` | `""` | Name of the input buffer in SiMa metadata. Also the stream label in Core logs | A model route expects a specific buffer name |
 | Preprocess metadata | `preprocess_meta` | `preprocess_meta` | Not set (`std::nullopt`, `None`) | Geometry of the model preprocessing (target size, letterbox, color), attached to each buffer so box decoding can map boxes back to the original frame | Do not fill it by hand. `Model::input_appsrc_options()` fills it |
 
@@ -150,7 +150,7 @@ does.
 ## Pitfalls
 
 - **A CPU tensor goes into a device input.** `push()` fails with
-  `CPU-backed Tensor pushed into a device-visible EV74/DMS route` in these
+  `CPU-backed Tensor pushed into a device-visible DSP/DMS route` in these
   cases only:
   - `memory_policy` is `Auto` and the first node after the input, skipping
     `Cast`, is `Preproc`, `Quant`, `Tess`, `QuantTess` or `CastTess`;
