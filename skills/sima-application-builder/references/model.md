@@ -109,10 +109,10 @@ boxes that the mAP counts.
 - When frames reach a model through `VideoConvert`, or `SimaDecode` with `raw_output = false`,
   the model failed on a DevKit with `GstSimaMeta needs nonnegative frame-id and timestamp`.
   Convert on the host and run a `Model::Runner`.
-- When you set `resize.mode` or `resize.pad_value`, also set `resize.enable = On`. Without it
-  the image is letterboxed with black padding (sima-neat/core#1721). Leave `resize.width` and
-  `resize.height` at `0`, so the size comes from the model. `Crop` turns the resize on by
-  itself. `COCO_YOLO` turns it on too, but forces `Letterbox` with pad 114.
+- `Stretch` or `resize.pad_value` alone leaves the image letterboxed with black padding
+  (sima-neat/core#1721). Set `resize.enable = On` unless another option such as `Crop` or a
+  typed `resize.interpolation` enables resizing. Leave `resize.width` and `resize.height` at
+  `0` to use the model size. `COCO_YOLO` forces `Letterbox` with pad 114.
 - When the model was trained on BGR, set `preprocess.color_convert.output_format = BGR`, and give
   `preprocess.normalize` mean and stddev in RGB order. They apply to pixels scaled to 0-1, so
   divide 0-255 statistics by 255. A wrong order or scale gives no error, only lower accuracy, so
@@ -240,7 +240,10 @@ boxes that the mAP counts.
 
 ## Run the model directly
 
-- `model.run(inputs)` is the shortest synchronous path.
+- `model.run(inputs)` reuses the first call's runner. A plain tensor that changes shape can
+  fail with `tensor changes are not supported`. Resize to one size before calling `run`, or
+  keep a separate model per shape. Tagged images can vary in size when dynamic preprocessing
+  is enabled and each image fits its configured limits.
 - `model.build(seed, Model::RouteOptions{}, run_options)` returns a `Model::Runner` for many
   pushes and pulls. In Python, call `model.build(seed, run_options=...)`. The `seed` holds
   tensors shaped by `input_specs()`, and the build runs it once. `push(...)` waits while the

@@ -30,40 +30,31 @@ do not set, such as a deeper queue on a combined output.
 
 ## Minimal example
 
-Split the source, then join the frame and its detections by frame ID. This is
-the detector's flow with frame saving turned on.
+Split the decoded frames and join each frame with its detections by frame ID.
+The [face recognizer](../../../examples/face-recognition/face-recognizer/) uses
+this pair to crop each face from the frame where it was found.
 
 C++
 
 ```cpp
-auto branch = simaai::neat::graphs::Branch("source", {"video", "model", "frame"});
-runtime.graph.connect(source, branch);
-runtime.graph.connect(branch, video_graph);
-runtime.graph.connect(branch, model_graph);
-runtime.graph.connect(model_graph, detections_graph);
-auto joined = simaai::neat::graphs::Combine({"frame", "detections"}, "detector_output",
-                                            simaai::neat::CombinePolicy::ByFrame);
-runtime.graph.connect(branch, frame_graph);
-runtime.graph.connect(frame_graph, joined);
-runtime.graph.connect(detections_graph, joined);
+auto decoded = simaai::neat::graphs::Branch("decoded", {"detector", "frame"});
+auto faces = simaai::neat::graphs::Combine({"frame", "detections"}, "faces");
+graph.connect(decoder, decoded);
+graph.connect(decoded, detections);
+graph.connect(decoded, faces);
+graph.connect(detections, faces);
 ```
 
 Python
 
 ```python
-branch = pyneat.graphs.branch("source", ["video", "model", "frame"])
-graph.connect(source, branch)
-graph.connect(branch, video_graph)
-graph.connect(branch, model_graph)
-graph.connect(model_graph, detections_graph)
-joined = pyneat.graphs.combine(["frame", "detections"], "detector_output",
-                               pyneat.CombinePolicy.ByFrame)
-graph.connect(branch, frame_graph)
-graph.connect(frame_graph, joined)
-graph.connect(detections_graph, joined)
+decoded = pyneat.graphs.branch("decoded", ["detector", "frame"])
+faces = pyneat.graphs.combine(["frame", "detections"], "faces")
+graph.connect(decoder, decoded)
+graph.connect(decoded, detections)
+graph.connect(decoded, faces)
+graph.connect(detections, faces)
 ```
-
-Complete flow: [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/)
 
 ## Options
 
@@ -83,7 +74,7 @@ A hand-built fan-in on a plain `nodes::Output` takes the same values through
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
 | None | `CombinePolicy::None` | `pyneat.CombinePolicy.None_` | Accepts one producer. More than one producer fails when the graph is built, with the exception in Pitfalls | Default of a plain `Output`, so an accidental fan-in does not mix samples |
-| By frame | `CombinePolicy::ByFrame` | `pyneat.CombinePolicy.ByFrame` | Waits for one sample from every input with the same `Sample::frame_id` and emits them as one bundle | A frame and the results computed from it, as in the detector above |
+| By frame | `CombinePolicy::ByFrame` | `pyneat.CombinePolicy.ByFrame` | Waits for one sample from every input with the same `Sample::frame_id` and emits them as one bundle | A frame and the results computed from it, as in the face recognizer above |
 | By PTS | `CombinePolicy::ByPts` | `pyneat.CombinePolicy.ByPts` | Same, matched on `Sample::pts_ns`, the presentation timestamp | Producers that keep media timestamps but do not carry frame IDs |
 | Round robin | `CombinePolicy::RoundRobin` | `pyneat.CombinePolicy.RoundRobin` | Forwards samples from all inputs fairly, one at a time, without bundling | Several independent live streams that share one model path |
 
@@ -127,8 +118,6 @@ the same results.
 
 ## Used in
 
-- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`Branch`, `Combine` with `ByFrame`)
-- [single-stream-instance-segmenter](../../../examples/segmentation/single-stream-instance-segmenter/) (`Branch`, `Combine` with `ByFrame`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`Branch` output straight into `Combine`, by frame)
 - [tracked-object-describer](../../../examples/genai/tracked-object-describer/) (`Branch` output straight into `Combine`, by frame, with the branch's other leg running the detector, so each frame is paired with its own detections)
 
