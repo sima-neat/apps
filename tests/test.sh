@@ -30,6 +30,7 @@ CONFIG_ENV_VARS=(
   SIMANEAT_TEST_RTSP_H265_URLS
   SIMANEAT_TEST_RTSP_MJPEG_URL
   SIMANEAT_TEST_RTSP_MJPEG_URLS
+  SIMANEAT_TEST_RTSP_FACES_URL
   SIMANEAT_TEST_HTTP_MJPEG_URL
   SIMANEAT_TEST_HTTP_MJPEG_URLS
   SIMANEAT_TEST_USB_CAMERA
@@ -114,9 +115,10 @@ Environment:
   SIMANEAT_TEST_RTSP_H265_URLS      Comma-separated RTSP H.265 URLs
   SIMANEAT_TEST_RTSP_MJPEG_URL      Single RTSP MJPEG stream URL
   SIMANEAT_TEST_RTSP_MJPEG_URLS     Comma-separated RTSP MJPEG URLs
+  SIMANEAT_TEST_RTSP_FACES_URL      Face stream for the face-recognizer e2e
   SIMANEAT_TEST_HTTP_MJPEG_URL      Single HTTP MJPEG stream URL
   SIMANEAT_TEST_HTTP_MJPEG_URLS     Comma-separated HTTP MJPEG URLs
-  SIMANEAT_TEST_USB_CAMERA          USB camera ID for the single-stream usb_camera e2e (DevKit only)
+  SIMANEAT_TEST_USB_CAMERA          USB camera ID for the single-stream usb_camera and usb_camera_yuyv e2e (DevKit only)
   SIMANEAT_APPS_TEST_TIMEOUT_MS     Timeout in ms (default: 180000)
   SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS  Receiver warmup progress timeout (default: 90000)
   SIMANEAT_APPS_HIGH_DENSITY_STREAM_PROGRESS_TIMEOUT_MS   Receiver measurement progress timeout (default: 30000)
@@ -233,6 +235,7 @@ resolve_test_runtime_env() {
   export SIMANEAT_TEST_RTSP_H265_URLS="${SIMANEAT_TEST_RTSP_H265_URLS:-}"
   export SIMANEAT_TEST_RTSP_MJPEG_URL="${SIMANEAT_TEST_RTSP_MJPEG_URL:-}"
   export SIMANEAT_TEST_RTSP_MJPEG_URLS="${SIMANEAT_TEST_RTSP_MJPEG_URLS:-}"
+  export SIMANEAT_TEST_RTSP_FACES_URL="${SIMANEAT_TEST_RTSP_FACES_URL:-}"
   export SIMANEAT_TEST_HTTP_MJPEG_URL="${SIMANEAT_TEST_HTTP_MJPEG_URL:-}"
   export SIMANEAT_TEST_HTTP_MJPEG_URLS="${SIMANEAT_TEST_HTTP_MJPEG_URLS:-}"
   export SIMANEAT_APPS_TEST_INSIGHT_HOST="${SIMANEAT_APPS_TEST_INSIGHT_HOST:-127.0.0.1}"
@@ -401,6 +404,7 @@ preflight_e2e_env() {
   local rtsp_h265_urls="${SIMANEAT_TEST_RTSP_H265_URLS:-}"
   local rtsp_mjpeg_url="${SIMANEAT_TEST_RTSP_MJPEG_URL:-}"
   local rtsp_mjpeg_urls="${SIMANEAT_TEST_RTSP_MJPEG_URLS:-}"
+  local rtsp_faces_url="${SIMANEAT_TEST_RTSP_FACES_URL:-}"
   local http_mjpeg_url="${SIMANEAT_TEST_HTTP_MJPEG_URL:-}"
   local http_mjpeg_urls="${SIMANEAT_TEST_HTTP_MJPEG_URLS:-}"
   local models_dir="${models_dir_raw:-${ROOT_DIR}/models}"
@@ -441,6 +445,7 @@ preflight_e2e_env() {
   echo "  SIMANEAT_TEST_RTSP_H265_URLS   : $(format_env_status "${rtsp_h265_urls}") -> $(format_env_value "${rtsp_h265_urls}")"
   echo "  SIMANEAT_TEST_RTSP_MJPEG_URL   : $(format_env_status "${rtsp_mjpeg_url}") -> $(format_env_value "${rtsp_mjpeg_url}")"
   echo "  SIMANEAT_TEST_RTSP_MJPEG_URLS  : $(format_env_status "${rtsp_mjpeg_urls}") -> $(format_env_value "${rtsp_mjpeg_urls}")"
+  echo "  SIMANEAT_TEST_RTSP_FACES_URL   : $(format_env_status "${rtsp_faces_url}") -> $(format_env_value "${rtsp_faces_url}")"
   echo "  SIMANEAT_TEST_HTTP_MJPEG_URL   : $(format_env_status "${http_mjpeg_url}") -> $(format_env_value "${http_mjpeg_url}")"
   echo "  SIMANEAT_TEST_HTTP_MJPEG_URLS  : $(format_env_status "${http_mjpeg_urls}") -> $(format_env_value "${http_mjpeg_urls}")"
 
@@ -525,7 +530,7 @@ preflight_e2e_env() {
         -z "${rtsp_mjpeg_urls}" && -z "${http_mjpeg_url}" && -z "${http_mjpeg_urls}" ]]; then
     echo "  [WARN] no codec stream env configured; stream e2e tests will skip."
     echo "  [WARN] stream e2e tests: single-stream-object-detector, single-stream-instance-segmenter,"
-    echo "         multi-stream-object-detector, multi-stream-tracker."
+    echo "         multi-stream-object-detector, multi-stream-tracker, face-recognizer."
     echo "  [WARN] start the required streams in Insight before e2e:"
     echo "         https://developer.sima.ai/software/tools/insight/"
     echo "         export SIMANEAT_TEST_RTSP_H264_URL=<rtsp-h264-url>"
@@ -555,6 +560,9 @@ preflight_e2e_env() {
     fi
     if [[ -z "${rtsp_mjpeg_url}" ]]; then
       echo "  [WARN] SIMANEAT_TEST_RTSP_MJPEG_URL is unset; single-stream RTSP MJPEG tests may skip."
+    fi
+    if [[ -z "${rtsp_faces_url}" ]]; then
+      echo "  [WARN] SIMANEAT_TEST_RTSP_FACES_URL is unset; the face-recognizer face-stream e2e is not run, even under --strict."
     fi
     if [[ -z "${http_mjpeg_url}" ]]; then
       echo "  [WARN] SIMANEAT_TEST_HTTP_MJPEG_URL is unset; single-stream HTTP MJPEG tests may skip."

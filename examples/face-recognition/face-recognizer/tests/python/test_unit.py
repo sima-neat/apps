@@ -1,341 +1,185 @@
-"""Unit tests for the face recognizer."""
+"""Unit tests of the face recognizer's own logic. tests/cpp/test_unit.cpp runs the same cases in
+C++."""
 
 from __future__ import annotations
 
 from pathlib import Path
-import subprocess
-import sys
 
+import cv2
 import numpy as np
 import pytest
 
-from tests.utils.config_cases import config_writer, load_example_main
+from tests.utils.config_cases import load_example_main, shipped_config
 
+EXAMPLE_DIR = Path(__file__).resolve().parents[2]
+COMMON_DIR = EXAMPLE_DIR / "src" / "common"
 
-EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
-MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-# The C++ unit test reads the same file, so both implementations agree on the format.
-GALLERY_FIXTURE = EXAMPLE_DIR / "tests" / "fixtures" / "gallery.bin"
+main_module = load_example_main(EXAMPLE_DIR, "face_recognizer_main")
+scrfd = main_module.scrfd
+recognition = main_module.recognition
+letterbox = main_module.letterbox
 
 pytestmark = pytest.mark.unit
 
-main_module = load_example_main(EXAMPLE_DIR, "face_recognizer_main")
-main_module.np = np  # main.py binds numpy lazily at runtime
 
-VALID_CONFIG = {
-    "model": {"scrfd": "models/scrfd.tar.gz", "arcface": "models/arcface.tar.gz"},
-    "gallery": {"path": "gallery.bin"},
-    "source": {
-        "type": "rtsp",
-        "rtsp": {"url": "rtsp://127.0.0.1:8554/src1", "tcp": True, "latency_ms": 100, "fps": 0},
-        "usb": {"camera": "camera", "width": 1280, "height": 720, "fps": 30},
-        "video_file": {"path": "clip.mp4"},
-    },
-    "inference": {"frames": 0, "min_score": 0.65, "nms_iou": 0.40, "max_faces": 100},
-    "match": {"threshold": 0.55, "margin": 0.12, "unknown_label": "Unknown"},
-    "enrollment": {
-        "images_dir": "people",
-        "video_path": "",
-        "name": "",
-        "sample_every": 5,
-        "min_score": 0.75,
-        "max_per_person": 0,
-    },
-    "output": {"insight": {"host": "127.0.0.1", "video_port": 9000, "metadata_port": 9100}},
-}
+def test_shipped_config_is_usable():
+    """The checks the application leaves to its config: the values it reads are usable."""
+    config = shipped_config(COMMON_DIR / "config.yaml")
+    # The packaged paths reach prebuilt-apps/models from the config file.
+    models = EXAMPLE_DIR.parents[2] / "models"
+    paths = {
+        entry.string("id"): (COMMON_DIR / entry.string("path")).resolve()
+        for entry in config.mapping_list("model")
+    }
+    assert paths == {
+        "detector": (models / "scrfd_2.5g_bnkps.mla_mpk.tar.gz").resolve(),
+        "embedding": (models / "w600k_r50.surgery_mpk.tar.gz").resolve(),
+    }
+    assert config.string("input.codec") in main_module.RTSP_CODECS
+    assert config.string("input.codec") in main_module.DECODE_TYPES
+    for key in ("input.width", "input.height", "input.fps", "input.rtsp.latency_ms",
+                "inference.frames", "output.insight.video_port_base",
+                "output.insight.metadata_port_base"):
+        assert config.integer(key) >= 0, key
+    # The decode compares logits with log(t / (1 - t)), which needs 0 < t < 1.
+    assert 0 < config.number("inference.min_score") < 1
+    # Cosine similarities of unit embeddings lie in [-1, 1].
+    assert 0 <= config.number("app.match_threshold") <= 1
+    assert 0 <= config.number("app.match_margin") <= 1
+    assert config.string("app.gallery_dir")
+    assert config.string("output.insight.host")
 
-# Writes VALID_CONFIG with overrides applied as ((section, ..., key), value).
-write_config = config_writer(VALID_CONFIG)
 
-
-def run_main(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [sys.executable, str(MAIN_PY), *args],
-        capture_output=True,
-        text=True,
-        cwd=str(EXAMPLE_DIR),
-        timeout=20,
+def scrfd_outputs() -> list[np.ndarray]:
+    """SCRFD outputs with every anchor below any score: logits, boxes, landmarks per stride."""
+    cells = [(scrfd.INPUT_SIZE // stride) ** 2 * scrfd.ANCHORS_PER_CELL for stride in scrfd.STRIDES]
+    return (
+        [np.full(count, -10.0, dtype=np.float32) for count in cells]
+        + [np.zeros((count, 4), dtype=np.float32) for count in cells]
+        + [np.zeros((count, 10), dtype=np.float32) for count in cells]
     )
 
 
-def unit_embedding(axis: int, along_next: float = 0.0):
-    embedding = np.zeros(main_module.EMBEDDING_DIM, dtype=np.float32)
-    embedding[axis] = 1.0
-    embedding[axis + 1] = along_next
-    return embedding / np.linalg.norm(embedding)
+def put_face(outputs, stride_index, row, column, anchor, logit, sides, points):
+    stride = scrfd.STRIDES[stride_index]
+    index = (row * (scrfd.INPUT_SIZE // stride) + column) * scrfd.ANCHORS_PER_CELL + anchor
+    outputs[stride_index][index] = logit
+    outputs[3 + stride_index][index] = sides
+    outputs[6 + stride_index][index] = points
 
 
-class TestMainEntrypoint:
-    def test_help_lists_the_options(self):
-        result = run_main("--help")
+def test_decode_maps_faces_to_frame_pixels_and_keeps_the_best():
+    outputs = scrfd_outputs()
+    # Stride 16, cell row 20, column 30: the anchor center is (480, 320) in the model input.
+    put_face(outputs, 1, 20, 30, 1, 3.0, [2, 3, 4, 5], [1, 1, -1, 1, 0, 0, 1, -1, -1, -1])
+    # A weaker detection of the same face at stride 8, removed by NMS.
+    put_face(outputs, 0, 40, 60, 0, 2.0, [4, 6, 8, 10], [0] * 10)
+    # A face below min_score (sigmoid(0) = 0.5).
+    put_face(outputs, 2, 5, 5, 0, 0.0, [1, 1, 1, 1], [0] * 10)
+    # A 1280x720 frame fits the 640x640 input at half size, with 140 rows of bars on top.
+    fit = letterbox(1280, 720, scrfd.INPUT_SIZE, scrfd.INPUT_SIZE)
+    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (640, 360, 0, 140)
 
-        assert result.returncode == 0
-        assert "--config" in result.stdout
-        assert "--enroll" in result.stdout
-        assert "--validate-config-only" in result.stdout
+    faces = scrfd.decode(outputs, fit, 0.6, 10)
 
-    def test_missing_config_file_exits_with_code_2(self):
-        result = run_main("--config", "does-not-exist.yaml")
-
-        assert result.returncode == 2
-        assert "config file not found" in result.stderr
-
-    @pytest.mark.parametrize(("flags", "mode"), [((), "recognize"), (("--enroll",), "enroll")])
-    def test_validate_config_only_reports_the_mode(self, tmp_path, flags, mode):
-        config_path = str(write_config(tmp_path))
-
-        result = run_main("--config", config_path, *flags, "--validate-config-only")
-
-        assert result.returncode == 0
-        assert f"mode={mode}" in result.stdout
-
-    def test_the_shipped_config_parses(self):
-        cfg = main_module.load_app_config(EXAMPLE_DIR / "src" / "common" / "config.yaml")
-
-        assert cfg.scrfd_model == "models/scrfd_2.5g_bnkps.mla_mpk.tar.gz"
-        assert cfg.arcface_model == "models/w600k_r50.surgery_mpk.tar.gz"
-        assert cfg.source_type == "rtsp"
+    assert len(faces) == 1
+    face = faces[0]
+    assert face.score == pytest.approx(1 / (1 + np.exp(-3.0)))
+    # x: (480 -/+ side * 16) / 0.5, y: (320 -/+ side * 16 - 140) / 0.5.
+    assert [face.x1, face.y1, face.x2, face.y2] == pytest.approx([896, 264, 1088, 520])
+    assert face.landmarks[0] == pytest.approx([992, 392])
+    assert face.landmarks[4] == pytest.approx([928, 328])
+    assert face.class_id == -1
 
 
-class TestConfig:
-    def test_omitted_values_fall_back_to_documented_defaults(self, tmp_path):
-        raw = {
-            "model": VALID_CONFIG["model"],
-            "gallery": VALID_CONFIG["gallery"],
-            "source": {"rtsp": {"url": "rtsp://127.0.0.1:8554/src1"}},
-            "output": {"insight": {"host": "127.0.0.1"}},
-        }
+def test_decode_returns_at_most_max_faces_best_first():
+    outputs = scrfd_outputs()
+    put_face(outputs, 2, 2, 2, 0, 1.0, [1, 1, 1, 1], [0] * 10)
+    put_face(outputs, 2, 15, 15, 0, 2.0, [1, 1, 1, 1], [0] * 10)
+    fit = letterbox(640, 640, scrfd.INPUT_SIZE, scrfd.INPUT_SIZE)
 
-        cfg = main_module.load_app_config(write_config(tmp_path, root=raw))
-
-        assert cfg.source_type == "rtsp"
-        assert cfg.rtsp_tcp is True
-        assert cfg.rtsp_latency_ms == 100
-        assert cfg.frames == 0
-        assert cfg.min_score == pytest.approx(0.65)
-        assert cfg.nms_iou == pytest.approx(0.40)
-        assert cfg.max_faces == 100
-        assert cfg.match_threshold == pytest.approx(0.55)
-        assert cfg.match_margin == pytest.approx(0.12)
-        assert cfg.unknown_label == "Unknown"
-        assert cfg.enroll_sample_every == 5
-        assert cfg.enroll_min_score == pytest.approx(0.75)
-        assert cfg.video_port == 9000
-        assert cfg.metadata_port == 9100
-
-    def test_a_video_file_needs_no_insight_host(self, tmp_path):
-        overrides = [(("source", "type"), "video_file"), (("output", "insight", "host"), "")]
-
-        cfg = main_module.load_app_config(write_config(tmp_path, overrides))
-
-        assert cfg.live is False
-
-    @pytest.mark.parametrize(
-        ("path", "value", "message"),
-        [
-            (("model", "scrfd"), "", "model.scrfd must be set"),
-            (("model", "arcface"), "", "model.arcface must be set"),
-            (("gallery", "path"), "", "gallery.path must be set"),
-            (("source", "type"), "http", "source.type must be rtsp, usb or video_file"),
-            (("source", "rtsp", "url"), "", "source.rtsp.url must be set"),
-            (("source", "rtsp", "tcp"), "yes", "source.rtsp.tcp must be true or false"),
-            (("source", "rtsp", "latency_ms"), -1, "source.rtsp.latency_ms must be >= 0"),
-            (("inference", "frames"), -1, "inference.frames must be >= 0"),
-            (("inference", "frames"), 1.5, "inference.frames must be an integer"),
-            (("inference", "min_score"), 1.0, "inference.min_score must be greater than 0"),
-            (("inference", "nms_iou"), 1.5, "inference.nms_iou must be between 0 and 1"),
-            (("inference", "max_faces"), 0, "inference.max_faces must be > 0"),
-            (("match", "threshold"), 1.5, "match.threshold must be between 0 and 1"),
-            (("match", "margin"), -0.1, "match.margin must be between 0 and 1"),
-            (("output", "insight", "host"), "", "output.insight.host must be set"),
-            (("output", "insight", "video_port"), 0, "output.insight.video_port must be > 0"),
-            (("output", "insight", "metadata_port"), 0, "metadata_port must be > 0"),
-        ],
+    assert [face.score for face in scrfd.decode(outputs, fit, 0.6, 10)] == pytest.approx(
+        [1 / (1 + np.exp(-2.0)), 1 / (1 + np.exp(-1.0))]
     )
-    def test_an_invalid_value_is_rejected_with_its_key(self, tmp_path, path, value, message):
-        with pytest.raises(ValueError, match=message):
-            main_module.load_app_config(write_config(tmp_path, [(path, value)]))
+    assert len(scrfd.decode(outputs, fit, 0.6, 1)) == 1
 
-    @pytest.mark.parametrize(
-        ("path", "value", "message"),
-        [
-            (("camera",), "", "source.usb.camera must be set"),
-            (("fps",), 0, "source.usb.width, height and fps must be > 0"),
-            (("width",), 1281, "must be multiples of 8 and at most 2040"),
-            (("height",), 2048, "must be multiples of 8 and at most 2040"),
-        ],
+
+def test_photo_input_matches_the_graph_preprocessing():
+    """A photo goes through the preprocessing the DSP gives the frames, so a person's photo and
+    the same person in the stream give comparable embeddings."""
+    red = np.zeros((100, 200, 3), dtype=np.uint8)
+    red[:, :, 0] = 255
+
+    pixels, fit = scrfd.photo_input(red)
+
+    assert pixels.shape == (640, 640, 3) and pixels.dtype == np.float32
+    assert (fit.width, fit.height, fit.pad_left, fit.pad_top) == (640, 320, 0, 160)
+    # Black bars above and below, and the RGB photo scaled to [0, 1] with its channels kept.
+    assert not pixels[:160].any() and not pixels[480:].any()
+    assert pixels[320, 320] == pytest.approx([1.0, 0.0, 0.0])
+
+
+def test_alignment_moves_the_landmarks_onto_the_arcface_template():
+    angle = np.deg2rad(25.0)
+    rotation = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    landmarks = recognition.ARCFACE_TEMPLATE @ rotation.T * 1.7 + [400.0, 400.0]
+
+    matrix = recognition.similarity_transform(landmarks)
+
+    moved = landmarks @ matrix[:, :2].T + matrix[:, 2]
+    assert moved == pytest.approx(recognition.ARCFACE_TEMPLATE, abs=1e-6)
+    crop = recognition.aligned_face(np.full((1000, 1000, 3), 255, np.uint8), landmarks)
+    assert crop.shape == (112, 112, 3) and crop.dtype == np.float32
+    assert crop == pytest.approx(1.0)
+
+
+def gallery(*rows) -> recognition.Gallery:
+    return recognition.Gallery(
+        [f"person{index}" for index in range(len(rows))],
+        np.array([recognition.unit(np.array(row, dtype=np.float32)) for row in rows]),
     )
-    def test_an_invalid_usb_camera_mode_is_rejected(self, tmp_path, path, value, message):
-        overrides = [(("source", "type"), "usb"), (("source", "usb", *path), value)]
-
-        with pytest.raises(ValueError, match=message):
-            main_module.load_app_config(write_config(tmp_path, overrides))
-
-    @pytest.mark.parametrize(
-        ("overrides", "message"),
-        [
-            ([(("enrollment", "images_dir"), "")], "images_dir or enrollment.video_path must be"),
-            (
-                [(("enrollment", "video_path"), "person.mp4")],
-                "enrollment.name must be set with enrollment.video_path",
-            ),
-            ([(("enrollment", "sample_every"), 0)], "enrollment.sample_every must be > 0"),
-            ([(("enrollment", "min_score"), 1.5)], "enrollment.min_score must be between 0 and 1"),
-            ([(("enrollment", "max_per_person"), -1)], "enrollment.max_per_person must be >= 0"),
-        ],
-    )
-    def test_an_invalid_enrollment_is_rejected(self, tmp_path, overrides, message):
-        with pytest.raises(ValueError, match=message):
-            main_module.load_app_config(write_config(tmp_path, overrides), enroll=True)
-
-    def test_enrollment_does_not_need_a_source(self, tmp_path):
-        overrides = [(("source", "rtsp", "url"), ""), (("output", "insight", "host"), "")]
-
-        main_module.load_app_config(write_config(tmp_path, overrides), enroll=True)
-
-    def test_a_non_mapping_root_is_rejected(self, tmp_path):
-        config_path = tmp_path / "config.yaml"
-        config_path.write_text("- not\n- a mapping\n", encoding="utf-8")
-
-        with pytest.raises(ValueError, match="config root must be a mapping"):
-            main_module.load_app_config(config_path)
 
 
-class TestScrfdDecode:
-    @pytest.fixture
-    def cfg(self, tmp_path):
-        return main_module.load_app_config(write_config(tmp_path))
+def test_match_names_a_person_only_above_the_threshold_and_with_a_margin():
+    people = gallery([1, 0, 0], [0, 1, 0])
 
-    @pytest.fixture
-    def output(self):
-        """SCRFD output for a 640x640 input: scores, boxes and landmarks at strides 8, 16
-        and 32, two anchors per cell. Two anchors of one cell fire on the same box, and a
-        weaker face fires elsewhere."""
-        anchors = [(640 // stride) ** 2 * 2 for stride in (8, 16, 32)]
-        tensors = [np.full(count, -20.0, dtype=np.float32) for count in anchors]
-        tensors += [np.zeros((count, 4), dtype=np.float32) for count in anchors]
-        tensors += [np.zeros((count, 10), dtype=np.float32) for count in anchors]
-        # Stride 16, cell (column 10, row 12).
-        strong = (12 * 40 + 10) * 2
-        tensors[1][strong : strong + 2] = (3.0, 2.0)
-        tensors[4][strong : strong + 2] = (1.0, 2.0, 3.0, 4.0)
-        tensors[7][strong : strong + 2, 0::2] = 0.5 * np.arange(5)
-        tensors[7][strong : strong + 2, 1::2] = 1.0
-        # Stride 32, cell (column 2, row 15).
-        weak = (15 * 20 + 2) * 2
-        tensors[2][weak] = 1.0
-        tensors[5][weak] = 1.0
-        return tensors
-
-    def test_faces_are_in_source_pixels_strongest_first(self, cfg, output):
-        # A 1280x720 frame is halved and padded by 140 rows above and below.
-        letterbox = main_module.letterbox_for(1280, 720)
-
-        faces = main_module.decode_scrfd(output, cfg, letterbox)
-
-        assert letterbox == (0.5, 0, 140)
-        assert len(faces) == 2
-        assert faces[0].score == pytest.approx(0.9526, abs=1e-3)
-        assert faces[0].box == pytest.approx([288.0, 40.0, 416.0, 232.0])
-        assert faces[0].landmarks[0] == pytest.approx([320.0, 136.0])
-        assert faces[0].landmarks[4] == pytest.approx([384.0, 136.0])
-        assert faces[1].box[:2] == pytest.approx([64.0, 616.0])
-
-    def test_max_faces_limits_the_result(self, tmp_path, output):
-        cfg = main_module.load_app_config(
-            write_config(tmp_path, [(("inference", "max_faces"), 1)])
-        )
-
-        assert len(main_module.decode_scrfd(output, cfg, (0.5, 0, 140))) == 1
-
-    def test_min_score_drops_the_weaker_face(self, tmp_path, output):
-        cfg = main_module.load_app_config(
-            write_config(tmp_path, [(("inference", "min_score"), 0.8)])
-        )
-
-        assert len(main_module.decode_scrfd(output, cfg, (0.5, 0, 140))) == 1
-
-    def test_an_unexpected_tensor_count_is_rejected(self, cfg, output):
-        with pytest.raises(RuntimeError, match="expected 9 SCRFD output tensors"):
-            main_module.decode_scrfd(output[:6], cfg, (0.5, 0, 140))
+    assert recognition.match(np.array([0.9, 0.1, 0.0]), people, 0.55, 0.12) == 0
+    assert recognition.match(np.array([0.1, 0.9, 0.0]), people, 0.55, 0.12) == 1
+    # Below the threshold: similarity 0.45 to person 0.
+    assert recognition.match(np.array([0.45, 0.0, 0.89]), people, 0.55, 0.12) == -1
+    # A near tie: 0.74 and 0.67, less than the margin apart.
+    assert recognition.match(np.array([0.74, 0.67, 0.0]), people, 0.55, 0.12) == -1
+    # One person has no runner-up to tie with.
+    assert recognition.match(np.array([1.0, 0.0, 0.0]), gallery([1, 0, 0]), 0.55, 0.12) == 0
 
 
-class TestAlignment:
-    def test_the_transform_moves_the_landmarks_onto_the_template(self):
-        template = np.array(main_module.ARCFACE_TEMPLATE)
-
-        # The template doubled in size and shifted maps back by halving and shifting.
-        transform = main_module.similarity_transform(template * 2.0 + (50.0, 30.0))
-
-        assert transform == pytest.approx(np.array([[0.5, 0.0, -25.0], [0.0, 0.5, -15.0]]))
+def write_photo(path: Path, value: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(path), np.full((8, 8, 3), value, np.uint8))
 
 
-class TestMatching:
-    @pytest.fixture
-    def cfg(self, tmp_path):
-        return main_module.load_app_config(write_config(tmp_path))
+def test_gallery_averages_each_persons_photos_and_skips_photos_without_a_face(tmp_path):
+    write_photo(tmp_path / "Ann" / "front.png", 10)
+    write_photo(tmp_path / "Ann" / "side.png", 30)
+    write_photo(tmp_path / "Bob" / "front.png", 20)
+    write_photo(tmp_path / "Bob" / "blank.png", 0)
+    write_photo(tmp_path / "Eve" / "blank.png", 0)
+    embeddings = {10: [1.0, 0.0], 30: [0.0, 1.0], 20: [3.0, 4.0]}
 
-    @pytest.fixture
-    def people(self):
-        return [
-            main_module.Person("PersonA", unit_embedding(0)),
-            main_module.Person("PersonB", unit_embedding(1)),
-        ]
+    def embed_photo(rgb):
+        embedding = embeddings.get(int(rgb[0, 0, 0]))
+        return None if embedding is None else np.array(embedding)
 
-    def test_a_close_embedding_is_named(self, cfg, people):
-        name, similarity = main_module.match_embedding(unit_embedding(0, 0.2), people, cfg)
+    people = recognition.load_gallery(tmp_path, embed_photo)
 
-        assert name == "PersonA"
-        assert similarity == pytest.approx(0.9806, abs=1e-3)
-
-    def test_a_similarity_below_the_threshold_is_unknown(self, cfg, people):
-        assert main_module.match_embedding(unit_embedding(2), people, cfg)[0] == "Unknown"
-
-    def test_a_lead_smaller_than_the_margin_is_unknown(self, cfg, people):
-        name, similarity = main_module.match_embedding(unit_embedding(0, 0.9), people, cfg)
-
-        assert name == "Unknown"
-        assert similarity > cfg.match_threshold
-
-    def test_an_empty_gallery_names_nobody(self, cfg):
-        assert main_module.match_embedding(unit_embedding(0), [], cfg) == ("Unknown", 0.0)
+    assert people.names == ["Ann", "Bob"]
+    assert people.embeddings == pytest.approx(np.array([[0.7071068, 0.7071068], [0.6, 0.8]]))
 
 
-class TestGallery:
-    def test_the_shared_fixture_loads(self):
-        people = main_module.load_gallery(str(GALLERY_FIXTURE))
+def test_gallery_without_a_face_stops_the_application(tmp_path):
+    write_photo(tmp_path / "Eve" / "blank.png", 0)
 
-        assert [(person.name, person.samples) for person in people] == [
-            ("PersonA", 3),
-            ("PersonB", 1),
-        ]
-        assert people[0].mean[256] == pytest.approx(0.5)
-        assert people[1].mean[0] == pytest.approx(1.0)
-
-    def test_a_saved_gallery_matches_the_shared_fixture(self, tmp_path):
-        path = tmp_path / "gallery.bin"
-
-        main_module.save_gallery(main_module.load_gallery(str(GALLERY_FIXTURE)), str(path))
-
-        assert path.read_bytes() == GALLERY_FIXTURE.read_bytes()
-
-    def test_a_second_sample_is_averaged_into_the_same_person(self):
-        people = []
-
-        main_module.add_to_gallery(people, "PersonA", unit_embedding(0))
-        main_module.add_to_gallery(people, "PersonA", unit_embedding(1))
-
-        assert len(people) == 1
-        assert people[0].samples == 2
-        assert people[0].mean[:2] == pytest.approx([0.5, 0.5])
-
-    @pytest.mark.parametrize(
-        ("content", "message"),
-        [(b"not a gallery", "not a face-recognizer gallery"), (None, "gallery is truncated")],
-    )
-    def test_a_damaged_file_is_rejected(self, tmp_path, content, message):
-        path = tmp_path / "gallery.bin"
-        path.write_bytes(content if content is not None else GALLERY_FIXTURE.read_bytes()[:-8])
-
-        with pytest.raises(RuntimeError, match=message):
-            main_module.load_gallery(str(path))
+    with pytest.raises(RuntimeError):
+        recognition.load_gallery(tmp_path, lambda rgb: None)
+    with pytest.raises(RuntimeError):
+        recognition.load_gallery(tmp_path / "missing", lambda rgb: None)

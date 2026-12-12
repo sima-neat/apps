@@ -1,4 +1,4 @@
-#include "../../src/host/bbox_payload.h"
+#include "../../src/host/utils/bbox_payload.h"
 
 #include <cstring>
 #include <iostream>
