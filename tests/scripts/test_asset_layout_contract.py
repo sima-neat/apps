@@ -27,7 +27,6 @@ SCENE_IMAGES = {
     "000000564133.jpg",
     "000000566758.jpg",
     "000000570756.jpg",
-    "goldfish.jpg",
 }
 FACE_IMAGES = {
     "000000172877.jpg",
@@ -62,6 +61,7 @@ def test_datasets_hold_only_named_image_sets():
     assert sorted(path.name for path in DATASETS.iterdir()) == [
         "SOURCES.md",
         "faces",
+        "goldfish",
         "patchcore",
         "pcb",
         "scenes",
@@ -72,7 +72,7 @@ def test_sources_name_every_shipped_image():
     sources = (DATASETS / "SOURCES.md").read_text(encoding="utf-8")
     named = set(re.findall(r"^\| `([^`]+)` \|", sources, re.MULTILINE))
 
-    assert SCENE_IMAGES | FACE_IMAGES <= named
+    assert SCENE_IMAGES | FACE_IMAGES | {"goldfish.jpg"} <= named
     for image_set in ("pcb", "patchcore"):
         assert f"## `{image_set}/`" in sources
 

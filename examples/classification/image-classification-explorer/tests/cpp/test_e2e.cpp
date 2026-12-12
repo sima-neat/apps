@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
   }
   const char* goldfish_raw = env_or_null("SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE");
   const fs::path goldfish =
-      goldfish_raw ? goldfish_raw : "assets/datasets/scenes/goldfish.jpg";
+      goldfish_raw ? goldfish_raw : "assets/datasets/goldfish/goldfish.jpg";
   if (!fs::is_regular_file(goldfish)) {
     return skip_or_fail("goldfish test image not found: " + goldfish.string());
   }

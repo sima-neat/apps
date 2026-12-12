@@ -7,7 +7,8 @@ included, such as CC BY or CC0.
 
 ## `scenes/`
 
-Everyday scenes for object detection, depth estimation, and classification.
+Everyday scenes for object detection, depth estimation, and classification. Each shows
+at least one object of a COCO class, so every detector finds something in it.
 
 The COCO images come unchanged from the [COCO 2017](https://cocodataset.org/) validation
 set, which took them from Flickr. Each is licensed under
@@ -32,6 +33,11 @@ Flickr page when it was added here.
 | `000000564133.jpg` | ben.hollis | [Flickr](https://www.flickr.com/photos/dalangalma/8197453784/) |
 | `000000566758.jpg` | pasa47 | [Flickr](https://www.flickr.com/photos/pasa/8369612010/) |
 | `000000570756.jpg` | Victoria Reay | [Flickr](https://www.flickr.com/photos/vkreay/2385648150/) |
+
+## `goldfish/`
+
+One goldfish, ImageNet class 1, that every classification model must name in the
+classification e2e test.
 
 | File | Author | Source | License |
 | --- | --- | --- | --- |

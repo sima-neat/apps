@@ -99,11 +99,11 @@ Both languages print one line per image with the number of faces found and the
 file it wrote, then the number of images processed:
 
 ```text
-[1/21] 000000081061.jpg: 0 detections -> 000000081061_retinaface.png
-[2/21] 000000116439.jpg: 1 detections -> 000000116439_retinaface.png
-[3/21] 000000129492.jpg: 2 detections -> 000000129492_retinaface.png
+[1/8] 000000172877.jpg: 1 detections -> 000000172877_retinaface.png
+[2/8] 000000199771.jpg: 6 detections -> 000000199771_retinaface.png
+[3/8] 000000203389.jpg: 5 detections -> 000000203389_retinaface.png
 ...
-Done: 21 images processed
+Done: 8 images processed
 ```
 
 `output.dir` (`sandbox/face-detector` as shipped) then holds one annotated PNG

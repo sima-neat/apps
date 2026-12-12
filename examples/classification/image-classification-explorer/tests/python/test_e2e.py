@@ -21,7 +21,7 @@ APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 GOLDFISH = Path(
     os.environ.get("SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE", "").strip()
-    or APPS_ROOT / "assets" / "datasets" / "scenes" / "goldfish.jpg"
+    or APPS_ROOT / "assets" / "datasets" / "goldfish" / "goldfish.jpg"
 )
 GOLDFISH_CLASS_ID = 1
 # Every shipped model gives the goldfish at least this probability.

@@ -71,7 +71,7 @@ shipped config names. Neat cannot load the ZIP itself.
 
 Open `${APP_DIR}/src/common/config.yaml`. It reads the four downloaded models from `models/`. Set:
 
-- `input.source`: the folder of images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/scenes` folder holds 17 images: everyday scenes and a goldfish.
+- `input.source`: the folder of images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
 - `output.dir`: the folder for `classifications.csv`. Keep it apart from `input.source`.
 - `model`: delete entries to compare fewer models, keeping at least two. Each entry's `id` is one of `resnet_50`, `resnet_18`, `densenet_121`, and `resnext_101_64x4d`, and names the model in the output. Another 224 x 224 ImageNet classifier needs its ID added to `MODEL_IDS` in `main.py` and `kModelIds` in `main.cpp`. Each entry's `path` is its package, relative to the config file, and `labels` is the ImageNet label file, relative to the working directory.
 
@@ -99,24 +99,24 @@ The application names each model as it runs it, then prints one line per image
 with every model's class and probability and whether the models agree:
 
 ```text
-Classifying 21 images with resnet_50
-Classifying 21 images with resnet_18
-Classifying 21 images with densenet_121
-Classifying 21 images with resnext_101_64x4d
-[1/21] 000000081061.jpg: resnet_50 studio couch (0.99), resnet_18 rocking chair (0.54), densenet_121 studio couch (0.38), resnext_101_64x4d studio couch (0.23) -> disagree
-[2/21] 000000116439.jpg: resnet_50 canoe (0.61), resnet_18 paddle (0.42), densenet_121 umbrella (0.13), resnext_101_64x4d paddle (0.06) -> disagree
+Classifying 16 images with resnet_50
+Classifying 16 images with resnet_18
+Classifying 16 images with densenet_121
+Classifying 16 images with resnext_101_64x4d
+[1/16] 000000064084.jpg: resnet_50 French loaf (1.00), resnet_18 French loaf (0.59), densenet_121 French loaf (0.84), resnext_101_64x4d French loaf (0.25) -> agree
+[2/16] 000000065350.jpg: resnet_50 balance beam (0.34), resnet_18 stage (0.06), densenet_121 football helmet (0.33), resnext_101_64x4d knee pad (0.51) -> disagree
 ...
-Done: 21 images, 4 models -> sandbox/image-classification-explorer/classifications.csv
+Done: 16 images, 4 models -> sandbox/image-classification-explorer/classifications.csv
 ```
 
 `classifications.csv` holds one row per image and model, in the same order:
 
 ```text
 image,model,class_id,label,probability
-assets/datasets/coco/000000081061.jpg,resnet_50,831,studio couch,0.9915
-assets/datasets/coco/000000081061.jpg,resnet_18,765,rocking chair,0.5412
-assets/datasets/coco/000000081061.jpg,densenet_121,831,studio couch,0.3819
-assets/datasets/coco/000000081061.jpg,resnext_101_64x4d,831,studio couch,0.2307
+assets/datasets/scenes/000000064084.jpg,resnet_50,930,French loaf,0.9996
+assets/datasets/scenes/000000064084.jpg,resnet_18,930,French loaf,0.5935
+assets/datasets/scenes/000000064084.jpg,densenet_121,930,French loaf,0.8376
+assets/datasets/scenes/000000064084.jpg,resnext_101_64x4d,930,French loaf,0.2457
 ...
 ```
 

@@ -71,7 +71,7 @@ input size from the package, so both rows work with the same config.
 
 Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded default model from `models/`. Set:
 
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 17 images: everyday scenes and a goldfish.
+- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
 - `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
 - `model.path`: only for another model from the table above; a relative path starts at the config file.
 
@@ -99,14 +99,14 @@ The application prints one line per image with its detection count and output
 file, then the number of images it processed:
 
 ```text
-[1/21] 000000081061.jpg: 3 detections -> 000000081061_detr.png
-[2/21] 000000116439.jpg: 10 detections -> 000000116439_detr.png
+[1/16] 000000064084.jpg: 12 detections -> 000000064084_detr.png
+[2/16] 000000065350.jpg: 9 detections -> 000000065350_detr.png
 ...
-Done: 21 images processed
+Done: 16 images processed
 ```
 
 `output.dir` (default `sandbox/detr-object-detector`) then holds one annotated
-PNG per input image: 17 files for the packaged `assets/datasets/scenes` folder.
+PNG per input image: 16 files for the packaged `assets/datasets/scenes` folder.
 Detection counts vary by image. Both implementations print this format. A run
 that writes every file with `0 detections` usually means `inference.min_score`
 is too high for the content.

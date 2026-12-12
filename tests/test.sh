@@ -222,7 +222,7 @@ resolve_test_runtime_env() {
   export SIMANEAT_APPS_TEST_INPUT_DIR="${SIMANEAT_APPS_TEST_INPUT_DIR:-${APPS_ROOT}/assets/datasets/scenes}"
   export SIMANEAT_APPS_TEST_OUTPUT_DIR="${SIMANEAT_APPS_TEST_OUTPUT_DIR:-${APPS_ROOT}/sandbox-test}"
   export SIMANEAT_APPS_TEST_SCOPE_FILE="${SIMANEAT_APPS_TEST_SCOPE_FILE:-${APPS_ROOT}/examples}"
-  export SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE="${SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE:-${APPS_ROOT}/assets/datasets/scenes/goldfish.jpg}"
+  export SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE="${SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE:-${APPS_ROOT}/assets/datasets/goldfish/goldfish.jpg}"
   export SIMANEAT_APPS_TEST_KEEP_OUTPUT="${SIMANEAT_APPS_TEST_KEEP_OUTPUT:-1}"
   export SIMANEAT_APPS_TEST_WRITE_SUMMARY_LOGS="${SIMANEAT_APPS_TEST_WRITE_SUMMARY_LOGS:-1}"
   export SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS="${SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS:-1}"
@@ -411,7 +411,7 @@ preflight_e2e_env() {
   local input_dir="${input_dir_raw:-${ROOT_DIR}/assets/datasets/scenes}"
   local scope_file="${scope_file_raw:-${ROOT_DIR}/examples}"
   local output_dir="${output_dir_raw:-/tmp}"
-  local class_image="${class_image_raw:-${ROOT_DIR}/assets/datasets/scenes/goldfish.jpg}"
+  local class_image="${class_image_raw:-${ROOT_DIR}/assets/datasets/goldfish/goldfish.jpg}"
   local stream_languages=()
   [[ "${RUN_CPP}" -eq 0 ]] || stream_languages+=(--language cpp)
   [[ "${RUN_PYTHON}" -eq 0 ]] || stream_languages+=(--language python)

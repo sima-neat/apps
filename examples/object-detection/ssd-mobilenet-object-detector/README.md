@@ -64,7 +64,7 @@ The packaged config reads
 
 Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded model from `models/`. Set:
 
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 17 images: everyday scenes and a goldfish.
+- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
 - `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
 
 ## Run
@@ -91,14 +91,14 @@ The application prints one line per image with the file it wrote and the number
 of objects found, then how many images it processed:
 
 ```text
-[1/21] 000000081061.jpg -> 000000081061_jpg.png (3 detections)
-[2/21] 000000116439.jpg -> 000000116439_jpg.png (2 detections)
-[3/21] 000000129492.jpg -> 000000129492_jpg.png (3 detections)
+[1/16] 000000064084.jpg -> 000000064084_jpg.png (7 detections)
+[2/16] 000000065350.jpg -> 000000065350_jpg.png (3 detections)
+[3/16] 000000132796.jpg -> 000000132796_jpg.png (7 detections)
 ...
-Done: 21 images processed
+Done: 16 images processed
 ```
 
-`output.dir` then holds one annotated PNG per input image, 17 for the packaged
+`output.dir` then holds one annotated PNG per input image, 16 for the packaged
 `assets/datasets/scenes` folder. Both implementations print this format.
 
 ## Troubleshooting

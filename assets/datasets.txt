@@ -7,6 +7,7 @@ assets/datasets/faces/000000242946.jpg
 assets/datasets/faces/000000281759.jpg
 assets/datasets/faces/000000363666.jpg
 assets/datasets/faces/000000389812.jpg
+assets/datasets/goldfish/goldfish.jpg
 assets/datasets/patchcore/held_out_normal/normal_16.png
 assets/datasets/patchcore/held_out_normal/normal_17.png
 assets/datasets/patchcore/held_out_normal/normal_18.png
@@ -53,4 +54,3 @@ assets/datasets/scenes/000000541055.jpg
 assets/datasets/scenes/000000564133.jpg
 assets/datasets/scenes/000000566758.jpg
 assets/datasets/scenes/000000570756.jpg
-assets/datasets/scenes/goldfish.jpg

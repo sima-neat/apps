@@ -324,7 +324,7 @@ to compile source or run the Apps test suite.
 | `support/` | The shared library: code two or more examples need, under the same file and function names in each language, and in `support/labels/` every label file. `support/README.md` lists the modules and label files, and `agents/rules.md` says what goes there instead of an example's `utils/` or `src/common/` |
 | `skills/` | Customer skills that sima-cli installs |
 | `agents/` | Rules and skills for contributors' agents and the automatic review |
-| `assets/datasets/` | Image sets shipped with Apps and read by the e2e tests: `scenes/`, `faces/`, `pcb/`, `patchcore/`. `SOURCES.md` records the source and license of each image |
+| `assets/datasets/` | Image sets shipped with Apps and read by the e2e tests: `scenes/`, `goldfish/`, `faces/`, `pcb/`, `patchcore/`. `SOURCES.md` records the source and license of each image |
 | `assets/datasets.txt` | Every file under `assets/datasets/`, which CMake packages into both bundles |
 | `models/` | Ignored user-managed model packages |
 | `tests/` | Test runner and repository test support |
