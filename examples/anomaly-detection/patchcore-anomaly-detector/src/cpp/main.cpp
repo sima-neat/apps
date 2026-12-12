@@ -288,6 +288,8 @@ FrameResult defect_regions(const patchcore::MemoryBank& bank,
 void score_images(const sima_examples::Config& config, const fs::path& model_path,
                   const CalibratedBank& calibrated) {
   const fs::path input_dir = config.string("input.source");
+  sima_examples::require(fs::is_directory(input_dir),
+                         "input.source is not a directory: " + input_dir.string());
   const fs::path output_dir = config.string("output.dir");
   fs::create_directories(output_dir);
   sima_examples::require(!fs::equivalent(output_dir, input_dir),

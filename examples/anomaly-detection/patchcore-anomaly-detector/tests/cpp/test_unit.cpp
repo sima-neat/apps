@@ -147,11 +147,12 @@ bool test_percentile_threshold_interpolates_like_numpy() {
 }
 
 bool test_confidence_is_half_at_the_threshold_and_capped_at_one() {
-  return expect_true(std::abs(patchcore::confidence(20.0, 20.0) - 0.5) < 1e-9 &&
-                         std::abs(patchcore::confidence(30.0, 20.0) - 0.75) < 1e-9 &&
-                         patchcore::confidence(50.0, 20.0) == 1.0 &&
-                         patchcore::confidence(-1.0, 20.0) == 0.0,
-                     "confidence is 0.5 at the threshold and stays within 0 to 1");
+  return expect_true(
+      std::abs(patchcore::confidence(20.0, 20.0) - 0.5) < 1e-9 &&
+          std::abs(patchcore::confidence(30.0, 20.0) - 0.75) < 1e-9 &&
+          patchcore::confidence(50.0, 20.0) == 1.0 && patchcore::confidence(-1.0, 20.0) == 0.0 &&
+          patchcore::confidence(0.0, 0.0) == 0.0 && patchcore::confidence(1.0, 0.0) == 1.0,
+      "confidence is 0.5 at the threshold and stays within 0 to 1");
 }
 
 bool test_extract_hwc_transposes_channel_first_output() {
@@ -217,6 +218,10 @@ bool test_a_bank_for_another_model_or_bank_file_is_rejected() {
   // A bank_meta.json without bank_sha256 skips the bank check.
   ok &= expect_true(!throws([&] { patchcore::verify_bank_hash({}, dir / "missing.npy"); }),
                     "a meta without bank_sha256 skips the bank check");
+  const fs::path legacy_meta = dir / "legacy_meta.json";
+  write_file(legacy_meta, R"({"patch_threshold": {"value": 8.25}})");
+  ok &= expect_true(throws([&] { (void)patchcore::load_bank_meta(legacy_meta); }),
+                    "a bank without preprocessing version is rejected");
   fs::remove_all(dir);
   return ok;
 }

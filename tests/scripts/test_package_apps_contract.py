@@ -188,6 +188,21 @@ def test_package_excludes_local_dataset_files(packaged):
         assert not any(name.endswith("/private.jpg") for name in archive)
 
 
+def test_datasets_list_matches_tracked_samples():
+    listed = (APPS_ROOT / "assets/datasets.txt").read_text(encoding="utf-8").splitlines()
+    assert listed == sorted(set(listed))
+    for rel in listed:
+        assert (APPS_ROOT / rel).is_file(), f"missing listed sample: {rel}"
+    tracked = subprocess.run(
+        ["git", "-C", str(APPS_ROOT), "ls-files", "assets/datasets", "assets/datasets-test"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if tracked.returncode == 0 and tracked.stdout.strip():
+        assert listed == sorted(tracked.stdout.splitlines())
+
+
 def test_packaged_readme_links_to_the_graph_at_the_built_commit(packaged):
     graph = f"https://raw.githubusercontent.com/sima-neat/apps/{APPS_SHA}/portal/assets/examples/demo.svg"
     readme = packaged[RUNTIME_ARCHIVE][f"prebuilt-apps/{DEMO}/README.md"]

@@ -152,7 +152,7 @@ def percentile_threshold(scores: list[float], percentile: float) -> float:
 def confidence(score: float, threshold: float) -> float:
     """A patch distance as the 0 to 1 confidence Insight shows as a percentage: 0.5 at the
     calibrated threshold, 1 at twice the threshold or more."""
-    if threshold == 0:
+    if threshold <= 0:
         return 1.0 if score > 0 else 0.0
     return min(max(score / (2.0 * threshold), 0.0), 1.0)
 

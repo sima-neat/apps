@@ -427,7 +427,7 @@ float percentile_threshold(std::vector<float> scores, double percentile) {
 }
 
 double confidence(double score, double threshold) {
-  if (threshold == 0.0) {
+  if (threshold <= 0.0) {
     return score > 0.0 ? 1.0 : 0.0;
   }
   return std::clamp(score / (2.0 * threshold), 0.0, 1.0);

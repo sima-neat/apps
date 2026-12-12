@@ -219,6 +219,8 @@ def defect_regions(
 def score_images(config: Config, model_path: Path, bank: memory_bank.MemoryBank, meta: dict) -> None:
     """Score every image of input.source and write it to output.dir with its regions outlined."""
     input_dir = Path(config.string("input.source"))
+    if not input_dir.is_dir():
+        raise ValueError(f"input.source is not a directory: {input_dir}")
     output_dir = Path(config.string("output.dir"))
     output_dir.mkdir(parents=True, exist_ok=True)
     if output_dir.samefile(input_dir):
