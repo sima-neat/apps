@@ -161,9 +161,9 @@ Insight shows each stream on its own channel, with a box, a label, an ID, and a 
 ## Source Files
 
 - C++ reference source: `src/cpp/main.cpp`
-- C++ tracker: `src/cpp/utils/tracker.h` and `src/cpp/utils/tracker.cpp`
+- C++ tracker: `../../../support/cpp/sima_examples/tracker.h` and `../../../support/cpp/sima_examples/tracker.cpp`
 - Python source: `src/python/main.py`
-- Python tracker: `src/python/utils/tracker.py`
+- Python tracker: `../../../support/python/sima_examples/tracker.py`
 - Shared config: `src/common/config.yaml`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.

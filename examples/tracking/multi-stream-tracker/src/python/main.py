@@ -23,12 +23,11 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
-from sima_examples import detection_egress
+from sima_examples import detection_egress, tracker
 from sima_examples.config import Config
 from sima_examples.labels import load_labels
 from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_streams
 from sima_examples.stop_signals import stop_on_signals
-from utils import tracker
 
 RTSP_CODECS = {"h264": pyneat.RtspCodec.H264, "h265": pyneat.RtspCodec.H265}
 DECODE_TYPES = {"h264": pyneat.SimaDecodeType.H264, "h265": pyneat.SimaDecodeType.H265}

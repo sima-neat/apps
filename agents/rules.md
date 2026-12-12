@@ -24,7 +24,7 @@ Place each piece of code by the first question it answers yes to:
 | Place | Holds | Examples |
 |---|---|---|
 | Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
-| `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the trackers' `tracker.*` |
+| `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the tiny drone tracker's `tracker.*` |
 | `src/host/`, `src/host/utils/` | A second program that runs on the PC a PCIe card is plugged into, built there from source and not packaged, and its own logic | PCIe high-density `main.cpp`, `frame_tracker.h` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
 | `support/labels/` | Every class-label file, one label per line in the model's class-ID order, named for its class set | `coco80.txt`, `pcb6.txt` |

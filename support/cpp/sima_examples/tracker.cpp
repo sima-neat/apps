@@ -1,6 +1,7 @@
 #include "tracker.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -9,7 +10,7 @@
 // independent of the others, so the filter is stored as four 2x2 blocks
 // (position, velocity) instead of one 8x8 matrix. The math is identical.
 
-namespace multi_stream_tracker {
+namespace sima_examples {
 namespace {
 
 constexpr double kGatedCost = 1.0e6;
@@ -373,4 +374,4 @@ MultiClassTracker::update(const std::vector<simaai::neat::Box>& detections, int 
   return tracked;
 }
 
-} // namespace multi_stream_tracker
+} // namespace sima_examples
