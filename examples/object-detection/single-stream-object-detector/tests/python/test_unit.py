@@ -67,7 +67,7 @@ def _usb_config(tmp_path: Path, usb_format: str) -> Path:
 @pytest.mark.parametrize("usb_format", ["mjpeg", "yuyv"])
 def test_the_usb_format_selects_the_capture_the_model_input_and_the_sender(tmp_path, usb_format):
     """No camera in CI, so the options each USB stage is opened with are what is checked."""
-    config = main_module.Config.load(_usb_config(tmp_path, usb_format))
+    config = shipped_config(_usb_config(tmp_path, usb_format))
     pyneat = main_module.pyneat
     stream = main_module.RtspStreamInfo(640, 480, 30)
     yuyv = usb_format == "yuyv"
