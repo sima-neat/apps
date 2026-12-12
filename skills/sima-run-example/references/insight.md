@@ -1,0 +1,184 @@
+# Insight
+
+How to find Insight, stream an example's input from it, check that the example's output
+reaches it, and build the link the user opens. Insight serves an HTTPS API on its main port,
+`9900` unless a port map says otherwise, with a self-signed certificate, so call it with
+`curl -k`. `INSIGHT` below is the API base URL the agent can reach, such as
+`https://127.0.0.1:9900`.
+
+## Find Insight
+
+Check these places in order, and use the first Insight that answers
+`curl -k -s "${INSIGHT}/api/envinfo"`:
+
+1. **In the SDK.** When the agent runs in the SDK, call `https://127.0.0.1:9900/api/envinfo`.
+   If it does not answer, Insight is stopped. After the user approved the plan, start it
+   with `insight-admin restart`. Trust the answer, not
+   `insight.serviceState` of `neat --json`, because that field can read `Stopped` while
+   Insight answers. The agent reaches it at `https://127.0.0.1:9900`. The DevKit
+   reaches it at the SDK host's address and at the host ports of the SDK's port map, as the
+   [ports table](#ports-the-devkit-uses) says. Take the address from `CONTAINER_HOST_IP` in
+   `~/.devkit-sync.rc`, which DevKit Sync writes each time it pairs. Use the container's
+   `NFS_SERVER_HOST_IP` only when that file sets none, because the container keeps the value
+   it was created with after a pairing with another DevKit.
+2. **On the DevKit.** Call `https://127.0.0.1:9900/api/envinfo` on the DevKit, through
+   `dk shell` from the SDK. Insight runs there when it answers. The example then reaches it
+   at `127.0.0.1` and the default ports of the [ports table](#ports-the-devkit-uses), even
+   when a port map is there: DevKit Sync copies the SDK's map to the DevKit, and Insight on the
+   DevKit reads it, so the URLs it returns can carry the SDK's ports. If `neat --json` on the DevKit lists
+   `components.insight.version` but nothing answers, Insight is installed and stopped. After
+   the user approved the plan, start it in the background with
+   `cd ~ || exit 1; setsid nohup ~/.simaai/neat-insight/venv/bin/neat-insight --port 9900 > /tmp/neat-insight.log 2>&1 < /dev/null &`,
+   or with `neat-insight` from `PATH` when that file is missing. It answers after about 20
+   seconds. Insight streams files with FFmpeg. If `start` or `prepare` fails with
+   `Unable to detect the media codec`, the Insight process finds no `ffprobe`. Ask the user to
+   run `sudo apt-get install -y ffmpeg` on the DevKit, restart Insight, and assign the slot
+   again, because the restart clears it. Do not check `ffprobe` in the agent's own shell,
+   because Insight's `PATH` can differ from it.
+3. **In an SDK paired with the DevKit, seen from the DevKit.** When the agent runs on the
+   DevKit, `~/.insight-config/neat-port-map.json` there means that an SDK copied its port map
+   to it. Insight then runs in that SDK, and the user knows the SDK host's address.
+4. **Elsewhere.** Ask the user for the Insight URL.
+
+If no Insight exists, tell the user that `sima-cli neat install insight` installs it on the
+DevKit, and ask before installing it.
+
+## Ports the DevKit uses
+
+| Port map entry | Default | The example uses it for |
+|---|---|---|
+| `rtsp.tcp.host` | TCP `8554` | the RTSP URL of a source slot, `rtsp://<host>:<port>/src<N>` |
+| `videoUDP.hostStart` | UDP `9000` | `output.insight.video_port_base`. Channel `N` uses this port plus `N`. |
+| `metadataUDP.hostStart` | UDP `9100` | `output.insight.metadata_port_base`. Channel `N` uses this port plus `N`. |
+| `mainUI.host` | TCP `9900` | the API and the main page the user opens |
+| `videoUI.host` | TCP `8081` | the viewer page the user opens |
+
+When Insight runs outside the SDK, the defaults apply. When it runs in the SDK, read the port
+the DevKit uses from the entry in `~/.insight-config/neat-port-map.json`, because the SDK
+publishes other ports when the defaults are taken. The file is in the SDK, and DevKit Sync
+copies it to the same path on the DevKit.
+
+Choose the first channel that no other program sends to:
+`curl -k -s "${INSIGHT}/api/ingest/stats"` lists the channels that received data in the last
+3 seconds, so a channel missing from it is idle now, not reserved. An example with several
+streams sends stream `i` to channel `first + i`, so choose a first channel with enough free
+channels after it. Set the two port keys to the base port plus the first channel.
+
+In the SDK, also check that both `videoUDP` and `metadataUDP` publish every channel the run
+needs: the last channel, `first + streams - 1`, plus `hostStart` must not pass the entry's
+`hostEnd`. `insightVideoChannels` in the port map is the number of channels, 4 unless the SDK
+was created with more, so a high-density profile can send to more channels than it publishes.
+When the range is too small, stop and do not start the run. Tell the user that the Palette SDK
+must be created again with more channels, up to 80, or that Insight can run outside the SDK.
+The user runs `sima-cli sdk setup --devkit <DevKit address> --insight-video-channels <n>` on
+the host PC, not in the SDK. It removes the SDK container and creates it again, and without
+`--devkit` the new container is not paired with the DevKit.
+
+## Choose a catalog video
+
+The README names the catalog asset to use. Use it, and skip this section.
+
+If the README names none, read the catalog with `curl -k -s "${INSIGHT}/api/media-catalog"`.
+Its `sources` describe each scene, and its `assets` list each scene's encodings, with `path`,
+`codec` (`h264`, `hevc`, or `mjpeg`), `width`, `height`, `fps`, and `profile`, such as
+`1080p30`. Choose:
+
+- the scene whose `title` and `description` best match what the example detects, as its
+  `Concept` says, such as traffic for a vehicle detector or people for a pose estimator
+- the asset in the codec the config's `input.codec` reads, where `hevc` is `h265`
+- the `1080p30` profile, unless the README asks for another size or rate anywhere, such as in
+  `Prerequisites` or a profile table
+- for an example that runs several tasks on the same streams, a scene that serves all of them,
+  such as a street with people and vehicles
+
+An example with several streams can use one video on every stream, unless its README asks
+for different videos.
+
+## Start the input stream
+
+1. **Find the file.** `curl -k -s "${INSIGHT}/api/media-files"` lists the media library.
+   Insight saves a catalog asset as
+   `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<container>`, such as
+   `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`. If that file exists, use it
+   and skip the import.
+2. **Import the asset.** The call prints its progress and ends with
+   `Saved catalog asset to <file>`, or with a line that starts `Catalog import failed:`:
+
+   ```bash
+   curl -k -sN -X POST -H 'Content-Type: application/json' \
+     -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/import/media-catalog"
+   ```
+
+   When the README makes its own video instead, such as a face stream from a script, upload
+   that file. It then shows in `/api/media-files` under its file name:
+
+   ```bash
+   curl -k -s -F "file=@<video file>" "${INSIGHT}/api/upload/media"
+   ```
+
+3. **Choose a source slot per stream.** Read the slots again now, not only when you made the
+   plan, because another program may have taken one since. If a slot or channel of the plan
+   is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
+   slots with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
+   its own slot with no `file` and the `stopped` state, even when the streams play the same
+   file. If the README or the config says that one URL may repeat in every `input.source`
+   entry, such as a high-density example with 20 or more streams, start one slot and put its
+   URL in every entry. A stopped slot that you set up earlier, for this or another example,
+   counts as free. Never use a slot that another program set up, whatever its state, and never one that
+   is `external` or `pulled`.
+4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
+   none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
+   `Rendition ready:`, `Reusing rendition:`, `Source frame rate matches`, or `Error:`:
+
+   ```bash
+   curl -k -s -X POST -H 'Content-Type: application/json' \
+     -d '{"index": <N>, "file": "<file>", "transport": "rtsp", "fps": <fps>}' "${INSIGHT}/api/mediasrc/assign"
+   curl -k -sN -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/prepare"
+   curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/start"
+   ```
+
+5. **Read the URL.** Read the slot's `urls.rtsp` from `/api/mediasrc`. It names the host the
+   API was called on, and the port Insight listens on. Replace that host with the Insight host
+   the DevKit reaches. Check the port against the [ports table](#ports-the-devkit-uses): in
+   the SDK, it must be `rtsp.tcp.host` from the port map, and for Insight on the DevKit,
+   `8554`. Replace it when it differs.
+
+The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
+5 once per slot. Keep the list of slots you started, because step 11 of the skill prints how
+to stop them:
+
+```bash
+curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/stop"
+```
+
+## Check the output
+
+Read `curl -k -s "${INSIGHT}/api/ingest/stats"` twice, 3 to 5 seconds apart, while the example
+runs. The counters add up over Insight's lifetime, including earlier runs on the same channel,
+so judge each one by its rise between the two readings. For each channel the example sends to:
+
+- `rtp.packets_received` rises. If it does not, the video does not reach Insight. Check
+  `output.insight.host` and the video port against this page.
+- `metadata.messages_received` rises, for an example that sends metadata.
+- For H.264, `media.seen_sps` and `media.seen_pps` are true. For H.265, `media.seen_vps` is
+  true too.
+
+## The link to open
+
+Ask Insight for the viewer link of the channels the example sends to:
+
+```bash
+curl -k -s "${INSIGHT}/api/viewer-url?src=<first>,<first+1>,...,<first+n-1>"
+```
+
+List every channel the example sends to, one per stream: `n` is the number of
+`input.source` entries, or 1 for a single USB or MIPI camera.
+
+The `url` field holds the link, on the `videoUI` port. It names the host the API was called
+on. Replace that host with one the user's browser reaches: in the SDK, the host of
+`insight.webUiUrl` from `neat --json`. For Insight on the DevKit, use the address the user or
+`dk status` gave for the DevKit, because the user's computer reached the DevKit there. For
+Insight in an SDK that the agent reaches from the DevKit, use the SDK host's address the user
+gave. If you have no such
+address, print the link once per address that `hostname -I` lists. Also print the main page,
+`https://<host>:<mainUI port>`, where the user can open the same channels.

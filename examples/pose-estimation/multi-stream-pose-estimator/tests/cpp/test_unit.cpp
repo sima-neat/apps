@@ -1,263 +1,92 @@
-#include "support/runtime/pull_status.h"
-#include "support/testing/test_checks.h"
-#include "support/testing/test_process.h"
+// The pose estimator's tests, as tests/python/test_unit.py.
+
+#include "sima_examples/config.h"
+#include "sima_examples/pose_egress.h"
+#include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
-#include <iostream>
 #include <string>
 #include <vector>
 
 namespace fs = std::filesystem;
 
-using sima_examples::pull_status_has_sample;
-using sima_examples::testing::expect_contains;
 using sima_examples::testing::expect_true;
-using sima_examples::testing::remove_dir;
-using sima_examples::testing::spawn_and_wait;
-using sima_examples::testing::write_scratch_config;
 
 namespace {
 
-bool test_help_runs(const std::string& binary) {
-  const auto result = spawn_and_wait(binary, {"--help"}, 20000);
-  return expect_true(result.exit_code == 0, "help exits with code 0") &&
-         expect_contains(result.stdout_text, "--config", "help mentions --config") &&
-         expect_contains(result.stdout_text, "--validate-config-only",
-                         "help mentions --validate-config-only");
-}
+const fs::path kExampleDir = "examples/pose-estimation/multi-stream-pose-estimator";
+// MetadataSender rejects a message above 65507 bytes, and Core's envelope around `data` takes the
+// rest.
+constexpr std::size_t kDataByteLimit = 65507 - 1024;
 
-bool test_missing_config_file_fails_cleanly(const std::string& binary) {
-  const auto result = spawn_and_wait(binary, {"--config", "does-not-exist.yaml"}, 20000);
-  return expect_true(result.exit_code == 2, "missing config exits with code 2") &&
-         expect_contains(result.stderr_text, "config file not found",
-                         "missing config error mentions config file not found");
-}
-
-bool test_validate_config_only_accepts_four_streams(const std::string& binary) {
-  const fs::path config_path = write_scratch_config(
-      "multi-stream-pose-estimator", "test_validate_config_only_accepts_four_streams",
-      "model:\n"
-      "  path: models/yolo26m-pose-int8-b1.tar.gz\n"
-      "streams:\n"
-      "  - rtsp://127.0.0.1:8554/src1\n"
-      "  - rtsp://127.0.0.1:8554/src2\n"
-      "  - rtsp://127.0.0.1:8554/src3\n"
-      "  - rtsp://127.0.0.1:8554/src4\n"
-      "input:\n"
-      "  codec: avc\n"
-      "  max_width: 2560\n"
-      "  max_height: 1440\n"
-      "inference:\n"
-      "  max_inflight_per_stream: 3\n"
-      "  max_inflight_total: 12\n"
-      "output:\n"
-      "  insight:\n"
-      "    host: 127.0.0.1\n");
-
-  const auto result =
-      spawn_and_wait(binary, {"--config", config_path.string(), "--validate-config-only"}, 20000);
-  const bool ok =
-      expect_true(result.exit_code == 0, "four-stream config validates") &&
-      expect_contains(result.stdout_text, "streams=4", "validate output reports stream count") &&
-      expect_contains(result.stdout_text, "max_inflight_per_stream=3",
-                      "validate output reports per-stream inflight limit") &&
-      expect_contains(result.stdout_text, "max_inflight_total=12",
-                      "validate output reports total inflight limit");
-  remove_dir(config_path.parent_path().string());
-  return ok;
-}
-
-bool test_validate_config_only_rejects_too_many_streams(const std::string& binary) {
-  const fs::path config_path = write_scratch_config(
-      "multi-stream-pose-estimator", "test_validate_config_only_rejects_too_many_streams",
-      "model:\n"
-      "  path: models/yolo26m-pose-int8-b1.tar.gz\n"
-      "streams:\n"
-      "  - rtsp://127.0.0.1:8554/src1\n"
-      "  - rtsp://127.0.0.1:8554/src2\n"
-      "  - rtsp://127.0.0.1:8554/src3\n"
-      "  - rtsp://127.0.0.1:8554/src4\n"
-      "  - rtsp://127.0.0.1:8554/src5\n"
-      "output:\n"
-      "  insight:\n"
-      "    host: 127.0.0.1\n");
-
-  const auto result =
-      spawn_and_wait(binary, {"--config", config_path.string(), "--validate-config-only"}, 20000);
-  const bool ok = expect_true(result.exit_code == 1, "five-stream config is rejected") &&
-                  expect_contains(result.stderr_text, "up to four streams",
-                                  "too-many-stream error mentions four-stream phase limit");
-  remove_dir(config_path.parent_path().string());
-  return ok;
-}
-
-bool test_validate_config_only_rejects_empty_streams(const std::string& binary) {
-  const fs::path config_path = write_scratch_config(
-      "multi-stream-pose-estimator", "test_validate_config_only_rejects_empty_streams",
-      "model:\n"
-      "  path: models/yolo26m-pose-int8-b1.tar.gz\n"
-      "streams: []\n"
-      "output:\n"
-      "  insight:\n"
-      "    host: 127.0.0.1\n");
-
-  const auto result =
-      spawn_and_wait(binary, {"--config", config_path.string(), "--validate-config-only"}, 20000);
-  const bool ok =
-      expect_true(result.exit_code == 1, "empty stream config is rejected") &&
-      expect_contains(result.stderr_text, "streams", "empty-stream error mentions streams");
-  remove_dir(config_path.parent_path().string());
-  return ok;
-}
-
-bool test_validate_config_only_rejects_invalid_inflight_limit(const std::string& binary) {
-  const fs::path config_path = write_scratch_config(
-      "multi-stream-pose-estimator", "test_validate_config_only_rejects_invalid_inflight_limit",
-      "model:\n"
-      "  path: models/yolo26m-pose-int8-b1.tar.gz\n"
-      "streams:\n"
-      "  - rtsp://127.0.0.1:8554/src1\n"
-      "inference:\n"
-      "  max_inflight_per_stream: 0\n"
-      "output:\n"
-      "  insight:\n"
-      "    host: 127.0.0.1\n");
-
-  const auto result =
-      spawn_and_wait(binary, {"--config", config_path.string(), "--validate-config-only"}, 20000);
-  const bool ok = expect_true(result.exit_code == 1, "invalid inflight limit is rejected") &&
-                  expect_contains(result.stderr_text, "max_inflight_per_stream must be -1 or > 0",
-                                  "invalid inflight error names the setting");
-  remove_dir(config_path.parent_path().string());
-  return ok;
-}
-
-// ---------------------------------------------------------------------------
-// Configuration rules --validate-config-only can reach without a model or a
-// stream (Refs #526). Each case is the minimal valid config with exactly one
-// value broken, and asserts the message that names the rule, so a failure
-// says which rule stopped firing.
-// ---------------------------------------------------------------------------
-struct ConfigParts {
-  std::string sections;      // extra top-level sections, e.g. "input:\n  latency_ms: -1\n"
-  std::string output_extra;  // extra keys under output:, e.g. "  save_every: -1\n"
-  std::string insight_extra; // extra keys under output.insight:, e.g. "    video_port_base: 0\n"
-  std::string model_path = "models/model.tar.gz";
-  std::string host = "127.0.0.1";
-};
-
-struct RejectedConfig {
-  const char* name;
-  ConfigParts parts;
-  const char* message;
-};
-
-std::string config_body(const ConfigParts& parts) {
-  return "model:\n  path: '" + parts.model_path + "'\n" +
-         std::string("streams:\n  - rtsp://127.0.0.1:8554/src1\n") + parts.sections + "output:\n" +
-         parts.output_extra + "  insight:\n    host: '" + parts.host + "'\n" + parts.insight_extra;
-}
-
-bool test_configuration_rules_are_enforced(const std::string& binary) {
-  const std::vector<RejectedConfig> cases = {
-      {"model-path-empty", {"", "", "", ""}, "model.path must be set"},
-      {"insight-host-empty",
-       {"", "", "", "models/model.tar.gz", ""},
-       "output.insight.host must be set"},
-      {"codec-unsupported",
-       {"input:\n  codec: vp9\n", "", ""},
-       "input.codec must be h264/avc or h265/hevc"},
-      {"latency-negative", {"input:\n  latency_ms: -1\n", "", ""}, "input.latency_ms must be >= 0"},
-      {"max-width-zero", {"input:\n  max_width: 0\n", "", ""}, "input.max_width must be > 0"},
-      {"max-height-zero", {"input:\n  max_height: 0\n", "", ""}, "input.max_height must be > 0"},
-      {"frames-negative", {"inference:\n  frames: -1\n", "", ""}, "inference.frames must be >= 0"},
-      {"min-score-above",
-       {"inference:\n  min_score: 1.5\n", "", ""},
-       "inference.min_score must be between 0 and 1"},
-      {"nms-below",
-       {"inference:\n  nms_iou: -0.5\n", "", ""},
-       "inference.nms_iou must be between 0 and 1"},
-      {"max-poses-zero",
-       {"inference:\n  max_poses: 0\n", "", ""},
-       "inference.max_poses must be > 0"},
-      {"keypoint-visibility-above",
-       {"", "  min_keypoint_visibility: 2\n", ""},
-       "output.min_keypoint_visibility must be between 0 and 1"},
-      {"warmup-negative",
-       {"runtime:\n  warmup_frames: -1\n", "", ""},
-       "runtime.warmup_frames must be >= 0"},
-      {"video-port-base-zero",
-       {"", "", "    video_port_base: 0\n"},
-       "output.insight.video_port_base must be > 0"},
-      {"metadata-port-base-zero",
-       {"", "", "    metadata_port_base: 0\n"},
-       "output.insight.metadata_port_base must be > 0"},
-      {"save-every-negative", {"", "  save_every: -1\n", ""}, "output.save_every must be >= 0"},
-  };
-
-  bool ok = true;
-  for (const RejectedConfig& c : cases) {
-    const fs::path config_path = write_scratch_config(
-        "multi-stream-pose-estimator", std::string("rule_") + c.name, config_body(c.parts));
-    const auto result =
-        spawn_and_wait(binary, {"--config", config_path.string(), "--validate-config-only"}, 20000);
-    ok &= expect_true(result.exit_code != 0, std::string(c.name) + " is rejected") &&
-          expect_contains(result.stderr_text, c.message, std::string(c.name) + " names its rule");
-    remove_dir(config_path.parent_path().string());
+// The checks the application leaves to its config: the values it reads are usable.
+bool test_shipped_config_is_usable() {
+  const fs::path common_dir = kExampleDir / "src/common";
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
+  const std::string codec = config.string("input.codec");
+  const auto sources = config.string_list("input.source");
+  bool ok = expect_true(!sources.empty() && sources.size() <= 4U,
+                        "the shipped config lists one to four streams");
+  ok &= expect_true(codec == "h264" || codec == "h265", "the shipped codec is supported");
+  const fs::path model_path = common_dir / config.string("model.path");
+  ok &= expect_true(model_path.filename() == "yolo26m_pose_w8a8_mpk.tar.gz",
+                    "model.path names the yolo26m_pose w8a8 package");
+  // The packaged path reaches prebuilt-apps/models from the config file.
+  const std::string reached = fs::absolute(model_path).lexically_normal().string();
+  const std::string models = fs::absolute("models").lexically_normal().string() + "/";
+  ok &=
+      expect_true(reached.rfind(models, 0) == 0, "model.path reaches models/ from the config file");
+  ok &= expect_true(config.integer("input.width") >= 0 && config.integer("input.height") >= 0 &&
+                        config.integer("input.fps") >= 0 &&
+                        config.integer("input.rtsp.latency_ms") >= 0 &&
+                        config.integer("inference.frames") >= 0,
+                    "the shipped sizes, latency, and frame count are in range");
+  ok &= expect_true(config.integer("inference.max_detections") > 0 &&
+                        config.integer("inference.max_detections") <= 50,
+                    "the shipped pose count is from 1 to 50");
+  for (const std::string key : {"inference.min_score", "inference.nms_iou"}) {
+    ok &= expect_true(config.number(key) >= 0.0 && config.number(key) <= 1.0,
+                      key + " is from 0 to 1");
   }
-
-  // The control: the same minimal config with nothing broken validates, so the
-  // rejections above are about the broken value and not about the baseline.
-  const fs::path config_path = write_scratch_config("multi-stream-pose-estimator", "rule_baseline",
-                                                    config_body(ConfigParts{}));
-  const auto result =
-      spawn_and_wait(binary, {"--config", config_path.string(), "--validate-config-only"}, 20000);
-  ok &= expect_true(result.exit_code == 0, "minimal config validates") &&
-        expect_contains(result.stdout_text, "Config validated", "validated line is printed");
-  remove_dir(config_path.parent_path().string());
+  for (const std::string key :
+       {"output.insight.video_port_base", "output.insight.metadata_port_base"}) {
+    ok &= expect_true(config.integer(key) >= 1 && config.integer(key) <= 65535, key + " is a port");
+  }
+  // Core sends to 127.0.0.1 when the host is empty.
+  ok &=
+      expect_true(!config.string("output.insight.host").empty(), "the shipped Insight host is set");
+  // Read for their type only: true and false are both valid.
+  (void)config.boolean("input.rtsp.tcp");
+  (void)config.boolean("output.video_enabled");
   return ok;
 }
 
-bool test_closed_output_is_terminal() {
-  using simaai::neat::PullStatus;
-  simaai::neat::PullError pull_error;
-  pull_error.message = "queue torn down";
-  const auto thrown_message = [&](PullStatus status) -> std::string {
-    try {
-      (void)pull_status_has_sample(status, "poses", pull_error, "source reached EOS");
-    } catch (const std::runtime_error& error) {
-      return error.what();
+// inference.max_detections poses with four-digit coordinates fit one message.
+bool test_the_most_poses_a_frame_keeps_fit_one_metadata_message() {
+  const auto config =
+      sima_examples::testing::shipped_config(kExampleDir / "src/common/config.yaml");
+  const auto rows = static_cast<std::size_t>(config.integer("inference.max_detections"));
+  std::vector<float> boxes;
+  std::vector<float> keypoints;
+  for (std::size_t i = 0; i < rows; ++i) {
+    boxes.insert(boxes.end(), {-1000.5f, -1000.5f, 3839.5f, 2159.5f, 0.123f, 0.0f});
+    for (int k = 0; k < 17; ++k) {
+      keypoints.insert(keypoints.end(), {-1000.5f, -1000.5f, 0.123f});
     }
-    return "";
-  };
-  return expect_true(thrown_message(PullStatus::Closed) ==
-                         "poses output closed unexpectedly: source reached EOS",
-                     "closed output ends the run with the runtime's reason") &&
-         expect_true(thrown_message(PullStatus::Error) == "failed to pull poses: queue torn down",
-                     "pull error ends the run with its message") &&
-         expect_true(!pull_status_has_sample(PullStatus::Timeout, "poses", pull_error, ""),
-                     "timeout is not a sample") &&
-         expect_true(pull_status_has_sample(PullStatus::Ok, "poses", pull_error, ""),
-                     "successful pull is a sample");
+  }
+  const std::string data = sima_examples::pose_egress::Entry{
+      {"poses",
+       sima_examples::pose_egress::poses(
+           boxes, keypoints)}}.dump();
+  return expect_true(data.size() <= kDataByteLimit,
+                     "the poses fit one message: " + std::to_string(data.size()) + " bytes");
 }
 
 } // namespace
 
-int main(int argc, char** argv) {
-  if (argc < 2) {
-    std::cerr << "[ERR] usage: " << argv[0] << " <example-binary>\n";
-    return 2;
-  }
-
-  const std::string binary = argv[1];
-  bool ok = true;
-  ok &= test_help_runs(binary);
-  ok &= test_missing_config_file_fails_cleanly(binary);
-  ok &= test_validate_config_only_accepts_four_streams(binary);
-  ok &= test_validate_config_only_rejects_too_many_streams(binary);
-  ok &= test_validate_config_only_rejects_empty_streams(binary);
-  ok &= test_validate_config_only_rejects_invalid_inflight_limit(binary);
-  ok &= test_configuration_rules_are_enforced(binary);
-  ok &= test_closed_output_is_terminal();
+int main() {
+  bool ok = test_shipped_config_is_usable();
+  ok &= test_the_most_poses_a_frame_keeps_fit_one_metadata_message();
   return ok ? 0 : 1;
 }

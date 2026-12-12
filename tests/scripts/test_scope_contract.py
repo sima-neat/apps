@@ -1014,3 +1014,19 @@ def test_download_models_stops_after_four_registry_attempts(tmp_path):
     assert result.returncode != 0
     assert "[error] failed to download model" in result.stderr
     assert len(calls.read_text(encoding="utf-8").splitlines()) == 4
+
+
+def test_pcie_scope_enables_only_the_cpp_e2e_suites_that_need_a_card():
+    suites = {"unit": {"cpp": True, "python": True}}
+    scope = {
+        "examples": {
+            "a/card": {**suites, "e2e": {"cpp": {"enabled": True, "requires_pcie_card": True},
+                                         "python": {"enabled": True}}},
+            "a/devkit": {**suites, "e2e": {"cpp": {"enabled": True}, "python": {"enabled": True}}},
+        }
+    }
+    selected = test_scope.pcie_scope(scope)
+    assert test_scope.enabled_examples(selected, "cpp", "e2e") == ["a/card"]
+    for language in ("cpp", "python"):
+        assert test_scope.enabled_examples(selected, language, "unit") == []
+    assert test_scope.enabled_examples(selected, "python", "e2e") == []

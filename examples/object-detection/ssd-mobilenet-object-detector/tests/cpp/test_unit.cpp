@@ -1,88 +1,60 @@
-// Unit test for ssd-mobilenet-object-detector: validates CLI and decode configuration.
-#include "support/testing/test_process.h"
+// Unit tests for the SSD-MobileNet object detector: the checks the application leaves to its
+// config. tests/python/test_unit.py runs the same checks in Python.
+
+#include "sima_examples/config.h"
+#include "sima_examples/labels.h"
+#include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
-#include <fstream>
-#include <iostream>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
-using sima_examples::testing::ProcessResult;
-using sima_examples::testing::spawn_and_wait;
 
-int main(int argc, char** argv) {
-  if (argc < 2) {
-    std::cerr << "[ERR] usage: " << argv[0] << " <example-binary>\n";
-    return 2;
-  }
+using sima_examples::testing::expect_true;
 
-  const std::string binary = argv[1];
-  int failures = 0;
+namespace {
 
-  {
-    const ProcessResult result = spawn_and_wait(binary, {"--help"}, 20000);
-    if (result.exit_code != 0 || result.stdout_text.find("Usage") == std::string::npos) {
-      std::cerr << "[FAIL] --help did not print usage\n";
-      ++failures;
-    }
-  }
+bool is_inside(const fs::path& path, const fs::path& folder) {
+  const fs::path relative = fs::weakly_canonical(fs::absolute(path))
+                                .lexically_relative(fs::weakly_canonical(fs::absolute(folder)));
+  return !relative.empty() && *relative.begin() != "..";
+}
 
-  {
-    const ProcessResult result = spawn_and_wait(binary, {"--bogus"}, 20000);
-    if (result.exit_code != 2 || result.stderr_text.find("unknown argument") == std::string::npos) {
-      std::cerr << "[FAIL] unknown argument was not rejected\n";
-      ++failures;
-    }
-  }
+// The checks the application leaves to its config: the values it reads are usable.
+bool test_shipped_config_names_a_supported_model_labels_and_folders() {
+  const fs::path common_dir = "examples/object-detection/ssd-mobilenet-object-detector/src/common";
+  const auto config = sima_examples::testing::shipped_config(common_dir / "config.yaml");
+  const fs::path model_path = common_dir / config.string("model.path");
+  bool ok =
+      expect_true(model_path.filename() == "ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz",
+                  "model.path names the SSD-MobileNetV2 package");
+  // The packaged path reaches prebuilt-apps/models from the config file.
+  ok &= expect_true(is_inside(model_path, "models"), "model.path is under models/");
+  // The SSD decoder scores the 91 COCO class IDs; ID 0, the background, and the unused IDs are
+  // N/A.
+  const auto labels = sima_examples::load_labels(config.string("model.labels"));
+  ok &= expect_true(labels.size() == 91U && labels[0] == "N/A" && labels[1] == "person" &&
+                        labels[90] == "toothbrush",
+                    "model.labels lists the 91 COCO class IDs");
+  ok &= expect_true(config.integer("inference.max_detections") > 0,
+                    "the shipped detection cap is positive");
+  ok &= expect_true(
+      config.number("inference.min_score") >= 0.0 && config.number("inference.min_score") <= 1.0 &&
+          config.number("inference.nms_iou") >= 0.0 && config.number("inference.nms_iou") <= 1.0,
+      "the shipped score and IoU thresholds are from 0 to 1");
+  // The annotated PNGs go to their own folder, never into the input folder.
+  const fs::path input_dir = config.string("input.source");
+  const fs::path output_dir = config.string("output.dir");
+  ok &= expect_true(fs::weakly_canonical(input_dir) != fs::weakly_canonical(output_dir),
+                    "output.dir differs from input.source");
+  ok &= expect_true(is_inside(output_dir, "sandbox"), "output.dir is under sandbox/");
+  return ok;
+}
 
-  {
-    const ProcessResult result = spawn_and_wait(binary, {"--config"}, 20000);
-    if (result.exit_code != 2 ||
-        result.stderr_text.find("--config requires a path") == std::string::npos) {
-      std::cerr << "[FAIL] missing config path was not rejected\n";
-      ++failures;
-    }
-  }
+} // namespace
 
-  {
-    const fs::path config = fs::temp_directory_path() / "ssd-blank-model.yaml";
-    std::ofstream(config) << "model:\n  path: '   '\n";
-    const ProcessResult result = spawn_and_wait(binary, {"--config", config.string()}, 20000);
-    std::error_code error;
-    fs::remove(config, error);
-    if (result.exit_code != 2 ||
-        result.stderr_text.find("model.path must be a nonempty path") == std::string::npos) {
-      std::cerr << "[FAIL] blank model path was not rejected\n";
-      ++failures;
-    }
-  }
-
-  {
-    const fs::path config = fs::temp_directory_path() / "ssd-missing-model.yaml";
-    std::ofstream(config) << "io:\n  input_dir: /tmp\n";
-    const ProcessResult result = spawn_and_wait(binary, {"--config", config.string()}, 20000);
-    std::error_code error;
-    fs::remove(config, error);
-    if (result.exit_code != 2 ||
-        result.stderr_text.find("model.path must be a nonempty path") == std::string::npos) {
-      std::cerr << "[FAIL] missing model path was not rejected\n";
-      ++failures;
-    }
-  }
-
-  {
-    const fs::path config = fs::temp_directory_path() / "ssd-invalid-threshold.yaml";
-    std::ofstream(config) << "model:\n  path: /tmp/missing-model.tar.gz\n"
-                             "decode:\n  score_threshold: 1.5\n";
-    const ProcessResult result = spawn_and_wait(binary, {"--config", config.string()}, 20000);
-    std::error_code error;
-    fs::remove(config, error);
-    if (result.exit_code != 2 ||
-        result.stderr_text.find("decode.score_threshold") == std::string::npos) {
-      std::cerr << "[FAIL] invalid score threshold was not rejected\n";
-      ++failures;
-    }
-  }
-
-  return failures == 0 ? 0 : 1;
+int main() {
+  return test_shipped_config_names_a_supported_model_labels_and_folders() ? 0 : 1;
 }

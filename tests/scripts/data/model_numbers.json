@@ -1,0 +1,245 @@
+{
+ "models": [
+  {
+   "benchmark_fingerprints": {
+    "accuracy": "8f4177934b5437128a6f3db6fe6d2337adc7d52137c1aee522fcad188fd43c5e",
+    "performance": "8bf4c5946ee9c7de29c46f9d4752e4e30d37cec3f9ac9392b8c17de7e1f6c2fa"
+   },
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "yolo26n",
+    "variant_id": "w8a8",
+    "license": {
+     "redistribution": "restricted",
+     "spdx": "AGPL-3.0-only"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "object_detection"
+    ]
+   }
+  },
+  {
+   "benchmark_component_run_ids": [
+    "3f61803f-17af-4243-a57a-fcf37367c658"
+   ],
+   "benchmark_fingerprints": {
+    "performance": "c8c4f06a159a63ea7ad10507ace1c57d1dc9aabf9c4ba19b2ae728867cc1ccb5"
+   },
+   "downloadable": true,
+   "download_block_reason": null,
+   "metadata": {
+    "model_id": "qwen3_4b_dflash",
+    "variant_id": "w4a16",
+    "license": {
+     "redistribution": "allowed",
+     "spdx": "Apache-2.0"
+    }
+   },
+   "model_categories": {
+    "tasks": [
+     "text_generation"
+    ]
+   }
+  }
+ ],
+ "registry": {
+  "/v1/repositories/sima-neat/models/resolve?run_type=model_performance&fingerprint=8bf4c5946ee9c7de29c46f9d4752e4e30d37cec3f9ac9392b8c17de7e1f6c2fa": {
+   "run": {
+    "id": "dc411f9c-82a6-4adc-af32-846232128ff4"
+   }
+  },
+  "/v1/runs/dc411f9c-82a6-4adc-af32-846232128ff4/test-results": {
+   "test_results": [
+    {
+     "suite": "performance",
+     "name": "model",
+     "status": "skipped",
+     "summary": {
+      "stage": "performance",
+      "metrics": {
+       "throughput_fps": 1250.7273599072098,
+       "latency_avg_ms": 3.0084097327977464,
+       "latency_p99_ms": 3.3828915999999998,
+       "avg_power_watts": 13.144786621093752
+      },
+      "runtime": {
+       "build": {
+        "version": "0.6.2",
+        "abi_version": "7",
+        "platform_version": "3.0.1"
+       },
+       "pyneat": "0.6.2"
+      },
+      "workload": "coco-2017-val 000000365098.jpg in a 1280x720 RGB frame, Neat preprocessing, YoloV26 box decoder, top 10 above 0.25, boxdecode post-processing",
+      "components": {
+       "model": {
+        "execution_plan": {
+         "nodes": [
+          {
+           "kind": "Input",
+           "runs_on": "A65",
+           "settings": null
+          },
+          {
+           "kind": "Preproc",
+           "runs_on": "EV74",
+           "settings": {
+            "normalize": true,
+            "pad_value": 114,
+            "aspect_ratio": true,
+            "channel_mean": [
+             0.0,
+             0.0,
+             0.0
+            ],
+            "padding_type": "CENTER",
+            "scaled_width": 640,
+            "scaling_type": "BILINEAR",
+            "scaled_height": 640,
+            "channel_stddev": [
+             1.0,
+             1.0,
+             1.0
+            ],
+            "input_img_type": "RGB",
+            "output_img_type": "RGB"
+           }
+          },
+          {
+           "kind": "ModelFragment",
+           "runs_on": "MLA",
+           "settings": null
+          },
+          {
+           "kind": "SimaBoxDecode",
+           "runs_on": "A65",
+           "settings": {
+            "top_k": 10,
+            "decode_type": "yolo26",
+            "num_classes": 80,
+            "detection_threshold": 0.25
+           }
+          },
+          {
+           "kind": "Output",
+           "runs_on": "A65",
+           "settings": null
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "/v1/repositories/sima-neat/models/resolve?run_type=model_accuracy&fingerprint=8f4177934b5437128a6f3db6fe6d2337adc7d52137c1aee522fcad188fd43c5e": {
+   "run": {
+    "id": "0333e7c6-cea2-4827-969d-f3284cd38353"
+   }
+  },
+  "/v1/runs/0333e7c6-cea2-4827-969d-f3284cd38353/test-results": {
+   "test_results": [
+    {
+     "suite": "accuracy",
+     "name": "model",
+     "status": "passed",
+     "summary": {
+      "stage": "accuracy",
+      "runtime": {
+       "build": {
+        "version": "0.6.2",
+        "abi_version": "7",
+        "platform_version": "3.0.1"
+       },
+       "pyneat": "0.6.2"
+      },
+      "datasets": {
+       "coco-2017-val": {
+        "metrics": {
+         "coco_ar1": 0.32120768333776056,
+         "coco_map": 0.3798671157160253,
+         "coco_ap50": 0.5347017252642637,
+         "coco_ap75": 0.4130881522279716,
+         "coco_ar10": 0.5366206272792238,
+         "coco_ar100": 0.6022558186739424,
+         "coco_ap_large": 0.5587046520954033,
+         "coco_ap_small": 0.18907724131190518,
+         "coco_ar_large": 0.7918450670642457,
+         "coco_ar_small": 0.37307834182657246,
+         "coco_ap_medium": 0.42790376813741565,
+         "coco_ar_medium": 0.6583048933507524
+        },
+        "evaluated_samples": 5000,
+        "available_samples": 5000
+       }
+      }
+     }
+    }
+   ]
+  },
+  "/v1/repositories/sima-neat/models/resolve?run_type=model_performance&fingerprint=c8c4f06a159a63ea7ad10507ace1c57d1dc9aabf9c4ba19b2ae728867cc1ccb5": {
+   "run": {
+    "id": "a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a"
+   }
+  },
+  "/v1/runs/a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a/provenance": {
+   "inputs": [
+    {
+     "name": "baseline-model-model",
+     "metadata": {
+      "compile_run_id": "1c52dd3b-3545-4c90-9ba3-dca1e945a7b3",
+      "model_id": "qwen3_4b"
+     }
+    },
+    {
+     "name": "compiled-model-model",
+     "metadata": {
+      "compile_run_id": "3f61803f-17af-4243-a57a-fcf37367c658",
+      "model_id": "qwen3_4b_dflash"
+     }
+    }
+   ]
+  },
+  "/v1/runs/a2e81a6b-1bfd-4b43-82a1-9f08366bdb7a/test-results": {
+   "test_results": [
+    {
+     "suite": "performance",
+     "name": "model",
+     "status": "skipped",
+     "summary": {
+      "stage": "performance",
+      "workload": "Full dataset comparisons",
+      "generation": {
+       "status": "passed",
+       "workloads": [
+        {
+         "id": "dataset_gsm8k",
+         "metrics": {
+          "ttft_ms": {
+           "value": 132.22411742
+          },
+          "decode_tps": {
+           "value": 44.23601784396096
+          },
+          "prefill_tps": {
+           "value": 515.6396679391804
+          }
+         },
+         "telemetry": {
+          "power_som_watts": {
+           "mean": 12.60250488936661
+          }
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+}

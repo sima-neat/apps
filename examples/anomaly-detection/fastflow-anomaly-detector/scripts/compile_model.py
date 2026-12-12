@@ -5,7 +5,7 @@
     python3 scripts/compile_model.py --model model.onnx --calib-images /data/my_product/train/good
 
 Converts an anomalib 2.6 export (ONNX opset 14) to bfloat16 and writes ``build/<name>/<name>_mpk.tar.gz``.
-Set ``model.path`` to it and ``model.normalize`` to mean 0 and stddev 1.
+Set ``model.path`` to it and ``model.id`` to ``anomalib``.
 
 The export's per-image LayerNorm and 5-D map average are patched first, because the Model
 Compiler mishandles both. Use photos of real good parts for ``--calib-images``, even though
@@ -101,7 +101,7 @@ def patch_layer_norm(graph) -> int:
 
 
 def samples(root: Path, height: int, width: int) -> list[np.ndarray]:
-    """Good images the way the CVU feeds the model: bilinear resize, RGB, 0..1, NHWC."""
+    """Good images the way the DSP feeds the model: bilinear resize, RGB, 0..1, NHWC."""
     paths = sorted(p for p in root.rglob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp"))
     images = [cv2.cvtColor(cv2.resize(cv2.imread(str(p)), (width, height)), cv2.COLOR_BGR2RGB) for p in paths[:50]]
     return [image[None].astype(np.float32) / 255.0 for image in images]
@@ -134,7 +134,7 @@ def main() -> int:
     package = output_dir / f"{name}_mpk.tar.gz"
     if not package.exists():
         sys.exit("the Model Compiler wrote no package; see its log above")
-    print(f"\nPackage: {package}\nSet model.path to it and model.normalize to mean [0, 0, 0], stddev [1, 1, 1]")
+    print(f"\nPackage: {package}\nSet model.path to it and model.id to anomalib")
     return 0
 
 

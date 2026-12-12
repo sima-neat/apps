@@ -1,8 +1,18 @@
 models:
-  depth_anything_v2_vits:
-    source: url
-    url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/depth_anything_v2_vits_mpk.tar.gz
-    file: depth_anything_v2_vits_mpk.tar.gz
+  depth_anything_3_small_1view_280x504_w8a16:
+    source: model-registry
+    name: depth_anything_3_small_1view_280x504
+    variant: w8a16
+    ref: main
+    spec: latest
+    file: depth_anything_3_small_1view_280x504_w8a16_mpk.tar.gz
+  depth_anything_3_small_1view_378x504_w8a16:
+    source: model-registry
+    name: depth_anything_3_small_1view_378x504
+    variant: w8a16
+    ref: main
+    spec: latest
+    file: depth_anything_3_small_1view_378x504_w8a16_mpk.tar.gz
 unit:
   python: true
   cpp: true
@@ -11,9 +21,13 @@ e2e:
     enabled: true
     requires_rtsp: false
     models:
-    - depth_anything_v2_vits
+    - depth_anything_3_small_1view_280x504_w8a16
+    variants:
+    - depth_anything_3_small_1view_378x504_w8a16
   cpp:
     enabled: true
     requires_rtsp: false
     models:
-    - depth_anything_v2_vits
+    - depth_anything_3_small_1view_280x504_w8a16
+    variants:
+    - depth_anything_3_small_1view_378x504_w8a16
