@@ -107,8 +107,8 @@ groups::RtspEncodedInputOptions rtsp_options(const sima_examples::Config& config
   options.latency_ms = config.integer("input.rtsp.latency_ms");
   // With input.fps at 0, Core also takes the caps from the stream: above 60 fps, caps set from
   // the probed values alone failed to negotiate in some runs.
-  options.auto_caps_from_stream = config.integer("input.fps") == 0;
-  options.source_fps = stream.fps;
+  options.source_fps = config.integer("input.fps");
+  options.auto_caps_from_stream = options.source_fps == 0;
   if (options.codec == groups::RtspCodec::H264) {
     options.fallback_h264_width = stream.width;
     options.fallback_h264_height = stream.height;
@@ -152,13 +152,15 @@ neat::Graph camera_graph(const neat::UsbCameraInputOptions& options,
 
 // Hardware decode of the RTSP stream or the camera's JPEG: NV12, or NV16 for a 4:2:2 camera.
 neat::Graph decoder_graph(const std::string& codec, const sima_examples::RtspStreamInfo& stream,
-                          neat::FormatTag frame_format) {
+                          neat::FormatTag frame_format, int configured_fps) {
   neat::SimaDecodeOptions decode;
   decode.type = sima_examples::lookup("input.codec", codec, kDecodeTypes);
   decode.out_format = frame_format;
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
+  if (configured_fps > 0) {
+    decode.dec_fps = configured_fps;
+  }
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
   return graph;
@@ -330,12 +332,12 @@ int run_app(const fs::path& config_path) {
     graph.connect(frames, video);
   } else if (input_type == "usb") {
     const neat::Graph source = camera_graph(*camera_options, *camera);
-    frames = decoder_graph(codec, stream, frame_format);
+    frames = decoder_graph(codec, stream, frame_format, configured.fps);
     graph.connect(source, frames);
     graph.connect(source, video);
   } else {
     const neat::Graph source = groups::RtspEncodedInput(rtsp_options(config, stream));
-    frames = decoder_graph(codec, stream, frame_format);
+    frames = decoder_graph(codec, stream, frame_format, configured.fps);
     graph.connect(source, frames);
     // Core tees H.264 or H.265 to the decoder and the video sender. RTSP MJPEG stays separate.
     graph.connect(source, video);

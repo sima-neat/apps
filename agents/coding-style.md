@@ -97,8 +97,8 @@ flow, write each piece of code once: when a second example or test needs it, mov
   of `input.width`, `input.height`, and `input.fps` the config leaves at 0. A customer then
   switches to a stream of another resolution without editing the config. The probed size sets
   the decoded size and the check that streams sharing a model have one size. The probed rate is
-  a whole number, so it serves only the start line. A rate reaches `source_fps` or the `CapsRaw`
-  rate only from a nonzero `input.fps`, because on Neat Core 0.6.2 a probed 30 for a 30000/1001
+  a whole number. Keep it out of `source_fps`, `dec_fps`, and the `CapsRaw` rate. Only a
+  nonzero `input.fps` sets them, because on Neat Core 0.6.2 a probed 30 for a 30000/1001
   stream can fail caps negotiation.
 - A value a customer has no reason to change, such as an internal buffer count that is the
   same in every shipped profile, is not a setting: write it in the code where the option is

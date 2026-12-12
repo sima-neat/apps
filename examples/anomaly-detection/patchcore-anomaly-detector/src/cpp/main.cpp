@@ -325,7 +325,7 @@ groups::RtspEncodedInputOptions rtsp_options(const sima_examples::Config& config
   options.codec = config.choice("input.codec", kRtspCodecs);
   options.tcp = config.boolean("input.rtsp.tcp");
   options.latency_ms = config.integer("input.rtsp.latency_ms");
-  options.source_fps = stream.fps;
+  options.source_fps = config.integer("input.fps");
   if (options.codec == groups::RtspCodec::H264) {
     options.fallback_h264_width = stream.width;
     options.fallback_h264_height = stream.height;
@@ -340,7 +340,6 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.type = config.choice("input.codec", kDecodeTypes);
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
   return graph;
