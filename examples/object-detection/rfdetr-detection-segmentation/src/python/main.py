@@ -86,7 +86,9 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspEncodedIn
     if options.tcp:
         # Keep the RTP timestamps; arrival-time corrections drift during high-rate replay.
         options.buffer_mode = "none"
-    options.source_fps = stream.fps
+    options.source_fps = (
+        stream.fps if options.codec == pyneat.RtspCodec.MJPEG else config.integer("input.fps")
+    )
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height
@@ -99,7 +101,6 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.type = config.choice("input.codec", DECODE_TYPES)
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
     return graph
@@ -219,7 +220,7 @@ def feed_transformer(
         while not stop.is_set():
             sample = source_run.pull("backbone", PULL_TIMEOUT_MS)
             if sample is None:
-                if source_run.last_error() or not source_run.running():
+                if source_run.last_error() or not source_run.running() or not source_run.can_pull():
                     raise RuntimeError(
                         f"backbone output closed: {source_run.last_error()}"
                     )
@@ -267,6 +268,10 @@ def send_results(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
+    # The model's class IDs index the labels directly.
+    labels = load_labels(Path(config.string("model.labels")))
+    if len(labels) != postprocess.NUM_CLASSES:
+        raise ValueError(f"model.labels must contain {postprocess.NUM_CLASSES} labels")
     stream = probe_rtsp_stream_info(
         config.string("input.source"),
         config.boolean("input.rtsp.tcp"),
@@ -288,8 +293,6 @@ def main(argv: list[str] | None = None) -> int:
     proposals_shape = list(transformer.input_specs()[1].shape)
     segmentation = model_id.startswith("seg-")
     mask_size = int(transformer.output_specs()[2].shape[1]) if segmentation else 0
-    # The model's class IDs index the labels directly.
-    labels = load_labels(Path(config.string("model.labels")))
 
     rtsp = pyneat.groups.rtsp_encoded_input(rtsp_options(config, stream))
     decoder = decoder_graph(config, stream)

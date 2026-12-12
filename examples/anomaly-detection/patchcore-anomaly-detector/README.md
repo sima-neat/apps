@@ -93,6 +93,8 @@ Both print the bank and its thresholds, and write `memory_bank.npy` and `bank_me
 bank=4 patches from 13 images threshold=20.5151 patch_threshold=20.3819 (3 held-out images) saved=sandbox/patchcore-anomaly-detector/bank
 ```
 
+If your bank predates the switch to stretching images to 224 × 224, run `--calibrate` again.
+The detector rejects banks missing the preprocessing version in `bank_meta.json`.
 Build the bank again whenever `model.path`, the part, the camera, or an `app.` setting changes.
 
 ## Prepare an RTSP source

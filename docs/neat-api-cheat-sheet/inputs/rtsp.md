@@ -43,7 +43,6 @@ simaai::neat::nodes::groups::RtspDecodedInputOptions opt;
 opt.url = cfg.source_url;
 opt.latency_ms = cfg.latency_ms;
 opt.tcp = cfg.tcp;
-opt.source_fps = geometry.fps;
 opt.codec = simaai::neat::nodes::groups::RtspCodec::H264;
 opt.fallback_h264_width = geometry.width;
 opt.fallback_h264_height = geometry.height;
@@ -57,14 +56,13 @@ opt = pyneat.RtspDecodedInputOptions()
 opt.url = cfg.source_url
 opt.latency_ms = cfg.latency_ms
 opt.tcp = cfg.tcp
-opt.source_fps = fps
 opt.codec = pyneat.RtspCodec.H264
 opt.fallback_h264_width = width
 opt.fallback_h264_height = height
 graph.add(pyneat.groups.rtsp_decoded_input(opt))
 ```
 
-Complete flow: [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/)
+See [efficientsam3-promptable-segmenter](../../../examples/segmentation/efficientsam3-promptable-segmenter/) for the complete flow.
 
 For `RtspEncodedInput` followed by `SimaDecode`, and the encoded stream also
 sent to Insight, see
@@ -91,7 +89,7 @@ SPS and PPS are the H.264 headers that a decoder needs before the first frame.
 | Codec | `codec` | `codec` | `RtspCodec::H264` | Which codec path to build. See the `RtspCodec` table | The camera streams H.265 or MJPEG |
 | Latency | `latency_ms` | `latency_ms` | `200` | Size of the receiver's jitter buffer, in milliseconds | Shipped examples set `100`, for example `single-stream-object-detector` and `high-density-multi-stream-object-detector` in their `src/common/config.yaml` |
 | TCP | `tcp` | `tcp` | `true` | `true` requests RTSP over TCP, `false` over UDP | Not changed in any shipped example; keep the default |
-| Drop on latency | `drop_on_latency` | `drop_on_latency` | `true` | Asks the receiver to drop late buffers instead of stalling | `high-density-multi-stream-object-detector` sets it from its config. Otherwise keep the default |
+| Drop on latency | `drop_on_latency` | `drop_on_latency` | `true` | Asks the receiver to drop late buffers instead of stalling | The high-density detector keeps the default |
 | Buffer mode | `buffer_mode` | `buffer_mode` | `""` (receiver default) | Buffering mode of the RTSP receiver, for example `none` | The rfdetr example sets `none` for TCP streams. Otherwise leave it |
 | Insert queue | `insert_queue` | `insert_queue` | `true` | Adds a queue after the receiver and one after the depacketizer or parser, so each runs in its own thread | Not changed in any shipped example; keep the default |
 | Sync mode | `sync_mode` | `sync_mode` | `false` | `true` removes the queues that `insert_queue` adds, the same as `insert_queue = false` | Not changed in any shipped example; keep the default |
@@ -138,9 +136,9 @@ board's general-purpose processor.
 | Decoder buffers | `num_buffers` | `num_buffers` | `-1` (decoder default) | How many decoded frames the decoder can hold | The model and preview keep frames while the decoder needs free ones, for example the multi-stream-multi-model example sets `12` on each stream's `SimaDecode` |
 | Videorate | `use_videorate` | `use_videorate` | `false` | Adds a node that drops frames to lower the rate to `video_rate_fps`. It never repeats frames | The next node needs a lower frame rate than the camera sends |
 | Videorate FPS | `video_rate_fps` | `video_rate_fps` | `-1` | Frame rate that videorate outputs. `-1` means the source frame rate | Set the rate you need. Requires `use_videorate = true` |
-| Decoder input buffers | `decoder_input_buffers` | `decoder_input_buffers` | `-1` (decoder default) | How many encoded frames the decoder can queue | Many streams on one board. The high-density example sets the matching `SimaDecode` option from its config |
-| Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset, for example `low-memory` or `throughput-low-latency` | Many streams on one board run out of decoder memory or fall behind. The high-density example sets the matching `SimaDecode` option from its config |
-| Decoder memory optimization | `decoder_memory_opt` | `decoder_memory_opt` | `false` | Turns on the decoder's memory-optimized path | The high-density example turns on the matching `SimaDecode` option with the `low-memory` or `throughput-low-latency` tuning |
+| Decoder input buffers | `decoder_input_buffers` | `decoder_input_buffers` | `-1` (decoder default) | How many encoded frames the decoder can queue | Many streams on one board. The high-density detector sets `input_buffers = 2` in `decoder_graph` |
+| Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset, for example `low-memory` or `throughput-low-latency` | Many streams on one board run out of decoder memory or fall behind. The high-density detector sets `decoder_tuning = "throughput-low-latency"` in `decoder_graph` |
+| Decoder memory optimization | `decoder_memory_opt` | `decoder_memory_opt` | `false` | Turns on the decoder's memory-optimized path | The high-density detector sets `memory_opt = true` in `decoder_graph` |
 
 `OutputCaps` (`RtspDecodedInputOptions::output_caps`, Python `pyneat.RtspDecodedInputOutputCaps`)
 
@@ -212,10 +210,11 @@ parser. The tables above describe what Core does.
 
 ## Used in
 
-- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`RtspDecodedInput`, H.264, H.265 or MJPEG, `output_caps`)
+- [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/) (`RtspEncodedInput` with `SimaDecode`, H.264, H.265 or MJPEG)
+- [efficientsam3-promptable-segmenter](../../../examples/segmentation/efficientsam3-promptable-segmenter/) (`RtspDecodedInput`)
 - [multi-stream-object-detector](../../../examples/object-detection/multi-stream-object-detector/) (`RtspEncodedInput` with `SimaDecode`, encoded stream to Insight)
 - [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) (`RtspEncodedInput`, `buffer_mode = "none"` with TCP)
-- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`RtspEncodedInput`, `drop_on_latency`, decoder tuning)
+- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) (`RtspEncodedInput` with fixed `SimaDecode` tuning)
 - [yolo26-tiny-drone-tracker](../../../examples/tracking/yolo26-tiny-drone-tracker/) (`RtspEncodedInput` with `SimaDecode`, one to four streams, encoded stream to Insight)
 - [multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/) (`RtspEncodedInput`)
 - [face-recognizer](../../../examples/face-recognition/face-recognizer/) (`RtspEncodedInput`)

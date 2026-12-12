@@ -25,12 +25,12 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
-from sima_examples import detection_egress
+from sima_examples import detection_egress, tracker
 from sima_examples.config import Config
 from sima_examples.labels import load_labels
 from sima_examples.rtsp_probe import RtspStreamInfo
 from sima_examples.stop_signals import stop_on_signals
-from utils import describer, frame_rgb, tracker
+from utils import describer, frame_rgb
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 

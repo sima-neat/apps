@@ -199,7 +199,7 @@ Insight shows the camera's video with a box and an ID on every confirmed track, 
 
 - Application: `src/python/main.py`
 - GenAI server: `src/python/genai_server.py`
-- Tracker: `src/python/utils/tracker.py`
+- Tracker: `support/python/sima_examples/tracker.py`
 - Describer: `src/python/utils/describer.py`
 - Frame crop: `src/python/utils/frame_rgb.py`
 - Shared runtime files: `src/common/`

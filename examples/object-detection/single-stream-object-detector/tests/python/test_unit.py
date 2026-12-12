@@ -1,5 +1,5 @@
 """Unit tests for the single-stream object detector: the checks the application leaves to its
-config, which tests/cpp/test_unit.cpp runs in C++ too, and the options of the USB camera paths,
+config, which tests/cpp/test_unit.cpp runs in C++ too, and the RTSP and USB options,
 checked in Python only.
 """
 
@@ -46,6 +46,20 @@ def test_shipped_config_names_a_supported_input_model_and_labels():
     assert config.boolean("input.rtsp.tcp")
 
 
+@pytest.mark.parametrize(
+    ("codec", "configured_fps", "expected_fps"),
+    [("mjpeg", 0, 30), ("h264", 0, 0), ("h265", 0, 0), ("h265", 25, 25)],
+)
+def test_only_mjpeg_uses_the_probed_rate_as_a_fallback(tmp_path, codec, configured_fps, expected_fps):
+    """MJPEG can omit its rate. A probed 30 can mean 30000/1001 for H.264 and H.265."""
+    config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text(encoding="utf-8"))
+    config["input"].update(codec=codec, fps=configured_fps)
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    stream = main_module.RtspStreamInfo(1280, 720, configured_fps or 30)
+    assert main_module.rtsp_options(shipped_config(path), stream).source_fps == expected_fps
+
+
 def _usb_config(tmp_path: Path, usb_format: str) -> Path:
     """The shipped config switched to a USB camera, as the comment under input.type says."""
     config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text(encoding="utf-8"))
@@ -67,7 +81,7 @@ def _usb_config(tmp_path: Path, usb_format: str) -> Path:
 @pytest.mark.parametrize("usb_format", ["mjpeg", "yuyv"])
 def test_the_usb_format_selects_the_capture_the_model_input_and_the_sender(tmp_path, usb_format):
     """No camera in CI, so the options each USB stage is opened with are what is checked."""
-    config = main_module.Config.load(_usb_config(tmp_path, usb_format))
+    config = shipped_config(_usb_config(tmp_path, usb_format))
     pyneat = main_module.pyneat
     stream = main_module.RtspStreamInfo(640, 480, 30)
     yuyv = usb_format == "yuyv"

@@ -59,16 +59,16 @@ option and show each default. Set only the options whose default does not fit. C
 - `dec_width`, `dec_height`, and `dec_fps` default to the upstream values. Set `dec_width` and
   `dec_height` to the stream's own size. The model's preprocessing resizes later. Leave `dec_fps`
   at its default for a stream that announces its rate, as the item on whole-number rates above
-  says. Some examples still set it from the probed rate.
+  says.
 - `next_element` selects the decoder's downstream consumer: `"DSP"` for the DSP (EV74) or
   `"CPU"`, in upper case. The legacy `"CVU"` and `"APU"` still work. The high-density
   example sets `"DSP"`, where its frames go to the model's DSP preprocessing.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
   buffer named by `Model::Options::upstream_name`, `"decoder"` by default.
 - `num_buffers`, `input_buffers`, `decoder_tuning`, and `memory_opt` trade memory for
-  throughput. The high-density example sets all four for many streams, and the RF-DETR example
-  raises only `num_buffers` (to 32) for MJPEG. The `sima-application-optimizer` skill's tuning
-  reference covers them.
+  throughput. The high-density detector reads `num_buffers` from `input.decoder_buffers`
+  and fixes the other three at `2`, `throughput-low-latency`, and `true`. RF-DETR keeps the
+  defaults for every codec. See the `sima-application-optimizer` tuning reference.
 
 The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
 its `Output`, which fixes the format handed to the model. When the caps name a size, each stream

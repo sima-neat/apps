@@ -1,4 +1,4 @@
-"""Per-class ByteTrack tracker of the multi-stream tracker example.
+"""Per-class ByteTrack tracker, one set per stream. Mirrors sima_examples/tracker.h.
 
 Each configured class owns one ``ByteTracker`` with its own settings. Tracks are
 matched only against detections of their own class, so a track never changes
@@ -12,11 +12,10 @@ independent of the others, so the filter is stored as four 2x2 blocks
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-import math
 from typing import Protocol
-
 
 _GATED_COST = 1.0e6
 

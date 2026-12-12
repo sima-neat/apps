@@ -88,7 +88,8 @@ groups::RtspEncodedInputOptions rtsp_options(const sima_examples::Config& config
     // Keep the RTP timestamps; arrival-time corrections drift during high-rate replay.
     options.buffer_mode = "none";
   }
-  options.source_fps = stream.fps;
+  options.source_fps =
+      options.codec == groups::RtspCodec::MJPEG ? stream.fps : config.integer("input.fps");
   if (options.codec == groups::RtspCodec::H264) {
     options.fallback_h264_width = stream.width;
     options.fallback_h264_height = stream.height;
@@ -103,7 +104,6 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.type = config.choice("input.codec", kDecodeTypes);
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
   return graph;
@@ -281,6 +281,11 @@ int send_results(neat::Model::Runner& transformer_runner,
 
 int run_app(const fs::path& config_path) {
   const auto config = sima_examples::Config::load(config_path);
+  // The model's class IDs index the labels directly.
+  const auto labels = sima_examples::load_labels(config.string("model.labels"));
+  sima_examples::require(labels.size() == rfdetr::kNumClasses,
+                         "model.labels must contain " + std::to_string(rfdetr::kNumClasses) +
+                             " labels");
   const auto stream = sima_examples::probe_rtsp_stream_info(
       config.string("input.source"), config.boolean("input.rtsp.tcp"),
       {config.integer("input.width"), config.integer("input.height"), config.integer("input.fps")});
@@ -297,8 +302,6 @@ int run_app(const fs::path& config_path) {
   const int mask_size = model_id.starts_with("seg-")
                             ? static_cast<int>(transformer.output_specs().at(2).shape.at(1))
                             : 0;
-  // The model's class IDs index the labels directly.
-  const auto labels = sima_examples::load_labels(config.string("model.labels"));
 
   auto rtsp = groups::RtspEncodedInput(rtsp_options(config, stream));
   const neat::Graph decoder = decoder_graph(config, stream);

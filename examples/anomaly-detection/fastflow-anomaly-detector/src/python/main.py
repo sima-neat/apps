@@ -78,7 +78,9 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspEncodedIn
     options.codec = config.choice("input.codec", RTSP_CODECS)
     options.tcp = config.boolean("input.rtsp.tcp")
     options.latency_ms = config.integer("input.rtsp.latency_ms")
-    options.source_fps = stream.fps
+    options.source_fps = (
+        stream.fps if options.codec == pyneat.RtspCodec.MJPEG else config.integer("input.fps")
+    )
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height
@@ -91,7 +93,6 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.type = config.choice("input.codec", DECODE_TYPES)
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
     return graph
@@ -159,7 +160,7 @@ def send_regions(
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("anomaly_map", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
+            if run.last_error() or not run.running() or not run.can_pull():
                 raise RuntimeError(f"anomaly_map output closed: {run.last_error()}")
             continue
         regions = anomaly_regions.defect_regions(anomaly_map(sample, map_side), options)

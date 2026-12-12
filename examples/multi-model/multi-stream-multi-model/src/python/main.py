@@ -161,11 +161,12 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.decoder_name = "decoder"
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     decode.num_buffers = DECODER_BUFFERS
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
-    graph.add(pyneat.nodes.caps_raw("NV12", stream.width, stream.height, stream.fps))
+    graph.add(
+        pyneat.nodes.caps_raw("NV12", stream.width, stream.height, config.integer("input.fps"))
+    )
     graph.add(pyneat.nodes.output("model_frame"))
     return graph
 

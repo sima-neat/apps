@@ -1,10 +1,10 @@
-// The tracker's tests, as tests/python/test_unit.py.
+// The same tracker cases as tests/scripts/test_tracker.py.
 
-#include "examples/tracking/multi-stream-tracker/src/cpp/utils/tracker.h"
 #include "sima_examples/config.h"
 #include "sima_examples/labels.h"
 #include "sima_examples/testing/test_checks.h"
 #include "sima_examples/testing/test_config.h"
+#include "sima_examples/tracker.h"
 
 #include <nlohmann/json.hpp>
 
@@ -20,9 +20,9 @@
 
 namespace fs = std::filesystem;
 
-using multi_stream_tracker::ClassSettings;
-using multi_stream_tracker::MultiClassTracker;
-using multi_stream_tracker::TrackedDetection;
+using sima_examples::ClassSettings;
+using sima_examples::MultiClassTracker;
+using sima_examples::TrackedDetection;
 using sima_examples::testing::expect_true;
 
 namespace {
@@ -319,15 +319,15 @@ bool test_streams_count_ids_apart() {
 
 bool test_linear_assignment_is_optimal() {
   using Pairs = std::vector<std::pair<int, int>>;
-  return expect_true(multi_stream_tracker::linear_assignment({{1, 2, 3}, {2, 4, 6}, {3, 6, 9}},
-                                                             10) == Pairs{{0, 2}, {1, 1}, {2, 0}},
+  return expect_true(sima_examples::linear_assignment({{1, 2, 3}, {2, 4, 6}, {3, 6, 9}}, 10) ==
+                         Pairs{{0, 2}, {1, 1}, {2, 0}},
                      "square assignment is optimal") &&
-         expect_true(multi_stream_tracker::linear_assignment({{0.1, 0.2}, {0.05, 0.9}, {0.4, 0.3}},
-                                                             1) == Pairs{{0, 1}, {1, 0}},
+         expect_true(sima_examples::linear_assignment({{0.1, 0.2}, {0.05, 0.9}, {0.4, 0.3}}, 1) ==
+                         Pairs{{0, 1}, {1, 0}},
                      "rectangular assignment is optimal") &&
-         expect_true(multi_stream_tracker::linear_assignment({{0.9}}, 0.5).empty(),
+         expect_true(sima_examples::linear_assignment({{0.9}}, 0.5).empty(),
                      "assignment drops pairs above max cost") &&
-         expect_true(multi_stream_tracker::linear_assignment({}, 1).empty(),
+         expect_true(sima_examples::linear_assignment({}, 1).empty(),
                      "an empty cost matrix assigns nothing");
 }
 
