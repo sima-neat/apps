@@ -323,6 +323,7 @@ to compile source or run the Apps test suite.
 | `agents/` | Rules and skills for contributors' agents and the automatic review |
 | `assets/datasets/` | Runtime datasets shipped with Apps |
 | `assets/datasets-test/` | Repository-only test fixtures |
+| `assets/datasets.txt` | Runtime and test sample list packaged by CMake |
 | `models/` | Ignored user-managed model packages |
 | `tests/` | Test runner and repository test support |
 | `deps/manifest.json` | Source dependency and platform declaration |

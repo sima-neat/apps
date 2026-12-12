@@ -123,7 +123,6 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.next_element = "DSP";
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   decode.num_buffers = config.integer("input.decoder_buffers");
   decode.input_buffers = 2;
   decode.decoder_tuning = "throughput-low-latency";

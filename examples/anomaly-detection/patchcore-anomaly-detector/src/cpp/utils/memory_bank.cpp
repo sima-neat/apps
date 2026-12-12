@@ -18,6 +18,8 @@
 
 namespace patchcore {
 
+constexpr char kPreprocessing[] = "stretch-224-v1";
+
 std::string sha256_file(const std::filesystem::path& path) {
   std::ifstream in(path, std::ios::binary);
   if (!in.good()) {
@@ -425,6 +427,9 @@ float percentile_threshold(std::vector<float> scores, double percentile) {
 }
 
 double confidence(double score, double threshold) {
+  if (threshold <= 0.0) {
+    return score > 0.0 ? 1.0 : 0.0;
+  }
   return std::clamp(score / (2.0 * threshold), 0.0, 1.0);
 }
 
@@ -435,6 +440,10 @@ BankMeta load_bank_meta(const std::filesystem::path& path) {
   }
   nlohmann::json j;
   in >> j;
+  if (j.value("preprocessing", "") != kPreprocessing) {
+    throw std::runtime_error(path.string() +
+                             " uses incompatible preprocessing. Run with --calibrate again");
+  }
 
   BankMeta meta;
   meta.model_sha256 = j.value("model_sha256", "");
@@ -470,6 +479,7 @@ BankMeta load_bank_meta(const std::filesystem::path& path) {
 
 void save_bank_meta(const std::filesystem::path& path, const BankMeta& meta) {
   nlohmann::json j;
+  j["preprocessing"] = kPreprocessing;
   j["model_sha256"] = meta.model_sha256;
   j["bank_sha256"] = meta.bank_sha256;
   j["model_filename"] = meta.model_filename;

@@ -103,8 +103,8 @@ groups::RtspEncodedInputOptions rtsp_options(const sima_examples::Config& config
   options.latency_ms = config.integer("input.rtsp.latency_ms");
   // With input.fps at 0, Core also takes the caps from the stream: above 60 fps, caps set from
   // the probed values alone failed to negotiate in some runs.
-  options.auto_caps_from_stream = config.integer("input.fps") == 0;
-  options.source_fps = stream.fps;
+  options.source_fps = config.integer("input.fps");
+  options.auto_caps_from_stream = options.source_fps == 0;
   options.fallback_h264_width = stream.width;
   options.fallback_h264_height = stream.height;
   return options;
@@ -116,7 +116,6 @@ neat::Graph decoder_graph(const sima_examples::RtspStreamInfo& stream) {
   neat::SimaDecodeOptions decode;
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
   graph.add(neat::nodes::Output("frames", neat::OutputOptions::Latest()));

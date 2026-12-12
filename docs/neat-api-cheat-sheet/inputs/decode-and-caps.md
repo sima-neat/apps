@@ -89,10 +89,10 @@ Cortex-A65 cores, also called APU) is the board's general-purpose processor.
 | Decode width | `dec_width` | `dec_width` | `-1` | Width of the decoded frames. `-1` takes it from the stream | The examples set the stream width they probed |
 | Decode height | `dec_height` | `dec_height` | `-1` | Height of the decoded frames. `-1` takes it from the stream | Same as decode width |
 | Decode FPS | `dec_fps` | `dec_fps` | `-1` | Frame rate of the decoded frames. `-1` takes it from the stream | Leave it at `-1` for a stream that announces its rate, see Pitfalls |
-| Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `multi-stream-multi-model` sets `12` to bound the frames each stream's model holds |
-| Input buffers | `input_buffers` | `input_buffers` | `-1` | How many encoded frames the decoder can queue. `-1` keeps the decoder default | `high-density-multi-stream-object-detector` sets `2` from its config |
-| Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset. The high-density example accepts `auto`, `default`, `low-memory` and `throughput-low-latency` | Many streams on one board. `high-density-multi-stream-object-detector` sets `throughput-low-latency` in its config |
-| Memory optimization | `memory_opt` | `memory_opt` | `false` | Turns on the decoder's memory-optimized path | `high-density-multi-stream-object-detector` sets `true` together with the `low-memory` or `throughput-low-latency` tuning |
+| Output buffers | `num_buffers` | `num_buffers` | `-1` | How many decoded frames the decoder can hold. `-1` keeps the decoder default | Later nodes keep frames while the decoder needs free ones. `high-density-multi-stream-object-detector` reads `input.decoder_buffers`. `multi-stream-multi-model` sets `12` to bound the frames each stream's model holds |
+| Input buffers | `input_buffers` | `input_buffers` | `-1` | How many encoded frames the decoder can queue. `-1` keeps the decoder default | `high-density-multi-stream-object-detector` sets `2` in `decoder_graph` |
+| Decoder tuning | `decoder_tuning` | `decoder_tuning` | `""` | Decoder tuning preset | Many streams on one board. `high-density-multi-stream-object-detector` sets `throughput-low-latency` in `decoder_graph` |
+| Memory optimization | `memory_opt` | `memory_opt` | `false` | Turns on the decoder's memory-optimized path | `high-density-multi-stream-object-detector` sets `true` with `throughput-low-latency` in `decoder_graph` |
 
 `CapsRaw(format, width, height, fps, memory)`
 
