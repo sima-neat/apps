@@ -267,6 +267,10 @@ def send_results(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     config = Config.load(args.config)
+    # The model's class IDs index the labels directly.
+    labels = load_labels(Path(config.string("model.labels")))
+    if len(labels) != postprocess.NUM_CLASSES:
+        raise ValueError(f"model.labels must contain {postprocess.NUM_CLASSES} labels")
     stream = probe_rtsp_stream_info(
         config.string("input.source"),
         config.boolean("input.rtsp.tcp"),
@@ -288,8 +292,6 @@ def main(argv: list[str] | None = None) -> int:
     proposals_shape = list(transformer.input_specs()[1].shape)
     segmentation = model_id.startswith("seg-")
     mask_size = int(transformer.output_specs()[2].shape[1]) if segmentation else 0
-    # The model's class IDs index the labels directly.
-    labels = load_labels(Path(config.string("model.labels")))
 
     rtsp = pyneat.groups.rtsp_encoded_input(rtsp_options(config, stream))
     decoder = decoder_graph(config, stream)
