@@ -69,6 +69,8 @@ The application finds the text encoder next to the package that `model.path` nam
 
 ## Prepare Insight
 
+This example was made for the Insight catalog video `person_gym_jumping/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: one person exercising, which the packaged `person` prompt names. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render segmentation metadata.
 
 In the Insight Web UI, start a stream on `src1`; its source URL is `rtsp://<insight-host-ip>:8554/src1`. From a board, replace `8554` with the published host port that `neat --json` reports. Use a host the target can reach, not `localhost`.

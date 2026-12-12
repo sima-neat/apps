@@ -71,6 +71,15 @@ To use another model, replace `yolo26m_pose` and `w8a8` in both commands and in 
 
 ## Prepare Insight
 
+This example was made for the four Insight catalog gym videos, one per camera. Install each from the catalog in the Insight Web UI, start one stream per video at 30 FPS, and copy the RTSP URLs into `input.source` in this order:
+
+1. `person_gym_bike/1080p30/1080p30_h264.mp4`: one person on an exercise bike
+2. `person_gym_jumping/1080p30/1080p30_h264.mp4`: one person jumping
+3. `person_gym_threadmill/1080p30/1080p30_h264.mp4`: one person on a treadmill
+4. `person_gym_workout/1080p30/1080p30_h264.mp4`: one person lifting weights
+
+Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the poses. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
 Use a host and port that the target can reach, not `localhost`.
 

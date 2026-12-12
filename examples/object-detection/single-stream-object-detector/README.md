@@ -72,6 +72,8 @@ To use another model, replace `yolo26m` and `w16a16` in both commands and in `mo
 
 ## Prepare Insight
 
+This example was made for the Insight catalog video `sj_almaden_street/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: a street corner with cars, people, and traffic lights. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video and detection metadata. Install videos directly from the Insight catalog or through Insight's YouTube support.
 
 In the Insight Web UI, start the required stream and copy its source URL into `input.source`. Use RTSP for H.264 or H.265; for MJPEG, Insight supports both RTSP and HTTP URLs. For RTSP, set `input.codec` to `h264`, `h265`, or `mjpeg`; an HTTP stream is MJPEG and takes no codec. RTSP streams and a USB camera's JPEG go to Insight as received; HTTP MJPEG frames and a USB camera's YUYV frames are encoded as H.264, as Concept shows. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the source and its frame size on startup.

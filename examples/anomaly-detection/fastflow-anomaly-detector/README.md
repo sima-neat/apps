@@ -66,7 +66,9 @@ cd ..
 
 The packaged config already points `model.path` at `models/fastflow_demo_mpk.tar.gz`.
 
-## Prepare an RTSP source
+## Prepare Insight
+
+No Insight catalog video fits this example: the packaged model knows only the blue discs it was trained on. Use a clip of your own parts, as the steps below say.
 
 1. In Insight, open **Media Sources** and import a clip of your own parts. The packaged `fastflow_demo` model knows only the blue discs it was trained on, so on other parts it flags most frames (300 of 300 on the test streams). A meaningful result on your parts needs a model from [Use Your Own Model](#use-your-own-model).
 2. Assign the video under **Streaming Sources** and start the source.

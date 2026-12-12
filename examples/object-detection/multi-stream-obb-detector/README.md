@@ -73,6 +73,8 @@ All streams share one model, so its rate is split among them. Larger sizes find 
 
 ## Prepare Insight
 
+No Insight catalog video fits this example: the catalog has no aerial video. Use aerial or drone footage looking straight down at vehicles, ships, or planes, imported from YouTube or your own file, at 30 FPS.
+
 In the Insight Web UI, install or pick aerial videos and start one stream per video. Copy their RTSP URLs into `input.source`. Use the host and UDP port ranges that `neat` reports for the output settings. Use a host and port the DevKit can reach, not `localhost`.
 
 ## Configure

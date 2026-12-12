@@ -32,13 +32,13 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
 
 - For RTSP, the README names a catalog asset path, such as
   `<source_id>/<profile>/<profile>_<codec>.mp4`, and the FPS to stream it at. Use both
-  exactly.
+  exactly. A multi-stream example lists one path per stream, in `input.source` order.
 - For images, the README names the folder under `assets/datasets/`, and the config's
   `input.source` or `io.input_dir` holds the same folder.
 
 If the README names no catalog video, choose one as
 [Insight](insight.md#choose-a-catalog-video) says, and tell the user which video you chose and
-why. If the README says that no catalog video fits, such as a drone tracker that needs drones
+why. If the README says "No Insight catalog video fits this example", such as a drone tracker that needs drones
 in the sky, ask the user for a video or an RTSP URL.
 
 ## The keys to set

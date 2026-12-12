@@ -86,6 +86,15 @@ To use another model, replace `yolo26m` and `w8a8` in both commands and in `mode
 
 ## Prepare Insight
 
+This example was made for four Insight catalog videos of moving traffic, one per camera. Install each from the catalog in the Insight Web UI, start one stream per video at 30 FPS, and copy the RTSP URLs into `input.source` in this order:
+
+1. `sj_intersection/1080p30/1080p30_h264.mp4`: a city intersection
+2. `sj_intersection_san_carlos/1080p30/1080p30_h264.mp4`: an intersection by a hotel
+3. `sj_train_cars/1080p30/1080p30_h264.mp4`: a light-rail crossing from above
+4. `sj_highway3/1080p30/1080p30_h264.mp4`: a wide highway
+
+Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the tracks. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
 Use a host and port that the target can reach, not `localhost`.
 

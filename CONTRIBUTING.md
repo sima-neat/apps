@@ -87,7 +87,11 @@ the README states every input the run needs:
 - An RTSP example names, in `Prepare Insight`, the Insight catalog asset it was
   made for by its `path` in `/api/media-catalog`, such as
   `parking_garage_cars/1080p30/1080p30_h264.mp4`, and the FPS to stream it at.
-  When no catalog video fits, it says so and says what video to use.
+  When no catalog video fits, it says "No Insight catalog video fits this
+  example", why, and what video to use. A stream of several videos lists one
+  catalog path per stream, in `input.source` order. For every example whose
+  config reads RTSP, `scripts/validate_readmes.py` checks that `Prepare Insight`
+  names a catalog path and an FPS, or says that no catalog video fits.
 - An image example names its folder under `assets/datasets/`, and the config's
   `input.source` holds the same folder.
 - `Expected Result` shows the lines the run prints, and for files, the folder
