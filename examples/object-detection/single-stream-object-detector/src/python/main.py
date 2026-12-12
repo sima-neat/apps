@@ -84,9 +84,11 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspEncodedIn
     options.codec = config.choice("input.codec", RTSP_CODECS)
     options.tcp = config.boolean("input.rtsp.tcp")
     options.latency_ms = config.integer("input.rtsp.latency_ms")
-    # With input.fps at 0, Core also takes the caps from the stream: above 60 fps, caps set from
-    # the probed values alone failed to negotiate in some runs.
-    options.source_fps = config.integer("input.fps")
+    # For H.264 and H.265 with input.fps at 0, let Core read the stream caps. Above 60 fps,
+    # caps set from the probe alone failed to negotiate in some runs.
+    options.source_fps = (
+        stream.fps if options.codec == pyneat.RtspCodec.MJPEG else config.integer("input.fps")
+    )
     options.auto_caps_from_stream = options.source_fps == 0
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width

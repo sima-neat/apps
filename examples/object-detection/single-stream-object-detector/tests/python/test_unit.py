@@ -1,5 +1,5 @@
 """Unit tests for the single-stream object detector: the checks the application leaves to its
-config, which tests/cpp/test_unit.cpp runs in C++ too, and the options of the USB camera paths,
+config, which tests/cpp/test_unit.cpp runs in C++ too, and the RTSP and USB options,
 checked in Python only.
 """
 
@@ -44,6 +44,20 @@ def test_shipped_config_names_a_supported_input_model_and_labels():
     # Core sends to 127.0.0.1 when the host is empty.
     assert config.string("output.insight.host")
     assert config.boolean("input.rtsp.tcp")
+
+
+@pytest.mark.parametrize(
+    ("codec", "configured_fps", "expected_fps"),
+    [("mjpeg", 0, 30), ("h264", 0, 0), ("h265", 0, 0), ("h265", 25, 25)],
+)
+def test_only_mjpeg_uses_the_probed_rate_as_a_fallback(tmp_path, codec, configured_fps, expected_fps):
+    """MJPEG can omit its rate. A probed 30 can mean 30000/1001 for H.264 and H.265."""
+    config = yaml.safe_load((COMMON_DIR / "config.yaml").read_text(encoding="utf-8"))
+    config["input"].update(codec=codec, fps=configured_fps)
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    stream = main_module.RtspStreamInfo(1280, 720, configured_fps or 30)
+    assert main_module.rtsp_options(shipped_config(path), stream).source_fps == expected_fps
 
 
 def _usb_config(tmp_path: Path, usb_format: str) -> Path:

@@ -86,7 +86,9 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspEncodedIn
     if options.tcp:
         # Keep the RTP timestamps; arrival-time corrections drift during high-rate replay.
         options.buffer_mode = "none"
-    options.source_fps = config.integer("input.fps")
+    options.source_fps = (
+        stream.fps if options.codec == pyneat.RtspCodec.MJPEG else config.integer("input.fps")
+    )
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height

@@ -78,7 +78,9 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspEncodedIn
     options.codec = config.choice("input.codec", RTSP_CODECS)
     options.tcp = config.boolean("input.rtsp.tcp")
     options.latency_ms = config.integer("input.rtsp.latency_ms")
-    options.source_fps = config.integer("input.fps")
+    options.source_fps = (
+        stream.fps if options.codec == pyneat.RtspCodec.MJPEG else config.integer("input.fps")
+    )
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height
