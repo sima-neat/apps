@@ -36,6 +36,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <stdexcept>
 #include <string>
@@ -253,7 +254,9 @@ sima_examples::RegionOptions region_options(const sima_examples::Config& config,
   sima_examples::RegionOptions options;
   options.width = width;
   options.height = height;
-  options.threshold = meta.patch_threshold_value;
+  // The region test is inclusive. A zero distance is an exact match.
+  options.threshold =
+      std::max<double>(meta.patch_threshold_value, std::numeric_limits<float>::min());
   options.min_region_px = kMinRegionPx;
   options.max_regions = config.integer("inference.max_detections");
   return options;
@@ -284,12 +287,15 @@ FrameResult defect_regions(const patchcore::MemoryBank& bank,
 // Score every image of input.source and write it to output.dir with its regions outlined.
 void score_images(const sima_examples::Config& config, const fs::path& model_path,
                   const CalibratedBank& calibrated) {
+  const fs::path input_dir = config.string("input.source");
   const fs::path output_dir = config.string("output.dir");
   fs::create_directories(output_dir);
+  sima_examples::require(!fs::equivalent(output_dir, input_dir),
+                         "output.dir must differ from input.source");
   const double threshold = calibrated.meta.threshold_value;
   neat::Model model(model_path.string(), image_model_options());
   int flagged = 0;
-  const auto paths = image_paths(config.string("input.source"));
+  const auto paths = image_paths(input_dir);
   for (const auto& path : paths) {
     cv::Mat bgr = read_image(path);
     const auto result = defect_regions(calibrated.bank, patch_features(model, bgr), threshold,
