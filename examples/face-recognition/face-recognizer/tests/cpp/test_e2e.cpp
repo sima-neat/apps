@@ -53,8 +53,8 @@ constexpr int kRtspFrames = 150;
 constexpr double kMinRtspFps = 20.0;
 constexpr double kMinFaceFps = 24.0;
 // The gallery: each person's photo, which the face stream also shows.
-const std::map<std::string, std::string> kPeople = {{"PersonA", "000000493864.jpg"},
-                                                    {"PersonB", "000000116439.jpg"}};
+const std::map<std::string, std::string> kPeople = {{"PersonA", "000000389812.jpg"},
+                                                    {"PersonB", "000000172877.jpg"}};
 const std::set<std::string> kLabels = {"PersonA", "PersonB", "unknown"};
 
 struct Case {
@@ -131,7 +131,7 @@ private:
 std::vector<std::string> run_case(const Case& test, const std::string& url,
                                   const std::string& binary, const fs::path& models_dir,
                                   const fs::path& apps_root) {
-  const fs::path coco = apps_root / "assets/datasets/coco";
+  const fs::path faces = apps_root / "assets/datasets/faces";
   const int frames = test.faces ? kFaceFrames : kRtspFrames;
   const double min_fps = test.faces ? kMinFaceFps : kMinRtspFps;
   const std::string output_dir = create_test_output_dir(kExampleName, "test_" + test.name);
@@ -143,10 +143,10 @@ std::vector<std::string> run_case(const Case& test, const std::string& url,
   for (const auto& [name, photo] : kPeople) {
     std::error_code error;
     fs::create_directories(gallery_dir / name, error);
-    fs::copy_file(coco / photo, gallery_dir / name / photo, fs::copy_options::overwrite_existing,
+    fs::copy_file(faces / photo, gallery_dir / name / photo, fs::copy_options::overwrite_existing,
                   error);
     if (error) {
-      return {"cannot copy " + (coco / photo).string() + ": " + error.message()};
+      return {"cannot copy " + (faces / photo).string() + ": " + error.message()};
     }
   }
   // The app runs from the Apps root, so only a path joined to the config file finds a model.

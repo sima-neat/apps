@@ -68,7 +68,7 @@ The shipped config reads this package from `models/`.
 Open `${APP_DIR}/src/common/config.yaml`. Set:
 
 - `model.path`: the model package, `../../../../../models/retinaface_mobilenet25_mod_0_mpk.tar.gz` as shipped. A relative path starts at the config file.
-- `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, and `.bmp` images, `assets/datasets/coco` as shipped.
+- `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, and `.bmp` images, `assets/datasets/faces` as shipped.
 - `output.dir`: the folder for the annotated PNGs, `sandbox/face-detector` as shipped.
 - `inference.input_max_width` and `inference.input_max_height`: the largest image size, 3840 x 2160 as shipped. A larger image is reported as failed; raise both for larger photos.
 - `inference.min_score`: the lowest score a face needs, `0.40` as shipped.
@@ -107,11 +107,11 @@ Done: 21 images processed
 ```
 
 `output.dir` (`sandbox/face-detector` as shipped) then holds one annotated PNG
-per input image; with the packaged `assets/datasets/coco` folder that is 21
+per input image; with the packaged `assets/datasets/faces` folder that is 8
 files.
 
-Counts vary a lot between images. These are general COCO photographs rather than
-a face dataset, and many contain no people, so `0 detections` on a given image is
+Counts vary between images. Every packaged image shows people, but small,
+turned, or covered faces may go undetected, so a low count on one image is
 normal. A run where every image reports `0 detections` is the case worth investigating;
 `inference.min_score` is the usual cause. A wrong `model.path` does not
 produce this — it stops the run outright, either reporting the missing file or

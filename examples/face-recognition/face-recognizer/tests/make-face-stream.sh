@@ -3,27 +3,28 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # make-face-stream.sh <apps root> <out.mp4>: build the 20 s face stream of the demo and the e2e
-# test from the COCO images in assets/datasets/coco. Needs FFmpeg with libx264.
+# test from the COCO images in assets/datasets/faces. Needs FFmpeg with libx264.
 # 1280x720, 30 fps, H.264 high, no B-frames, and a keyframe every second.
-#   0-4 s  PersonA (000000493864) moves and scales     4-8 s   PersonB (000000116439)
-#   8-12 s both together                               12-16 s both + two unknown people (000000300276 crop)
-#   16-20 s three unknown people, zooming in
+#   0-4 s  PersonA (000000389812) moves and scales     4-8 s   PersonB (000000172877)
+#   8-12 s both together                               12-16 s both + two unknown people (000000203389 crop)
+#   16-20 s the unknown people of 000000203389, zooming in
 set -euo pipefail
 REPO=${1:?apps root}
 OUT=${2:?out.mp4}
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-C="$REPO/assets/datasets/coco"
+C="$REPO/assets/datasets/faces"
 crop() {
   local box
   box=$(ffmpeg -loop 1 -i "$1" -vf cropdetect=limit=24:round=2 -frames:v 3 -f null - 2>&1 \
     | grep -oE 'crop=[0-9:]+' | tail -1)
   ffmpeg -loglevel error -i "$1" -vf "$box" -y "$2"
 }
-crop "$C/000000493864.jpg" "$T/a.png"
-crop "$C/000000116439.jpg" "$T/b.png"
-crop "$C/000000300276.jpg" "$T/u.png"
-ffmpeg -loglevel error -i "$T/u.png" -vf "crop=410:358:150:0" -y "$T/u2.png"
+# Each person photo is cut to a portrait around its person, so the two stand side by side.
+ffmpeg -loglevel error -i "$C/000000389812.jpg" -vf "crop=320:480:160:0" -y "$T/a.png"
+ffmpeg -loglevel error -i "$C/000000172877.jpg" -vf "crop=320:480:185:0" -y "$T/b.png"
+crop "$C/000000203389.jpg" "$T/u.png"
+ffmpeg -loglevel error -i "$T/u.png" -vf "crop=420:358:180:100" -y "$T/u2.png"
 ENC=(-c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -profile:v high -bf 0 -g 30 -keyint_min 30
   -sc_threshold 0 -r 30)
 BG="color=c=0x303030:s=1280x720:r=30:d=4"

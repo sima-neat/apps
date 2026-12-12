@@ -138,7 +138,7 @@ int main(int argc, char** argv) {
 
   // PCB defects are not present in the shared COCO fixtures, so this example
   // uses its own test images instead of SIMANEAT_APPS_TEST_INPUT_DIR.
-  const std::string input_dir = "assets/datasets-test/pcb";
+  const std::string input_dir = "assets/datasets/pcb";
   if (!fs::is_directory(input_dir) || fs::is_empty(input_dir)) {
     return skip_or_fail("PCB test images are missing or empty: " + input_dir);
   }

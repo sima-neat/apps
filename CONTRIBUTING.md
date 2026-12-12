@@ -89,7 +89,10 @@ the README states every input the run needs:
   `parking_garage_cars/1080p30/1080p30_h264.mp4`, and the FPS to stream it at.
   When no catalog video fits, it says so and says what video to use.
 - An image example names its folder under `assets/datasets/`, and the config's
-  `input.source` holds the same folder.
+  `input.source` holds the same folder. Prefer an existing set, such as `scenes/`
+  or `faces/`. A new image goes in the set its content fits, with a row in
+  `assets/datasets/SOURCES.md` that names its source and license. Use only images
+  whose license allows any use, commercial included, such as CC BY or CC0.
 - `Expected Result` shows the lines the run prints, and for files, the folder
   and the file name pattern, so an agent can check the run.
 
@@ -321,9 +324,8 @@ to compile source or run the Apps test suite.
 | `support/` | The shared library: code two or more examples need, under the same file and function names in each language, and in `support/labels/` every label file. `support/README.md` lists the modules and label files, and `agents/rules.md` says what goes there instead of an example's `utils/` or `src/common/` |
 | `skills/` | Customer skills that sima-cli installs |
 | `agents/` | Rules and skills for contributors' agents and the automatic review |
-| `assets/datasets/` | Runtime datasets shipped with Apps |
-| `assets/datasets-test/` | Repository-only test fixtures |
-| `assets/datasets.txt` | Runtime and test sample list packaged by CMake |
+| `assets/datasets/` | Image sets shipped with Apps and read by the e2e tests: `scenes/`, `faces/`, `pcb/`, `patchcore/`. `SOURCES.md` records the source and license of each image |
+| `assets/datasets.txt` | Every file under `assets/datasets/`, which CMake packages into both bundles |
 | `models/` | Ignored user-managed model packages |
 | `tests/` | Test runner and repository test support |
 | `deps/manifest.json` | Source dependency and platform declaration |

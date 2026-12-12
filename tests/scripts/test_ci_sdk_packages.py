@@ -92,7 +92,7 @@ def test_sdk_package_operations_precede_build(
 
 
 @pytest.mark.parametrize(
-    "broken", [None, "missing-policy", "nine-coco-images", "no-goldfish"]
+    "broken", [None, "missing-policy", "sixteen-scene-images", "no-goldfish"]
 )
 def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
     workflow = yaml.safe_load(
@@ -103,13 +103,14 @@ def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
     assert build["artifact_path"] == "_vulcan-build-artifacts"
     runtime_name = "neat-apps-fixture.tar.gz"
     (tmp_path / runtime_name).write_bytes(b"runtime fixture")
-    coco_count = 9 if broken == "nine-coco-images" else 10
+    # 16 scenes and the goldfish make the 17 images the check expects.
+    scene_count = 15 if broken == "sixteen-scene-images" else 16
     test_members = [
         "neat-apps-tests/tests/test.sh",
-        *(f"neat-apps-tests/assets/datasets-test/coco/{i}.jpg" for i in range(coco_count)),
+        *(f"neat-apps-tests/assets/datasets/scenes/{i}.jpg" for i in range(scene_count)),
     ]
     if broken != "no-goldfish":
-        test_members.append("neat-apps-tests/assets/datasets-test/imagenet/goldfish.jpeg")
+        test_members.append("neat-apps-tests/assets/datasets/scenes/goldfish.jpg")
     with tarfile.open(tmp_path / "neat-apps-tests.tar.gz", "w:gz") as archive:
         for name in test_members:
             member = tarfile.TarInfo(name)
@@ -132,10 +133,10 @@ def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
     if broken:
         assert result.returncode != 0
         assert not staged.exists()
-        if broken == "nine-coco-images":
-            assert "expected 10 COCO test images, found 9" in result.stderr
+        if broken == "sixteen-scene-images":
+            assert "expected 17 scene test images, found 16" in result.stderr
         if broken == "no-goldfish":
-            assert "goldfish.jpeg" in result.stderr
+            assert "goldfish.jpg" in result.stderr
         return
     assert result.returncode == 0, result.stderr
     resolver_path = workflow["jobs"]["resolve-test-runner"]["with"]["manifest_path"]

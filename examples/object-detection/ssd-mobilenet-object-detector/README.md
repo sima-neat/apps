@@ -64,7 +64,7 @@ The packaged config reads
 
 Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded model from `models/`. Set:
 
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/coco` folder holds 21 images.
+- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 17 images: everyday scenes and a goldfish.
 - `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
 
 ## Run
@@ -98,8 +98,8 @@ of objects found, then how many images it processed:
 Done: 21 images processed
 ```
 
-`output.dir` then holds one annotated PNG per input image, 21 for the packaged
-`assets/datasets/coco` folder. Both implementations print this format.
+`output.dir` then holds one annotated PNG per input image, 17 for the packaged
+`assets/datasets/scenes` folder. Both implementations print this format.
 
 ## Troubleshooting
 

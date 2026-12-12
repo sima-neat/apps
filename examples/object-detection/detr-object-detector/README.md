@@ -71,7 +71,7 @@ input size from the package, so both rows work with the same config.
 
 Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded default model from `models/`. Set:
 
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/coco` folder holds 21 images.
+- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 17 images: everyday scenes and a goldfish.
 - `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
 - `model.path`: only for another model from the table above; a relative path starts at the config file.
 
@@ -106,7 +106,7 @@ Done: 21 images processed
 ```
 
 `output.dir` (default `sandbox/detr-object-detector`) then holds one annotated
-PNG per input image: 21 files for the packaged `assets/datasets/coco` folder.
+PNG per input image: 17 files for the packaged `assets/datasets/scenes` folder.
 Detection counts vary by image. Both implementations print this format. A run
 that writes every file with `0 detections` usually means `inference.min_score`
 is too high for the content.
