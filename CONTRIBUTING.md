@@ -304,6 +304,7 @@ Add `-L unit` and `-m unit` to run only the unit tests.
 | `support/python/` | Helpers the Python examples share |
 | `support/cpp/` | Source of the helpers the C++ executables are built with, as reference |
 | `assets/datasets/` | Shipped runtime sample data |
+| `assets/datasets.txt` | List each runtime and test sample here for CMake to package it. |
 | `scripts/get-example.sh` | Fetches one example of a published bundle, and neat-genai-studio's `run.sh update` runs it |
 | `models/` | User-managed model packages |
 | `deps/neat-apps.json` | Installed Apps ref and exact commit |

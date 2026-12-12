@@ -72,7 +72,7 @@ def _fake_repo(root: Path, extra_cmake: str = "") -> None:
     _write(root / "support/cpp/sima_examples/testing/fixture.h")
     _write(root / "support/cpp/CMakeLists.txt")
     demo = root / DEMO
-    _write(demo / "README.md")
+    _write(demo / "README.md", "![Graph](../../../portal/assets/examples/demo.svg)")
     _write(demo / "run.sh", executable=True)
     _write(demo / "src/python/main.py")
     _write(demo / "src/python/model.onnx")
@@ -85,6 +85,12 @@ def _fake_repo(root: Path, extra_cmake: str = "") -> None:
     _write(demo / "tests/cpp/test_demo.cpp", MAIN)
     _write(root / "assets/datasets/coco/sample.jpg")
     _write(root / "assets/datasets-test/coco/test.jpg")
+    _write(
+        root / "assets/datasets.txt",
+        "assets/datasets/coco/sample.jpg\nassets/datasets-test/coco/test.jpg\n",
+    )
+    _write(root / "assets/datasets/coco/private.jpg")
+    _write(root / "assets/datasets-test/coco/private.jpg")
 
 
 def _build(root: Path) -> None:
@@ -175,6 +181,17 @@ def built_repo(tmp_path_factory):
 @pytest.fixture(scope="module")
 def packaged(built_repo):
     return _package(built_repo)
+
+
+def test_package_excludes_local_dataset_files(packaged):
+    for archive in packaged.values():
+        assert not any(name.endswith("/private.jpg") for name in archive)
+
+
+def test_packaged_readme_links_to_the_graph_at_the_built_commit(packaged):
+    graph = f"https://raw.githubusercontent.com/sima-neat/apps/{APPS_SHA}/portal/assets/examples/demo.svg"
+    readme = packaged[RUNTIME_ARCHIVE][f"prebuilt-apps/{DEMO}/README.md"]
+    assert readme[2] == hashlib.sha256(f"![Graph]({graph})".encode()).hexdigest()
 
 
 def test_package_apps_ships_runtime_and_test_layout(packaged):

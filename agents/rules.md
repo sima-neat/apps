@@ -55,7 +55,9 @@ Place each piece of code by the first question it answers yes to:
   exceptions are the binaries and the two `deps/*.json` files `scripts/ci/package-apps.sh`
   writes. When a pull request adds a `support/` folder that configs or code read, it adds an
   install rule for that folder there. The installed bundle and a fetched example hold only the
-  folders those rules ship.
+  folders those rules ship. List each runtime and test sample in `assets/datasets.txt` so
+  local images stay out of both bundles. The packaging script points README diagrams and
+  previews at the built commit because the portal stays out.
 - `scripts/get-example.sh` fetches one example with the bundle's whole `support/` and `deps/`.
   It also copies each `assets/datasets/<folder>` that the example's files name. A dataset path
   built in code is missing from a fetched example. A new top-level folder that

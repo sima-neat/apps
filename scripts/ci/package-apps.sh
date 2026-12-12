@@ -139,14 +139,22 @@ package_distribution() {
     echo "ERROR: unable to determine the Apps source commit." >&2
     return 1
   fi
-  python3 - "${stage_dir}/deps/neat-apps.json" "${apps_ref}" "${apps_spec}" <<'PY'
+  python3 - "${stage_dir}" "${apps_ref}" "${apps_spec}" <<'PY'
 import json
 import sys
+from pathlib import Path
 
-path, ref, spec = sys.argv[1:]
-with open(path, "w", encoding="utf-8") as handle:
+stage = Path(sys.argv[1])
+ref, spec = sys.argv[2:]
+with (stage / "deps/neat-apps.json").open("w", encoding="utf-8") as handle:
     json.dump({"neat-apps": {"ref": ref, "spec": spec}}, handle, indent=2)
     handle.write("\n")
+
+# The bundle omits the portal. Link each diagram and preview to the revision we built.
+assets = f"https://raw.githubusercontent.com/sima-neat/apps/{spec}/portal/assets/examples/"
+for readme in stage.glob("examples/*/*/README.md"):
+    text = readme.read_text(encoding="utf-8")
+    readme.write_text(text.replace("../../../portal/assets/examples/", assets), encoding="utf-8")
 PY
 
   # Each binary ctest runs ships in the test bundle under a name tests/test.sh runs, or the
