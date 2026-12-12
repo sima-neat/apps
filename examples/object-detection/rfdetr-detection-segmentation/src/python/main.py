@@ -219,7 +219,7 @@ def feed_transformer(
         while not stop.is_set():
             sample = source_run.pull("backbone", PULL_TIMEOUT_MS)
             if sample is None:
-                if source_run.last_error() or not source_run.running():
+                if source_run.last_error() or not source_run.running() or not source_run.can_pull():
                     raise RuntimeError(
                         f"backbone output closed: {source_run.last_error()}"
                     )

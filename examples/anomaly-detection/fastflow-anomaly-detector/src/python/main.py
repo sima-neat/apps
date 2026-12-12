@@ -159,7 +159,7 @@ def send_regions(
     while not stop.is_set() and (frames == 0 or processed < frames):
         sample = run.pull("anomaly_map", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
+            if run.last_error() or not run.running() or not run.can_pull():
                 raise RuntimeError(f"anomaly_map output closed: {run.last_error()}")
             continue
         regions = anomaly_regions.defect_regions(anomaly_map(sample, map_side), options)
