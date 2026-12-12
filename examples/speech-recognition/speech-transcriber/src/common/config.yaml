@@ -1,0 +1,15 @@
+# Speech transcription or translation of a WAV file with Whisper.
+model:
+  # Whisper's model folder. A relative path starts at this file.
+  path: ../../../../../models/whisper-small-a16w8
+
+input:
+  # 16 kHz mono 16-bit PCM WAV file; a relative path starts at the working directory.
+  source: assets/datasets/speech/sample.wav
+
+inference:
+  # Spoken language: a code from support/labels/whisper_languages.txt, such as en or de, or auto
+  # to let Whisper detect it.
+  language: auto
+  # transcribe, or translate into English. Whisper large-v3-turbo does not translate.
+  task: transcribe

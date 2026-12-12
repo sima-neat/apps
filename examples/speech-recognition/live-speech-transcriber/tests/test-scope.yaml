@@ -1,0 +1,17 @@
+models: {}
+unit:
+  python: true
+  cpp: false
+e2e:
+  python:
+    enabled: false
+    reason: scripts/download_models.sh stages one file per model, and these packages need their
+      model/ folder of runtime files beside the encoder; the DevKit test environment also lacks
+      onnxruntime and tokenizers. Run it by hand on a DevKit with the packages under models/.
+    requires_rtsp: false
+    models: []
+  cpp:
+    enabled: false
+    reason: Python only; the Apps C++ build has no ONNX Runtime or tokenizers dependency for the
+      CPU decoders.
+    models: []

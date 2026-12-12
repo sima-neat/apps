@@ -24,6 +24,9 @@ With the `Model` built first, loading the GenAI model raises
 application that detects and then generates runs the GenAI model behind `GenAIServer` in its own
 process and calls it over HTTP.
 
+When a model directory fails to load with `key 'log_probe_enabled' not found`, the directory
+is older than the installed Core. Download the model again.
+
 ## GenAIModel
 
 - `task()`, `accepts_text()`, `accepts_image()`, `accepts_audio()`, and `model_id()` describe
@@ -47,6 +50,23 @@ process and calls it over HTTP.
 - Use `audio` or `audio_file` for ASR. Set `language` when the source language is known, or
   leave it `auto`, and choose the `asr_task` the application needs. Check the returned
   language, `no_speech_prob`, and `avg_logprob` before keeping or retrying a transcription.
+- When the application translates speech into English, use Whisper small or medium, because
+  Whisper large-v3-turbo ignores `ASRTask::Translate` and returns the spoken language without an
+  error.
+- When `audio` holds a tensor, tag it as 16 kHz mono PCM: in Python set `tensor.semantic.audio`
+  to an `AudioSpec` with `sample_rate = 16000`, `channels = 1`, and `interleaved = True`. A new
+  `AudioSpec` has `sample_rate` and `channels` at `0`, and the request fails with
+  `GenerationRequest::audio requires mono PCM`.
+- When the audio runs longer than 30 s, send it to Whisper as clips of at most 30 s, because a
+  request transcribes only its first 30 s and drops the rest without an error. Cut each clip at the
+  quietest 100 ms in its last 5 s, so long audio needs few cuts and a cut falls between words when
+  the speaker pauses. Skip clips without speech: Whisper writes text such as "you" for silence.
+  A request's time grows with the text Whisper writes: on a DevKit, Whisper small took 0.28 s for
+  2 s of speech and 1.6 s for 30 s.
+- Core has no audio input node. To transcribe a microphone, run `arecord -D <device> -f S16_LE
+  -r 16000 -c 1 -t raw -` and read its output. `arecord -L` lists the device names, and a
+  `plughw:` device converts the rate and channels. Read the pipe in a thread: it holds about 2 s,
+  and audio is lost while a model loads or decodes. One program records from a device at a time.
 - Set `enable_thinking` only for a model that supports reasoning. Read
   `GenerationResult.reasoning` or `TokenSample.reasoning` separately from the answer text.
   `reasoning_effort` (`low` by default, `medium`, or `high`) sets how much the model reasons,

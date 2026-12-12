@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="469.6" height="632" viewBox="0 0 469.6 632" role="img" aria-label="How does audio move through speech-transcriber?">
+<title>How does audio move through speech-transcriber?</title>
+<rect x="0.5" y="0.5" width="468.6" height="631" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does audio move through speech-transcriber?</text>
+<rect x="14" y="288" width="309.8" height="72" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M168.9 130 L168.9 186" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M168.9 194 L164.4 186 L173.4 186 Z" fill="#5f6972"/>
+<path d="M168.9 238 L168.9 294" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M168.9 302 L164.4 294 L173.4 294 Z" fill="#5f6972"/>
+<path d="M168.9 346 L168.9 402" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M168.9 410 L164.4 402 L173.4 402 Z" fill="#5f6972"/>
+<path d="M168.9 454 L168.9 510" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M168.9 518 L164.4 510 L173.4 510 Z" fill="#5f6972"/>
+<rect x="174.9" y="153.8" width="88.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="219.1" y="166.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">16 kHz audio</text>
+<rect x="174.9" y="261.8" width="177.9" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="263.8" y="274.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, clips of up to 30 s</text>
+<rect x="174.9" y="369.8" width="122.9" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="236.3" y="382.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, text pieces</text>
+<rect x="174.9" y="477.8" width="67.9" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="208.8" y="490.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">new words</text>
+<rect x="26" y="280" width="108.8" height="16" fill="#ffffff"/>
+<text x="80.4" y="292" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.stream()</text>
+<rect x="28" y="86" width="281.8" height="44" rx="8" fill="#D26728"/>
+<text x="168.9" y="113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">WAV file</text>
+<rect x="28" y="194" width="281.8" height="44" rx="8" fill="#D1CEE6"/>
+<text x="168.9" y="221.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Cut clips at quiet moments</text>
+<rect x="28" y="302" width="281.8" height="44" rx="8" fill="#A4CC2D"/>
+<text x="168.9" y="329.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">ASRModel</text>
+<rect x="28" y="410" width="281.8" height="44" rx="8" fill="#D1CEE6"/>
+<text x="168.9" y="437.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Join the text pieces</text>
+<rect x="28" y="518" width="281.8" height="44" rx="8" fill="#D26728"/>
+<text x="168.9" y="545.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Terminal</text>
+<line x1="28" y1="578" x2="441.6" y2="578" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="69.2" y="593" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="93.2" y="602" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="170" y="593" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="194" y="602" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="323.6" y="593" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="347.6" y="602" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>

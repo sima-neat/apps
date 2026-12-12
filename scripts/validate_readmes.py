@@ -24,6 +24,7 @@ VALID_CATEGORIES = {
     "face-recognition",
     "feature-extraction",
     "genai",
+    "speech-recognition",
     "multi-model",
     "throughput",
     "docker",

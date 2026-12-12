@@ -54,7 +54,8 @@ example, and fails a `Concept` that draws a text flowgraph.
 
 ## Parts
 
-- **Neat API** (`kind: neat`): one box per Neat part the entrypoint creates or connects, named
+- **Neat API** (`kind: neat`): one box per Neat part the entrypoint, or a model's class under the
+  exception to `agents/rules.md` "Where code goes" #1, creates or connects, named
   as the API names it: the input (`RtspEncodedInput`, `ImageInput`, `UsbCameraInput`,
   `PCIeSrc`), `SimaDecode`, `Model`, `Output`, `Branch`, `Combine`, `VideoSender`, and
   `MetadataSender`. Fold the nodes inside a Neat group into the group's box. A Neat helper
@@ -72,7 +73,8 @@ example, and fails a `Concept` that draws a text flowgraph.
   per stream: `"count": "N"`.
 - **Builds:** one outline per call that starts a graph or a model, around the boxes it starts:
   `graph.build()` around the graph's parts, `model.build()` around a `Model` the application
-  pushes into and pulls from, and `model.run()` around a `Model` it runs one call at a time.
+  pushes into and pulls from, `model.run()` around a `Model` it runs one call at a time, and
+  `model.stream()` around an `ASRModel` whose text it streams.
   Name the call this way whatever the variable is called. A `Model` added to a graph with
   `model.graph()` sits inside `graph.build()`, and so does a node the application writes and
   adds to the graph, such as a custom result sink. A `MetadataSender` the code creates on its
@@ -129,8 +131,9 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
 }
 ```
 
-- `title` is the question the graph answers: "How does a frame move through `<example>`?", or
-  "How does an image move through `<example>`?" for an example that reads image files.
+- `title` is the question the graph answers: "How does a frame move through `<example>`?",
+  "How does an image move through `<example>`?" for an example that reads image files, or
+  "How does audio move through `<example>`?" for one that reads audio.
 - `mode` is optional on a single-graph example and required on every spec of an example with
   multiple topology files (`topology.json` plus `topology-<mode>.json`): a short tab label for
   the Apps Portal, such as `"RTSP"`, `"USB MJPEG"`, `"USB YUYV"`, or `"Image folder"`.

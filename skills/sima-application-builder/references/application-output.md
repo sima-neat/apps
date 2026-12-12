@@ -201,6 +201,9 @@ oriented boxes in application code or send them as metadata.
   Python), or launch through `stdbuf -oL` for C++ or `PYTHONUNBUFFERED=1` for Python. Flushing
   narrows the exit race but does not close it, so a test reading the last lines can still miss
   them.
+- The forwarding passes whole lines, so text printed without a newline, such as a transcript
+  streamed onto one line, appears only when the line ends. Print such text to a copy of stdout
+  taken before the first run: in Python, `sys.stdout = open(os.dup(1), "w", buffering=1)`.
 
 ## Local display
 

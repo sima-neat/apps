@@ -117,7 +117,7 @@ integer value.
 | Copy dense bytes | `copy_dense_bytes_tight()` | `copy_dense_bytes_tight()` | — | Returns a tight copy of a dense tensor's bytes. | The simple read path, and the only one in Python. Pair with `dense_bytes_tight()` to size a buffer. |
 | Copy payload bytes | `copy_payload_bytes()` | `copy_payload_bytes()` | — | Copies the payload including composite planes. | NV12 or I420 output you want as one block. |
 | Copy into your buffer | `copy_dense_bytes_tight_to(dst, n)`, `copy_payload_bytes_to(dst, n)` | not available | — | Same, into memory you own. | Avoiding an allocation per frame in C++. |
-| To numpy | not available | `to_numpy(copy=False)` | `copy=False` | Views the tensor as a numpy array through DLPack. The view holds the tensor's zero-copy loan for as long as any array sharing its memory lives, and `np.ascontiguousarray` or `astype(copy=False)` of an array that already has the layout and dtype returns that memory. | The idiomatic Python read. Pass `copy=True` when the array must outlive the tensor: a run whose outputs are still viewed stops delivering once its loan credits are used, with `zero-copy output loan credits are exhausted`, after six `Model.run` results with the default options. |
+| To numpy | not available | `to_numpy(copy=False)` | `copy=False` | Views the tensor as a numpy array through DLPack. A `BFloat16` tensor comes back as an independent `float32` copy, which holds no loan. The view holds the tensor's zero-copy loan for as long as any array sharing its memory lives, and `np.ascontiguousarray` or `astype(copy=False)` of an array that already has the layout and dtype returns that memory. | The idiomatic Python read. Pass `copy=True` when the array must outlive the tensor: a run whose outputs are still viewed stops delivering once its loan credits are used, with `zero-copy output loan credits are exhausted`, after six `Model.run` results with the default options. |
 | From numpy | not available | `Tensor.from_numpy(array, copy=False, layout=None, image_format=None, memory=None, byte_format=None)` | `copy=False` | Builds a tensor from an array. | The idiomatic Python push path. `copy=True` with `memory=CPU` when the array is transient. `copy` matters only for `CPU`: `DSP`, the default for `memory=None`, and `MLA` always copy. |
 | From torch | not available | `Tensor.from_torch(...)` / `from_pytorch(...)`, `to_torch(...)` | `copy=False` | PyTorch interop through DLPack; a non-CPU torch tensor is moved to CPU first. | Feeding a model from an existing torch pipeline. |
 | From a Python list | not available | `Tensor.from_list(data, shape=None, dtype=None, ...)` | copies | Builds from a sequence, routed through `from_numpy`. Int lists become `int32`, since `int64` is not a device dtype. | Small hand-written inputs and tests. |
@@ -230,6 +230,16 @@ Both examples check `is_contiguous()` first and fall back to a copy otherwise.
 `BufferError: Cannot export readonly array ...`, because pyneat exports
 through `__dlpack__()` without `max_version`. Fix: pass a writable array, for
 example a `.copy()` of only the plane you need.
+
+**A tensor list may use at most 16 allocations.** Core sends one list as one
+GStreamer buffer, which holds at most 16 memories, and each separately
+allocated tensor takes one. Tensors that share storage take one together.
+Symptom: `run` fails with `tensor-set envelope exceeds GStreamer's memory-slot
+limit`, as a speech encoder with 74 state inputs did on a DevKit. Fix: make the
+tensors views of one allocation. Python has no view call: assign the
+allocation to a `pyneat.Sample`'s `tensor`, read `sample.tensor` back, and set
+its `dtype`, `shape`, `strides_bytes = []`, and `byte_offset`. A run's own
+outputs, fed back as the next call's inputs, already share a few allocations.
 
 **`Tensor.from_numpy` sets no NV12 planes.** A tensor
 from `Tensor.from_numpy(..., image_format=PixelFormat.NV12)` carries no Y and
