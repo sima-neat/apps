@@ -1,888 +1,287 @@
-"""Multi-camera RTSP YOLO26 pose Insight example using pyneat."""
+"""Estimate 17-point COCO poses on up to four RTSP streams with one shared YOLO26 Pose model.
+
+Every stream's video and its poses go to Insight, one channel per stream.
+"""
 
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import math
-import os
 import sys
-import time
-from dataclasses import dataclass
+import threading
 from pathlib import Path
 
-import yaml
+import pyneat
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 
-cv2 = None
-np = None
-pyneat = None
+# The helpers the examples share live in <apps root>/support/python.
+for apps_root in Path(__file__).resolve().parents:
+    if (apps_root / "support" / "python" / "sima_examples").is_dir():
+        sys.path.insert(0, str(apps_root / "support" / "python"))
+        break
+else:
+    raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
+from sima_examples import pose_egress
+from sima_examples.config import Config
+from sima_examples.rtsp_probe import RtspStreamInfo, probe_rtsp_streams
+from sima_examples.stop_signals import stop_on_signals
 
-@dataclass(frozen=True)
-class AppConfig:
-    model_path: str
-    rtsp_urls: list[str]
-    # Encoded RTSP path used for every stream: "h264" or "h265". Kept as a
-    # string because load_app_config runs before the lazy pyneat import.
-    codec: str = "h264"
-    latency_ms: int = 100
-    tcp: bool = True
-    input_max_width: int = 1920
-    input_max_height: int = 1080
-    frames: int = 0
-    max_inflight_per_stream: int = 4
-    max_inflight_total: int = 16
-    min_score: float = 0.55
-    nms_iou: float = 0.60
-    max_poses: int = 50
-    min_keypoint_visibility: float = 0.30
-    profile: bool = False
-    warmup_frames: int = 30
-    insight_host: str = "127.0.0.1"
-    video_port_base: int = 9000
-    metadata_port_base: int = 9100
-    video_enabled: bool = True
-    save_dir: str = ""
-    save_every: int = 0
-
-
-@dataclass
-class StreamRuntime:
-    index: int
-    url: str
-    source_fps: int
-    metadata_sender: object
-    profile: ProfileWindow
-    latest_debug_frame: object | None
-    frame_w: int
-    frame_h: int
-    processed: int = 0
-
-
-@dataclass
-class AppRuntime:
-    graph: object
-    run: object | None
-    model: object | None
-    streams: list[StreamRuntime]
-
-
-class ProfileWindow:
-    def __init__(self, enabled: bool, stream_index: int, interval: int = 100) -> None:
-        self.enabled = enabled
-        self.stream_index = stream_index
-        self.interval = interval
-        self.frames = 0
-        self.poses = 0
-        self.start_ms = 0.0
-        self.detection_pull_ms = 0.0
-        self.metadata_send_ms = 0.0
-
-    def add(
-        self, detection_pull_ms: float, metadata_send_ms: float, pose_count: int
-    ) -> None:
-        if not self.enabled:
-            return
-        if self.frames == 0:
-            self.start_ms = time_ms()
-        self.frames += 1
-        self.poses += pose_count
-        self.detection_pull_ms += detection_pull_ms
-        self.metadata_send_ms += metadata_send_ms
-        if self.frames >= self.interval:
-            self.flush()
-
-    def flush(self) -> None:
-        if not self.enabled or self.frames == 0:
-            return
-        elapsed = time_ms() - self.start_ms
-        output_fps = self.frames * 1000.0 / elapsed if elapsed > 0.0 else 0.0
-        print(
-            f"[profile stream={self.stream_index}] frames={self.frames} "
-            f"output_fps={output_fps} "
-            f"avg_detection_pull_ms={self.detection_pull_ms / self.frames} "
-            f"avg_metadata_send_ms={self.metadata_send_ms / self.frames} "
-            f"avg_poses={self.poses / self.frames}",
-            flush=True,
-        )
-        self.frames = 0
-        self.poses = 0
-        self.start_ms = 0.0
-        self.detection_pull_ms = 0.0
-        self.metadata_send_ms = 0.0
-
-
-def load_runtime_dependencies() -> None:
-    global cv2, np, pyneat
-    if pyneat is not None:
-        return
-
-    for path in glob.glob("/usr/lib/python3*/dist-packages"):
-        if path not in sys.path:
-            sys.path.insert(0, path)
-
-    import cv2 as cv2_module
-    import numpy as np_module
-    import pyneat as pyneat_module
-
-    cv2 = cv2_module
-    np = np_module
-    pyneat = pyneat_module
-
-
-def time_ms() -> float:
-    return time.perf_counter() * 1000.0
+RTSP_CODECS = {"h264": pyneat.RtspCodec.H264, "h265": pyneat.RtspCodec.H265}
+DECODE_TYPES = {"h264": pyneat.SimaDecodeType.H264, "h265": pyneat.SimaDecodeType.H265}
+PULL_TIMEOUT_MS = 100
+QUEUE_DEPTH = 4  # Poses waiting in the output queue to be sent.
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Multi-camera RTSP YOLO26 pose Insight example"
-    )
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
-    parser.add_argument("--validate-config-only", action="store_true")
     return parser.parse_args(argv)
 
 
-def section(raw: dict, key: str) -> dict:
-    value = raw.get(key) or {}
-    if not isinstance(value, dict):
-        raise ValueError(f"{key} must be a mapping")  # noqa: TRY004
-    return value
-
-
-def string_or(raw: dict, key: str, default: str = "") -> str:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, str):
-        raise ValueError(f"{key} must be a string")  # noqa: TRY004
-    return value
-
-
-def int_or(raw: dict, key: str, default: int) -> int:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, int):
-        raise ValueError(f"{key} must be an integer")  # noqa: TRY004
-    return int(value)
-
-
-def float_or(raw: dict, key: str, default: float) -> float:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, (int, float)):
-        raise ValueError(f"{key} must be numeric")  # noqa: TRY004
-    return float(value)
-
-
-def bool_or(raw: dict, key: str, default: bool) -> bool:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, bool):
-        raise ValueError(f"{key} must be true or false")  # noqa: TRY004
-    return value
-
-
-def parse_input_codec(value: str) -> str:
-    lowered = value.lower()
-    if lowered in {"h264", "avc", "h.264"}:
-        return "h264"
-    if lowered in {"h265", "hevc", "h.265"}:
-        return "h265"
-    raise ValueError("input.codec must be h264/avc or h265/hevc")
-
-
-def validate_config(cfg: AppConfig) -> None:
-    if not cfg.model_path:
-        raise ValueError("model.path must be set")
-    if not cfg.rtsp_urls:
-        raise ValueError("streams must be set")
-    if len(cfg.rtsp_urls) > 4:
-        raise ValueError("this phase supports up to four streams")
-    if not cfg.insight_host:
-        raise ValueError("output.insight.host must be set")
-    if cfg.latency_ms < 0:
-        raise ValueError("input.latency_ms must be >= 0")
-    if cfg.input_max_width <= 0:
-        raise ValueError("input.max_width must be > 0")
-    if cfg.input_max_height <= 0:
-        raise ValueError("input.max_height must be > 0")
-    if cfg.frames < 0:
-        raise ValueError("inference.frames must be >= 0")
-    if cfg.max_inflight_per_stream != -1 and cfg.max_inflight_per_stream <= 0:
-        raise ValueError("inference.max_inflight_per_stream must be -1 or > 0")
-    if cfg.max_inflight_total != -1 and cfg.max_inflight_total <= 0:
-        raise ValueError("inference.max_inflight_total must be -1 or > 0")
-    if not 0.0 <= cfg.min_score <= 1.0:
-        raise ValueError("inference.min_score must be between 0 and 1")
-    if not 0.0 <= cfg.nms_iou <= 1.0:
-        raise ValueError("inference.nms_iou must be between 0 and 1")
-    if cfg.max_poses <= 0:
-        raise ValueError("inference.max_poses must be > 0")
-    if not 0.0 <= cfg.min_keypoint_visibility <= 1.0:
-        raise ValueError("output.min_keypoint_visibility must be between 0 and 1")
-    if cfg.warmup_frames < 0:
-        raise ValueError("runtime.warmup_frames must be >= 0")
-    if cfg.video_port_base <= 0:
-        raise ValueError("output.insight.video_port_base must be > 0")
-    if cfg.metadata_port_base <= 0:
-        raise ValueError("output.insight.metadata_port_base must be > 0")
-    if cfg.save_every < 0:
-        raise ValueError("output.save_every must be >= 0")
-
-
-def load_app_config(config_path: Path) -> AppConfig:
-    raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    if not isinstance(raw, dict):
-        raise ValueError("config root must be a mapping")  # noqa: TRY004
-
-    model = section(raw, "model")
-    input_cfg = section(raw, "input")
-    inference = section(raw, "inference")
-    runtime = section(raw, "runtime")
-    output = section(raw, "output")
-    insight = section(output, "insight")
-
-    streams = raw.get("streams")
-    if not isinstance(streams, list) or not streams:
-        raise ValueError("streams must be a non-empty list")
-    rtsp_urls = []
-    for index, value in enumerate(streams):
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"streams[{index}] must be a non-empty string")
-        rtsp_urls.append(value)
-
-    cfg = AppConfig(
-        model_path=string_or(model, "path"),
-        rtsp_urls=rtsp_urls,
-        codec=parse_input_codec(string_or(input_cfg, "codec", "h264")),
-        latency_ms=int_or(input_cfg, "latency_ms", 100),
-        tcp=bool_or(input_cfg, "tcp", True),
-        input_max_width=int_or(input_cfg, "max_width", 1920),
-        input_max_height=int_or(input_cfg, "max_height", 1080),
-        frames=int_or(inference, "frames", 0),
-        max_inflight_per_stream=int_or(inference, "max_inflight_per_stream", 4),
-        max_inflight_total=int_or(inference, "max_inflight_total", 16),
-        min_score=float_or(inference, "min_score", 0.55),
-        nms_iou=float_or(inference, "nms_iou", 0.60),
-        max_poses=int_or(inference, "max_poses", 50),
-        min_keypoint_visibility=float_or(output, "min_keypoint_visibility", 0.30),
-        profile=bool_or(runtime, "profile", False),
-        warmup_frames=int_or(runtime, "warmup_frames", 30),
-        insight_host=string_or(insight, "host"),
-        video_port_base=int_or(insight, "video_port_base", 9000),
-        metadata_port_base=int_or(insight, "metadata_port_base", 9100),
-        video_enabled=bool_or(output, "video_enabled", True),
-        save_dir=string_or(output, "debug_dir"),
-        save_every=int_or(output, "save_every", 0),
-    )
-    validate_config(cfg)
-    return cfg
-
-
-COCO_KEYPOINT_NAMES = (
-    "nose",
-    "left_eye",
-    "right_eye",
-    "left_ear",
-    "right_ear",
-    "left_shoulder",
-    "right_shoulder",
-    "left_elbow",
-    "right_elbow",
-    "left_wrist",
-    "right_wrist",
-    "left_hip",
-    "right_hip",
-    "left_knee",
-    "right_knee",
-    "left_ankle",
-    "right_ankle",
-)
-"""COCO keypoint names in the order the BoxDecode pose payload emits them.
-
-The order is fixed by the wire format, not by configuration: ``decode_pose`` returns an
-``[N, 17, 3]`` array whose second axis is positional. Insight joins skeleton edges by name,
-so these strings are part of the published metadata contract.
-"""
-
-COCO_SKELETON = (
-    (0, 1),
-    (0, 2),
-    (1, 3),
-    (2, 4),
-    (0, 5),
-    (0, 6),
-    (5, 7),
-    (7, 9),
-    (6, 8),
-    (8, 10),
-    (5, 11),
-    (6, 12),
-    (11, 12),
-    (11, 13),
-    (13, 15),
-    (12, 14),
-    (14, 16),
-)
-"""Skeleton edges as index pairs into ``COCO_KEYPOINT_NAMES``, matching Insight's topology."""
-
-
-def tensor_to_numpy(tensor) -> object:
-    # A frame with no person decodes to a zero-row tensor. Copying one throws, because a
-    # zero-byte payload has nothing to map, so treat "no rows" as an empty result.
-    shape = tuple(getattr(tensor, "shape", ()) or ())
-    if not shape or 0 in shape:
-        return np.empty(shape or (0,), dtype=np.float32)
-    return np.asarray(tensor.to_numpy(copy=True))
-
-
-def extract_tensors(sample) -> list:
-    if sample is None or not hasattr(sample, "kind"):
-        return []
-    if sample.kind == pyneat.SampleKind.Tensor and sample.tensor is not None:
-        return [sample.tensor]
-    if sample.kind == pyneat.SampleKind.TensorSet:
-        return list(sample.tensors)
-
-    tensors = []
-    for field in sample.fields:
-        tensors.extend(extract_tensors(field))
-    return tensors
-
-
-def decode_poses(sample, frame_w: int, frame_h: int, max_poses: int) -> list[dict]:
-    """Decode one pose sample into pose records in source-frame pixel space.
-
-    ``decode_pose`` returns boxes as ``[N, 6]`` (x1, y1, x2, y2, score, class_id) and
-    keypoints as ``[N, 17, 3]`` (x, y, visibility), positionally aligned. Clamping applies to
-    box coordinates only; keypoints are emitted unclamped, so the visibility floor and the
-    drawing code are what keep stray joints off the overlay.
-    """
-    tensors = extract_tensors(sample)
-    if not tensors:
-        raise RuntimeError("pose sample carried no tensors")
-
-    decoded = pyneat.decode_pose(tensors, clamp_to=(frame_w, frame_h), top_k=max_poses)
-    poses: list[dict] = []
-    for item in decoded:
-        boxes = tensor_to_numpy(item.boxes).reshape((-1, 6))
-        keypoints = tensor_to_numpy(item.keypoints).reshape((-1, 17, 3))
-        if boxes.shape[0] != keypoints.shape[0]:
-            raise RuntimeError(
-                f"pose decode returned {boxes.shape[0]} boxes but {keypoints.shape[0]} keypoint sets"
-            )
-        for box, points in zip(boxes, keypoints):
-            if len(poses) >= max_poses:
-                return poses
-            if round(float(box[5])) != 0:
-                raise RuntimeError("pose decode returned a non-person class id")
-            poses.append(
-                {
-                    "x1": float(box[0]),
-                    "y1": float(box[1]),
-                    "x2": float(box[2]),
-                    "y2": float(box[3]),
-                    "score": float(box[4]),
-                    "keypoints": [
-                        {"x": float(x), "y": float(y), "visibility": float(v)}
-                        for x, y, v in points
-                    ],
-                }
-            )
-    return poses
-
-
-def pose_metadata_data(poses: list[dict]) -> dict:
-    """Build the ``data`` object Insight's ``pose-estimation`` overlay consumes.
-
-    Pixel rounding and three-decimal confidence preserve overlay precision while keeping the
-    configured 50-pose maximum within Core's logical metadata-message limit.
-
-    Poses carry no ``id``: Insight colors poses by ``id``, and this app does not track people
-    across frames, so a per-frame index would change a person's color.
-    """
-    def round_pixel(value: float) -> int:
-        return math.floor(value + 0.5) if value >= 0 else math.ceil(value - 0.5)
-
-    def round_confidence(value: float) -> float:
-        return math.floor(value * 1000.0 + 0.5) / 1000.0
-
-    published = []
-    for pose in poses:
-        keypoints = [
-            {
-                "name": COCO_KEYPOINT_NAMES[k],
-                "x": round_pixel(point["x"]),
-                "y": round_pixel(point["y"]),
-                "confidence": round_confidence(point["visibility"]),
-            }
-            for k, point in enumerate(pose["keypoints"])
-        ]
-        published.append(
-            {
-                "label": "person",
-                "confidence": round_confidence(pose["score"]),
-                "bbox": [
-                    round_pixel(pose["x1"]),
-                    round_pixel(pose["y1"]),
-                    round_pixel(max(0.0, pose["x2"] - pose["x1"])),
-                    round_pixel(max(0.0, pose["y2"] - pose["y1"])),
-                ],
-                "keypoints": keypoints,
-            }
-        )
-    return {"poses": published}
-
-
-def rtsp_codec(codec: str):
-    """Map the parsed `input.codec` config token onto the Core RTSP codec selector."""
-    return pyneat.RtspCodec.H265 if codec == "h265" else pyneat.RtspCodec.H264
-
-
-def probe_rtsp(url: str, tcp: bool) -> tuple[int, int, int]:
-    if tcp:
-        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
-    cap = cv2.VideoCapture(url)
-    if not cap.isOpened():
-        raise RuntimeError(f"failed to open RTSP source for probing: {url}")
-    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
-    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
-    fps = round(cap.get(cv2.CAP_PROP_FPS) or 0)
-    cap.release()
-    if width <= 0 or height <= 0:
-        raise RuntimeError("failed to probe RTSP frame size")
-    if fps <= 0:
-        raise RuntimeError("failed to probe RTSP frame rate")
-    return width, height, fps
-
-
-def source_options(cfg: AppConfig, stream: StreamRuntime):
-    opt = pyneat.RtspEncodedInputOptions()
-    opt.url = stream.url
-    opt.codec = rtsp_codec(cfg.codec)
-    opt.latency_ms = cfg.latency_ms
-    opt.tcp = cfg.tcp
-    opt.source_fps = stream.source_fps
-    if cfg.codec == "h264":
-        opt.fallback_h264_width = stream.frame_w
-        opt.fallback_h264_height = stream.frame_h
-    return opt
-
-
-def decoder_options(cfg: AppConfig, stream: StreamRuntime):
-    opt = pyneat.SimaDecodeOptions()
-    opt.type = pyneat.SimaDecodeType.H265 if cfg.codec == "h265" else pyneat.SimaDecodeType.H264
-    opt.out_format = pyneat.Format.NV12
-    opt.decoder_name = "decoder"
-    opt.raw_output = True
-    opt.dec_width = stream.frame_w
-    opt.dec_height = stream.frame_h
-    opt.dec_fps = stream.source_fps
-    return opt
-
-
-def build_model(cfg: AppConfig):
-    opt = pyneat.ModelOptions()
-    opt.preprocess.kind = pyneat.InputKind.Image
-    opt.preprocess.enable = pyneat.AutoFlag.On
-    opt.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
-    opt.preprocess.input_max_width = cfg.input_max_width
-    opt.preprocess.input_max_height = cfg.input_max_height
-    opt.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
-    opt.decode_type = pyneat.BoxDecodeType.YoloV26Pose
-    # YOLO26 pose ships single-class ("person") score heads. The packaged MPK still declares
-    # the 80-class detector metadata, so state the real class count rather than inheriting it.
-    opt.num_classes = 1
-    opt.score_threshold = cfg.min_score
-    opt.nms_iou_threshold = cfg.nms_iou
-    opt.top_k = cfg.max_poses
-    return pyneat.Model(cfg.model_path, opt)
-
-
-def build_run_options() -> pyneat.RunOptions:
-    run_options = pyneat.RunOptions()
-    run_options.preset = pyneat.RunPreset.Realtime
-    run_options.output_memory = pyneat.OutputMemory.ZeroCopy
-    return run_options
-
-
-def save_frames_enabled(cfg: AppConfig) -> bool:
-    return bool(cfg.save_dir) and cfg.save_every > 0
-
-
-def stream_id_for(stream_index: int) -> str:
-    return f"stream{stream_index}"
-
-
-def stream_index_from_sample(sample, stream_count: int) -> int:
-    stream_id = str(getattr(sample, "stream_id", ""))
-    prefix = "stream"
-    if not stream_id.startswith(prefix):
-        if stream_count == 1:
-            return 0
-        raise RuntimeError(f"pose sample missing stream id: {stream_id}")
-    suffix = stream_id[len(prefix) :]
-    if not suffix.isdigit():
-        raise RuntimeError(f"invalid pose stream id: {stream_id}")
-    index = int(suffix)
-    if index < 0 or index >= stream_count:
-        raise RuntimeError(f"pose stream id out of range: {stream_id}")
-    return index
-
-
-def realtime_link(
-    stream_index: int,
-    max_inflight_per_stream: int = -1,
-    max_inflight_total: int = -1,
-):
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    link.max_inflight_per_stream = max_inflight_per_stream
-    link.max_inflight_total = max_inflight_total
-    link.stream_id = stream_id_for(stream_index)
-    return link
-
-
-def latest_link():
-    """Drops the oldest encoded frame instead of slowing the source when Insight lags."""
-    link = pyneat.GraphLinkOptions()
-    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
-    return link
-
-
-def make_video_options(cfg: AppConfig, stream_index: int):
-    video_options = pyneat.VideoSenderOptions.passthrough(rtsp_codec(cfg.codec))
-    video_options.host = cfg.insight_host
-    video_options.channel = stream_index
-    video_options.video_port_base = cfg.video_port_base
-    video_options.async_ = False
-    return video_options
-
-
-def build_stream_runtime(cfg: AppConfig, stream_index: int, url: str) -> StreamRuntime:
-    frame_w, frame_h, fps = probe_rtsp(url, cfg.tcp)
-
-    video_port = 0
-    if cfg.video_enabled:
-        video_port = make_video_options(cfg, stream_index).video_port
-
-    metadata_options = pyneat.MetadataSenderOptions()
-    metadata_options.host = cfg.insight_host
-    metadata_options.channel = stream_index
-    metadata_options.metadata_port_base = cfg.metadata_port_base
-    metadata_sender = pyneat.MetadataSender(metadata_options)
-
-    print(
-        f"[stream {stream_index}] rtsp={url} stream={frame_w}x{frame_h}@{fps} "
-        f"insight={cfg.insight_host} "
-        f"video={video_port if cfg.video_enabled else 'disabled'} "
-        f"metadata={metadata_sender.metadata_port()}"
-    )
-    return StreamRuntime(
-        index=stream_index,
-        url=url,
-        source_fps=fps,
-        metadata_sender=metadata_sender,
-        profile=ProfileWindow(cfg.profile, stream_index),
-        latest_debug_frame=None,
-        frame_w=frame_w,
-        frame_h=frame_h,
-    )
-
-
-def send_metadata(stream: StreamRuntime, sample, poses: list[dict]) -> None:
-    data = pose_metadata_data(poses)
-    timestamp_ms = int(sample.pts_ns // 1_000_000) if sample.pts_ns >= 0 else -1
-    frame_id = str(sample.frame_id) if sample.frame_id >= 0 else ""
-    stream.metadata_sender.send_metadata(
-        "pose-estimation",
-        json.dumps(data, separators=(",", ":")),
-        timestamp_ms,
-        frame_id,
-    )
-
-
-def tensor_dim(tensor, name: str) -> int:
-    value = getattr(tensor, name)
-    return int(value() if callable(value) else value)
-
-
-def first_tensor_from_sample(sample):
-    if sample is None:
-        return None
-    if sample.kind == pyneat.SampleKind.Tensor and sample.tensor is not None:
-        return sample.tensor
-    if sample.kind == pyneat.SampleKind.TensorSet and sample.tensors:
-        return sample.tensors[0]
-    for field in sample.fields:
-        tensor = first_tensor_from_sample(field)
-        if tensor is not None:
-            return tensor
-    return None
-
-
-def tensor_bgr_from_decoded(tensor):
-    if tensor.is_nv12():
-        width = tensor_dim(tensor, "width")
-        height = tensor_dim(tensor, "height")
-        payload = np.frombuffer(
-            tensor.contiguous().copy_payload_bytes(), dtype=np.uint8
-        )
-        expected = width * height * 3 // 2
-        if payload.size < expected:
-            raise RuntimeError(f"NV12 payload too small: {payload.size} < {expected}")
-        nv12 = payload[:expected].reshape((height * 3 // 2, width))
-        return np.ascontiguousarray(cv2.cvtColor(nv12, cv2.COLOR_YUV2BGR_NV12))
-
-    frame = np.asarray(tensor.to_numpy(copy=True))
-    if frame.ndim == 4 and frame.shape[0] == 1:
-        frame = frame[0]
-    if frame.ndim != 3:
-        raise RuntimeError(f"unexpected decoded tensor shape {frame.shape}")
-    if frame.dtype != np.uint8:
-        frame = np.clip(frame, 0, 255).astype(np.uint8)
-    return np.ascontiguousarray(frame)
-
-
-def draw_poses(frame, poses: list[dict], min_visibility: float) -> None:
-    color = (0, 255, 0)
-    height, width = frame.shape[0], frame.shape[1]
-
-    def visible(point: dict) -> bool:
-        return (
-            point["visibility"] >= min_visibility
-            and 0.0 <= point["x"] < width
-            and 0.0 <= point["y"] < height
-        )
-
-    for pose in poses:
-        x1 = max(0, round(pose["x1"]))
-        y1 = max(0, round(pose["y1"]))
-        x2 = min(width - 1, round(pose["x2"]))
-        y2 = min(height - 1, round(pose["y2"]))
-        if x2 > x1 and y2 > y1:
-            cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-
-        keypoints = pose["keypoints"]
-        for start, end in COCO_SKELETON:
-            a, b = keypoints[start], keypoints[end]
-            if visible(a) and visible(b):
-                cv2.line(
-                    frame,
-                    (round(a["x"]), round(a["y"])),
-                    (round(b["x"]), round(b["y"])),
-                    color,
-                    2,
-                )
-        for point in keypoints:
-            if visible(point):
-                cv2.circle(
-                    frame,
-                    (round(point["x"]), round(point["y"])),
-                    3,
-                    color,
-                    -1,
-                )
-
-
-def maybe_save_debug_frame(
-    cfg: AppConfig, stream: StreamRuntime, frame, poses: list[dict]
-) -> None:
-    if (
-        not cfg.save_dir
-        or cfg.save_every <= 0
-        or stream.processed % cfg.save_every != 0
-    ):
-        return
-    if frame is None:
-        return
-
-    frame = frame.copy()
-    draw_poses(frame, poses, cfg.min_keypoint_visibility)
-    out_path = (
-        Path(cfg.save_dir) / f"stream_{stream.index}_frame_{stream.processed}.jpg"
-    )
-    if not cv2.imwrite(str(out_path), frame):
-        print(f"[warn] failed to write output frame: {out_path}", file=sys.stderr)
-
-
-def all_streams_done(streams: list[StreamRuntime], frame_limit: int) -> bool:
-    if frame_limit <= 0:
-        return False
-    return all(stream.processed >= frame_limit for stream in streams)
-
-
-def process_output_sample(
-    stream: StreamRuntime, cfg: AppConfig, sample, detection_pull_ms: float
-) -> None:
-    if cfg.frames > 0 and stream.processed >= cfg.frames:
-        return
-
-    poses = decode_poses(sample, stream.frame_w, stream.frame_h, cfg.max_poses)
-
-    stream.processed += 1
-    warming_up = stream.processed <= cfg.warmup_frames
-    if not warming_up:
-        metadata_start = time_ms()
-        send_metadata(stream, sample, poses)
-        metadata_end = time_ms()
-        if save_frames_enabled(cfg):
-            maybe_save_debug_frame(cfg, stream, stream.latest_debug_frame, poses)
-        stream.profile.add(detection_pull_ms, metadata_end - metadata_start, len(poses))
-
-
-def debug_frame_output_name(stream_index: int) -> str:
-    return f"debug_frame_{stream_index}"
-
-
-def drain_debug_frames(app: AppRuntime, cfg: AppConfig) -> None:
-    if not save_frames_enabled(cfg):
-        return
-    for stream in app.streams:
-        output_name = debug_frame_output_name(stream.index)
-        while True:
-            sample = app.run.pull(output_name, 0)
-            if sample is None:
-                break
-            tensor = first_tensor_from_sample(sample)
-            if tensor is not None:
-                stream.latest_debug_frame = tensor_bgr_from_decoded(tensor)
-
-
-def pull_result_has_sample(run, sample, output_name: str) -> bool:
-    if sample is not None:
-        return True
-    last_error_fn = getattr(run, "last_error", None)
-    last_error = last_error_fn() if callable(last_error_fn) else ""
-    running_fn = getattr(run, "running", None)
-    running = running_fn() if callable(running_fn) else True
-    if not running:
-        message = f"{output_name} output closed unexpectedly"
-        if last_error:
-            message += f": {last_error}"
-        raise RuntimeError(message)
-    if last_error:
-        raise RuntimeError(f"runtime error: {last_error}")
-    return False
-
-
-def process_run_once(app: AppRuntime, cfg: AppConfig, output_name: str) -> bool:
-    drain_debug_frames(app, cfg)
-    pull_start = time_ms()
-    sample = app.run.pull(output_name, 50)
-    pull_end = time_ms()
-    if not pull_result_has_sample(app.run, sample, output_name):
-        return False
-    stream_index = stream_index_from_sample(sample, len(app.streams))
-    process_output_sample(
-        app.streams[stream_index], cfg, sample, pull_end - pull_start
-    )
-    drain_debug_frames(app, cfg)
-    return True
-
-
-def build_graph(cfg: AppConfig, streams: list[StreamRuntime], model):
-    """Feed every stream into one shared pose model; Core renders a single pipeline."""
-    estimator_input = model.input_appsrc_options(False)
-    estimator_input.block = True
-    estimator = pyneat.Graph("estimator")
-    estimator.connect(pyneat.nodes.input("estimator_frame", estimator_input), model)
-
+def model_options(
+    config: Config, stream: RtspStreamInfo, max_detections: int
+) -> pyneat.ModelOptions:
+    """YOLO26 Pose on the decoded NV12 frames of every stream, which all have the size of
+    `stream`."""
+    options = pyneat.ModelOptions()
+    options.preprocess.kind = pyneat.InputKind.Image
+    options.preprocess.color_convert.input_format = pyneat.PreprocessColorFormat.NV12
+    # Lets streams above Core's 1920x1080 default in.
+    options.preprocess.input_max_width = stream.width
+    options.preprocess.input_max_height = stream.height
+    options.preprocess.preset = pyneat.NormalizePreset.COCO_YOLO
+    options.decode_type = pyneat.BoxDecodeType.YoloV26Pose
+    options.score_threshold = config.number("inference.min_score")
+    options.nms_iou_threshold = config.number("inference.nms_iou")
+    options.top_k = max_detections
+    return options
+
+
+def estimator_graph(model: pyneat.Model) -> pyneat.Graph:
+    """The model every stream shares: "estimator_frame" input -> model -> "poses" output."""
+    frames = pyneat.Graph()
+    frames.add(pyneat.nodes.input("estimator_frame", model.input_appsrc_options(False)))
+
+    poses = pyneat.Graph()
+    poses.add(pyneat.nodes.output("poses", pyneat.OutputOptions.every_frame(QUEUE_DEPTH)))
+
+    model_graph = model.graph()
     graph = pyneat.Graph()
-    for stream in streams:
-        source = pyneat.Graph("rtsp_encoded_source")
-        source.add(pyneat.groups.rtsp_encoded_input(source_options(cfg, stream)))
-
-        decoder = pyneat.Graph("decode")
-        decoder.add(pyneat.nodes.sima_decode(decoder_options(cfg, stream)))
-        decoder.add(
-            pyneat.nodes.caps_raw(
-                "NV12", stream.frame_w, stream.frame_h, stream.source_fps, pyneat.CapsMemory.Any
-            )
-        )
-        # Named so connect() can match the shared model's "estimator_frame" input.
-        decoder.add(pyneat.nodes.output("estimator_frame"))
-
-        # A plain source link lets Core tee the encoded stream to the decoder and the sender.
-        graph.connect(source, decoder)
-        graph.connect(
-            decoder,
-            estimator,
-            realtime_link(stream.index, cfg.max_inflight_per_stream, cfg.max_inflight_total),
-        )
-        if cfg.video_enabled:
-            video = pyneat.Graph("video_sender")
-            video.add(pyneat.groups.video_sender(make_video_options(cfg, stream.index)))
-            graph.connect(source, video, latest_link())
-        if save_frames_enabled(cfg):
-            frames = pyneat.Graph("debug_frame")
-            frames.connect(
-                pyneat.nodes.input("debug_frame"),
-                pyneat.nodes.output(
-                    debug_frame_output_name(stream.index), pyneat.OutputOptions.every_frame(4)
-                ),
-            )
-            graph.connect(decoder, frames, realtime_link(stream.index))
-
-    poses = pyneat.Graph("poses")
-    poses.add(pyneat.nodes.output("poses", pyneat.OutputOptions.every_frame(4)))
-    graph.connect(estimator, poses)
+    graph.connect(frames, model_graph)
+    graph.connect(model_graph, poses)
     return graph
 
 
-def run_app(cfg: AppConfig) -> None:
-    if save_frames_enabled(cfg):
-        Path(cfg.save_dir).mkdir(parents=True, exist_ok=True)
+def rtsp_options(
+    config: Config, url: str, stream: RtspStreamInfo
+) -> pyneat.RtspEncodedInputOptions:
+    options = pyneat.RtspEncodedInputOptions()
+    options.url = url
+    options.codec = config.choice("input.codec", RTSP_CODECS)
+    options.tcp = config.boolean("input.rtsp.tcp")
+    options.latency_ms = config.integer("input.rtsp.latency_ms")
+    # input.fps declares the rate of a stream that does not announce one. A probed rate stays out:
+    # it is whole, and 30 for a stream at 30000/1001 fails the build.
+    if config.integer("input.fps") > 0:
+        options.source_fps = config.integer("input.fps")
+    if options.codec == pyneat.RtspCodec.H264:
+        options.fallback_h264_width = stream.width
+        options.fallback_h264_height = stream.height
+    return options
 
-    model = build_model(cfg)
-    streams = [build_stream_runtime(cfg, i, url) for i, url in enumerate(cfg.rtsp_urls)]
-    app = AppRuntime(graph=build_graph(cfg, streams, model), run=None, model=model, streams=streams)
 
-    try:
-        if cfg.profile:
-            print(f"Backend:\n{app.graph.describe_backend()}")
-        app.run = app.graph.build(build_run_options())
-        while not all_streams_done(app.streams, cfg.frames):
-            process_run_once(app, cfg, "poses")
-    finally:
-        if app.run is not None:
-            app.run.close()
-        for stream in app.streams:
-            stream.profile.flush()
-            print(f"[stream {stream.index}] processed={stream.processed}")
+def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
+    """Hardware decode to NV12 frames at the stream's size, ending at "estimator_frame"."""
+    decode = pyneat.SimaDecodeOptions()
+    decode.type = config.choice("input.codec", DECODE_TYPES)
+    decode.decoder_name = "decoder"
+    decode.dec_width = stream.width
+    decode.dec_height = stream.height
+    graph = pyneat.Graph("decoder")
+    graph.add(pyneat.nodes.sima_decode(decode))
+    # Core takes the rate from the stream unless input.fps sets one. A probed rate is whole: a
+    # probed 30 for 30000/1001 failed the build as dec_fps on H.264 and as source_fps on H.265.
+    graph.add(
+        pyneat.nodes.caps_raw("NV12", stream.width, stream.height, config.integer("input.fps"))
+    )
+    graph.add(pyneat.nodes.output("estimator_frame"))
+    return graph
+
+
+def stream_id(index: int) -> str:
+    return f"stream{index}"
+
+
+def estimator_link(index: int) -> pyneat.GraphLinkOptions:
+    """Feed the shared model the latest frames of each stream, tagged with the stream's ID."""
+    link = pyneat.GraphLinkOptions()
+    link.policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream
+    link.stream_id = stream_id(index)
+    return link
+
+
+def video_options(config: Config, index: int) -> pyneat.VideoSenderOptions:
+    """Send the encoded stream to Insight unchanged, on video port base + index."""
+    options = pyneat.VideoSenderOptions.passthrough(config.choice("input.codec", RTSP_CODECS))
+    options.host = config.string("output.insight.host")
+    options.channel = index
+    options.video_port_base = config.integer("output.insight.video_port_base")
+    return options
+
+
+def metadata_options(config: Config, index: int) -> pyneat.MetadataSenderOptions:
+    options = pyneat.MetadataSenderOptions()
+    options.host = config.string("output.insight.host")
+    options.channel = index
+    options.metadata_port_base = config.integer("output.insight.metadata_port_base")
+    return options
+
+
+def run_options() -> pyneat.RunOptions:
+    options = pyneat.RunOptions()
+    options.preset = pyneat.RunPreset.Realtime
+    options.output_memory = pyneat.OutputMemory.ZeroCopy
+    return options
+
+
+def sample_tensors(sample: pyneat.Sample) -> list[pyneat.Tensor]:
+    # Core gap: Python has no binding of tensors_from_sample, which the C++ example calls.
+    if sample.kind == pyneat.SampleKind.TensorSet and sample.tensors:
+        return list(sample.tensors)
+    if sample.kind == pyneat.SampleKind.Tensor and sample.tensor is not None:
+        return [sample.tensor]
+    raise RuntimeError(f"expected a pose tensor, got {sample.kind}")
+
+
+def decode_poses(sample: pyneat.Sample, stream: RtspStreamInfo, max_detections: int) -> list:
+    """The `poses` entries of a poses sample, in the stream's frame pixels."""
+    entries = []
+    for decoded in pyneat.decode_pose(
+        sample_tensors(sample),
+        clamp_to=(stream.width, stream.height),
+        top_k=max_detections,
+        strict=True,
+    ):
+        entries += pose_egress.decoded_poses(decoded)
+    return entries
+
+
+def send_poses(
+    run: pyneat.Run,
+    metadata_senders: list[pyneat.MetadataSender],
+    streams: list[RtspStreamInfo],
+    max_detections: int,
+    frames: int,
+    stop: threading.Event,
+) -> tuple[list[int], list[int]]:
+    """Send every poses sample to its stream's Insight channel, until every stream has sent
+    inference.frames frames (0: no limit) or a stop signal; return the frames and the poses sent
+    per stream."""
+    sent = [0] * len(metadata_senders)
+    poses_sent = [0] * len(metadata_senders)
+    while not stop.is_set() and (frames == 0 or min(sent) < frames):
+        sample = run.pull("poses", PULL_TIMEOUT_MS)
+        if sample is None:
+            # Core candidate: Python pull() has no PullStatus, so None is a timeout or a closed
+            # output. With one output, can_pull() tells them apart on a Core with core#1431.
+            if run.last_error() or not run.running() or not run.can_pull():
+                detail = run.last_error()
+                raise RuntimeError(
+                    "poses output closed unexpectedly" + (f": {detail}" if detail else "")
+                )
+            continue
+
+        # With one source, Core names the sample after the decoder instead of the stream.
+        index = 0
+        if len(metadata_senders) > 1:
+            index = int(sample.stream_id.removeprefix("stream"))
+        if frames and sent[index] >= frames:
+            continue
+        poses = decode_poses(sample, streams[index], max_detections)
+        sent[index] += 1
+        poses_sent[index] += len(poses)
+        # A nonblocking send drops the message while the socket buffer is full; the drops are
+        # counted in the sender's stats and reported when the run ends. Any other failure raises.
+        metadata_senders[index].send_metadata(
+            "pose-estimation",
+            json.dumps({"poses": poses}, separators=(",", ":")),
+            sample.pts_ns // 1_000_000 if sample.pts_ns >= 0 else -1,
+            str(sample.frame_id) if sample.frame_id >= 0 else "",
+        )
+    return sent, poses_sent
 
 
 def main(argv: list[str] | None = None) -> int:
-    try:
-        args = parse_args(argv)
-        if not args.config.exists():
-            print(f"Error: config file not found: {args.config}", file=sys.stderr)
-            return 2
-        cfg = load_app_config(args.config)
-        if args.validate_config_only:
-            print(
-                f"Config validated: {args.config} (streams={len(cfg.rtsp_urls)}, "
-                f"max_inflight_per_stream={cfg.max_inflight_per_stream}, "
-                f"max_inflight_total={cfg.max_inflight_total})"
-            )
-            return 0
+    args = parse_args(argv)
+    config = Config.load(args.config)
+    sources = config.string_list("input.source")
+    # Each stream's frame size and rate: the configured values, and a probe's for each 0.
+    streams = probe_rtsp_streams(
+        sources,
+        config.boolean("input.rtsp.tcp"),
+        RtspStreamInfo(
+            config.integer("input.width"),
+            config.integer("input.height"),
+            config.integer("input.fps"),
+        ),
+    )
+    model_path = args.config.resolve().parent / config.string("model.path")
+    # Used by both the model and the pose decode.
+    max_detections = config.integer("inference.max_detections")
+    model = pyneat.Model(str(model_path), model_options(config, streams[0], max_detections))
+    estimator = estimator_graph(model)
 
-        load_runtime_dependencies()
-        run_app(cfg)
-        return 0
-    except KeyboardInterrupt:
-        return 130
-    except Exception as exc:  # noqa: BLE001 -- CLI boundary reports runtime failures.
-        print(f"[ERR] {exc}", file=sys.stderr)
-        return 1
+    graph = pyneat.Graph()
+    metadata_senders = []
+    for index, url in enumerate(sources):
+        rtsp = pyneat.groups.rtsp_encoded_input(rtsp_options(config, url, streams[index]))
+        decoder = decoder_graph(config, streams[index])
+        graph.connect(rtsp, decoder)
+        graph.connect(decoder, estimator, estimator_link(index))
+        if config.boolean("output.video_enabled"):
+            # A plain link sends every encoded frame, so each pose message has its frame in
+            # Insight; a realtime link would drop frames in a burst and leave their poses unshown.
+            graph.connect(rtsp, pyneat.groups.video_sender(video_options(config, index)))
+        metadata_senders.append(pyneat.MetadataSender(metadata_options(config, index)))
+    video_ports = "disabled"
+    if config.boolean("output.video_enabled"):
+        video_ports = f"{config.integer('output.insight.video_port_base')}+"
+    print(
+        f"streams={len(sources)} insight={config.string('output.insight.host')} "
+        f"video_ports={video_ports} "
+        f"metadata_ports={config.integer('output.insight.metadata_port_base')}+",
+        flush=True,
+    )
+
+    stop = stop_on_signals()
+    run = graph.build(run_options())
+    try:
+        sent, poses_sent = send_poses(
+            run,
+            metadata_senders,
+            streams,
+            max_detections,
+            config.integer("inference.frames"),
+            stop,
+        )
+    finally:
+        run.close()
+
+    for index, sender in enumerate(metadata_senders):
+        print(f"stream {index}: frames={sent[index]} poses={poses_sent[index]}", flush=True)
+        if sender.stats().send_failures:
+            print(
+                f"stream {index}: {sender.stats().send_failures} metadata messages dropped",
+                flush=True,
+            )
+    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        sys.exit(main())
+    except Exception as error:  # noqa: BLE001 - report the cause in one line, not a traceback
+        print(f"[ERR] {error}", file=sys.stderr)
+        sys.exit(1)
