@@ -1,0 +1,59 @@
+# YOLO26 detection and per-class ByteTrack tracking of up to four RTSP streams, shown in Insight.
+model:
+  # Compiled model package. A relative path starts at this file; this one reaches
+  # prebuilt-apps/models, where the README downloads it.
+  path: ../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz
+  labels: support/labels/coco80.txt  # The 80 COCO classes; relative to the working directory.
+
+input:
+  source:                       # One to four RTSP URLs. Stream i goes to Insight channel i.
+    - <rtsp-url-1>
+    - <rtsp-url-2>
+    - <rtsp-url-3>
+    - <rtsp-url-4>
+  codec: h264                   # h264 or h265, for every stream.
+  width: 0                      # 0 reads each stream's frame size and rate with a probe. Every
+  height: 0                     # stream needs the same size. Set them only for a stream that
+  fps: 0                        # does not report them.
+  rtsp:
+    tcp: true                   # Receive RTSP over TCP.
+    latency_ms: 100             # RTSP jitter buffer.
+
+inference:
+  frames: 0                     # Frames each stream tracks before the app stops. 0 runs until
+                                # stopped.
+  min_score: 0.10               # Lowest score a detection needs. At most every class's
+                                # low_score_threshold, so the tracker gets its weak detections.
+  nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
+  max_detections: 50            # Boxes kept per frame.
+  max_inflight_per_stream: 4    # Frames of one stream the model holds at once.
+  max_inflight_total: 16        # Frames of all streams the model holds at once.
+
+output:
+  video_enabled: true           # Send each stream's video to Insight; false sends only tracks.
+  insight:
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Stream i sends video to this port + i.
+    metadata_port_base: 9100    # Stream i sends tracks to this port + i.
+
+tracking:                       # One to five classes, each tracked with its own settings.
+  - class: person           # A label from model.labels.
+    high_score_threshold: 0.40     # Score that lets a detection continue or start matching.
+    low_score_threshold: 0.10      # Lower scores only keep an active track alive.
+    new_track_threshold: 0.50      # Score an unmatched detection needs to start a track.
+    match_iou_threshold: 0.20      # Overlap a high-score detection needs with a track.
+    low_match_iou_threshold: 0.50  # Overlap a low-score detection needs with a track.
+    max_missing_frames: 30         # Frames a lost track waits to be matched again.
+    min_confirmed_hits: 2          # Matches before a track goes to Insight.
+    position_noise: 0.05           # Kalman position noise, relative to box height.
+    velocity_noise: 0.00625        # Kalman velocity noise, relative to box height.
+  - class: car
+    high_score_threshold: 0.30     # Cars score lower than people on the w8a8 model.
+    low_score_threshold: 0.10
+    new_track_threshold: 0.40      # Small, angled, or partly hidden cars rarely reach 0.50.
+    match_iou_threshold: 0.20
+    low_match_iou_threshold: 0.25  # Road speed leaves too little overlap for 0.50.
+    max_missing_frames: 20         # A fast lost track drifts; a new ID beats a wrong one.
+    min_confirmed_hits: 2
+    position_noise: 0.05
+    velocity_noise: 0.0125         # Faster motion needs a quicker velocity estimate.

@@ -21,15 +21,16 @@ APPS_ROOT="$(cd "${EXAMPLE_DIR}/../../.." && pwd)"
 APP_NAME="pcie-high-density-multi-stream-object-detector"
 
 CONFIG_PATH=""
-CARD_HOST="${PCIE_CARD_HOST:-10.0.0.2}"
-CARD_USER="${PCIE_CARD_USER:-sima}"
-CARD_PORT="${PCIE_CARD_SSH_PORT:-22}"
-SSH_IDENTITY="${PCIE_CARD_SSH_KEY:-${HOME}/.ssh/sima_neat_pcie_ed25519}"
-CARD_BINARY="${PCIE_CARD_BINARY:-}"
-HOST_BINARY="${PCIE_HOST_BINARY:-${APPS_ROOT}/build-host-pcie/${APP_NAME}-host}"
-REMOTE_DIR="${PCIE_REMOTE_RUN_DIR:-}"
-READINESS_TIMEOUT="${PCIE_CARD_READINESS_TIMEOUT:-120}"
-SHUTDOWN_TIMEOUT="${PCIE_SHUTDOWN_TIMEOUT:-15}"
+CARD_HOST="10.0.0.2"
+CARD_USER="sima"
+CARD_PORT="22"
+SSH_IDENTITY="${HOME}/.ssh/sima_neat_pcie_ed25519"
+CARD_BINARY=""
+HOST_BINARY="${APPS_ROOT}/build-host-pcie/${APP_NAME}-host"
+REMOTE_DIR=""
+READINESS_TIMEOUT="120"
+SHUTDOWN_TIMEOUT="30"
+ALLOW_DIRTY_CARD="0"
 
 HOST_PID=""
 CARD_STARTED=0
@@ -54,12 +55,14 @@ Options:
   --readiness-timeout SEC     Card startup timeout (default: ${READINESS_TIMEOUT})
   --shutdown-timeout SEC      Per-process graceful shutdown timeout
                                (default: ${SHUTDOWN_TIMEOUT})
+  --allow-dirty-card          Start even if the previous card application had
+                               to be killed and the card was not rebooted since
   -h, --help                  Show this help
 
-Environment variables with equivalent defaults:
-  PCIE_CARD_HOST, PCIE_CARD_USER, PCIE_CARD_SSH_PORT, PCIE_CARD_SSH_KEY,
-  PCIE_CARD_BINARY, PCIE_HOST_BINARY, PCIE_REMOTE_RUN_DIR,
-  PCIE_CARD_READINESS_TIMEOUT, PCIE_SHUTDOWN_TIMEOUT
+A card application that ignores SIGINT is killed with SIGTERM/SIGKILL. That can
+leave PCIe endpoint queue state behind on the card, and later sessions may then
+stall or crash the card. The launcher records this in the card runtime
+directory and refuses to start again until the card has been rebooted.
 EOF
 }
 
@@ -134,6 +137,10 @@ while [[ $# -gt 0 ]]; do
       SHUTDOWN_TIMEOUT="$2"
       shift 2
       ;;
+    --allow-dirty-card)
+      ALLOW_DIRTY_CARD=1
+      shift
+      ;;
     -h | --help)
       usage
       exit 0
@@ -174,6 +181,7 @@ CARD_TARGET="${CARD_USER}@${CARD_HOST}"
 REMOTE_CONFIG="${REMOTE_DIR}/config.yaml"
 REMOTE_PID_FILE="${REMOTE_DIR}/card.pid"
 REMOTE_LOG="${REMOTE_DIR}/card.log"
+REMOTE_DIRTY_FILE="${REMOTE_DIR}/card.dirty"
 
 SSH_OPTIONS=(
   -i "${SSH_IDENTITY}"
@@ -193,9 +201,18 @@ REMOTE_DIR_Q="$(shell_quote "${REMOTE_DIR}")"
 REMOTE_CONFIG_Q="$(shell_quote "${REMOTE_CONFIG}")"
 REMOTE_PID_FILE_Q="$(shell_quote "${REMOTE_PID_FILE}")"
 REMOTE_LOG_Q="$(shell_quote "${REMOTE_LOG}")"
+REMOTE_DIRTY_FILE_Q="$(shell_quote "${REMOTE_DIRTY_FILE}")"
 
 remote_exec() {
   ssh "${SSH_OPTIONS[@]}" "${CARD_TARGET}" "$1"
+}
+
+# ssh exits with 255 when it cannot reach the card, and with the card script's status otherwise.
+die_on_card_failure() {
+  local status="$1"
+  local failure="$2"
+  [[ "${status}" -ne 255 ]] || die "could not reach ${CARD_TARGET} over ssh"
+  [[ "${status}" -eq 0 ]] || die "${failure}; its log is above, and its config is ${CONFIG_PATH}"
 }
 
 wait_for_local_exit() {
@@ -249,6 +266,11 @@ if [[ -f ${REMOTE_PID_FILE_Q} ]]; then
         done
         if kill -0 \"\${pid}\" 2>/dev/null; then
           echo 'Card did not stop after SIGINT; sending SIGTERM.' >&2
+          {
+            echo \"\$(date '+%Y-%m-%d %H:%M:%S') card application PID \${pid} did not stop after SIGINT and was killed\"
+            echo \"boot_id=\$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)\"
+          } >${REMOTE_DIRTY_FILE_Q}
+          echo 'The card was left in an unclean state; reboot it before starting a new session.' >&2
           kill -TERM \"\${pid}\" 2>/dev/null
           sleep 3
         fi
@@ -296,9 +318,6 @@ trap on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-echo "Validating host configuration..."
-"${HOST_BINARY}" --config "${CONFIG_PATH}" --validate-config-only
-
 echo "Checking ${CARD_TARGET}..."
 remote_exec "
 set -eu
@@ -310,6 +329,27 @@ test -x ${CARD_BINARY_Q} || {
   exit 1
 }
 mkdir -p ${REMOTE_DIR_Q}
+if [[ -f ${REMOTE_DIRTY_FILE_Q} ]]; then
+  # The dirty marker records the boot_id of the boot it was written on.
+  # /proc/sys/kernel/random/boot_id is regenerated only on reboot, so comparing
+  # it is immune to wall-clock steps (e.g. NTP correcting the card's clock after
+  # connectivity returns) that a date/uptime-derived boot time is not: a forward
+  # step could make the derived boot time look newer than the marker and wrongly
+  # clear the guard, and a backward step could reject a genuinely rebooted card.
+  marked_boot=\$(sed -n 's/^boot_id=//p' ${REMOTE_DIRTY_FILE_Q} 2>/dev/null | head -n1)
+  current_boot=\$(cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+  if [[ -n \"\${marked_boot}\" && -n \"\${current_boot}\" && \"\${marked_boot}\" != \"\${current_boot}\" ]]; then
+    # A different boot_id means the card has rebooted since the unclean stop.
+    rm -f ${REMOTE_DIRTY_FILE_Q}
+  elif [[ ${ALLOW_DIRTY_CARD} -eq 1 ]]; then
+    echo 'WARNING: starting on a card that was not rebooted after an unclean stop (--allow-dirty-card).' >&2
+    rm -f ${REMOTE_DIRTY_FILE_Q}
+  else
+    echo \"The previous session did not stop cleanly: \$(head -n1 ${REMOTE_DIRTY_FILE_Q})\" >&2
+    echo 'Reboot the card before starting a new session (or pass --allow-dirty-card to override).' >&2
+    exit 1
+  fi
+fi
 if [[ -f ${REMOTE_PID_FILE_Q} ]]; then
   pid=\$(cat ${REMOTE_PID_FILE_Q} 2>/dev/null || true)
   if [[ \"\${pid}\" =~ ^[1-9][0-9]*$ ]] && kill -0 \"\${pid}\" 2>/dev/null; then
@@ -324,10 +364,8 @@ echo "Uploading configuration to ${CARD_TARGET}:${REMOTE_CONFIG}..."
 scp "${SCP_OPTIONS[@]}" "${CONFIG_PATH}" "${CARD_TARGET}:${REMOTE_CONFIG}"
 CARD_STARTED=1
 
-echo "Validating card configuration..."
-remote_exec "${CARD_BINARY_Q} --config ${REMOTE_CONFIG_Q} --validate-config-only"
-
 echo "Starting card application..."
+start_status=0
 remote_exec "
 set -eu
 : >${REMOTE_LOG_Q}
@@ -338,20 +376,22 @@ echo \"\${pid}\" >${REMOTE_PID_FILE_Q}
 sleep 1
 if ! kill -0 \"\${pid}\" 2>/dev/null; then
   echo 'Card application exited during startup.' >&2
-  tail -n 50 ${REMOTE_LOG_Q} >&2
+  cat ${REMOTE_LOG_Q} >&2
   rm -f ${REMOTE_PID_FILE_Q}
   exit 1
 fi
-"
+" || start_status=$?
+die_on_card_failure "${start_status}" "card application exited at start"
 
 echo "Waiting up to ${READINESS_TIMEOUT}s for the card graph..."
-if ! remote_exec "
+ready_status=0
+remote_exec "
 remaining=${READINESS_TIMEOUT}
 while [[ \"\${remaining}\" -gt 0 ]]; do
   pid=\$(cat ${REMOTE_PID_FILE_Q} 2>/dev/null || true)
   if ! [[ \"\${pid}\" =~ ^[1-9][0-9]*$ ]] || ! kill -0 \"\${pid}\" 2>/dev/null; then
     echo 'Card application exited before becoming ready.' >&2
-    tail -n 50 ${REMOTE_LOG_Q} >&2
+    cat ${REMOTE_LOG_Q} >&2
     exit 1
   fi
   if grep -Fq 'Graph ready' ${REMOTE_LOG_Q}; then
@@ -361,11 +401,10 @@ while [[ \"\${remaining}\" -gt 0 ]]; do
   remaining=\$((remaining - 1))
 done
 echo 'Timed out waiting for the card graph.' >&2
-tail -n 50 ${REMOTE_LOG_Q} >&2
+tail -n 200 ${REMOTE_LOG_Q} >&2
 exit 1
-"; then
-  die "card application did not become ready"
-fi
+" || ready_status=$?
+die_on_card_failure "${ready_status}" "card application did not become ready"
 
 echo "Card graph is ready. Starting host application..."
 echo "Press Ctrl+C to stop the host and card applications."

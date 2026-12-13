@@ -3,7 +3,8 @@
 
 Wraps a live ``pyneat.GenAIServer`` so chat/VLM models can be loaded and
 unloaded on the fly (no restart), scans an on-disk catalog of compatible
-models, keeps a bounded set resident in RAM (LRU eviction), and can download
+models, keeps up to ``max_resident_chat_models`` chat/VLM models resident at
+once (past that, a load names which resident model to unload), and can download
 additional compatible models from the Hugging Face Hub when the board is
 online.
 
@@ -11,7 +12,7 @@ pyneat's ``add_model`` / ``remove_model`` are thread-safe and may be called
 after ``server.start()``; this class serializes catalog mutations under a lock.
 ASR (speech-to-text) models get their own slot: exactly one is resident at a
 time and switching to another evicts the previous one, so an ASR switch never
-disturbs the resident chat/VLM model (and vice versa).
+disturbs the resident chat/VLM models (and vice versa).
 """
 
 from __future__ import annotations
@@ -29,9 +30,11 @@ import urllib.request
 import wave
 from pathlib import Path
 
+from server.load_log import ModelLoadErrors
+from shared.recovery import is_out_of_memory
 from shared.chat_template import repair_chat_template_files
-from shared.config import (HubConfig, classify_model_dir, model_dir_complete,
-                           model_dir_supported)
+from shared.chat_limits import context_window_from_elfs
+from shared.config import HubConfig, classify_model_dir, model_dir_complete, model_runtime_dirs
 
 
 def parse_param_count(name: str) -> str | None:
@@ -113,6 +116,34 @@ def _is_mla_failure(detail: str) -> bool:
     return any(marker in text for marker in _MLA_FAILURE_MARKERS)
 
 
+class ModelLoadFailed(RuntimeError):
+    """A failed accelerator load requires restarting its owning processes."""
+
+    def __init__(self, name: str, detail: str, *, out_of_memory: bool = False):
+        self.out_of_memory = out_of_memory
+        self.name = name
+        self.detail = detail
+        super().__init__(
+            f"Out of memory: '{name}' did not fit into the available memory."
+            if out_of_memory else f"Model '{name}' could not be loaded: accelerator error: {detail}")
+
+
+class ResidentLimitReached(ValueError):
+    """A load would exceed the resident limit and the caller did not say which
+    resident chat/VLM model to unload. Carries the choice the caller must make."""
+
+    def __init__(self, name: str, resident: list, max_resident: int, needed: int):
+        self.name = name
+        self.resident = list(resident)
+        self.max_resident = max_resident
+        self.needed = needed
+        super().__init__(
+            f"Loading '{name}' would exceed the limit of {max_resident} loaded "
+            f"chat models. Choose {needed} of the loaded models to unload "
+            f"({', '.join(self.resident)})."
+        )
+
+
 class ModelManager:
     """Loads/unloads models on a running GenAIServer and tracks the catalog."""
 
@@ -157,8 +188,9 @@ class ModelManager:
         # free, the /stop call, the settle sleep, rmtree). _lock is then only ever
         # held for microseconds, so status/catalog reads — which the UI polls
         # every ~0.9s during a load — never block behind a switch.
-        self._op_lock = threading.Lock()
-        # Chat/VLM models currently resident, ordered most-recently-used first.
+        self._op_lock = threading.RLock()
+        # Chat/VLM models currently resident, most recently loaded first (a
+        # chat doesn't reorder them, so a client's default doesn't jump).
         self._resident: list[str] = []
         # Catalog by served name -> classification dict (name, path, type, ...).
         self._catalog: dict[str, dict] = {}
@@ -197,33 +229,39 @@ class ModelManager:
 
     def scan_catalog(self) -> list[dict]:
         """Rescan ``catalog_dir`` for compatible models and refresh the index."""
+        # Serialize scans with model changes, never with status or inference.
+        with self._op_lock:
+            return self._scan_catalog()
+
+    def _scan_catalog(self) -> list[dict]:
         self._complete_cache = {}   # re-check completeness on an explicit rescan
         catalog: dict[str, dict] = {}
         if self._catalog_dir and self._catalog_dir.is_dir():
             for child in sorted(self._catalog_dir.iterdir()):
                 info = classify_model_dir(child)
                 if info is not None:
+                    info["metadata"] = self._catalog_metadata(info)
                     catalog[info["name"]] = info
         with self._lock:
-            # Preserve entries for already-loaded models even if not under
-            # catalog_dir (e.g. startup models configured with absolute paths).
-            for name in self._server_model_names():
-                if name not in catalog and name in self._catalog:
-                    catalog[name] = self._catalog[name]
+            loaded = set(self._server_model_names())
+            for name, info in self._catalog.items():
+                if info.get("configured"):
+                    catalog.setdefault(name, info)["configured"] = True
+                elif name in loaded:
+                    catalog.setdefault(name, info)
             self._catalog = catalog
         return self.catalog()
 
     def register_startup_model(self, name: str, path: Path | None, model_type: str,
                                supports_vision: bool, image_size: dict | None) -> None:
-        """Record a model loaded at startup so it appears in the catalog."""
+        """Keep a configured model in the catalog even while it is unloaded."""
+        info = {
+            "name": name, "path": path, "type": model_type,
+            "supports_vision": supports_vision, "image_size": image_size, "configured": True,
+        }
+        info["metadata"] = self._catalog_metadata(info)
         with self._lock:
-            self._catalog[name] = {
-                "name": name,
-                "path": path,
-                "type": model_type,
-                "supports_vision": supports_vision,
-                "image_size": image_size,
-            }
+            self._catalog[name] = info
 
     def _size_of(self, path) -> int | None:
         """On-disk size (bytes) of a model directory, cached by path."""
@@ -256,43 +294,43 @@ class ModelManager:
         self._complete_cache[key] = result
         return result
 
+    def _catalog_metadata(self, info: dict) -> dict:
+        """Read disk metadata during discovery, outside the request path."""
+        path = Path(info["path"]).resolve() if info.get("path") else None
+        info["path"] = path
+        complete, reason = self._is_model_complete(path)
+        return {
+            "name": info["name"],
+            "type": info.get("type", "chat"),
+            "supportsVision": bool(info.get("supports_vision")),
+            "imageSize": info.get("image_size"),
+            "sizeBytes": self._size_of(path),
+            "acceleratorBytes": self._elf_bytes(path),
+            "contextTokens": self._context_tokens(path),
+            "tokenizerPath": self._tokenizer_path(path),
+            "stagesTotal": self._count_elf_stages(path),
+            "complete": complete,
+            "incompleteReason": reason or None,
+            "supported": True,
+            "unsupportedReason": None,
+        }
+
     def catalog(self) -> list[dict]:
         loaded = set(self._server_model_names())
-        active_asr = self._active_asr
         with self._lock:
-            infos = list(self._catalog.values())   # snapshot; then walk the FS
-        entries = []                                # outside the lock (walks are slow)
+            active_asr = self._active_asr
+            infos = list(self._catalog.values())
+        entries = []
         for info in infos:
-            complete, reason = self._is_model_complete(info.get("path"))
-            supported, unsupported_reason = model_dir_supported(info.get("path"))
-            path = info.get("path")
+            metadata = info["metadata"]
             entries.append({
+                **metadata,
                 "name": info["name"],
-                "type": info.get("type", "chat"),
-                "supportsVision": bool(info.get("supports_vision")),
-                "imageSize": info.get("image_size"),
                 "loaded": info["name"] in loaded,
-                # "pinned" = the ASR model config re-selects on restart;
-                # "activeAsr" = the one serving transcriptions right now.
                 "pinned": self._is_configured_asr(info["name"]),
-                "activeAsr": (info.get("type") == "asr"
-                              and info["name"] == active_asr),
-                "sizeBytes": self._size_of(path),
-                # How long this model is expected to take to load, so the client
-                # can run its own countdown. add_model() does the bulk MLA load
-                # in native code without releasing the GIL, which freezes this
-                # whole process — control API included — for the duration, so
-                # nothing can be polled while a load is actually in flight.
+                "activeAsr": info.get("type") == "asr" and info["name"] == active_asr,
                 "estimatedLoadS": self._estimate_load_seconds(
-                    info["name"], self._elf_bytes(path) or self._size_of(path)),
-                "stagesTotal": self._count_elf_stages(path),
-                "complete": complete,
-                "incompleteReason": reason or None,
-                # Distinct from "complete": an unsupported build downloaded
-                # perfectly. Conflating them tells the user to re-download
-                # gigabytes that will fail the same way.
-                "supported": supported,
-                "unsupportedReason": unsupported_reason or None,
+                    info["name"], metadata["acceleratorBytes"] or metadata["sizeBytes"]),
             })
         entries.sort(key=lambda e: (e["type"] == "asr", e["name"].lower()))
         return entries
@@ -351,8 +389,17 @@ class ModelManager:
                 if name not in asr and name not in self._resident:
                     self._resident.append(name)
 
+    def resident(self) -> list[str]:
+        """Resident chat/VLM models, most recently loaded first."""
+        with self._lock:
+            return list(self._resident)
+
+    @property
+    def max_resident(self) -> int:
+        return self._max_resident
+
     def touch(self, name: str) -> None:
-        """Mark a resident model most-recently-used."""
+        """Move a resident model to the front, as if loaded just now."""
         with self._lock:
             if name in self._resident:
                 self._resident.remove(name)
@@ -360,17 +407,33 @@ class ModelManager:
 
     # -- load / unload ---------------------------------------------------------
 
-    def load(self, name: str) -> dict:
-        """Load a model, clearing every other chat/VLM model first.
+    def load(self, name: str, unload: list | None = None) -> dict:
+        """Load a model, unloading the resident chat/VLM models named in
+        ``unload`` first.
 
-        Only one chat/VLM model is kept resident at a time. Switching evicts the
-        others cleanly (cancel their in-flight streams, then unload, then wait so
-        the MLA memory is actually returned before the new model loads), then
-        warms the new model synchronously so an MLA load failure is caught here
-        and surfaced during the load rather than on the user's first chat.
+        Up to ``max_resident_chat_models`` chat/VLM models stay resident side by
+        side. With the default limit of one every load is a switch and replaces
+        the resident model. Above one, a load that would exceed the limit is
+        refused with ``ResidentLimitReached`` unless ``unload`` names enough
+        resident models to make room: nothing is evicted the caller did not
+        choose, because other clients may be using it through the OpenAI API.
+        ``unload`` may also free room for a model that did not fit in
+        accelerator memory beside the others.
+
+        Eviction is clean (cancel the victim's in-flight streams, then unload,
+        then wait so the MLA memory is actually returned before the new model
+        loads), and the new model is warmed synchronously so an MLA load failure
+        is caught here and surfaced during the load rather than on the user's
+        first chat. Loading a model that is already resident only marks it most
+        recently used.
         """
         name = (name or "").strip()
-        with self._op_lock:
+        if isinstance(unload, str):
+            unload = [unload]
+        if unload is not None and not (isinstance(unload, list) and all(isinstance(v, str) for v in unload)):
+            raise ValueError("unload must be a model name or a list of model names")
+        unload = [v.strip() for v in (unload or []) if v.strip()]
+        with self._op_lock, ModelLoadErrors(capture_stdout=self._log_tap is None) as load_errors:
             if name not in self._catalog:
                 self.scan_catalog()
             with self._lock:
@@ -425,9 +488,6 @@ class ModelManager:
             # Refuse to load a model whose weights are missing/partial — otherwise
             # it fails deep in the MLA with a confusing error.
             complete, reason = self._is_model_complete(path)
-            ok_supported, why_unsupported = model_dir_supported(path)
-            if not ok_supported:
-                raise ValueError(f"'{name}' cannot be loaded — {why_unsupported}")
             if not complete:
                 raise ValueError(
                     f"'{name}' cannot be loaded — {reason}. Re-download it from Add Model."
@@ -443,12 +503,27 @@ class ModelManager:
                 pass
 
             # ASR models have their own slot: switching evicts the previous ASR
-            # and leaves the resident chat/VLM model alone (and vice versa).
+            # and leaves the resident chat/VLM models alone (and vice versa).
+            # Chat/VLM models evict only what the caller chose, except that a
+            # limit of one keeps the plain "loading replaces the model" switch.
             if is_asr:
                 victims = [v for v in self._loaded_asr_names() if v != name]
             else:
                 with self._lock:
-                    victims = [v for v in self._resident if v != name]
+                    others = [v for v in self._resident if v != name]
+                unknown = [v for v in unload if v not in others]
+                if unknown:
+                    raise ValueError(
+                        f"Cannot unload {', '.join(unknown)}: not a loaded chat model")
+                if self._max_resident == 1:
+                    victims = others
+                else:
+                    victims = [v for v in others if v in unload]
+                    needed = len(others) - len(victims) - (self._max_resident - 1)
+                    if needed > 0:
+                        raise ResidentLimitReached(
+                            name, [v for v in others if v not in victims],
+                            self._max_resident, needed)
 
             size_bytes = self._size_of(path)
             # Estimate and learn against the ELF bytes actually transferred, so
@@ -466,6 +541,7 @@ class ModelManager:
                 "elfTotal": self._count_elf_stages(path),
                 "elfBase": self._log_tap.loaded_count if self._log_tap else 0,
             }
+            memory_errors = self._log_tap.memory_errors if self._log_tap else 0
             evicted: list = []
             stages = self._loading.get("elfTotal")
             self._log_note(
@@ -474,7 +550,7 @@ class ModelManager:
                 + (f", est {self._loading['estTotalS']:.0f}s" if self._loading.get("estTotalS") else "")
             )
             try:
-                # Clear every other chat/VLM model. _stop_model_streams (an HTTP
+                # Evict the victims. _stop_model_streams (an HTTP
                 # /stop) and remove_model (which triggers the outgoing model's RAII
                 # free of MLA memory) can each block for seconds — do them WITHOUT
                 # holding _lock so status polls stay responsive during the switch.
@@ -488,6 +564,11 @@ class ModelManager:
                         if not self._server.remove_model(victim):
                             raise RuntimeError("the runtime reported it was not removed")
                         evicted.append(victim)
+                        # Recorded at once: if a later victim fails, the ones
+                        # already gone must not stay listed as loaded.
+                        if not is_asr:
+                            with self._lock:
+                                self._resident = [v for v in self._resident if v != victim]
                     except Exception as exc:
                         # Whichever slot: if the outgoing model will not free,
                         # adding the replacement leaves two resident (which can
@@ -506,9 +587,10 @@ class ModelManager:
                         # transcription until the replacement is registered.
                         self._active_asr = None
                     else:
-                        self._resident = []
-                # Let the free complete before loading the replacement, so the
-                # old and new model are never briefly co-resident.
+                        self._resident = [v for v in self._resident
+                                          if v not in evicted]
+                # Let the free complete before loading the replacement, so an
+                # evicted model and its replacement are never briefly co-resident.
                 if evicted and self._switch_settle_s:
                     time.sleep(self._switch_settle_s)
 
@@ -531,7 +613,8 @@ class ModelManager:
                     if is_asr:
                         self._active_asr = served
                     else:
-                        self._resident = [served]
+                        self._resident = [served] + [
+                            v for v in self._resident if v != served]
 
                 # add_model only registers; the real MLA load is deferred to first
                 # inference. Warm synchronously so a load failure is catchable and
@@ -588,17 +671,30 @@ class ModelManager:
                             "cold_start": True, "load_seconds": round(time.monotonic() - started, 1)}
 
                 if _is_mla_failure(detail):
-                    return self._handle_mla_failure(name, detail)
+                    return self._handle_mla_failure(served, detail)
 
                 # Non-MLA warm failure: roll back so manager state stays consistent.
+                # Only the new model is removed; the others are still resident.
                 try:
-                    self._server.remove_model(name)
+                    self._server.remove_model(served)
                 except Exception:
                     pass
                 with self._lock:
-                    self._resident = []
+                    if served in self._resident:
+                        self._resident.remove(served)
                 self._record_error(name, detail, kind="load")
                 raise RuntimeError(f"Model '{name}' failed to load: {detail}")
+            except Exception as exc:
+                load_errors.finish()
+                detail = exc.detail if isinstance(exc, ModelLoadFailed) else str(exc)
+                native_memory_failure = bool(
+                    self._log_tap and self._log_tap.memory_failed_since(memory_errors))
+                out_of_memory = (load_errors.out_of_memory or native_memory_failure
+                                 or is_out_of_memory(detail))
+                if out_of_memory or isinstance(exc, ModelLoadFailed) or _is_mla_failure(detail):
+                    self._record_error(name, detail, kind="memory" if out_of_memory else "mla")
+                    raise ModelLoadFailed(name, detail, out_of_memory=out_of_memory) from exc
+                raise
             finally:
                 self._loading = None
 
@@ -606,7 +702,7 @@ class ModelManager:
         """Make ``name`` the ASR model that serves transcriptions.
 
         Only one ASR model is resident at a time, so this evicts the previous
-        one. The resident chat/VLM model is untouched.
+        one. The resident chat/VLM models are untouched.
         """
         name = (name or "").strip()
         if not name:
@@ -644,15 +740,31 @@ class ModelManager:
         gb = size_bytes / 1e9
         return f"{gb:.1f} GB" if gb >= 1 else f"{size_bytes / 1e6:.0f} MB"
 
+    def _context_tokens(self, path) -> int | None:
+        if not path:
+            return None
+        try:
+            components = model_runtime_dirs(Path(path))
+            if not components:
+                return None
+            return context_window_from_elfs(f.name for f in components[0].glob("elf_files/*.elf"))
+        except OSError:
+            return None
+
+    @staticmethod
+    def _tokenizer_path(path) -> str | None:
+        components = model_runtime_dirs(Path(path)) if path else []
+        tokenizer = components[0] / "devkit" / "tokenizer.json" if components else None
+        return str(tokenizer) if tokenizer and tokenizer.is_file() else None
+
     def _elf_bytes(self, path) -> int | None:
-        """Total size of the ELF stages — the bytes the accelerator actually
-        loads. A model directory can be twice this (safetensors, tokenizer,
-        configs), so estimating from the directory size overshoots badly."""
+        """ELF file bytes for load-time estimation, not resident memory usage."""
         if not path:
             return None
         try:
             total = sum(f.stat().st_size
-                        for f in Path(path).glob("elf_files/*_mla.elf"))
+                        for root in model_runtime_dirs(Path(path))
+                        for f in root.glob("elf_files/*_mla.elf"))
         except Exception:
             return None
         return total or None
@@ -740,10 +852,8 @@ class ModelManager:
     def _count_elf_stages(self, path) -> int | None:
         """Number of ELF stages on disk for a model (the load-progress total)."""
         try:
-            elf_dir = Path(path) / "elf_files"
-            if not elf_dir.is_dir():
-                return None
-            n = sum(1 for f in elf_dir.iterdir() if f.name.endswith("_mla.elf"))
+            n = sum(1 for root in model_runtime_dirs(Path(path))
+                    for f in root.glob("elf_files/*_mla.elf"))
             return n or None
         except Exception:
             return None
@@ -826,11 +936,10 @@ class ModelManager:
                 self._bench["summary"] = self._benchmark_summary(self._bench["runs"])
 
     def _bench_run_once(self, index, model, prompt, max_new_tokens) -> dict:
-        """One streamed generation. Prefers the runtime's own TTFT/TPS metrics
-        (streamed by the server as `ttft`/`tps` fields — the same numbers the
-        chat shows and the datasheet quotes, free of serving/client overhead) and
-        falls back to client-side timing only if the server doesn't provide them.
-        Updates the shared `current` state live for the UI."""
+        """Benchmark Core's token count and TTFT/TPS, updating live progress.
+
+        Client timing fills missing timing metrics; streamed errors fail the sample.
+        """
         payload = json.dumps({
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
@@ -858,9 +967,12 @@ class ModelManager:
                     break
                 try:
                     obj = json.loads(data)
-                except Exception:
+                except ValueError:
                     continue
+                if obj.get("error"):
+                    raise RuntimeError(obj["error"]["message"])
                 # Runtime metrics streamed by the server (authoritative).
+                tokens = obj.get("generated_tokens", tokens)
                 if "ttft" in obj:
                     try: srv_ttft = float(obj["ttft"])
                     except (TypeError, ValueError): pass
@@ -868,14 +980,14 @@ class ModelManager:
                     try: srv_tps = float(obj["tps"])
                     except (TypeError, ValueError): pass
                 choices = obj.get("choices") or []
-                delta = choices[0].get("delta", {}).get("content") if choices else None
+                chunk = choices[0].get("delta", {}) if choices else {}
+                delta = chunk.get("content") or chunk.get("reasoning_content") or chunk.get("reasoning")
                 if not delta:
                     continue
                 now = time.monotonic()
                 if t_first is None:
                     t_first = now
                 t_last = now
-                tokens += 1
                 parts.append(delta)
                 # Throttle the live update so it never perturbs the timing.
                 if now - last_live > 0.12:
@@ -889,6 +1001,8 @@ class ModelManager:
                             cur["ttftMs"] = ttft_ms
                             cur["tps"] = round(srv_tps, 2) if srv_tps is not None else None
                             cur["text"] = text
+        if not tokens:
+            raise RuntimeError("Model server returned no generated-token count")
         # Prefer runtime metrics; else derive from client-side arrival times.
         if srv_ttft is not None:
             ttft = srv_ttft
@@ -1015,10 +1129,7 @@ class ModelManager:
         raw = (info or {}).get("path")
         if not raw:
             return None
-        try:
-            return Path(raw).resolve()
-        except Exception:
-            return None
+        return Path(raw)
 
     def unload(self, name: str) -> dict:
         name = (name or "").strip()
@@ -1098,7 +1209,8 @@ class ModelManager:
             shutil.rmtree(path, ignore_errors=True)
             with self._lock:
                 self._size_cache.pop(str(raw_path), None)
-                self._catalog.pop(name, None)
+                self._catalog = {key: info for key, info in self._catalog.items()
+                                 if info.get("path") != path}
 
         self.scan_catalog()
         return {"name": name, "state": "deleted"}
@@ -1126,7 +1238,9 @@ class ModelManager:
                         break
                     except OSError:
                         continue
-            vlm_cfg = p / "devkit" / "vlm_config.json"
+            components = model_runtime_dirs(p)
+            target = components[0] if components else p
+            vlm_cfg = target / "devkit" / "vlm_config.json"
             if vlm_cfg.is_file():
                 try:
                     raw = json.loads(vlm_cfg.read_text(encoding="utf-8"))
@@ -1304,16 +1418,10 @@ class ModelManager:
             pass
         with self._lock:
             if name in self._resident:
-                self._resident = []
+                self._resident.remove(name)
             if name == self._active_asr:
                 self._active_asr = None
-        raise RuntimeError(
-            f"Model '{name}' could not be loaded: the accelerator (MLA) reported "
-            "an error. Accelerator memory is not always reclaimed when models are "
-            "switched, so this can follow several switches even when the model "
-            "fits on its own. Restart the Studio to free the accelerator, then "
-            "load it again."
-        )
+        raise ModelLoadFailed(name, detail, out_of_memory=is_out_of_memory(detail))
 
     # -- status ----------------------------------------------------------------
 
@@ -1349,6 +1457,7 @@ class ModelManager:
             "catalog": self.catalog(),
             "loaded": self._server_model_names(),
             "maxResident": self._max_resident,
+            "resident": self.resident(),
             # The ASR model serving transcriptions now, and the one a restart
             # re-selects from config (they differ after a runtime switch).
             "asrModel": self._active_asr,

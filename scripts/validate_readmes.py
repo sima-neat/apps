@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 VALID_CATEGORIES = {
-    "benchmarking",
+    "anomaly-detection",
     "classification",
     "object-detection",
     "tracking",
@@ -21,17 +21,20 @@ VALID_CATEGORIES = {
     "pose-estimation",
     "depth-estimation",
     "face-detection",
+    "face-recognition",
     "feature-extraction",
     "genai",
     "model-hub",
+    "multi-model",
     "throughput",
+    "docker",
 }
 
 VALID_DIFFICULTIES = {"Beginner", "Intermediate", "Advanced"}
 
 VALID_LANGUAGES = {"C++", "Python"}
 
-VALID_STATUSES = {"stable"}
+VALID_STATUSES = {"stable", "experimental"}
 
 REQUIRED_METADATA_FIELDS = {
     "Category",
@@ -46,19 +49,6 @@ MODEL_REFERENCE_RE = re.compile(
     r"^(?P<label>[^\[]+?)(?:\s*\[(?P<url>https?://[^\]]+)\])?$"
 )
 
-REQUIRED_SECTIONS = {
-    "Metadata",
-    "Concept",
-    "Preview",
-    "Prerequisites",
-    "Install Apps",
-    "Prepare the Model",
-    "Configure",
-    "Run",
-    "Source Files",
-    "Development From Source",
-}
-
 REQUIRED_SECTION_ORDER = (
     "Metadata",
     "Concept",
@@ -71,6 +61,12 @@ REQUIRED_SECTION_ORDER = (
     "Source Files",
     "Development From Source",
 )
+
+# Docker examples install the Apps bundle in the Neat SDK, pack its examples
+# into images, and run them in containers on the DevKit through a script
+# instead of an example binary.
+DOCKER_CATEGORY = "docker"
+DOCKER_RUN_SCRIPT = "src/common/parallel-apps.sh"
 
 INSTALL_COMMAND = "sima-cli neat install apps"
 STANDALONE_INSTALL_SCRIPT = "scripts/get-example.sh"
@@ -96,8 +92,15 @@ PREVIEW_IMAGE_RE = re.compile(
 )
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 HTML_TAG_RE = re.compile(r"</?[A-Za-z][A-Za-z0-9-]*(?:\s[^>]*)?/?>")
-FENCE_START_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})")
+FENCE_START_RE = re.compile(r"^[ \t]{0,3}(?P<fence>`{3,}|~{3,})[ \t]*(?P<info>\S*)")
 PREVIEW_IMAGE_SUFFIXES = {".jpeg", ".jpg", ".png", ".webp"}
+FLOWGRAPH_TITLE_RE = re.compile(r"^\s*How does an? \w+ move through")
+FLOWGRAPH_ARROW_RE = re.compile(r"->|─>|→|▼")
+# A block in one of these languages, or in none, is plain text, so its arrows draw a graph.
+# A code block, such as Python with a return annotation, has arrows that draw nothing.
+PLAIN_TEXT_INFOS = {"", "text", "txt", "plain", "plaintext"}
+INDENTED_CODE_RE = re.compile(r"^(?: {4}|\t)")
+LIST_ITEM_RE = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])(?:[ \t]|$)")
 
 
 def parse_metadata_table(content: str) -> dict[str, str] | None:
@@ -152,9 +155,19 @@ def first_paragraph(section: str) -> str:
     return " ".join(" ".join(paragraph).split())
 
 
-def strip_fenced_code(section: str) -> str:
-    """Remove fenced code blocks before checking rendered Markdown content."""
+def split_fenced_code(section: str) -> tuple[str, list[str]]:
+    """Split a section into its rendered Markdown and the contents of its fenced blocks."""
+    visible, blocks = split_fenced_code_with_info(section)
+    return visible, [block for _, block in blocks]
+
+
+def split_fenced_code_with_info(section: str) -> tuple[str, list[tuple[str, str]]]:
+    """Split a section into its rendered Markdown and its fenced blocks, each with the
+    language its info string names, lowercased, or "" when it names none."""
     visible: list[str] = []
+    blocks: list[tuple[str, str]] = []
+    block: list[str] = []
+    info = ""
     fence_char: str | None = None
     fence_length = 0
     for line in section.splitlines():
@@ -164,8 +177,12 @@ def strip_fenced_code(section: str) -> str:
                 line,
             )
             if closing:
+                blocks.append((info, "\n".join(block)))
+                block = []
                 fence_char = None
                 fence_length = 0
+            else:
+                block.append(line)
             continue
 
         opening = FENCE_START_RE.match(line)
@@ -173,9 +190,54 @@ def strip_fenced_code(section: str) -> str:
             fence = opening.group("fence")
             fence_char = fence[0]
             fence_length = len(fence)
+            info = opening.group("info").lower()
             continue
         visible.append(line)
-    return "\n".join(visible)
+    if fence_char is not None:
+        blocks.append((info, "\n".join(block)))
+    return "\n".join(visible), blocks
+
+
+def indented_code_blocks(visible: str) -> list[str]:
+    """The indented code blocks of rendered Markdown: lines indented four spaces or a tab
+    after a blank line, outside a list item, whose continuation lines are indented too."""
+    blocks: list[str] = []
+    block: list[str] = []
+    previous_blank = True
+    in_list = False
+    for line in visible.splitlines():
+        blank = not line.strip()
+        if block:
+            if blank or INDENTED_CODE_RE.match(line):
+                block.append(line)
+                previous_blank = blank
+                continue
+            blocks.append("\n".join(block).strip("\n"))
+            block = []
+        if not blank and INDENTED_CODE_RE.match(line) and previous_blank and not in_list:
+            block.append(line)
+        elif LIST_ITEM_RE.match(line):
+            in_list = True
+        elif not blank and not line[0].isspace():
+            # A line at the margin ends the list; one indented under an item continues it.
+            in_list = False
+        previous_blank = blank
+    if block:
+        blocks.append("\n".join(block).strip("\n"))
+    return blocks
+
+
+def strip_fenced_code(section: str) -> str:
+    """Remove fenced code blocks before checking rendered Markdown content."""
+    return split_fenced_code(section)[0]
+
+
+def is_text_flowgraph(block: str, info: str = "") -> bool:
+    """Whether a code block draws a graph: the flowgraph skill's title, or arrows in a block
+    of plain text."""
+    if FLOWGRAPH_TITLE_RE.match(block):
+        return True
+    return info in PLAIN_TEXT_INFOS and bool(FLOWGRAPH_ARROW_RE.search(block))
 
 
 def validate_portal_content(
@@ -228,6 +290,13 @@ def validate_portal_content(
         return errors
 
     repo_root = readme_path.parents[3]
+    errors.extend(
+        validate_topology_image(
+            concept=sections.get("Concept", ""),
+            readme_path=readme_path,
+            asset_dir=repo_root / "portal" / "assets" / "examples" / category / example,
+        )
+    )
     image_path = (readme_path.parent / match.group(1)).resolve()
     expected_dir = (
         repo_root / "portal" / "assets" / "examples" / category / example
@@ -244,6 +313,84 @@ def validate_portal_content(
     elif not image_path.is_file():
         errors.append(f"Preview image does not exist: {match.group(1)}")
 
+    return errors
+
+
+def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path) -> list[str]:
+    """Require the topology image and spec for every example, and no text flowgraph beside it.
+
+    The spec, topology.json (and any topology-<mode>.json variants for alternate input modes),
+    is the source of the graph topology. agents/skills/apps-draw-topology-image writes it, and
+    scripts/render_topology.py draws the matching SVG from it.
+    """
+    prefix = f"portal/assets/examples/{asset_dir.parent.name}/{asset_dir.name}"
+    errors = []
+    visible, blocks = split_fenced_code_with_info(concept)
+    indented = [("", block) for block in indented_code_blocks(HTML_COMMENT_RE.sub("", visible))]
+    if any(is_text_flowgraph(block, info) for info, block in blocks + indented):
+        errors.append(
+            "Concept shows the graph topology as its image, not as a text flowgraph: "
+            "move the graph to topology.json with agents/skills/apps-draw-topology-image"
+        )
+    visible = HTML_COMMENT_RE.sub("", visible)
+    images = [
+        (readme_path.parent / raw.strip().strip("<>")).resolve()
+        for raw in PREVIEW_IMAGE_RE.findall(visible)
+    ]
+    stems = {"topology"}
+    if asset_dir.is_dir():
+        stems.update(p.stem for p in asset_dir.glob("topology-*.json"))
+        stems.update(p.stem for p in asset_dir.glob("topology-*.svg"))
+    for stem in sorted(stems, key=lambda s: (s != "topology", s)):
+        expected = f"{prefix}/{stem}.svg"
+        spec = asset_dir / f"{stem}.json"
+        svg = (asset_dir / f"{stem}.svg").resolve()
+        if svg not in images:
+            errors.append(f"Concept must show the graph topology image: ![...]({expected})")
+        if not svg.is_file():
+            errors.append(f"Topology image does not exist: {expected}")
+        if not spec.is_file():
+            errors.append(
+                f"Topology spec does not exist: {prefix}/{stem}.json; "
+                "draw it with agents/skills/apps-draw-topology-image"
+            )
+    return errors
+
+
+def required_section_order(category: str) -> tuple[str, ...]:
+    """Return the required sections, in order, for an example category."""
+    return REQUIRED_SECTION_ORDER
+
+
+def validate_docker_workflow(
+    *, sections: dict[str, str], category: str, example: str
+) -> list[str]:
+    """Validate the install-and-script workflow of a Docker example."""
+    errors: list[str] = []
+    install = sections.get("Install Apps", "")
+    run = sections.get("Run", "")
+
+    if INSTALL_COMMAND not in {line.strip() for line in install.splitlines()}:
+        errors.append(f"Install Apps must use '{INSTALL_COMMAND}'")
+    if "cd prebuilt-apps" not in install:
+        errors.append("Bundle installation must enter the prebuilt-apps directory")
+    expected_app_dir = f"APP_DIR=examples/{category}/{example}"
+    if expected_app_dir not in install:
+        errors.append(f"Bundle installation must define '{expected_app_dir}'")
+    for command in SOURCE_ONLY_COMMANDS:
+        if command in install or command in run:
+            errors.append(
+                f"Source-only command '{command.strip()}' must not appear in "
+                "Install Apps or Run"
+            )
+    script_paths = (
+        f"${{APP_DIR}}/{DOCKER_RUN_SCRIPT}",
+        f"$APP_DIR/{DOCKER_RUN_SCRIPT}",
+    )
+    if not any(path in run for path in script_paths):
+        errors.append(f"Run must use '{script_paths[0]}'")
+    if CONTRIBUTING_URL not in sections.get("Development From Source", ""):
+        errors.append("Development From Source must link to CONTRIBUTING.md")
     return errors
 
 
@@ -267,6 +414,11 @@ def validate_install_workflow(
     except (ValueError, IndexError):
         return errors
 
+    if metadata.get("Category") == DOCKER_CATEGORY:
+        return validate_docker_workflow(
+            sections=sections, category=category, example=example
+        )
+
     install_lines = {line.strip() for line in install.splitlines()}
     uses_bundle = INSTALL_COMMAND in install_lines
     uses_standalone = (
@@ -280,13 +432,16 @@ def validate_install_workflow(
         )
     if uses_bundle and "cd prebuilt-apps" not in install:
         errors.append("Bundle installation must enter the prebuilt-apps directory")
-    expected_app_dir = f"APP_DIR=examples/{category}/{example}"
-    if uses_bundle and expected_app_dir not in install:
-        errors.append(
-            f"Bundle installation must define '{expected_app_dir}'"
-        )
     if uses_standalone and f"cd {example}" not in install:
         errors.append(f"Standalone installation must enter the {example} directory")
+    # get-example.sh lays the example out as in prebuilt-apps/, so both define APP_DIR
+    # and run the same commands.
+    expected_app_dir = f"APP_DIR=examples/{category}/{example}"
+    if (uses_bundle or uses_standalone) and expected_app_dir not in install:
+        errors.append(
+            f"{'Bundle' if uses_bundle else 'Standalone'} installation must define "
+            f"'{expected_app_dir}'"
+        )
 
     for command in SOURCE_ONLY_COMMANDS:
         if command in install or command in run:
@@ -303,25 +458,13 @@ def validate_install_workflow(
     if "C++" in languages:
         binary = metadata.get("Binary Name", "").strip()
         expected_paths = (
-            (
-                f"${{APP_DIR}}/src/cpp/pre-built/{binary}",
-                f"$APP_DIR/src/cpp/pre-built/{binary}",
-            )
-            if uses_bundle
-            else (f"src/cpp/pre-built/{binary}",)
+            f"${{APP_DIR}}/src/cpp/pre-built/{binary}",
+            f"$APP_DIR/src/cpp/pre-built/{binary}",
         )
         if binary and not any(path in run for path in expected_paths):
-            errors.append(
-                "Run must reference the packaged C++ binary through APP_DIR"
-                if uses_bundle
-                else f"Run must reference packaged C++ binary '{expected_paths[0]}'"
-            )
+            errors.append("Run must reference the packaged C++ binary through APP_DIR")
     if "Python" in languages:
-        expected_python_paths = (
-            ("${APP_DIR}/src/python/", "$APP_DIR/src/python/")
-            if uses_bundle
-            else ("src/python/",)
-        )
+        expected_python_paths = ("${APP_DIR}/src/python/", "$APP_DIR/src/python/")
         if not any(path in run for path in expected_python_paths):
             errors.append(
                 f"Run must reference a packaged Python entrypoint through "
@@ -332,7 +475,7 @@ def validate_install_workflow(
     run_without_assignment = "\n".join(
         line for line in run.splitlines() if line.strip() != expected_app_dir
     )
-    if uses_bundle and repeated_path in run_without_assignment:
+    if repeated_path in run_without_assignment:
         errors.append("Run must reuse APP_DIR instead of repeating the example path")
 
     if CONTRIBUTING_URL not in development:
@@ -348,27 +491,26 @@ def validate_readme(readme_path: Path) -> list[str]:
 
     # Check required sections
     sections, section_order = parse_sections(content)
-    for section in REQUIRED_SECTIONS:
+    metadata = parse_metadata_table(content)
+    required_order = required_section_order((metadata or {}).get("Category", ""))
+    for section in required_order:
         if section not in sections:
             errors.append(f"Missing required section: ## {section}")
 
     present_required_sections = [
-        section for section in section_order if section in REQUIRED_SECTIONS
+        section for section in section_order if section in required_order
     ]
-    expected_order = [
-        section for section in REQUIRED_SECTION_ORDER if section in sections
-    ]
+    expected_order = [section for section in required_order if section in sections]
     if present_required_sections != expected_order:
         errors.append(
             "Required sections are out of order. Expected: "
-            + ", ".join(REQUIRED_SECTION_ORDER)
+            + ", ".join(required_order)
         )
 
     if "Get The Apps Repo" in sections:
         errors.append("Obsolete section: ## Get The Apps Repo")
 
-    # Parse and validate metadata
-    metadata = parse_metadata_table(content)
+    # Validate metadata
     if metadata is None:
         errors.append("Metadata table not found or empty")
         return errors

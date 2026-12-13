@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import os
 import re
 import sys
@@ -18,7 +19,7 @@ APPS_ROOT = Path(__file__).resolve().parents[2]
 VALID_SOURCES = {"modelzoo", "url", "huggingface", "model-registry"}
 VALID_LANGUAGES = {"python", "cpp"}
 VALID_KINDS = {"unit", "e2e"}
-MODEL_FIELDS = ("source", "name", "url", "file", "repo", "path", "ref", "spec")
+MODEL_FIELDS = ("source", "name", "url", "file", "repo", "path", "ref", "spec", "variant")
 SCOPE_FILE_NAME = "test-scope.yaml"
 SCOPE_FILE_SUBPATH = Path("tests") / SCOPE_FILE_NAME
 MODEL_VARIANTS_ENV = "SIMANEAT_APPS_TEST_MODEL_VARIANTS"
@@ -166,6 +167,40 @@ def is_enabled(entry: dict[str, Any], language: str, kind: str) -> bool:
     return bool(e2e_config(entry, language).get("enabled", False))
 
 
+def requires_pcie_card(entry: dict[str, Any], language: str) -> bool:
+    """True for a C++ e2e suite that runs from a PCIe host build with a card, not on a DevKit."""
+    return (
+        language == "cpp"
+        and is_enabled(entry, language, "e2e")
+        and bool(e2e_config(entry, language).get("requires_pcie_card", False))
+    )
+
+
+def scope_for_tasks(scope: dict[str, Any], tasks) -> dict[str, Any]:
+    """The scope with only the given "<language>:<kind>:<example>" suites enabled."""
+    selected = copy.deepcopy(scope)
+    wanted = set(tasks)
+    for example, entry in selected["examples"].items():
+        for language in ("cpp", "python"):
+            entry.setdefault("unit", {})[language] = f"{language}:unit:{example}" in wanted
+            entry.setdefault("e2e", {}).setdefault(language, {})["enabled"] = (
+                f"{language}:e2e:{example}" in wanted
+            )
+    return selected
+
+
+def pcie_scope(scope: dict[str, Any]) -> dict[str, Any]:
+    """The PCIe job's scope: only the C++ e2e suites that need a PCIe card enabled."""
+    return scope_for_tasks(
+        scope,
+        [
+            f"cpp:e2e:{example}"
+            for example, entry in scope["examples"].items()
+            if requires_pcie_card(entry, "cpp")
+        ],
+    )
+
+
 def enabled_models(entry: dict[str, Any], language: str) -> list[str]:
     raw = e2e_config(entry, language).get("models", [])
     if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
@@ -244,6 +279,12 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
                         errors.append(
                             f"{example_key}: model-registry model {model_id} needs {field}"
                         )
+                variant = str(model.get("variant", "") or "").strip()
+                if variant and str(model.get("spec", "") or "").strip() != "latest":
+                    errors.append(
+                        f"{example_key}: model-registry model {model_id} with a variant "
+                        "downloads the latest artifact; set spec: latest"
+                    )
                 file_name = str(model.get("file", "") or "")
                 if file_name and (
                     file_name in {".", ".."}
@@ -256,6 +297,18 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
                     )
         selected_registry_models: set[str] = set()
         for language in sorted(VALID_LANGUAGES):
+            try:
+                config = e2e_config(entry, language)
+                for key, default in (("requires_rtsp", True), ("requires_pcie_card", False)):
+                    if not isinstance(config.get(key, default), bool):
+                        errors.append(f"{example_key}: e2e.{language}.{key} must be boolean")
+                if language != "cpp" and "requires_pcie_card" in config:
+                    errors.append(
+                        f"{example_key}: e2e.{language}.requires_pcie_card is not supported: "
+                        "the PCIe job runs C++ host builds only"
+                    )
+            except ValueError as exc:
+                errors.append(f"{example_key}: {exc}")
             for kind in sorted(VALID_KINDS):
                 try:
                     enabled = is_enabled(entry, language, kind)
@@ -310,7 +363,8 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
             if not file_name:
                 continue
             identity = tuple(
-                str(model.get(field, "") or "") for field in ("name", "ref", "spec")
+                str(model.get(field, "") or "")
+                for field in ("name", "ref", "spec", "variant")
             )
             owner = f"{example_key}: model {model_id}"
             previous = registry_destinations.setdefault(file_name, (identity, owner))
@@ -405,11 +459,17 @@ def main() -> int:
 
     sub.add_parser("generate")
 
+    stream_requirement = sub.add_parser("requires-rtsp")
+    stream_requirement.add_argument("--language", choices=sorted(VALID_LANGUAGES),
+                                    action="append", required=True)
+
     py_files = sub.add_parser("python-files")
     py_files.add_argument("--kind", choices=sorted(VALID_KINDS), required=True)
 
     regex = sub.add_parser("ctest-regex")
     regex.add_argument("--kind", choices=sorted(VALID_KINDS), required=True)
+
+    sub.add_parser("pcie-scope")
 
     examples = sub.add_parser("enabled-examples")
     examples.add_argument("--kind", choices=sorted(VALID_KINDS), required=True)
@@ -439,6 +499,14 @@ def main() -> int:
         if not args.quiet:
             print(f"validated {args.scope_file}")
         return 0
+    elif args.command == "requires-rtsp":
+        required = any(
+            is_enabled(entry, language, "e2e")
+            and e2e_config(entry, language).get("requires_rtsp", True)
+            for entry in scope["examples"].values() for language in args.language
+        )
+        print("true" if required else "false")
+        return 0
     if args.command == "generate":
         print(yaml.safe_dump(scope, sort_keys=False), end="")
         return 0
@@ -448,6 +516,9 @@ def main() -> int:
         return 0
     if args.command == "ctest-regex":
         print(ctest_regex(scope, args.kind))
+        return 0
+    if args.command == "pcie-scope":
+        print(yaml.safe_dump(pcie_scope(scope), sort_keys=False), end="")
         return 0
     if args.command == "enabled-examples":
         for example_key in enabled_examples(scope, args.language, args.kind):

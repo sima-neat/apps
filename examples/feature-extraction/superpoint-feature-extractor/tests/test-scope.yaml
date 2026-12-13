@@ -1,15 +1,22 @@
 models:
-  superpoint:
-    source: url
-    url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/superpoint_mpk.tar.gz
-    file: superpoint_mpk.tar.gz
+  superpoint_w16a16_mpk:
+    source: model-registry
+    name: superpoint
+    ref: main
+    spec: latest
+    variant: w16a16
+    file: superpoint_w16a16_mpk.tar.gz
 unit:
   python: true
   cpp: true
 e2e:
   python:
-    enabled: true
-    models: [superpoint]
+    enabled: false
+    reason: SuperPoint's license does not permit redistribution, so no compiled model package can be downloaded for the test.
+    requires_rtsp: true
+    models: [superpoint_w16a16_mpk]
   cpp:
-    enabled: true
-    models: [superpoint]
+    enabled: false
+    reason: SuperPoint's license does not permit redistribution, so no compiled model package can be downloaded for the test.
+    requires_rtsp: true
+    models: [superpoint_w16a16_mpk]

@@ -25,6 +25,7 @@ from shared.config import AppConfig, DEFAULT_SERVER_CONFIG, load_server_config
 from server.control_api import serve_control_api
 from server.load_log import LoadLogTap
 from server.model_manager import ModelManager
+from shared.recovery import restart_callback
 
 # How many catalogued speech models to try when the configured one fails.
 _ASR_FALLBACK_LIMIT = 3
@@ -51,7 +52,7 @@ def start_openai_server(cfg: AppConfig):
     except ImportError as exc:
         raise RuntimeError(
             "pyneat is required. Run this example from the Python environment "
-            "provided by the installed Neat Development Environment."
+            "provided by the installed Palette SDK."
         ) from exc
 
     if len(cfg.chat_models) > 1:
@@ -270,7 +271,8 @@ def main() -> int:
                 print("starting without speech-to-text — download one from "
                       "Settings -> Add Model", file=sys.stderr, flush=True)
 
-        control_httpd = serve_control_api(manager, cfg.control.host, cfg.control.port)
+        control_httpd = serve_control_api(
+            manager, cfg.control.host, cfg.control.port, request_restart=restart_callback())
         print(
             f"serving model-management control API on "
             f"http://{cfg.control.host}:{cfg.control.port}",
@@ -278,7 +280,11 @@ def main() -> int:
         )
 
         while True:
-            time.sleep(1)
+            time.sleep(60)
+            try:
+                manager.scan_catalog()
+            except OSError as exc:
+                print(f"catalog refresh failed: {exc}", file=sys.stderr, flush=True)
     except KeyboardInterrupt:
         print("\nstopping OpenAI-compatible API server...", flush=True)
         return 0

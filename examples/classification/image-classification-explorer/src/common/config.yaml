@@ -1,0 +1,25 @@
+# Classify a folder of images with several ImageNet models and compare their top-1 classes.
+model:                          # One entry per model to compare, run in this order.
+  # id: resnet_50, resnet_18, densenet_121, or resnext_101_64x4d, the model's name in the
+  #   printed lines and the CSV.
+  # path: the compiled model package. A relative path starts at this file.
+  # labels: the 1000 ImageNet classes, one per line. A relative path starts at the working
+  #   directory.
+  - id: resnet_50
+    path: ../../../../../models/resnet_50/w16a16/resnet_50_w16a16_mpk.tar.gz
+    labels: support/labels/imagenet1k.txt
+  - id: resnet_18
+    path: ../../../../../models/resnet_18/w16a16/resnet_18_w16a16_mpk.tar.gz
+    labels: support/labels/imagenet1k.txt
+  - id: densenet_121
+    path: ../../../../../models/densenet_121/w16a16/densenet_121_w16a16_mpk.tar.gz
+    labels: support/labels/imagenet1k.txt
+  - id: resnext_101_64x4d
+    path: ../../../../../models/resnext_101_64x4d/w16a16/resnext_101_64x4d_w16a16_mpk.tar.gz
+    labels: support/labels/imagenet1k.txt
+
+input:
+  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
+
+output:
+  dir: sandbox/image-classification-explorer  # Folder for classifications.csv.

@@ -1,6 +1,6 @@
 name: Vulcan CI
 
-run-name: ${{ github.event.head_commit.message || github.ref_name || 'Vulcan CI' }} (${{ vars.VULCAN_ENV || 'production' }})
+run-name: ${{ inputs.nightly && format('Apps Nightly Integration {0} ({1})', github.ref_name, inputs.nightly_request) || format('{0} ({1})', github.event.head_commit.message || github.ref_name || 'Vulcan CI', vars.VULCAN_ENV || 'production') }}
 
 on:
   push:
@@ -8,7 +8,23 @@ on:
       - "**"
     tags:
       - "*"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      nightly:
+        description: Rebuild and test all model variants without publishing.
+        required: false
+        default: false
+        type: boolean
+      nightly_request:
+        description: Caller run identifier used to track a nightly integration run.
+        required: false
+        default: ""
+        type: string
+      pcie:
+        description: Also run the PCIe host-and-card job.
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: write
@@ -17,7 +33,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ inputs.nightly && 'nightly' || 'publish' }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 env:
@@ -44,7 +60,7 @@ jobs:
       ensure_sdk_container: true
       sdk_setup_args: "-y -n --minimal --workspace /mnt/vulcan/workspace --no-model-sdk --no-insight"
       artifact_name: neat-apps-build
-      artifact_path: neat-apps-*.tar.gz
+      artifact_path: _vulcan-build-artifacts
       artifact_retention_days: 3
       build_command: |
         set -euo pipefail
@@ -65,47 +81,34 @@ jobs:
           exit 1
         fi
 
+        # Complete cached SDK package configuration before the installer invokes APT.
+        "${SDK_PACKAGE_HELPER:?Shared SDK package helper required}" "${sdk_container}" configure
+
+        packages=()
+        if ! docker exec "${sdk_container}" bash -lc 'command -v rg >/dev/null 2>&1'; then
+          packages+=(ripgrep)
+        fi
+        if [[ "${#packages[@]}" -gt 0 ]]; then
+          "${SDK_PACKAGE_HELPER}" "${sdk_container}" update
+          "${SDK_PACKAGE_HELPER}" "${sdk_container}" install -y --no-install-recommends "${packages[@]}"
+        fi
+
         docker exec \
           -e SIMA_CLI_CHECK_FOR_UPDATE=0 \
           -e GITHUB_REF_NAME="${{ github.ref_name }}" \
           -e GITHUB_REF_TYPE="${{ github.ref_type }}" \
           -e GITHUB_SHA="${{ github.sha }}" \
-          -e NEAT_ARTIFACTS_BASE_URL="${artifact_base_url%/}/core" \
-          -e NEAT_CORE_INSTALL_MODE="vulcan" \
+          -e SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
           -e NEAT_INSTALLER_SKIP_PLATFORM_CHECK=ON \
-          -e NEAT_SYNC_SYSROOT=ON \
           -e NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
           "${sdk_container}" \
           bash -lc '
             set -euo pipefail
             export SIMA_CLI_CHECK_FOR_UPDATE=0
-            curl -fsSL https://artifacts.sima-neat.com/tools/sima-cli-install.py -o sima-cli-install.py
-            python3 sima-cli-install.py main latest --noninteractive
-            rm -f sima-cli-install.py
+            /workspace/scripts/ci/install_sima_cli_main.sh
             export PATH="${HOME}/.sima-cli/.venv/bin:${PATH}"
             sima-cli neat install --help >/dev/null
             sima-cli packages build --help >/dev/null
-
-            packages=()
-            if ! command -v npm >/dev/null 2>&1; then
-              packages+=(nodejs npm)
-            fi
-            if ! command -v rg >/dev/null 2>&1; then
-              packages+=(ripgrep)
-            fi
-            if [[ "${#packages[@]}" -gt 0 ]]; then
-              export DEBIAN_FRONTEND=noninteractive
-              if command -v apt-get >/dev/null 2>&1; then
-                apt-get update
-                apt-get install -y --no-install-recommends "${packages[@]}"
-              elif command -v sudo >/dev/null 2>&1; then
-                sudo apt-get update
-                sudo apt-get install -y --no-install-recommends "${packages[@]}"
-              else
-                echo "Required build tools are missing, but apt-get is unavailable: ${packages[*]}" >&2
-                exit 1
-              fi
-            fi
 
             cd /workspace
             echo "SDK release:"
@@ -123,8 +126,12 @@ jobs:
             fi
             echo "Cross compiler symlinks:"
             ls -l /usr/bin/aarch64-linux-gnu-gcc /usr/bin/aarch64-linux-gnu-g++ || true
-            chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh
-            ./build.sh --all --clean
+            chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh \
+              scripts/ci/sync-sdk-sysroot.sh
+            core_target="$(./build.sh --only-resolve-neat-core)"
+            ./scripts/ci/sync-sdk-sysroot.sh "${core_target}"
+            # Install the Core the sysroot sync used, even if its latest tag has moved since.
+            ./build.sh --all --clean --neat-core-version "${core_target}"
             ./scripts/ci/check_public_includes.sh
           '
 
@@ -141,9 +148,27 @@ jobs:
           exit 1
         fi
         test -f neat-apps-tests.tar.gz
+        test -f deps/scheduler-sdk-policy.json
         scripts/ci/validate_apps_runtime_archive.sh "${runtime_archives[0]}"
         tar -tzf neat-apps-tests.tar.gz neat-apps-tests/tests/test.sh >/dev/null
+        tar -tzf neat-apps-tests.tar.gz \
+          neat-apps-tests/assets/datasets-test/imagenet/goldfish.jpeg >/dev/null
+        test_coco_count="$(
+          tar -tzf neat-apps-tests.tar.gz \
+            | grep -Ec '^neat-apps-tests/assets/datasets-test/coco/[^/]+\.jpg$' \
+            || true
+        )"
+        if [[ "${test_coco_count}" -ne 10 ]]; then
+          echo "ERROR: expected 10 COCO test images, found ${test_coco_count}." >&2
+          exit 1
+        fi
         ls -lh "${runtime_archives[0]}" neat-apps-tests.tar.gz
+
+        # One upload root preserves paths when the shared workflow prefixes it.
+        rm -rf _vulcan-build-artifacts
+        mkdir -p _vulcan-build-artifacts/deps
+        cp "${runtime_archives[0]}" neat-apps-tests.tar.gz _vulcan-build-artifacts/
+        cp deps/scheduler-sdk-policy.json _vulcan-build-artifacts/deps/
 
   contract-tests:
     name: Repository Contract Tests
@@ -165,13 +190,35 @@ jobs:
           python-version: "3.11"
 
       - name: Install test dependencies
-        run: python3 -m pip install pytest PyYAML
+        run: |
+          # The PCIe script tests run fuser, from psmisc.
+          command -v fuser >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends psmisc; }
+          python3 -m pip install pytest PyYAML numpy opencv-python-headless
 
       - name: Run repository contract tests
         run: python3 -m pytest -c tests/pytest.ini --rootdir=. -v tests/scripts
 
+      # Builds the portal on every ref, so a broken catalog or portal build blocks
+      # publishing. build-sysdoc-examples builds the published copy.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build portal
+        working-directory: portal
+        run: |
+          npm ci
+          npm run build
+
+      # Portal unit tests: plain Node, no dependencies (portal/src/*.test.js).
+      - name: Run portal unit tests
+        working-directory: portal
+        run: npm test
+
   publish-vulcan-artifacts:
     name: Publish to Vulcan
+    if: ${{ !inputs.nightly }}
     needs:
       - resolve-vulcan-config
       - test-runtime
@@ -192,26 +239,105 @@ jobs:
   resolve-portal-publish-config:
     name: Resolve Portal Publish Config
     needs: resolve-vulcan-config
-    if: ${{ github.ref_type == 'branch' }}
+    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
     uses: sima-neat/.github/.github/workflows/vulcan-resolve-config.yml@main
     with:
       vulcan_env: ${{ needs.resolve-vulcan-config.outputs.vulcan_env == 'prod' && github.ref_name != 'main' && 'staging' || needs.resolve-vulcan-config.outputs.vulcan_env }}
 
   resolve-test-runner:
     name: Resolve Test Runner
+    needs: [build, resolve-vulcan-config]
     uses: sima-neat/.github/.github/workflows/vulcan-resolve-modalix-runner.yml@main
+    with:
+      manifest_artifact: neat-apps-build
+      manifest_path: deps/scheduler-sdk-policy.json
+      allow-version-fallback: false
+      runner-labels: >-
+        ["self-hosted", "Linux", "ARM64", "modalix", "vulcan-${{ needs.resolve-vulcan-config.outputs.vulcan_env == 'prod' && 'production' || needs.resolve-vulcan-config.outputs.vulcan_env }}"]
+    secrets:
+      app_id: ${{ secrets.NEAT_RELEASES_APP_ID }}
+      app_private_key: ${{ secrets.NEAT_RELEASES_APP_PRIVATE_KEY }}
 
-  test-runtime:
-    name: Test Apps Runtime
+  plan-runtime-tests:
+    name: Plan adaptive Apps test fleet
+    needs: [build, resolve-vulcan-config, resolve-test-runner]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 -m pip install PyYAML
+      - name: Mint runner discovery token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.NEAT_RELEASES_APP_ID }}
+          private-key: ${{ secrets.NEAT_RELEASES_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-organization-self-hosted-runners: read
+      - name: Discover fleet and balance every enabled suite
+        id: plan
+        env:
+          RUNNER_DISCOVERY_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+          APPS_UNREADY_RUNNERS: ${{ vars.APPS_UNREADY_RUNNERS || '[]' }}
+          RUNNER_GROUP: ${{ needs.resolve-test-runner.outputs.modalix_runner_group }}
+          REQUIRED_LABELS: ${{ needs.resolve-test-runner.outputs.runner_labels }}
+        run: |
+          python3 scripts/ci/plan_runtime_shards.py \
+            --group "${RUNNER_GROUP}" --labels "${REQUIRED_LABELS}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neat-apps-shard-plan
+          path: runtime-shard-plan.json
+          if-no-files-found: error
+          retention-days: 7
+
+  test-runtime-shard:
+    name: Apps ${{ matrix.shard }}
     needs:
       - build
       - resolve-vulcan-config
       - resolve-test-runner
+      - plan-runtime-tests
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan-runtime-tests.outputs.matrix) }}
     runs-on:
       group: ${{ needs.resolve-test-runner.outputs.modalix_runner_group }}
-      labels: [self-hosted, Linux, ARM64, modalix, "vulcan-${{ needs.resolve-vulcan-config.outputs.vulcan_env }}"]
+      labels: ${{ matrix.labels }}
 
     steps:
+      - name: Verify selected DevKit firmware
+        env:
+          EXPECTED_ELXR_VERSION: ${{ needs.resolve-test-runner.outputs.devkit_firmware }}
+          VERSION_FALLBACK: ${{ needs.resolve-test-runner.outputs.version_fallback }}
+        shell: bash
+        run: |
+          python3 - <<'PYFIRMWARE'
+          import os
+          import re
+          from pathlib import Path
+
+          actual_versions = set()
+          for path in (Path('/etc/build'), Path('/etc/buildinfo')):
+              if path.is_file():
+                  actual_versions.update(re.findall(
+                      r'^SIMA_BUILD_VERSION\s*=\s*([\w.\-+]+)\s*$',
+                      path.read_text(), re.MULTILINE))
+          expected = os.environ['EXPECTED_ELXR_VERSION']
+          print(f"Runner: {os.environ['RUNNER_NAME']}; requested firmware: {expected}; actual firmware: {sorted(actual_versions)}")
+          if (not expected or os.environ['VERSION_FALLBACK'] != 'false'
+                  or actual_versions != {expected}):
+              raise SystemExit('Cannot verify exact DevKit firmware; refusing to run')
+          PYFIRMWARE
       - name: Checkout code
         uses: actions/checkout@v5
         with:
@@ -222,6 +348,23 @@ jobs:
         run: |
           rm -rf _vulcan-test neat-apps neat-apps-* sima-neat-*-Linux-extras
           rm -f neat-apps-*.tar.gz metadata*.json install_vulcan_apps_package.sh
+
+      - name: Remove scratch left in /tmp by interrupted runs
+        run: |
+          shopt -s nullglob
+          leftovers=(/tmp/neat-apps-* /tmp/sima-neat-* /tmp/neat-sysroot-deps-* /tmp/core-scheduler-admission-*
+            /tmp/sima-cli-artifact-install.* /tmp/install-neat-from-a-branch.* /tmp/pytest-of-*)
+          df -h /tmp
+          if (( ${#leftovers[@]} > 0 )); then
+            rm -rf -- "${leftovers[@]}" || echo "::warning::Could not remove every leftover in /tmp"
+            df -h /tmp
+          fi
+
+      - name: Download shard plan
+        uses: actions/download-artifact@v7
+        with:
+          name: neat-apps-shard-plan
+          path: _vulcan-test
 
       - name: Download Apps build artifacts
         uses: actions/download-artifact@v7
@@ -241,38 +384,23 @@ jobs:
         run: |
           set -euo pipefail
           artifact_base_url="${{ needs.resolve-vulcan-config.outputs.artifact_base_url }}"
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
-            echo "Expected exactly one runtime candidate, found ${#runtime_archives[@]}" >&2
-            exit 1
-          fi
-          core_target="$(
-            tar -xOzf "${runtime_archives[0]}" prebuilt-apps/deps/neat-core.json \
-              | python3 -c 'import json, sys; core = json.load(sys.stdin)["neat-core"]; print("{}-{}".format(core["ref"], core["spec"]))'
-          )"
-          NEAT_ARTIFACTS_BASE_URL="${artifact_base_url%/}/core" \
-            NEAT_CORE_INSTALL_MODE=vulcan \
+          source scripts/ci/runtime_candidate.sh
+          runtime_archive="$(runtime_archive _vulcan-test/artifacts)"
+          core="$(bundle_core "${runtime_archive}")"
+          core_target="${core/ /-}"
+          SIMA_NEAT_BASE_URL="${artifact_base_url%/}" \
             NEAT_VULCAN_ENV="${{ needs.resolve-vulcan-config.outputs.vulcan_env }}" \
             ./build.sh --only-install-neat-core --neat-core-version "${core_target}"
 
       - name: Install runtime candidate and overlay tests
         run: |
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          if [[ "${#runtime_archives[@]}" -ne 1 ]]; then
-            echo "Expected exactly one runtime candidate, found ${#runtime_archives[@]}" >&2
-            exit 1
-          fi
+          source scripts/ci/runtime_candidate.sh
+          runtime_archive="$(runtime_archive _vulcan-test/artifacts)"
           test_archive="_vulcan-test/artifacts/neat-apps-tests.tar.gz"
           test -f "${test_archive}"
 
           mkdir -p _vulcan-test/package
-          tar -xzf "${runtime_archives[0]}" -C _vulcan-test/package
+          tar -xzf "${runtime_archive}" -C _vulcan-test/package
           (
             cd _vulcan-test/package
             NEAT_APPS_SKIP_DEPENDENCIES=1 \
@@ -303,38 +431,100 @@ jobs:
 
       - name: Install test dependencies
         run: |
+          # shellcheck disable=SC1090
           source "${PYNEAT_ACTIVATE}"
           echo "Using Python test interpreter: ${PYTHON_TEST_BIN}"
-          "${PYTHON_TEST_BIN}" -m pip install pytest "opencv-python-headless<4.12" PyYAML
+          "${PYTHON_TEST_BIN}" -m pip install pytest opencv-python PyYAML
           "${PYTHON_TEST_BIN}" -c "import pyneat; print('Using pyneat:', pyneat.__file__)"
 
-      - name: Run all activated Apps tests
+      - name: Set up Colo media fixtures
+        if: ${{ matrix.needs_media_fixtures }}
+        uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355 # .github PR 180
+        with:
+          profile: all
+
+      - name: Run assigned Apps suites
         env:
           NEAT_APPS_SKIP_MODEL_DOWNLOAD: "0"
-          SIMANEAT_TEST_RTSP_H264_URL: ${{ vars.SIMANEAT_TEST_RTSP_H264_URL }}
-          SIMANEAT_TEST_RTSP_H264_URLS: ${{ vars.SIMANEAT_TEST_RTSP_H264_URLS }}
-          SIMANEAT_TEST_RTSP_H265_URL: ${{ vars.SIMANEAT_TEST_RTSP_H265_URL }}
-          SIMANEAT_TEST_RTSP_H265_URLS: ${{ vars.SIMANEAT_TEST_RTSP_H265_URLS }}
-          SIMANEAT_TEST_RTSP_MJPEG_URL: ${{ vars.SIMANEAT_TEST_RTSP_MJPEG_URL }}
-          SIMANEAT_TEST_RTSP_MJPEG_URLS: ${{ vars.SIMANEAT_TEST_RTSP_MJPEG_URLS }}
-          SIMANEAT_TEST_HTTP_MJPEG_URL: ${{ vars.SIMANEAT_TEST_HTTP_MJPEG_URL }}
-          SIMANEAT_TEST_HTTP_MJPEG_URLS: ${{ vars.SIMANEAT_TEST_HTTP_MJPEG_URLS }}
+          SIMANEAT_APPS_TEST_MODEL_VARIANTS: ${{ inputs.nightly && '1' || '0' }}
         run: |
           RUNTIME_DIR="$(cat _vulcan-test/apps_runtime_dir.txt)"
-          cd "${RUNTIME_DIR}"
+          # shellcheck disable=SC1090
           source "${PYNEAT_ACTIVATE}"
-          ./tests/test.sh --all --strict
+          "${PYTHON_TEST_BIN}" scripts/ci/run_runtime_shard.py \
+            --plan _vulcan-test/runtime-shard-plan.json \
+            --shard "${{ matrix.shard }}" --runtime "${RUNTIME_DIR}" \
+            --result "_runtime-results/${{ matrix.shard }}.json"
+
+      - name: Upload shard result and logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: neat-apps-test-results-${{ matrix.shard }}
+          path: _runtime-results/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - name: Cleanup test workspace tmp artifacts
+        if: ${{ always() }}
+        run: rm -rf _vulcan-test _runtime-results
+
+  test-runtime:
+    name: Test Apps Runtime
+    if: ${{ always() && !cancelled() }}
+    needs: [build, plan-runtime-tests, test-runtime-shard]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Require every test shard
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          PLAN_RESULT: ${{ needs.plan-runtime-tests.result }}
+          SHARD_RESULT: ${{ needs.test-runtime-shard.result }}
+        run: |
+          test "${BUILD_RESULT}" = success
+          test "${PLAN_RESULT}" = success
+          test "${SHARD_RESULT}" = success
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 -m pip install PyYAML
+      - name: Download shard plan
+        uses: actions/download-artifact@v7
+        with:
+          name: neat-apps-shard-plan
+          path: _vulcan-test
+      - name: Download every shard result
+        uses: actions/download-artifact@v7
+        with:
+          pattern: neat-apps-test-results-*
+          path: _shard-results
+          merge-multiple: true
+      - name: Verify complete suite coverage
+        run: |
+          python3 scripts/ci/run_runtime_shard.py \
+            --plan _vulcan-test/runtime-shard-plan.json --verify-results _shard-results
+      - name: Download Apps build artifacts
+        if: ${{ !inputs.nightly }}
+        uses: actions/download-artifact@v7
+        with:
+          name: neat-apps-build
+          path: _vulcan-test/artifacts
+      - name: Install packaging CLI
+        if: ${{ !inputs.nightly }}
+        run: |
+          scripts/ci/install_sima_cli_main.sh
+          echo "${HOME}/.sima-cli/.venv/bin" >> "${GITHUB_PATH}"
 
       - name: Package tested runtime for release
+        if: ${{ !inputs.nightly }}
         run: |
           rm -rf dist
           mkdir -p dist
 
-          mapfile -t runtime_archives < <(
-            find _vulcan-test/artifacts -maxdepth 1 -type f -name 'neat-apps-*.tar.gz' \
-              ! -name 'neat-apps-tests.tar.gz' | sort
-          )
-          runtime_archive="${runtime_archives[0]}"
+          source scripts/ci/runtime_candidate.sh
+          runtime_archive="$(runtime_archive _vulcan-test/artifacts)"
           runtime_archive_name="$(basename "${runtime_archive}")"
           runtime_extract_dir="${runtime_archive_name%.tar.gz}"
           runtime_install_path="./${runtime_extract_dir}/prebuilt-apps"
@@ -359,6 +549,7 @@ jobs:
           ls -lh dist
 
       - name: Upload tested Apps release
+        if: ${{ !inputs.nightly }}
         uses: actions/upload-artifact@v7
         with:
           name: neat-apps-dist
@@ -366,14 +557,188 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      - name: Cleanup test workspace tmp artifacts
-        if: ${{ always() }}
+  # The PCIe host-and-card runners are not in the DevKit group. This check fails in seconds
+  # when Apps cannot use them, where the test job would queue for up to 24 hours.
+  # The PCIe hosts are few and shared, so the PCIe jobs run only when a run asks for them.
+  resolve-pcie-runner:
+    name: Check PCIe runner access
+    if: ${{ inputs.pcie }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      PCIE_RUNNER_GROUP: pcie-hosts
+      PCIE_RUNNER_LABELS: '["self-hosted", "Linux", "X64", "pcie", "3.0.0-pcie-test"]'
+    outputs:
+      group: ${{ env.PCIE_RUNNER_GROUP }}
+      labels: ${{ env.PCIE_RUNNER_LABELS }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 -m pip install PyYAML
+      - name: Mint runner discovery token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.NEAT_RELEASES_APP_ID }}
+          private-key: ${{ secrets.NEAT_RELEASES_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-organization-self-hosted-runners: read
+      - name: Require an online PCIe runner Apps may use
+        env:
+          RUNNER_DISCOVERY_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
         run: |
-          rm -rf _vulcan-test
+          python3 scripts/ci/pcie/check_runner_access.py \
+            --group "${PCIE_RUNNER_GROUP}" --labels "${PCIE_RUNNER_LABELS}"
+      # Runs after a failed access check too, so one run names every missing grant.
+      - name: Require the PCIe job's secrets
+        if: ${{ !cancelled() }}
+        env:
+          DEVKIT_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          PCIEHOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+        run: |
+          missing=()
+          [[ -n "${DEVKIT_PASSWORD}" ]] || missing+=(DEVKIT_PASSWORD)
+          [[ -n "${PCIEHOST_SUDO_PASSWORD}" ]] || missing+=(PCIEHOST_SUDO_PASSWORD)
+          if [[ "${#missing[@]}" -gt 0 ]]; then
+            echo "::error::The PCIe job needs these secrets, which this repository does not get: ${missing[*]}"
+            exit 1
+          fi
+
+  test-pcie-host:
+    name: Test PCIe Host and Card
+    needs: [build, resolve-vulcan-config, resolve-test-runner, resolve-pcie-runner]
+    # The sum of the step limits below, which cover their inner limits, plus 15.
+    timeout-minutes: 210
+    permissions:
+      contents: read
+    runs-on:
+      group: ${{ needs.resolve-pcie-runner.outputs.group }}
+      labels: ${{ fromJSON(needs.resolve-pcie-runner.outputs.labels) }}
+    env:
+      SIMA_CLI_CHECK_FOR_UPDATE: "0"
+      NEAT_VULCAN_ENV: ${{ needs.resolve-vulcan-config.outputs.vulcan_env }}
+      # Card 0's address, 10.0.0.2 by default in Core's PCIe host API and the example's launcher.
+      # The repository variable of the same name replaces it on every PCIe host. The job tests card 0.
+      SIMANEAT_APPS_PCIE_CARD_HOST: ${{ vars.SIMANEAT_APPS_PCIE_CARD_HOST || '10.0.0.2' }}
+      APPS_PCIE_JOB_DIR: ${{ github.workspace }}/_pcie-job
+      APPS_PCIE_JOB_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      # The Colo step reads it, and the host check names it.
+      APPS_PCIE_COLO_CONFIG: ${{ github.workspace }}/_pcie-job/colo-services.json
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          clean: true
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Everything the PCIe scripts write on the host goes in this folder, removed at the end,
+      # so a cancelled job leaves nothing in /tmp.
+      - name: Create the job folder
+        run: |
+          rm -rf "${APPS_PCIE_JOB_DIR}"
+          mkdir -p "${APPS_PCIE_JOB_DIR}/logs"
+          artifact_base_url="${{ needs.resolve-vulcan-config.outputs.artifact_base_url }}"
+          echo "SIMA_NEAT_BASE_URL=${artifact_base_url%/}" >> "${GITHUB_ENV}"
+
+      - name: Install sima-cli
+        run: |
+          scripts/ci/install_sima_cli_main.sh
+          echo "${HOME}/.sima-cli/.venv/bin" >> "${GITHUB_PATH}"
+
+      - name: Download Apps build artifacts
+        uses: actions/download-artifact@v7
+        with:
+          name: neat-apps-build
+          path: ${{ env.APPS_PCIE_JOB_DIR }}/artifacts
+
+      # Each PCIe host runs its own media server on its network address, not on loopback,
+      # and the Colo step reads it through this file.
+      - name: Point the Colo step at the host's media server
+        run: |
+          # The route lookup sends no packet. It prints the default route's source address.
+          host_ip="$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
+          [[ -n "${host_ip}" ]] || { echo "::error::Found no network address of this host."; exit 1; }
+          catalog="http://${host_ip}:8088/media-sources.json"
+          echo "Media catalog: ${catalog}"
+          printf '{"schema_version": 1, "http": {"discovery_url": "%s"}}\n' "${catalog}" >"${APPS_PCIE_COLO_CONFIG}"
+
+      # Without the stream URL this step exports, the host check reports it with every other gap.
+      - name: Set up Colo media fixtures
+        continue-on-error: true
+        uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355 # .github PR 180
+        with:
+          profile: all
+          config-path: ${{ env.APPS_PCIE_COLO_CONFIG }}
+
+      - name: Install the host prerequisites
+        timeout-minutes: 20
+        env:
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+        run: scripts/ci/pcie/install_host_prereqs.sh
+
+      - name: Check the PCIe host
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: scripts/ci/pcie/check_host.sh
+
+      - name: Prepare the card
+        timeout-minutes: 25
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+          APPS_PCIE_CARD_PLATFORM: ${{ needs.resolve-test-runner.outputs.platform_version }}
+        run: scripts/ci/pcie/prepare_card.sh
+
+      - name: Install the candidate on the host and the card
+        timeout-minutes: 60
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+        run: scripts/ci/pcie/install_pcie_candidate.sh
+
+      - name: Run the PCIe host tests
+        id: tests
+        timeout-minutes: 55
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+        run: scripts/ci/pcie/run_pcie_host_tests.sh
+
+      - name: Release the card
+        if: ${{ always() }}
+        timeout-minutes: 30
+        env:
+          APPS_PCIE_CARD_PASSWORD: ${{ secrets.DEVKIT_PASSWORD }}
+          APPS_PCIE_HOST_SUDO_PASSWORD: ${{ secrets.PCIEHOST_SUDO_PASSWORD }}
+          APPS_PCIE_TESTS_OUTCOME: ${{ steps.tests.outcome }}
+        run: scripts/ci/pcie/release_card.sh
+
+      - name: Upload PCIe test logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: neat-apps-pcie-results
+          path: ${{ env.APPS_PCIE_JOB_DIR }}/logs/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 7
+
+      - name: Remove the job folder
+        if: ${{ always() }}
+        run: rm -rf "${APPS_PCIE_JOB_DIR}"
 
   promote-latest-tag:
     name: Promote Vulcan latest tag
-    if: ${{ always() && (github.ref_type == 'branch' || github.ref_type == 'tag') && needs.publish-vulcan-artifacts.result == 'success' }}
+    if: ${{ always() && !inputs.nightly && (github.ref_type == 'branch' || github.ref_type == 'tag') && needs.publish-vulcan-artifacts.result == 'success' }}
     needs:
       - resolve-vulcan-config
       - publish-vulcan-artifacts
@@ -388,7 +753,7 @@ jobs:
 
   build-sysdoc-examples:
     name: Build SysDoc Examples Route
-    if: ${{ github.ref_type == 'branch' }}
+    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
     needs:
       - resolve-portal-publish-config
       - test-runtime
@@ -463,7 +828,7 @@ jobs:
 
   publish-sysdoc-examples:
     name: Publish SysDoc Examples Route
-    if: ${{ github.ref_type == 'branch' }}
+    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
     needs:
       - resolve-portal-publish-config
       - build-sysdoc-examples
@@ -482,7 +847,7 @@ jobs:
 
   publish-apps-algolia:
     name: Publish Apps Algolia Index
-    if: ${{ github.ref_type == 'branch' }}
+    if: ${{ !inputs.nightly && github.ref_type == 'branch' }}
     needs:
       - resolve-portal-publish-config
       - publish-sysdoc-examples

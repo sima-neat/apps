@@ -217,6 +217,12 @@ render_readme() {
 
 TODO: In one or two plain-English sentences under 200 characters, say what this application does and produces. Name the main model family when useful.
 
+TODO: Draw the graph topology image with \`agents/skills/apps-draw-topology-image\` and reference it here, with no text flowgraph beside it:
+
+\`\`\`md
+![${example_name} graph topology](../../../portal/assets/examples/${category}/${example_name}/topology.svg)
+\`\`\`
+
 ## Preview
 
 TODO: Add an application-specific preview at:
@@ -227,10 +233,12 @@ TODO: Add an application-specific preview at:
 
 ## Prerequisites
 
-- \`sima-cli\` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on a supported Modalix or DevKit target.
+- \`sima-cli\` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - TODO: add example-specific input, service, or hardware requirements.
 
 ## Install Apps
+
+Install on the Modalix DevKit, or under \`/workspace\` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. \`sima-cli neat install apps\` also offers to install the compatible Neat Library and Insight, and skips them when they are already installed. To keep the Neat Library and Insight you have without being asked, run the install as \`NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps\`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -244,31 +252,34 @@ Run the remaining commands from \`prebuilt-apps/\`.
 
 ## Prepare the Model
 
-The default model is \`<default-model>\`.
+Use this form when the model is in the [model browser](https://developer.sima.ai/models/). List only the variants the browser offers for each model.
 
-| Model | Role | Source |
-| --- | --- | --- |
-| \`<default-model>\` | Default | <Model Zoo / direct artifact> |
-| \`<supported-model>\` | Supported | <Model Zoo / direct artifact> |
-
-Model packages come from the Model Zoo release below, which can differ from the installed platform version. Use the command that matches the model source and delete the other command.
-
-Model Zoo:
+The default model is \`<model-id>\` with the \`<variant>\` variant. Download it and unpack it with \`sima-cli\` 2.1.20 or newer:
 
 \`\`\`bash
-export MODELZOO_VERSION="2.1.3"
-mkdir -p models
-cd models
-sima-cli modelzoo -v "\${MODELZOO_VERSION}" get <model-name>
-cd ..
+sima-cli models download --id <model-id> --variant <variant>
+unzip -o models/<model-id>/<variant>/<model-id>_<variant>_default.zip -d models/<model-id>/<variant>
 \`\`\`
 
-Direct artifact:
+The download is a ZIP file with the model package and its license. \`unzip\` puts the model package, \`models/<model-id>/<variant>/<model-id>_<variant>_mpk.tar.gz\`, next to the ZIP file. Set \`model.path\` in the example config to that \`.tar.gz\` file, not to the ZIP file.
+
+| ID | Variants | Role |
+| --- | --- | --- |
+| \`<model-id>\` | \`<variant>\`, \`<other-variant>\` | Default (\`<variant>\`) |
+| \`<supported-model-id>\` | \`<variant>\` | Supported |
+
+Use this form only when the model is not in the model browser. Model packages then come from the Model Zoo release below, which can differ from the installed platform version. Replace \`<model-file>\` with a file from the table.
+
+| Model file | Role |
+| --- | --- |
+| \`<default-model>\` | Default |
+| \`<supported-model>\` | Supported |
 
 \`\`\`bash
+export MODELZOO_VERSION="3.0.0"
 mkdir -p models
 cd models
-sima-cli download <model-url>
+sima-cli download "https://docs.sima.ai/pkg_downloads/SDK\${MODELZOO_VERSION}/models/modalix/<model-file>"
 cd ..
 \`\`\`
 

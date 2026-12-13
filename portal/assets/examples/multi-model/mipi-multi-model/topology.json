@@ -1,0 +1,25 @@
+{
+  "title": "How does a frame move through mipi-multi-model?",
+  "note": "Drawn for model.id yolo26, the default",
+  "nodes": [
+    {"id": "input", "label": "CameraInput", "kind": "neat", "row": 0, "col": 0},
+    {"id": "video", "label": "VideoSender", "kind": "neat", "row": 0, "col": 1},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "YOLO26", "row": 1, "col": 0},
+    {"id": "output", "label": "Output", "kind": "neat", "detail": "results", "row": 2, "col": 0},
+    {"id": "boxes", "label": "Boxes from the tensor", "kind": "app", "row": 3, "col": 0},
+    {"id": "meta", "label": "MetadataSender", "kind": "neat", "row": 4, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 4, "col": 1}
+  ],
+  "edges": [
+    {"from": "input", "to": "video", "label": "NV12 frames"},
+    {"from": "input", "to": "model", "label": "NV12 frames"},
+    {"from": "model", "to": "output", "label": "box tensors"},
+    {"from": "output", "to": "boxes", "label": "pull, box tensor"},
+    {"from": "boxes", "to": "meta", "label": "push, boxes"},
+    {"from": "meta", "to": "insight", "label": "boxes as JSON"},
+    {"from": "video", "to": "insight", "label": "video"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["input", "video", "model", "output"]}
+  ]
+}

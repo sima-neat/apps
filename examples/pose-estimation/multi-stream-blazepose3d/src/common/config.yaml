@@ -1,0 +1,33 @@
+# People's 2D and 3D landmarks in one to four RTSP streams, with YOLO26 and BlazePose Heavy.
+model:                          # One entry per stage; a relative path starts at this file.
+  - id: detector                # YOLO26 person detector.
+    path: ../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz
+  - id: pose                    # BlazePose Heavy 3D landmarks, run on each person's crop.
+    path: ../../../../../models/blazepose_ghum_heavy_w16a16_mpk.tar.gz
+
+input:
+  source:                       # One RTSP URL per stream, one to four streams.
+    - <rtsp-url-1>
+  codec: h264                   # h264 or h265, for every stream.
+  width: 0                      # 0 reads each stream's frame size with a probe. Set a size
+  height: 0                     # only for a stream that does not report one.
+  fps: 0                        # 0 reads each stream's frame rate with a probe.
+  rtsp:
+    tcp: true                   # Receive RTSP over TCP.
+    latency_ms: 100             # RTSP jitter buffer.
+
+inference:
+  frames: 0                     # Frames per stream before stopping; 0 runs until stopped.
+  min_score: 0.30               # Lowest score a person box needs.
+  nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
+  max_detections: 1             # People tracked per stream; each costs one BlazePose run a frame.
+
+output:
+  insight:
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Stream i sends video to this port + i.
+    metadata_port_base: 9100    # Stream i sends landmarks to this port + i.
+
+app:
+  roi_scale: 1.65               # Side of the square crop around a person, as a share of the box.
+  presence_threshold: 0.50      # Lowest BlazePose presence a pose needs to be sent.

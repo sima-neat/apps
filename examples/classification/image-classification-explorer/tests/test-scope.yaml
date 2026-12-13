@@ -1,0 +1,49 @@
+models:
+  resnet_50_w16a16:
+    source: model-registry
+    name: resnet_50
+    variant: w16a16
+    ref: main
+    spec: latest
+    file: resnet_50_w16a16_mpk.tar.gz
+  resnet_18_w16a16:
+    source: model-registry
+    name: resnet_18
+    variant: w16a16
+    ref: main
+    spec: latest
+    file: resnet_18_w16a16_mpk.tar.gz
+  densenet_121_w16a16:
+    source: model-registry
+    name: densenet_121
+    variant: w16a16
+    ref: main
+    spec: latest
+    file: densenet_121_w16a16_mpk.tar.gz
+  resnext_101_64x4d_w16a16:
+    source: model-registry
+    name: resnext_101_64x4d
+    variant: w16a16
+    ref: main
+    spec: latest
+    file: resnext_101_64x4d_w16a16_mpk.tar.gz
+unit:
+  python: true
+  cpp: true
+e2e:
+  python:
+    enabled: true
+    requires_rtsp: false
+    models:
+    - resnet_50_w16a16
+    - resnet_18_w16a16
+    - densenet_121_w16a16
+    - resnext_101_64x4d_w16a16
+  cpp:
+    enabled: true
+    requires_rtsp: false
+    models:
+    - resnet_50_w16a16
+    - resnet_18_w16a16
+    - densenet_121_w16a16
+    - resnext_101_64x4d_w16a16
