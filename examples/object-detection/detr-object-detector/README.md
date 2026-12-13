@@ -10,13 +10,18 @@
 | Languages | C++, Python |
 | Status | stable |
 | Binary Name | detr-object-detector |
-| Model | detr_resnet50_modified_class_embed_bbox_embed |
+| Model | detr_resnet_50 (w16a16) |
 
 ## Concept
 
 Detects objects in a folder of images with DETR and saves annotated images with class labels and confidence scores.
 
-The model returns class scores and normalized boxes for a fixed set of queries. The application filters weak detections, can keep only the COCO `person` class, maps each box to the original image, and writes the annotated result.
+![detr-object-detector graph topology](../../../portal/assets/examples/object-detection/detr-object-detector/topology.svg)
+
+- The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. The run accepts images up to the largest width and height in the folder, so a photo above 1920x1080 also works.
+- Neat stretches each image to the model's input size without padding, as its DETR decoder requires, with antialiased bilinear resampling to match how the registry calibrated the model, and applies ImageNet normalization.
+- Neat's DETR decoder turns the 100 query outputs into boxes in the image's pixels, keeps those above `inference.min_score`, and returns at most `inference.max_detections`. DETR predicts each object once, so no overlap removal is needed.
+- The application draws each image's boxes with their labels from `model.labels` and saves the result under `output.dir`.
 
 ## Preview
 
@@ -42,25 +47,33 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-| Model | Role | Source |
-| --- | --- | --- |
-| `detr_resnet50_modified_class_embed_bbox_embed_mpk.tar.gz` | Default | Direct artifact |
+| Model | Variants | Role | Source |
+| --- | --- | --- | --- |
+| `detr_resnet_50` | `w16a16`, `w8a8_mixed` | Default (`w16a16`) | Model browser |
+| `detr_resnet_101` | `w16a16`, `w8a8_mixed` | Alternative | Model browser |
 
-Model packages come from the Model Zoo release below, which can differ from the installed platform version.
+Download the default package from the model browser with `sima-cli` 2.1.20 or
+newer and extract the model archive from the downloaded ZIP:
 
 ```bash
-export MODELZOO_VERSION="3.0.0"
-mkdir -p models
-cd models
-sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/detr_resnet50_modified_class_embed_bbox_embed_mpk.tar.gz"
-cd ..
+sima-cli models download --id detr_resnet_50 --variant w16a16
+unzip -o models/detr_resnet_50/w16a16/detr_resnet_50_w16a16_default.zip -d models/detr_resnet_50/w16a16
 ```
 
-Set `model.path` in the config to the downloaded package.
+The packaged config reads
+`models/detr_resnet_50/w16a16/detr_resnet_50_w16a16_mpk.tar.gz`; Neat cannot
+load the ZIP itself. To use ResNet-101 instead, replace `detr_resnet_50` with
+`detr_resnet_101` in both commands and in `model.path`. To use the `w8a8_mixed`
+variant, replace `w16a16` in both commands and in `model.path`. Neat reads the
+input size from the package, so both rows work with the same config.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml` and set `model.path`, `io.input_dir`, and `io.output_dir`. Set `decode.person_only` to `true` if you only want person detections.
+Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded default model from `models/`. Set:
+
+- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/coco` folder holds 21 images.
+- `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
+- `model.path`: only for another model from the table above; a relative path starts at the config file.
 
 ## Run
 
@@ -83,31 +96,35 @@ python3 ${APP_DIR}/src/python/main.py \
 ## Expected Result
 
 The application prints one line per image with its detection count and output
-file:
+file, then the number of images it processed:
 
 ```text
 [1/21] 000000081061.jpg: 3 detections -> 000000081061_detr.png
-[2/21] 000000116439.jpg: 9 detections -> 000000116439_detr.png
+[2/21] 000000116439.jpg: 10 detections -> 000000116439_detr.png
+...
+Done: 21 images processed
 ```
 
-`io.output_dir` (default `sandbox/detr-object-detector`) then holds one
-annotated PNG per input image; with the packaged `assets/datasets/coco` folder
-that is 21 files. Detection counts vary by image. A run that writes every file
-with `0 detections` usually means `decode.confidence_threshold` is too high for
-the content.
+`output.dir` (default `sandbox/detr-object-detector`) then holds one annotated
+PNG per input image: 21 files for the packaged `assets/datasets/coco` folder.
+Detection counts vary by image. Both implementations print this format. A run
+that writes every file with `0 detections` usually means `inference.min_score`
+is too high for the content.
 
 ## Troubleshooting
 
-- Verify `model.path` if model loading fails.
-- Lower `decode.confidence_threshold` if expected objects are missing.
-- Confirm the compiled package still uses the documented `1333x800` frame.
-- Confirm `io.output_dir` can be created.
+- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
+- If the model fails to load, check that `model.path` points to the extracted `_mpk.tar.gz` file, not the ZIP; a relative path starts at the config file.
+- Lower `inference.min_score` if expected objects are missing.
+- Use a package from the table above. Neat's DETR decoder expects a class-logit output with a final no-object channel and a four-channel box-logit output, on a stretched input.
 
 ## Source Files
 
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
+- C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/images.h` for the largest image size
+- Python source: `src/python/main.py`, with `src/python/utils/images.py` for the largest image size
 - Shared config: `src/common/config.yaml`
+- Class labels: `support/labels/coco91.txt` in `prebuilt-apps/`, shared with the other examples that score the same classes
+- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
 

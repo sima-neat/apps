@@ -16,6 +16,9 @@ import cache_test_models as cache
 import plan_runtime_shards as planner
 import run_runtime_shard as execution
 
+sys.path.insert(0, str(ROOT / "scripts/ci/pcie"))
+import check_runner_access as pcie_access
+
 from tests.utils.test_scope import discover_scope, validate_scope
 
 
@@ -187,14 +190,46 @@ def test_scope_controls_media_fixture_setup(scope, requires_rtsp, expected):
     assert task["needs_media_fixtures"] is expected
 
 
-def test_reject_non_boolean_rtsp_requirement(scope):
-    scope["examples"]["classification/image-classification-explorer"]["e2e"]["python"][
-        "requires_rtsp"
-    ] = "false"
-    assert any(
-        "requires_rtsp must be boolean" in error
-        for error in validate_scope(scope, ROOT)
-    )
+@pytest.mark.parametrize(
+    ("language", "key", "value"),
+    [
+        ("python", "requires_rtsp", "false"),
+        ("cpp", "requires_pcie_card", "false"),
+        ("python", "requires_pcie_card", True),
+    ],
+)
+def test_reject_invalid_suite_requirement(scope, language, key, value):
+    entry = scope["examples"]["classification/image-classification-explorer"]
+    entry.setdefault("e2e", {}).setdefault(language, {})[key] = value
+    assert any(key in error for error in validate_scope(scope, ROOT))
+
+
+@pytest.mark.parametrize("card", [True, False])
+def test_pcie_card_suites_leave_the_devkit_plan_and_card_unit_tests_stay(scope, card):
+    example = "object-detection/pcie-high-density-multi-stream-object-detector"
+    entry = scope["examples"][example]
+    entry["unit"]["cpp"] = True
+    entry["e2e"]["cpp"].update(enabled=True, requires_pcie_card=card)
+    suites = {suite["id"] for suite in planner.enumerate_suites(scope, {})}
+    assert (f"cpp:e2e:{example}" in suites) is not card
+    assert f"cpp:unit:{example}" in suites
+
+
+def test_pcie_runner_check_requires_an_online_runner_with_every_label():
+    group = {"id": 9, "name": "pcie", "visibility": "all", "allows_public_repositories": True}
+    usable = runner("usable", extra=("pcie",))
+    runners = [runner("offline", status="offline", extra=("pcie",)), runner("other"), usable]
+
+    def get(path):
+        if path.startswith("/orgs/sima-neat/actions/runner-groups/9/runners"):
+            return {"runners": runners}
+        return {"runner_groups": [group]}
+
+    labels = ["self-hosted", "pcie"]
+    assert pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels) == [usable]
+    runners.remove(usable)
+    with pytest.raises(ValueError):
+        pcie_access.check_access(get, "sima-neat/apps", False, "pcie", labels)
 
 
 def test_partial_scope_retains_models_and_nightly_variants(scope, plan):
@@ -374,6 +409,83 @@ def test_registry_latest_bypasses_persistent_cache():
     )
 
 
+REGISTRY_MODEL = {
+    "source": "model-registry",
+    "name": "demo",
+    "ref": "main",
+    "spec": "latest",
+    "variant": "w8a8",
+    "file": "model.tar.gz",
+}
+
+
+def _registry_listing(monkeypatch, builds, *, fail=False):
+    commands = []
+
+    def run(command, **_):
+        commands.append(command)
+        if fail:
+            raise subprocess.CalledProcessError(1, command)
+        stdout = "notice before the document\n" + json.dumps({"models": builds})
+        return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+    monkeypatch.setenv("SIMA_CLI_BIN", "sima-cli")
+    monkeypatch.setattr(cache.subprocess, "run", run)
+    return commands
+
+
+def _build(run_id, variant="w8a8"):
+    return {
+        "id": run_id,
+        "sha256": f"sha-{run_id}",
+        "metadata": {"model_id": "demo", "variant_id": variant},
+    }
+
+
+def test_registry_variant_identity_is_the_served_build(monkeypatch):
+    commands = _registry_listing(monkeypatch, [_build("run-1"), _build("other", "w16a16")])
+    staging = {**REGISTRY_MODEL, "ref": "feat/x", "file": "staging.tar.gz"}
+
+    identities = cache.registry_identities(
+        {"model.tar.gz": REGISTRY_MODEL, "staging.tar.gz": staging}
+    )
+
+    assert identities["model.tar.gz"] == {
+        "model": REGISTRY_MODEL,
+        "run_id": "run-1",
+        "package_sha256": "sha-run-1",
+    }
+    assert commands == [
+        ["sima-cli", "models", "list", "--stg", "--branch", "feat/x", "--json"],
+        ["sima-cli", "models", "list", "--branch", "main", "--json"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("builds", "fail"),
+    [([], False), ([_build("run-1"), _build("run-2")], False), ([_build("run-1")], True)],
+    ids=["missing", "ambiguous", "listing-failed"],
+)
+def test_unidentified_registry_variant_bypasses_cache(monkeypatch, builds, fail):
+    _registry_listing(monkeypatch, builds, fail=fail)
+    assert cache.registry_identities({"model.tar.gz": REGISTRY_MODEL}) == {}
+
+
+def test_registry_variant_is_reused_until_its_build_changes(acquisition, monkeypatch):
+    prepare, downloads, _, scope = acquisition
+    scope["examples"]["example"]["models"]["m"] = REGISTRY_MODEL
+    builds = [_build("run-1")]
+    listings = _registry_listing(monkeypatch, builds)
+
+    assert prepare(1)["hits"] == 0
+    # One listing per run: the download is published without asking again.
+    assert len(listings) == 1
+    assert prepare(2)["hits"] == 1
+    builds[0] = _build("run-2")
+    assert prepare(3)["hits"] == 0
+    assert len(downloads) == 2
+
+
 @pytest.mark.parametrize("rtsp", [False, True])
 @pytest.mark.parametrize("excluded_status", ["online", "offline"])
 @pytest.mark.parametrize("busy", [False, True])
@@ -452,6 +564,7 @@ def test_release_and_portal_still_depend_on_all_shards():
     assert not any(key.startswith("SIMANEAT_TEST_") for key in run["env"])
     assert "test-runtime-shard" in jobs["test-runtime"]["needs"]
     assert "test-runtime" in jobs["publish-vulcan-artifacts"]["needs"]
+    assert "test-pcie-host" not in jobs["publish-vulcan-artifacts"]["needs"]
     assert "contract-tests" in jobs["publish-vulcan-artifacts"]["needs"]
     assert "test-runtime" in jobs["build-sysdoc-examples"]["needs"]
     gate = [s.get("name") for s in jobs["test-runtime"]["steps"]]

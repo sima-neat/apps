@@ -1,0 +1,21 @@
+{
+  "title": "How does an image move through face-detector?",
+  "nodes": [
+    {"id": "files", "label": "Image files", "kind": "external", "row": 0, "col": 0},
+    {"id": "read", "label": "Read the image", "kind": "app", "row": 1, "col": 0},
+    {"id": "model", "label": "Model", "kind": "neat", "detail": "RetinaFace", "row": 2, "col": 0},
+    {"id": "faces", "label": "Faces from the tensors", "kind": "app", "row": 3, "col": 0},
+    {"id": "draw", "label": "Draw faces on the image", "kind": "app", "row": 4, "col": 0},
+    {"id": "png", "label": "PNG files", "kind": "external", "row": 5, "col": 0}
+  ],
+  "edges": [
+    {"from": "files", "to": "read", "label": "image file"},
+    {"from": "read", "to": "model", "label": "push, BGR image"},
+    {"from": "model", "to": "faces", "label": "pull, 9 output tensors"},
+    {"from": "faces", "to": "draw", "label": "boxes and landmarks"},
+    {"from": "draw", "to": "png", "label": "annotated image"}
+  ],
+  "builds": [
+    {"call": "model.run()", "nodes": ["model"]}
+  ]
+}

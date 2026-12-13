@@ -1,16 +1,17 @@
-model:                       # DETR model selection.
-  path: <model-path>         # Example: models/<model-pack>.tar.gz
+# DETR object detection of a folder of images, saved as annotated PNGs.
+model:
+  # Compiled model package; a relative path starts at this file.
+  path: ../../../../../models/detr_resnet_50/w16a16/detr_resnet_50_w16a16_mpk.tar.gz
+  # The 91 COCO class IDs DETR scores, one label per line, N/A for the unused IDs; a relative
+  # path starts at the working directory.
+  labels: support/labels/coco91.txt
 
-io:                          # Input and output paths.
-  input_dir: assets/datasets/coco              # Folder containing input images.
-  output_dir: sandbox/detr-object-detector   # Folder for annotated images.
+input:
+  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
 
-decode:                      # DETR decode settings.
-  confidence_threshold: 0.70 # Minimum object confidence.
-  max_draw: 50               # Max detections to draw per image.
-  person_only: false         # Keep only COCO person detections when true.
+inference:
+  min_score: 0.70               # Lowest score a detection needs.
+  max_detections: 50            # Boxes kept per image.
 
-runtime:                     # Runtime settings.
-  profile: false             # Print profiling summaries.
-  num_runs: 100              # Number of repeated runs for profiling.
-  verbose: false             # Print verbose runtime output.
+output:
+  dir: sandbox/detr-object-detector  # Folder for the annotated PNGs.

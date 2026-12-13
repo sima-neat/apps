@@ -11,7 +11,6 @@
 
 <p align="center">
   <a href="https://github.com/sima-neat/apps/actions/workflows/vulcan-ci.yml"><img src="https://github.com/sima-neat/apps/actions/workflows/vulcan-ci.yml/badge.svg" alt="Vulcan CI"></a>
-  <img src="https://img.shields.io/badge/Neat%20Development%20Environment-3.0.0-green" alt="Neat Development Environment 3.0.0">
   <img src="https://img.shields.io/badge/C%2B%2B-20-informational" alt="C++ 20">
   <img src="https://img.shields.io/badge/Python-3-informational" alt="Python 3">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue" alt="License Apache 2.0"></a>
@@ -45,23 +44,22 @@ without internet access, see [Install Apps](#install-apps).
    APP_DIR=examples/object-detection/yolo26-object-detector
    ```
 
-2. Download the YOLO26 model. Downloads need your SiMa Developer Portal
-   login. Run `sima-cli login` once, or follow the prompt the first download
-   prints.
+2. Download the YOLO26 model and unpack it. The download is a ZIP file with
+   the model package and its license; the example reads the `.tar.gz`
+   package inside it. The
+   [model browser](https://developer.sima.ai/models/) lists the model. The
+   download needs `sima-cli` 2.1.20 or newer.
 
    ```bash
-   export MODELZOO_VERSION="3.0.0"
-   mkdir -p models
-   cd models
-   sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/yolo26-detection/yolo26m-det-bf16-mla_tess-b1.tar.gz"
-   cd ..
+   sima-cli models download --id yolo26m --variant w16a16
+   unzip -o models/yolo26m/w16a16/yolo26m_w16a16_default.zip -d models/yolo26m/w16a16
    ```
 
-3. Point the configuration at the model. The input images and the output
-   folder are already set.
+3. Point the configuration at the model package. The input images and the
+   output folder are already set.
 
    ```bash
-   sed -i 's#<model-path>#models/yolo26m-det-bf16-mla_tess-b1.tar.gz#' ${APP_DIR}/src/common/config.yaml
+   sed -i 's#<model-path>#models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz#' ${APP_DIR}/src/common/config.yaml
    ```
 
 4. Run the detector.
@@ -137,6 +135,37 @@ asks before replacing an installation, keeps `models/`, and moves the other
 old files to `.prebuilt-apps-backup/`. If that backup already exists, it warns
 before replacing it.
 
+To fetch one example of the bundle without installing all of Apps:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- <example>
+cd <example>
+APP_DIR=examples/<category>/<example>
+```
+
+The script installs neither the Neat Library nor Insight. `deps/neat-core.json`
+in the folder names the Core version the example needs. The script checks the
+SHA-256 that the published index lists before it extracts anything. A bundle that
+`NEAT_APPS_ARCHIVE_URL` names skips the index, so it gets no check. The folder has the
+`prebuilt-apps/` layout, so the commands after Install Apps in the example's
+README run from it. It holds the example and the `assets/datasets/` folders the
+example names. It also holds `support/`, `deps/`, which names the Apps ref and
+commit, and `scripts/get-example.sh` of the same version, when the bundle has
+them. Bundles published before this change have no `scripts/get-example.sh`, and
+`develop` and `main` have no `support/`. An example that
+runs other examples, such as `docker/parallel-apps`, needs the whole bundle.
+
+`--ref <branch|tag>` picks the bundle, and the default is `main`. `--dest <dir>`
+picks the folder. `--force` replaces the folder of one fetched example, which
+holds `deps/neat-apps.json`. It keeps the folder's `models/` and deletes
+everything else in it. It also replaces an empty folder. It refuses
+any other folder, such as a `sima-cli` install with many examples. Options go
+after `bash -s --`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- --ref v0.6.2 <example>
+```
+
 ## Models and Datasets
 
 Models are not included in the Apps package. Store them under `models/`, or
@@ -150,9 +179,16 @@ Check the platform version installed on the DevKit:
 cat /etc/buildinfo
 ```
 
-Model packages come from the Model Zoo release, whose version can differ from
-the platform version. Downloads need your SiMa Developer Portal login. Set the
-Model Zoo version before downloading:
+Most examples take their model from the
+[model browser](https://developer.sima.ai/models/), as the YOLO26 object
+detector in the quick start does. They download it with
+`sima-cli models download`, which needs `sima-cli` 2.1.20 or newer.
+
+Examples whose model is not in the model browser download the package from
+the Model Zoo release, whose version can differ from the platform version.
+These downloads need your SiMa Developer Portal login: run `sima-cli login`
+once, or follow the prompt the first download prints. Set the Model Zoo
+version before downloading:
 
 ```bash
 export MODELZOO_VERSION="3.0.0"
@@ -170,7 +206,7 @@ it needs, such as HTTP MJPEG. The DevKit must be able to reach each URL.
 
 ## Build From Source
 
-Build inside the Neat Development Environment:
+Build inside the Palette SDK:
 
 ```bash
 git clone https://github.com/sima-neat/apps.git
@@ -178,12 +214,23 @@ cd apps
 ./build.sh --clean
 ```
 
-`build.sh` does not run tests. To fetch one example without cloning the
-repository:
+In each new build directory, including every `./build.sh --clean`, the
+configure step downloads the yaml-cpp 0.8.0 source from github.com. Without
+network access, download
+`https://github.com/jbeder/yaml-cpp/archive/refs/tags/0.8.0.tar.gz` and copy it
+to the build machine. Only this file passes the SHA-256 check. Pass its
+absolute path:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- <example>
+YAML_CPP_SOURCE_URL=<path>/0.8.0.tar.gz ./build.sh --clean
 ```
+
+`FETCHCONTENT_SOURCE_DIR_YAML_CPP` instead takes the unpacked `yaml-cpp-0.8.0`
+folder (absolute path). Set either one as an environment variable, because
+`build.sh` rejects `-D` options. The build directory keeps the last value of
+each variable, so run `./build.sh --clean` after you unset one.
+
+`build.sh` does not run tests.
 
 Layouts, dependency selection, the example scaffold, tests, and the review
 checklist are in [CONTRIBUTING.md](./CONTRIBUTING.md).
