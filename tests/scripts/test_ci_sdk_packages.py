@@ -21,13 +21,12 @@ APPS_ROOT = Path(__file__).resolve().parents[2]
     "missing,operation,status,expected",
     [
         ("", "", 0, ["configure", "build"]),
-        # build.sh no longer builds the portal, so a missing npm installs nothing.
-        ("npm", "", 0, ["configure", "build"]),
+        ("npm", "", 0, ["configure", "update", "install", "build"]),
         ("rg", "", 0, ["configure", "update", "install", "build"]),
         ("npm rg", "", 0, ["configure", "update", "install", "build"]),
-        ("rg", "configure", 2, ["configure"]),
-        ("rg", "update", 100, ["configure", "update"]),
-        ("rg", "install", 100, ["configure", "update", "install"]),
+        ("npm rg", "configure", 2, ["configure"]),
+        ("npm rg", "update", 100, ["configure", "update"]),
+        ("npm rg", "install", 100, ["configure", "update", "install"]),
     ],
 )
 def test_sdk_package_operations_precede_build(
@@ -86,15 +85,18 @@ def test_sdk_package_operations_precede_build(
     calls = [json.loads(line) for line in log.read_text().splitlines()]
     assert [call[0] for call in calls] == expected
     if "install" in expected:
-        assert calls[2] == ["install", "-y", "--no-install-recommends", "ripgrep"]
+        packages = []
+        if "npm" in missing.split():
+            packages.extend(["nodejs", "npm"])
+        if "rg" in missing.split():
+            packages.append("ripgrep")
+        assert calls[2] == ["install", "-y", "--no-install-recommends", *packages]
     if status:
         assert "fixture package failure" in result.stderr
 
 
-@pytest.mark.parametrize(
-    "broken", [None, "missing-policy", "nine-coco-images", "no-goldfish"]
-)
-def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
+@pytest.mark.parametrize("missing_policy", [False, True])
+def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, missing_policy):
     workflow = yaml.safe_load(
         (APPS_ROOT / ".github/workflows/vulcan-ci.yml").read_text()
     )
@@ -103,21 +105,13 @@ def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
     assert build["artifact_path"] == "_vulcan-build-artifacts"
     runtime_name = "neat-apps-fixture.tar.gz"
     (tmp_path / runtime_name).write_bytes(b"runtime fixture")
-    coco_count = 9 if broken == "nine-coco-images" else 10
-    test_members = [
-        "neat-apps-tests/tests/test.sh",
-        *(f"neat-apps-tests/assets/datasets-test/coco/{i}.jpg" for i in range(coco_count)),
-    ]
-    if broken != "no-goldfish":
-        test_members.append("neat-apps-tests/assets/datasets-test/imagenet/goldfish.jpeg")
     with tarfile.open(tmp_path / "neat-apps-tests.tar.gz", "w:gz") as archive:
-        for name in test_members:
-            member = tarfile.TarInfo(name)
-            member.size = 4
-            archive.addfile(member, io.BytesIO(b"test"))
+        member = tarfile.TarInfo("neat-apps-tests/tests/test.sh")
+        member.size = 4
+        archive.addfile(member, io.BytesIO(b"test"))
     policy = tmp_path / "deps/scheduler-sdk-policy.json"
     policy.parent.mkdir()
-    if broken != "missing-policy":
+    if not missing_policy:
         policy.write_text('{"elxr_version":"3.0.0_master_B2499"}\n')
     # Archive-content validation has its own tests; exercise staging here.
     validator = tmp_path / "scripts/ci/validate_apps_runtime_archive.sh"
@@ -129,13 +123,9 @@ def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
         cwd=tmp_path, text=True, capture_output=True,
     )
     staged = tmp_path / build["artifact_path"]
-    if broken:
+    if missing_policy:
         assert result.returncode != 0
         assert not staged.exists()
-        if broken == "nine-coco-images":
-            assert "expected 10 COCO test images, found 9" in result.stderr
-        if broken == "no-goldfish":
-            assert "goldfish.jpeg" in result.stderr
         return
     assert result.returncode == 0, result.stderr
     resolver_path = workflow["jobs"]["resolve-test-runner"]["with"]["manifest_path"]

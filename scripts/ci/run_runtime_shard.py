@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import shutil
@@ -15,7 +16,21 @@ import yaml
 from cache_test_models import prepare_models
 from plan_runtime_shards import ROOT, validate_plan
 
-from tests.utils.test_scope import discover_scope, scope_for_tasks, validate_scope
+from tests.utils.test_scope import discover_scope, validate_scope
+
+
+def scope_for_tasks(scope, tasks):
+    selected = copy.deepcopy(scope)
+    wanted = set(tasks)
+    for example, entry in selected["examples"].items():
+        for language in ("cpp", "python"):
+            entry.setdefault("unit", {})[language] = (
+                f"{language}:unit:{example}" in wanted
+            )
+            entry.setdefault("e2e", {}).setdefault(language, {})["enabled"] = (
+                f"{language}:e2e:{example}" in wanted
+            )
+    return selected
 
 
 def collect_logs(runtime, destination):
