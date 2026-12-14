@@ -6,40 +6,53 @@ in the installed bundle, so a renamed or removed example fails here instead of
 during an image build in the SDK.
 
 They also check the layout the Dockerfile builds, because the apps read their
-model and label files by relative path, which nothing else checks before a run.
+model and label files by relative path, which nothing else checks before a run,
+and the run settings `deploy` starts every container with, which the README
+documents and the e2e test runs one container with.
 """
 
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 from typing import Any, Iterator
 
 import pytest
 import yaml
 
-EXAMPLE_DIR = Path(__file__).resolve().parents[2]
-COMMON_DIR = EXAMPLE_DIR / "src" / "common"
-APPS_ROOT = EXAMPLE_DIR.parents[2]
-SCRIPT = COMMON_DIR / "parallel-apps.sh"
-DOCKERFILE = COMMON_DIR / "Dockerfile"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from parallel_apps import (
+    APPS_ROOT,
+    DOCKERFILE,
+    IMAGE_MODELS,
+    app_table,
+    entrypoint_config,
+    image_workdir,
+    run_args,
+    run_script,
+)
 
 # Directories an example's config sits below the Apps root, which a relative model.path climbs.
 # A config in the image needs the same depth to reach the model folder at /apps/models.
 CONFIG_DEPTH = 5
-ROOT_RELATIVE_MODELS = "../" * CONFIG_DEPTH + "models/"
+ROOT_RELATIVE_MODELS = "../" * CONFIG_DEPTH + IMAGE_MODELS + "/"
+
+# What the README's Container Settings section says every container runs with.
+DEVICES = {
+    "/dev/mla",
+    "/dev/cvu",
+    "/dev/dma_heap/linux,cma",
+    "/dev/dma_heap/simaai,dms",
+    "/dev/allegroDecodeIP",
+    "/dev/allegroIP",
+}
+READ_ONLY_PATHS = {"/usr", "/bin", "/lib", "/etc/ld.so.cache", "/etc/alternatives"}
 
 pytestmark = pytest.mark.unit
 
 
-def read_app_table() -> dict[str, str]:
-    """Return {container name: example path} from the script's APPS heredoc."""
-    table = re.search(r"<<'APPS'\n(.*?)\nAPPS\n", SCRIPT.read_text(encoding="utf-8"), re.S)
-    assert table, "parallel-apps.sh has no APPS table"
-    return dict(line.split() for line in table.group(1).splitlines())
-
-
-APPS = read_app_table()
+APPS = app_table()
 
 
 def test_app_table_lists_six_distinct_examples() -> None:
@@ -93,16 +106,6 @@ def label_settings(config: dict[str, Any]) -> list[str]:
     return [s["labels"] for s in stages if isinstance(s, dict) and s.get("labels")]
 
 
-def entrypoint_config() -> str:
-    """The config path the Dockerfile's ENTRYPOINT passes to the binary."""
-    entrypoint = re.search(r'^ENTRYPOINT\s+(\[.*\])\s*$', DOCKERFILE.read_text(encoding="utf-8"),
-                           re.M)
-    assert entrypoint, "the Dockerfile has no ENTRYPOINT in exec form"
-    argv = re.findall(r'"([^"]*)"', entrypoint.group(1))
-    assert "--config" in argv, f"the ENTRYPOINT passes no --config: {argv}"
-    return argv[argv.index("--config") + 1]
-
-
 def test_entrypoint_config_keeps_an_example_config_depth() -> None:
     # ENTRYPOINT cannot expand a build argument, so the config goes to a fixed path. Give that
     # path another depth and every relative model.path resolves above the image's /apps.
@@ -110,7 +113,8 @@ def test_entrypoint_config_keeps_an_example_config_depth() -> None:
     assert not config.is_absolute(), f"{config} must be relative to the image's WORKDIR"
     assert len(config.parent.parts) == CONFIG_DEPTH, (
         f"{config} is {len(config.parent.parts)} directories deep; an example's config is "
-        f"{CONFIG_DEPTH}, so ../../../../../models/ resolves to the image's /apps/models"
+        f"{CONFIG_DEPTH}, so {ROOT_RELATIVE_MODELS} resolves to the image's "
+        f"{image_workdir()}/{IMAGE_MODELS}"
     )
 
 
@@ -144,3 +148,42 @@ def test_label_file_is_in_the_image(name: str) -> None:
             f"{APPS[name]} names the label file {labels}; the image holds only "
             f"{' and '.join(shipped)}"
         )
+
+
+def run_args_by_option(user: str) -> dict[str, list[str]]:
+    """The settings `run-args` prints for a container run as `user`, grouped by option."""
+    lines = run_args(user)
+    # Every setting is an option and its value on the next line, so a caller can read the
+    # output into an array and pass it to docker run as it is.
+    assert len(lines) % 2 == 0 and all(option.startswith("--") for option in lines[::2]), lines
+    settings: dict[str, list[str]] = {}
+    for option, value in zip(lines[::2], lines[1::2]):
+        settings.setdefault(option, []).append(value)
+    return settings
+
+
+def test_run_args_prints_the_documented_container_settings() -> None:
+    settings = run_args_by_option("1000:1000")
+
+    assert settings["--network"] == ["host"]
+    assert settings["--tmpfs"] == ["/tmp:mode=1777"]
+    assert settings["--user"] == ["1000:1000"]
+    assert settings["--stop-signal"] == ["SIGINT"]
+    assert set(settings["--device"]) == DEVICES
+    assert set(settings["--mount"]) == {
+        f"type=bind,src={path},dst={path},readonly" for path in READ_ONLY_PATHS
+    }
+    # The name, --detach and any extra mount are the caller's: deploy adds its own, and the
+    # e2e test runs attached with the model folder and its config mounted.
+    assert set(settings) == {
+        "--network", "--tmpfs", "--user", "--stop-signal", "--device", "--mount"
+    }
+
+
+@pytest.mark.parametrize("arguments", [[], ["sima"], ["1000"], ["1000:1000", "1001:1001"]])
+def test_run_args_takes_exactly_one_uid_gid_pair(arguments: list[str]) -> None:
+    result = run_script("run-args", *arguments)
+
+    assert result.returncode == 2
+    assert "usage:" in result.stderr and "run-args <uid>:<gid>" in result.stderr
+    assert result.stdout == ""

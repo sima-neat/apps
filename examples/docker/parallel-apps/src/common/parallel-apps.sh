@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Run in the Neat SDK shell, from the installed Apps bundle or an Apps checkout.
 #
-#   parallel-apps.sh build             build one ARM64 image per app and push it
-#                                      to the SDK's container registry
-#   parallel-apps.sh deploy [name...]  start the apps on the DevKit, one at a time
-#   parallel-apps.sh stop              stop and remove the apps' containers
+#   parallel-apps.sh build               build one ARM64 image per app and push it
+#                                        to the SDK's container registry
+#   parallel-apps.sh deploy [name...]    start the apps on the DevKit, one at a time
+#   parallel-apps.sh stop                stop and remove the apps' containers
+#   parallel-apps.sh apps                print the containers and their examples
+#   parallel-apps.sh run-args <uid>:<gid>
+#                                        print the docker run settings deploy starts
+#                                        every container with, one per line
 set -euo pipefail
 
 cd "$(dirname "$0")/../../../../.."
@@ -51,6 +55,36 @@ build() {
   done < <(apps)
 }
 
+# The settings every container runs with, one per line. The user is the DevKit account
+# that owns the accelerator and codec devices, as uid:gid. The caller adds name and mounts.
+run_args() {
+  local user="$1" path device
+  # Host networking: older DevKit kernels have no NAT for Docker's bridge network.
+  # The apps stop cleanly on SIGINT; as PID 1 they would ignore the default SIGTERM.
+  # Neat unpacks model packages under /tmp.
+  printf '%s\n' --network host --tmpfs /tmp:mode=1777 --user "$user" --stop-signal SIGINT
+
+  # The DevKit's installed Neat, system libraries, and tools, shared read-only.
+  # /bin and /lib are the DevKit's links into /usr.
+  for path in /usr /bin /lib /etc/ld.so.cache /etc/alternatives; do
+    printf '%s\n' --mount "type=bind,src=$path,dst=$path,readonly"
+  done
+
+  # Kernel driver devices: MLA, CVU, video decoder and encoder, and their memory heaps.
+  for device in /dev/mla /dev/cvu /dev/dma_heap/linux,cma \
+    /dev/dma_heap/simaai,dms /dev/allegroDecodeIP /dev/allegroIP; do
+    printf '%s\n' --device "$device"
+  done
+}
+
+print_run_args() {
+  if [[ $# -ne 1 || ! "$1" =~ ^[0-9]+:[0-9]+$ ]]; then
+    echo "usage: $0 run-args <uid>:<gid>" >&2
+    exit 2
+  fi
+  run_args "$1"
+}
+
 # dk and the DevKit address come from the SDK shell's startup file, which
 # scripts do not load.
 load_devkit() {
@@ -71,30 +105,13 @@ deploy() {
 
   # The DevKit user owns the accelerator devices through its group.
   user=$(ssh "$devkit" 'echo "$(id -u):$(id -g)"')
-
-  # Host networking: older DevKit kernels have no NAT for Docker's bridge network.
-  # The apps stop cleanly on SIGINT; as PID 1 they would ignore the default SIGTERM.
-  # Neat unpacks model packages under /tmp.
-  args=(--detach --network host --tmpfs /tmp:mode=1777 --user "$user"
-    --stop-signal SIGINT)
-
-  # The DevKit's installed Neat, system libraries, and tools, shared read-only.
-  # /bin and /lib are the DevKit's links into /usr.
-  for path in /usr /bin /lib /etc/ld.so.cache /etc/alternatives; do
-    args+=(--mount "type=bind,src=$path,dst=$path,readonly")
-  done
-
-  # Kernel driver devices: MLA, CVU, video decoder and encoder, and their memory heaps.
-  for device in /dev/mla /dev/cvu /dev/dma_heap/linux,cma \
-    /dev/dma_heap/simaai,dms /dev/allegroDecodeIP /dev/allegroIP; do
-    args+=(--device "$device")
-  done
+  mapfile -t args < <(run_args "$user")
 
   # If one app fails to start, remove the ones already started so they do not
   # keep holding the accelerator and codecs.
   started=()
   for name in "$@"; do
-    if ! dk container deploy "$name:latest" --name "$name" "${args[@]}"; then
+    if ! dk container deploy "$name:latest" --name "$name" --detach "${args[@]}"; then
       echo "error: $name failed to start; removing the apps started by this deploy" >&2
       for app in "${started[@]}"; do
         dk container stop "$app" || true
@@ -123,8 +140,10 @@ case "${1:-}" in
   build) build ;;
   deploy) shift; deploy "$@" ;;
   stop) stop ;;
+  apps) apps ;;
+  run-args) shift; print_run_args "$@" ;;
   *)
-    echo "usage: $0 build | deploy [name...] | stop" >&2
+    echo "usage: $0 build | deploy [name...] | stop | apps | run-args <uid>:<gid>" >&2
     exit 2
     ;;
 esac

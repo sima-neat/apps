@@ -140,7 +140,7 @@ The MLA runs one model at a time, so each application's frame rate depends on th
 
 `src/common/Dockerfile` builds one image per container. It starts `FROM scratch` and copies only the example's binary (`src/cpp/pre-built` in the installed bundle, the build tree in a checkout), its `src/common` files, `support/labels/`, and the container's model folder. Because it runs no commands, it builds for ARM64 on any SDK host without emulation.
 
-`deploy` starts every container with the same settings: `--network host`, so RTSP sources and Insight need no port mapping and older DevKit kernels need no NAT; `--user` with the DevKit user's IDs, which own the accelerator and codec devices, so no container runs as root; `--stop-signal SIGINT`, because the applications shut down cleanly on SIGINT and as the container's main process would ignore Docker's default SIGTERM; `--tmpfs /tmp`, where Neat unpacks model packages; `--device` for the MLA, the computer vision unit, their memory heaps, and the video decoder and encoder; and `--mount` for the DevKit's `/usr`, `/bin`, `/lib`, `/etc/alternatives`, and dynamic linker cache, read-only.
+`deploy` starts every container with the same settings: `--network host`, so RTSP sources and Insight need no port mapping and older DevKit kernels need no NAT; `--user` with the DevKit user's IDs, which own the accelerator and codec devices, so no container runs as root; `--stop-signal SIGINT`, because the applications shut down cleanly on SIGINT and as the container's main process would ignore Docker's default SIGTERM; `--tmpfs /tmp`, where Neat unpacks model packages; `--device` for the MLA, the computer vision unit, their memory heaps, and the video decoder and encoder; and `--mount` for the DevKit's `/usr`, `/bin`, `/lib`, `/etc/alternatives`, and dynamic linker cache, read-only. `parallel-apps.sh run-args <uid>:<gid>` prints these settings, one per line, and the example's end-to-end test starts its container with them. `parallel-apps.sh apps` prints the containers with their examples.
 
 ## Troubleshooting
 
@@ -153,12 +153,14 @@ The MLA runs one model at a time, so each application's frame rate depends on th
 
 ## Source Files
 
-- Build, deploy, and stop, with the list of containers and examples: `src/common/parallel-apps.sh`
+- Build, deploy, stop, and the run settings, with the list of containers and examples: `src/common/parallel-apps.sh`
 - Container image: `src/common/Dockerfile`
 
 ## Development From Source
 
 To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+
+The e2e test under `tests/` runs `neat-tracking` from an image file on a DevKit with Docker, with the settings `deploy` uses. The [testing guide](https://github.com/sima-neat/apps/blob/main/tests/README.md) says how CI builds the images.
 
 `parallel-apps.sh` also runs from the root of an Apps checkout in the Neat SDK shell, using the binaries under `build/`. On a new SDK container, install Core before the first build:
 

@@ -53,6 +53,27 @@ the DevKit from its registry, which the DevKit needs access to. `<settings>` are
 [run](run.md) gives, placed before the image name. `docker images` lists the image under its
 local name, `<image>:<tag>`, and the container is stopped and removed as above.
 
+## Build in the SDK shell, load on the DevKit
+
+When the SDK shell is at hand but the DevKit cannot reach the registry, or the image is for a
+DevKit that is not paired, `buildx` writes the image to a file instead of pushing it:
+
+```bash
+docker buildx build --platform linux/arm64 --tag <image>:<tag> --output type=docker,dest=<image>.tar .
+```
+
+Copy the file to the DevKit, and there:
+
+```bash
+docker load --input <image>.tar
+docker run --detach --name <name> <settings> <image>:<tag>
+```
+
+`docker load` prints `Loaded image: <image>:<tag>`, the name `docker run` takes, and `docker
+images` lists it. The file holds the whole image, so a large model copied into the image makes
+a large file: mount the model folder instead, as [image](image.md) says. `<settings>` are the ones
+[run](run.md) gives.
+
 ## Version coupling
 
 The container runs the DevKit's Core, and the binary was built against one Core. After a Neat
