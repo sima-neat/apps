@@ -117,7 +117,8 @@ def model_result(registry, stage, fingerprint, builds):
     if not run_id:
         return None
     if builds:
-        # A promotion can replace the listed builds before the fingerprints refresh.
+        # A promotion can replace the listed builds before the fingerprints refresh. A
+        # speculative-decoding LLM's benchmark also measured its base model, so allow more.
         inputs = (registry.get(f"/v1/runs/{run_id}/provenance") or {}).get("inputs") or []
         measured = {(item.get("metadata") or {}).get("compile_run_id") for item in inputs}
         if not set(builds) <= measured:

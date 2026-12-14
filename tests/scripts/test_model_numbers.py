@@ -112,5 +112,12 @@ def test_a_failure_exits_with_status_2(monkeypatch, failure) -> None:
     assert status() == 2
 
 
+def test_a_part_of_a_model_id_names_the_ids_that_contain_it(monkeypatch, capsys) -> None:
+    assert run(monkeypatch, "--model", "yolo-26", "--model", "no_such_model") == 2
+    err = capsys.readouterr().err
+    assert "yolo-26: not a model id. Ids that contain it: yolo26n" in err
+    assert "no_such_model: not in the Model Browser" in err
+
+
 def test_an_answer_of_an_unexpected_form_fails_with_status_2(monkeypatch) -> None:
     assert run(monkeypatch, "--model", "yolo26n", models=[{"metadata": {}}]) == 2
