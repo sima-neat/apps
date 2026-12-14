@@ -1,14 +1,12 @@
 # Validation
 
-Choose the checks that establish the changed behavior in the available environment. A source
-read, a build, an import, and a run on the DevKit each establish a different fact, so state
-which ones you obtained.
+Choose checks that establish the changed behavior in the available environment. Report which
+checks you ran, including any source inspection, build, import or DevKit run.
 
 ## C++ build
 
-A standalone C++ application links the installed package with CMake. It builds natively on the
-DevKit with the CMake file below, so it does not need the Palette SDK. To check that the DevKit
-can build it, run these on the DevKit:
+A standalone C++ application links the installed package with CMake. To build directly on the
+DevKit without the Palette SDK, check these prerequisites there first.
 
 ```bash
 dpkg-query -W -f='${Status} ${Version}\n' sima-neat-dev   # install ok installed
@@ -43,6 +41,14 @@ add_executable(neat_app main.cpp)
 target_link_libraries(neat_app PRIVATE SimaNeat::sima_neat)
 ```
 
+For the cross-build in the Palette SDK, run `printenv SYSROOT CXX` first. It prints
+`/opt/toolchain/aarch64/modalix` and `aarch64-linux-gnu-g++`. A login shell exports `SYSROOT`,
+`CC`, `CXX`, `CXXFLAGS`, `LDFLAGS`, and the pkg-config sysroot settings, which select the ARM64
+cross compiler and the Modalix sysroot. CMake reads them only on the first configure of a
+`build` directory. When `printenv` prints nothing, the shell is not a login shell: run
+`rm -rf build`, then run the commands through `bash -lc '...'`. Do not pass a toolchain file
+from another project's source tree.
+
 Configure and build with no toolchain file:
 
 ```bash
@@ -53,18 +59,10 @@ cmake --build build -j
 On the DevKit, the same commands use the native `g++` and `/usr`: `SYSROOT` is empty, and
 `SimaNeat_DIR` is under `/usr/lib`.
 
-For the cross-build in the Palette SDK, run `printenv SYSROOT CXX` first. It prints
-`/opt/toolchain/aarch64/modalix` and `aarch64-linux-gnu-g++`. A login shell exports `SYSROOT`, `CC`,
-`CXX`, `CXXFLAGS`, `LDFLAGS`, and the pkg-config sysroot settings, which select the ARM64 cross
-compiler and the Modalix sysroot. CMake reads them only on the first configure of a `build`
-directory. When `printenv` prints nothing, the shell is not a login shell: run `rm -rf build`, then
-run the commands through `bash -lc '...'`. A `build` directory first configured without them keeps
-the host compiler and fails to build. Do not pass a toolchain file from another project's source
-tree: the login shell already sets up the cross-build. The build is correct when `file
-build/neat_app` reports ARM aarch64, `SimaNeat_DIR` in `build/CMakeCache.txt` points under
-`$SYSROOT`, and the `libsima_neat.so.<abi>` that `readelf -d build/neat_app | grep NEEDED` shows
-matches the DevKit's installed library. Any architecture other than ARM aarch64 means the cross
-compiler was not used: run `rm -rf build` and configure again from a login shell.
+The build is correct when `file build/neat_app` reports
+ARM aarch64, `SimaNeat_DIR` in `build/CMakeCache.txt` points under `$SYSROOT`, and the
+`libsima_neat.so.<abi>` that `readelf -d build/neat_app | grep NEEDED` shows matches the
+DevKit's installed library. Any other architecture means that the host compiler was used.
 
 ## Python import
 
@@ -75,44 +73,40 @@ platform, and ABI versions.
 An import alone does not check attribute names. A Python application is checked when every
 options object it uses has been constructed and every field set on the DevKit without an
 error. Check them with a short script that builds the options and graph objects, or with
-`dir()` and `help()` on each object.
-
-## Prerequisites
-
-- Classic `Model` paths point at a compiled model archive, and GenAI paths at a deployed LLiMa
-  model directory.
-- The versions `neat` reports come from one installation, and the platform version matches
-  the DevKit software. Reinstall Neat as a set rather than mixing packages.
-- Image, video, audio, configuration, and output paths exist, or the application creates them.
+`dir()` and `help()` on each object. The Palette SDK may not import PyNeat. Try the import
+there before you promise a check in the SDK, and otherwise leave the check to the DevKit.
 
 ## Application config
 
 Some application configs ship placeholder values, such as `model.path: <model-path>`. Have the
-config reader stop when the application reads a value that is still a placeholder, because Core
-otherwise reports an unset `model.path` as a bad model archive, and its hint points at the
-export. One error lists every placeholder and the file. A placeholder is lowercase letters,
-digits, or hyphens in angle brackets, also inside a longer value. Check values, not comments. A
-key the application never reads does not stop it.
+config reader stop when the application reads a value that is still a placeholder, with one
+error that lists every placeholder and the file. Core otherwise reports an unset `model.path`
+as a bad model archive, and its hint points at the export. A placeholder is lowercase letters,
+digits, or hyphens in angle brackets, also inside a longer value. Check values, not comments,
+and only the keys the application reads.
 
 ## From the Palette SDK to the DevKit
 
-An agent in the Palette SDK builds the application there or on the DevKit, and runs it on the
-DevKit over SSH.
-Core's `docs/getting-started/dev-environment/devkit-sync.md` describes DevKit Sync, which
-pairs the two and shares a folder between them.
+From the Palette SDK, build in the SDK or on the DevKit. Run on the DevKit over SSH. Core's
+`docs/getting-started/dev-environment/devkit-sync.md` covers DevKit Sync pairing and the shared
+folder.
 
 - **Find the DevKit** through DevKit Sync first. `dk status` names the DevKit and the shared
   folder. `dk` and the `DEVKIT_SYNC_DEVKIT_*` variables, its SSH port included, come from
   `~/.devkit-sync.rc`. In a non-interactive shell, run `. ~/.devkit-sync.rc` first. Ask the
   customer for the DevKit's user and address only when that fails.
-- **Agree on the folder** on the DevKit with the customer, in the plan. Copy the application,
+- **Name the folder** on the DevKit in the plan. Copy the application,
   its configuration, and its model there, without `.neat-apps/`. For C++ built in the Palette
   SDK, copy the binary. To build on the DevKit instead, copy the source and the CMake file,
   and build there as [C++ build](#c-build) says.
 - **Python packages:** a Python application runs with the DevKit's `~/pyneat`, which holds
-  PyNeat, NumPy, and Python's standard library, and no PyYAML. Write the configuration in JSON,
-  or ask the customer to install the example's `requirements.txt`, as the
-  [skill's install rule](../SKILL.md) says.
+  PyNeat, NumPy, and Python's standard library, and no PyYAML. The DevKit's system Python also
+  has OpenCV, and `~/pyneat` sees it when that environment includes system packages: check
+  with `~/pyneat/bin/python -c 'import cv2'`. Write the configuration in JSON, or ask the
+  customer to install the example's `requirements.txt`, as the
+  [skill's consent rule](../SKILL.md) says.
+- **Before the first start with Insight,** check that both port ranges cover every channel, as
+  [Application output](application-output.md#insight) says.
 - **Run it in the background, and keep its process ID (PID)** in a file such as `run.pid`. For
   Insight output, the application sends to the host, as
   [Application output](application-output.md#insight) says. Over SSH, end the `cd` with `||`
@@ -143,23 +137,29 @@ pairs the two and shares a folder between them.
 
 ## Run on the DevKit
 
-Run the application on the Modalix DevKit and inspect useful output against its contract:
-saved detections, metadata received in Insight, or a generated answer. A process that starts or
-a request that returns is not evidence of correct output.
-For Insight output, correct output means that `MetadataSender.stats()` shows `datagrams_sent`
-rising on every channel and the Insight page shows video and boxes on every stream. Return the
-commands, the observed results, and each check that could not run, with its missing
-prerequisite.
+Run the application on the Modalix DevKit and inspect its output against its contract: saved
+detections, metadata received in Insight, or a generated answer. A process that starts or a
+request that returns is not evidence of correct output. Return the commands and the observed
+results.
 
-When an RTSP source loops a file, as an Insight media source does, a count of unique objects
-grows with every pass. Count unique objects over one pass, or tell the customer how many passes
-the count covers. When you know the clip's length, from `ffprobe` on the file or the source's
-details, stop counting after one pass.
-
-Choose failure cases from the changed behavior and the inputs the application exposes: missing
-model or input paths, timeouts and empty output, and user-supplied GenAI requests. When
-lifecycle behavior changes, exercise stop, cleanup, and restart. When a local window changes,
-check viewing and closing it on the DevKit.
+- **One input, then all.** Start one feed and check its output before you start all feeds
+  together. When the application supports one or many inputs, run it with one and with many.
+  A single source needs the routing that
+  [Many streams, one model](graph-topologies.md#many-streams-one-model) describes.
+- **Insight:** check that video and the expected overlays appear on every stream.
+- **Rates, delivery, and delay** are KPIs. Measure them as the `sima-application-optimizer`
+  skill's measurement reference says ("Where each KPI is counted").
+- **Recovery,** when the plan promises it: interrupt one test feed and restore it. Check the
+  other feeds during the outage, and that the returning feed resumes on its own channel.
+- **A looped source:** when an RTSP source loops a file, as an Insight media source does, a
+  count of unique objects grows with every pass. Count unique objects over one pass, or tell
+  the customer how many passes the count covers. When you know the clip's length, from
+  `ffprobe` on the file or the source's details, stop counting after one pass.
+- **Failure cases:** choose them from the changed behavior: missing model or input paths,
+  timeouts and empty output, and user-supplied GenAI requests. For a new application
+  and when lifecycle behavior changes, stop it three times while it runs under load, and
+  exercise cleanup and restart. A stop that hangs once is a failure. When a local window changes, check viewing
+  and closing it.
 
 For a graph failure, read the structured diagnostics in this order: `error_code`, `repro_note`,
 the first terminal entry in `bus`, then `repro_gst_launch` to replay the pipeline. In C++ they

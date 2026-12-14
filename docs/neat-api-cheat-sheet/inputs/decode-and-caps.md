@@ -175,6 +175,12 @@ The `CapsRaw` header lists `SysMem` and `MlaShm` as memory examples, but
   `video caps exceed the prepared format/capacity envelope`. Fix: set the
   model's preprocessing input format to `out_format`, for example `NV16` for a
   4:2:2 USB camera. Read in the source, not verified on a device.
+- **The default decoder profile delays each frame.** On a DevKit, one RTSP
+  application's boxes reached Insight 200 ms after their frame with
+  `decoder_tuning` unset and 35 ms with `"throughput-low-latency"`, at the same
+  result rate and CPU. The profile turns off picture reordering. Fix: for a
+  delay target on live video without B-frames, set `"throughput-low-latency"`.
+  Leave `decoder_tuning` unset for a stream with B-frames.
 
 ## Used in
 
