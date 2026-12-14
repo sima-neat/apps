@@ -74,6 +74,13 @@ in the sky, ask the user for a video or an RTSP URL.
 - For Insight output, the video and metadata counters of every channel the run sends to rise,
   as [Insight](insight.md#check-the-output) says.
 - No line that `Troubleshooting` lists as an error appears.
+- The run finds something, not only that it sends. Insight counts metadata messages, and an
+  example sends one per frame even when it finds nothing, so its counters rise for an empty
+  result. Read the result counts the example prints, such as `poses=` or `(<n> detections)`.
+  When it prints them only at exit, stop it after the Insight check, read them, and start it
+  again for the user. A count near zero on most frames fails the check: name the input and the
+  count, because the input shows nothing the model finds, such as people too small for a pose
+  estimator, or the example is broken.
 
 For a run that keeps running, check its log after 10 seconds, and again after the first
 counters rise. A run that exits early fails the check, even with exit code 0. Check the lines

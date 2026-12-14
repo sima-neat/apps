@@ -44,7 +44,7 @@ change, and keep its `prebuilt-apps/models/` on the DevKit, because the models a
 checkout builds against as `<ref>-<spec>`, as `CONTRIBUTING.md` "Dependency Selection"
 describes. A branch takes the Core branch of the same name, or `develop`. Compare that file
 with `neat --json` on the DevKit by the three checks of the customer skill's
-[environment](../../../../skills/sima-run-example/references/environment.md#find-the-example).
+[environment](../../../../skills/sima-run-example/references/environment.md#check-the-core).
 
 `./build.sh` without `--all` builds against the Core already installed where it runs, not
 the one the checkout names. When the two differ, the build fails when the Core APIs differ,

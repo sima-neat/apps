@@ -1,11 +1,11 @@
 ---
 name: sima-run-example
-description: Run a Neat Apps example on a Modalix DevKit from one request. Use when the user asks to run, try, or demo an Apps example, such as single-stream-object-detector or yolo26-object-detector, from the Palette SDK or on the DevKit. It shows one plan and waits for the user's yes, then gets the model and the input, starts the RTSP stream in Insight, sets config.yaml, runs the example, checks the output, and prints the Insight link or the output folder.
+description: Run a Neat Apps example on a Modalix DevKit from one request. Use when the user asks to run, try, or demo an Apps example, such as single-stream-object-detector or yolo26-object-detector, from the Palette SDK or on the DevKit. It runs the examples of the prebuilt-apps bundle that sima-cli neat install apps installs, checks for a newer bundle and the Core it needs, shows one plan and waits for the user's yes, then installs or updates the bundle when the plan says so, gets the model and the input, starts the RTSP stream in Insight, sets config.yaml, runs the example, checks the output, and prints the Insight link or the output folder.
 ---
 
 # SiMa Run Example
 
-Run one Apps example the way its README says, without asking the user anything the README,
+Run one example of the installed `prebuilt-apps/` bundle the way its README says, without asking the user anything the README,
 the config, or the environment answers. Work out the whole run first, show it to the user as
 one plan, and after one yes carry it out to a checked result. The example runs on the DevKit.
 The agent may work in the Palette SDK container that is paired with the DevKit, or on the DevKit.
@@ -15,23 +15,27 @@ with them instead:
 
 - an example whose README runs a program on an x86-64 host, such as a PCIe example, whose
   host program needs the PCIe driver on that host
-- an example whose README says that `get-example.sh` cannot fetch it and that has no
-  `src/common/config.yaml`, such as `parallel-apps`, which packages other examples
+- an example that has no `src/common/config.yaml`, such as `parallel-apps`, which packages
+  other examples
 
 ## Steps
 
 1. **Choose the example.** If the user named an example, use it. A name matches the folder
    name under `examples/<category>/`, such as `single-stream-object-detector`. If the user
-   named none, list the examples of the installed bundle (`ls examples/*/`) or of the
-   [Apps catalog](https://github.com/sima-neat/apps#examples) and ask which one to run. Ask
+   named none, list the examples of the installed bundle, as
+   [environment](references/environment.md#find-the-bundle) says, and ask which one to run.
+   With no bundle, list the [Apps catalog](https://github.com/sima-neat/apps#examples). Ask
    nothing else at this step. Done when one example folder is chosen.
 
-2. **Find the environment and the example.** Read [environment](references/environment.md).
-   It tells where the agent runs, how to reach the DevKit, and where the example's files are.
-   If the example is not on disk, fetch only that example with `get-example.sh`, as that page
-   says, because it brings only the `assets/datasets/` folders the example names. Done when
-   `APP_DIR` points at the example folder, the commands run from the bundle root, the DevKit
-   answers, and the bundle's Core matches the DevKit's, or the mismatch is noted for the plan.
+2. **Find the environment and the bundle.** Read [environment](references/environment.md).
+   It tells where the agent runs, how to reach the DevKit, where the `prebuilt-apps/` bundle
+   is, whether a newer bundle exists, and whether each bundle's Core matches the DevKit's.
+   Install and update nothing yet. Done when the DevKit answers, and either `APP_DIR` points at
+   the example in a bundle whose Core matches the DevKit's and no newer bundle exists, or the
+   plan's choices are noted as
+   [Install or update the bundle](references/environment.md#install-or-update-the-bundle)
+   says. Read the example's files from the installed bundle, or from the
+   [Apps catalog](https://github.com/sima-neat/apps#examples) until the bundle is installed.
 
 3. **Read the requirements.** Read the example's `README.md` from `Prerequisites` to
    `Troubleshooting`. Then choose the config the README's `Run` command reads: the packaged
@@ -64,9 +68,11 @@ with them instead:
    when it streams, are known, or the plan names the Insight start or install that comes
    first.
 
-5. **Show the plan and wait for the user.** Steps 1 to 4 only read and fetch the example.
-   Before anything else downloads, starts, or changes, print the plan and ask the user once
-   whether to go ahead:
+5. **Show the plan and wait for the user.** Steps 1 to 4 only read. Before anything
+   downloads, starts, or changes, print the plan and ask the user once whether to go ahead:
+   - the bundle: the installed one with its `neat-apps.ref` and `neat-apps.spec`, or the one
+     to install; whether a newer bundle exists; each Core it needs and the DevKit's Core; and
+     the choices that apply, with your recommendation
    - the example, the bundle folder, and the C++ or Python entrypoint
    - each model and dataset to download, each other `Prepare` section to run, and each
      file or folder that is already there
@@ -83,16 +89,21 @@ with them instead:
    Done when the user agreed. After that, do not ask again unless a step needs something the
    plan did not name, such as a password or an install.
 
-6. **Prepare the models and files.** Run the commands of `Prepare the Model` from the bundle
-   root for each model the config names: `model.path`, every `path` of a `model:` list, and
-   any other model file or directory the README prepares. Then run every other `Prepare`
+6. **Prepare the bundle, the models, and the files.** If the plan installs or updates the
+   bundle, do that first, as
+   [environment](references/environment.md#install-or-update-the-bundle) says, and check its
+   Core again. Read the example's README and config again when the bundle changed, and stop
+   and show the plan again when a step 5 item changed. Then run the commands of
+   `Prepare the Model` from the bundle root for each model the config names: `model.path`,
+   every `path` of a `model:` list, and any other model file or directory the README
+   prepares. Then run every other `Prepare`
    section that makes a file or folder the run reads, such as a memory bank or a face gallery,
    in the README's order. Step 7 does the input sections, such as `Prepare Insight`. Skip a
    command whose file or folder already exists. Run each command with
    `SIMA_CLI_CHECK_FOR_UPDATE=0` set, because `sima-cli` otherwise asks whether to update,
-   finds no answer in the agent's shell, and stops. Done when every file or folder the README's
-   commands make exists. A config that holds a `<placeholder>` model path gets the README's
-   path in step 8.
+   finds no answer in the agent's shell, and stops. Done when the plan's bundle is installed
+   and every file or folder the README's commands make exists. A config that holds a
+   `<placeholder>` model path gets the README's path in step 8.
 
 7. **Get the input.** Start Insight first if the plan says so, as
    [Insight](references/insight.md#find-insight) says. Get only what the README names. For a folder of images, use the folder
@@ -127,7 +138,8 @@ with them instead:
    the ingest statistics twice, a few seconds apart, as
    [Insight](references/insight.md#check-the-output) says. If a check fails, read
    `Troubleshooting`, fix the cause, and run again. Done when every promised line, file, or
-   rising counter is seen, or the failing check is named with its output.
+   rising counter is seen and the result counts are above zero on most frames, or the failing
+   check is named with its output.
 
 11. **Show the result.** Print the example name, the command that ran, and the checks that
     passed. Print the Insight viewer link for Insight output, the Insight page the README

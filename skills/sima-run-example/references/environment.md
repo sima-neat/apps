@@ -1,6 +1,6 @@
 # Environment
 
-Where the agent runs, where the example's files are, and how a command runs on the DevKit.
+Where the agent runs, which bundle and Core it uses, and how a command runs on the DevKit.
 
 ## Where the agent runs
 
@@ -28,61 +28,103 @@ hang and the example can run far below its rate, because it reads its files over
 When that happens, tell the user, and with their consent copy the bundle to a folder on the
 DevKit's own disk and run it there with `dk shell`.
 
-## Find the example
+## Find the bundle
 
-Look for an installed bundle or a previously fetched example in this order, and use the first
-that holds the example:
+Examples run only from a `prebuilt-apps/` bundle that `sima-cli neat install apps` installed.
+Look for one in this order, and use the first that holds `examples/` and `deps/neat-apps.json`:
 
-1. the current folder or one of its parents, when it holds `examples/` and `deps/neat-apps.json`
-2. `<example>/` under the current folder, when it holds `examples/` and `deps/neat-apps.json`
-3. `prebuilt-apps/` under the current folder
-4. in the SDK, `/workspace/prebuilt-apps/`, any `prebuilt-apps/` under `/workspace`, then
-   `/workspace/<example>/` when it holds `examples/` and `deps/neat-apps.json`
-5. on the DevKit, `~/prebuilt-apps/`, then `~/<example>/` when it holds `examples/` and
-   `deps/neat-apps.json`
+1. the current folder or one of its parents
+2. `prebuilt-apps/` under the current folder
+3. in the SDK, `/workspace/prebuilt-apps/`, then any `prebuilt-apps/` under `/workspace`
+4. on the DevKit, `~/prebuilt-apps/`
 
-When the user explicitly names a branch or tag, reuse a local bundle or folder only when
-`neat-apps.ref` in its `deps/neat-apps.json` equals that ref. Treat a missing file as a
-mismatch and fetch the requested ref instead.
+A folder without `deps/neat-apps.json` is not a bundle. If none is found, the plan offers to
+install one, as [Install or update the bundle](#install-or-update-the-bundle) says.
 
-The example folder is `examples/<category>/<example>`. Set
-`APP_DIR=examples/<category>/<example>` and run every command from the bundle root, as the
-README does.
+When the user named no example, list the bundle's examples with `ls examples/*/`. The example
+folder is `examples/<category>/<example>`. Set `APP_DIR=examples/<category>/<example>` and run
+every command from the bundle root, as the README does.
 
-If no matching bundle holds the example, fetch only that example. In the SDK, run it under
-`/workspace`. Always take the script from `main`, because the script of an older ref has no
-`--ref`. `--ref` picks the bundle:
+## Check the release
+
+`deps/neat-apps.json` names the installed bundle as `neat-apps.ref`, such as `main` or a
+release tag like `v0.6.2`, and `neat-apps.spec`, its commit. Ask `sima-cli` which bundle it
+installs now. It prints status lines before the JSON:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- --ref <ref> <example>
-cd <example>
+SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install --json apps
 ```
 
-`<ref>` is `main` unless the user named a branch or tag. If `<example>/` already exists for
-another ref, pass `--dest <folder>` and enter that folder. To replace a folder that
-`get-example.sh` fetched earlier, pass `--force` only when the user asks to refresh it. That
-keeps its `models/`.
+`resolved_spec` is the latest `main` bundle. A newer bundle exists when the installed
+`neat-apps.spec` does not start with it. Find the Core the newer bundle needs without
+installing it: download it to a new temporary folder and read `deps/neat-core.json` from the
+archive:
 
-The fetched folder holds the example, the `assets/datasets/` folders it names, `support/`,
-and `deps/`. It installs neither the Neat Library nor Insight. `deps/neat-core.json` names the
-Core the example was built for, as `ref` and `spec`. Read `components` of `neat --json` on the
-DevKit. The DevKit runs that Core only when all three of these hold, as the Apps installer
-checks:
+```bash
+T=$(mktemp -d) && cd "$T" && SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install apps --download-only -d . > /dev/null 2>&1 \
+  && tar -xzOf neat-apps-*.tar.gz --wildcards '*deps/neat-core.json'
+```
+
+Remove that folder after the check. Run [Check the Core](#check-the-core) on that file, and
+on the installed bundle's `deps/neat-core.json`, because the DevKit's Core may have changed
+since the bundle was installed. Put both results in the plan.
+
+## Check the Core
+
+`deps/neat-core.json` names the Core a bundle was built for, as `ref` and `spec`. Read
+`components` of `neat --json` on the DevKit. The DevKit runs that Core only when all three of
+these hold, as the Apps installer checks:
 
 - `core.provenance.vulcanRef` equals `ref`. A local Core build keeps the release version but
   has another or no `vulcanRef`.
-- `core.version` is the release, the tag without `v` such as `0.6.2` for `v0.6.2`, or for a
-  branch ends with `+<ref>.<spec>`, such as `0.7.0+develop.88cf42a3938f`.
+- `core.version` is the Core version of `ref` and `spec`. For a release tag it is the tag
+  without `v`, such as `0.6.2` for `v0.6.2`. For a branch it ends with `+<ref>.<spec>`, such as
+  `0.7.0+develop.88cf42a3938f`. `sima-cli neat install --json -t minimal core@<ref>:<spec>`
+  prints its `metadata_url`, and the `version` in that file is the Core version.
 - `pyneat.version` equals `core.version`, after each `-` and `_` becomes `.`.
 
-Run this check on every bundle you use, an installed one too, because the DevKit's Core may
-have changed since the bundle was installed. If one fails, tell the user, because `sima-cli neat install apps@<ref>` installs the matching
-Core, and stop until the user answers. Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
-types the password in their own terminal. The install also puts the whole bundle in
-`prebuilt-apps/`. Use that bundle from then on, in place of the fetched folder.
+A run that fails with `error while loading shared libraries: libsima_neat.so.<N>` has failed
+this check: the example was built for another Core than the DevKit runs.
 
-A run that fails with `error while loading shared libraries: libsima_neat.so.<N>` has the same
-cause: the example was built for another Core than the DevKit runs.
+## Install or update the bundle
+
+Install or update nothing before the user agrees to the plan. The plan names what applies:
+
+| The bundle | The latest bundle's Core | The plan offers |
+|---|---|---|
+| none | matches the DevKit | install the latest bundle |
+| none | differs | update the DevKit's Core with the bundle, or install the bundle of the DevKit's Core |
+| installed and latest, Core matches | — | nothing |
+| installed, a newer one exists | matches the DevKit | keep the installed bundle, or update it |
+| installed, a newer one exists | differs | keep the installed bundle, update the DevKit's Core with the bundle, or install the bundle of the DevKit's Core |
+| installed, its own Core differs | any | the rows above for the latest bundle, because the installed one cannot run |
+
+When the Core differs, name both Core versions, the DevKit's and the bundle's, and say that
+updating the Core changes it for every program on the DevKit.
+
+Install in the folder that holds `prebuilt-apps/`, or that will: the home folder on the
+DevKit, or `/workspace` in the SDK. The installer asks before it replaces a bundle and before
+it installs the Core or Insight, and an agent's shell cannot answer. When the bundle's Core
+matches the DevKit's, run it yourself with the answers set:
+
+```bash
+SIMA_CLI_CHECK_FOR_UPDATE=0 NEAT_APPS_OVERWRITE=1 NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps
+```
+
+`NEAT_APPS_OVERWRITE=1` replaces an installed bundle, keeps its `models/`, and moves its other
+files to `.prebuilt-apps-backup/`. `NEAT_APPS_SKIP_DEPENDENCIES=1` leaves the Core and
+Insight as they are. A missing Insight is installed as [Insight](insight.md#find-insight) says.
+
+To update the DevKit's Core with the bundle, the user runs `sima-cli neat install apps` in
+their own terminal from that folder and answers its questions. It runs `sudo apt-get`, so it
+asks for the user's password. In the SDK it installs the Core on the paired DevKit too.
+Wait for the user, then check the Core again.
+
+The bundle of the DevKit's Core is the Apps release of the same tag: when
+`core.provenance.vulcanRef` is a release tag such as `v0.6.2`, install `apps@v0.6.2` with the
+command above, after checking its `deps/neat-core.json` as for the latest bundle, with
+`apps@<tag>` in both `sima-cli` commands. A DevKit whose Core is not a release has no such
+bundle. Tell the user, and offer only the Core update.
 
 ## Run on the DevKit
 
