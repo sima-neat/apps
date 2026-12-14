@@ -1,0 +1,134 @@
+---
+name: apps-write-readme
+description: Write, rewrite, or review an example README so a customer can follow it in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
+---
+
+# Write an Example README
+
+An example README has two readers. A customer installs the bundle and follows the README from
+the install to a working run. The `sima-run-example` agent runs the example from the README
+alone, as its [requirements](../../../skills/sima-run-example/references/requirements.md)
+describe. The [README contract](../../../CONTRIBUTING.md#readme-contract) sets the sections and
+their order, and the [language rules](../../references/writing.md#language) set how each
+sentence reads. This skill decides what each section keeps and what it leaves out. Draw the
+topology image with [`apps-draw-topology-image`](../apps-draw-topology-image/SKILL.md), describe
+the pull request with [`apps-write-pr-description`](../apps-write-pr-description/SKILL.md), and
+review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
+
+## Steps
+
+1. **Read what the README must state.** Read the example's config, its entrypoints, the output
+   of a real run, the current README, and the contract. List each key the customer edits, each
+   input, each command, and each line and file the run produces. The step is done when every
+   item on the list has a source in the config, the code, or the run.
+2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
+   replace it with a link to the file that owns the fact, or to delete it, as [Keep](#keep) and
+   [Leave out](#leave-out) say. The step is done when each sentence has a mark and you can name
+   the reader who would stop without it.
+3. **Write the sections.** Start from the [template](../../../examples/TEMPLATE_README.md) and
+   write the sections in the contract's order, with the additions in
+   [Section notes](#section-notes). The step is done when each section from `Prerequisites` to
+   `Run` is one step the customer takes and `python3 scripts/validate_readmes.py` passes.
+4. **Check the run inputs.** Compare the README with the config that the `Run` command reads.
+   The step is done when each input the config needs has a source in the README: the catalog
+   video and its FPS, or the folder under `assets/datasets/` that `input.source` holds, every
+   `Prepare` section that makes a file the run reads, and the lines `Expected Result` shows.
+5. **Check the language.** Read every sentence against the
+   [language rules](../../references/writing.md#language). The step is done when prose and
+   tables outside code hold no semicolon and no em dash, and each fact appears once.
+6. **Read it as the customer.** Run each command from the installed package as written, or
+   mark it `not verified` in the pull request. Delete each sentence whose removal changes
+   nothing the customer does. The step is done when every command ran or is marked, and every
+   sentence left has a reader who needs it.
+
+## Keep
+
+- Every value, condition, exception, and failure the customer meets, with its fix.
+- Every key the customer edits, with its value or the place the value comes from.
+- Every `Prepare` section that makes a file or folder the run reads, such as a memory bank or
+  a gallery, with its commands as written, because `sima-run-example` runs each one.
+- The inputs and the `Expected Result` lines that `sima-run-example` reads, as
+  [its requirements](../../../skills/sima-run-example/references/requirements.md) say.
+- The first paragraph of `Concept` as the portal summary, which
+  [`generate_catalog.py`](../../../scripts/generate_catalog.py) reads, as
+  [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says.
+- Image paths that start with `../../../portal/assets/examples/`, because
+  [`package-apps.sh`](../../../scripts/ci/package-apps.sh) rewrites them to the built commit.
+
+## Leave out
+
+Each item names where its text goes instead.
+
+- **Text another file owns.** A paragraph that repeats the root README, `support/README.md`,
+  or another example's README becomes a link to that file. The template's own text stays, as
+  [Section notes](#section-notes) says.
+- **Flags a script sets.** Options that a launcher script or the installer passes, and that the
+  customer never changes, stay in the script.
+- **Debug and tuning options.** An option that exists for debugging or tuning stays in its
+  config comment. A tuning step the customer needs goes in `Troubleshooting`, with the
+  condition that calls for it.
+- **The config in prose.** A sentence that retells a key's shipped value names the key
+  instead, because the example's config is the source of truth, as
+  [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says.
+- **History.** A sentence about an earlier release, a renamed folder, or a deprecated alias
+  goes in the commit message or the pull request.
+- **Measurements outside `Performance`.** A frame rate, latency, or clock figure goes in
+  `Performance`, with the DevKit, the Core release, and the input that produced it. This rule
+  belongs to this skill.
+- **Test requirements.** A threshold that only the tests enforce stays in the tests.
+- **Internal tuning in `Concept`.** Queue depths, frames in flight, and buffer counts stay in
+  the code. `Concept` says what the application does and what it produces.
+
+## Section notes
+
+These notes add to the contract and do not repeat it.
+
+- Keep the text that the template sets and the lines that
+  [`validate_readmes.py`](../../../scripts/validate_readmes.py) checks, such as the install
+  commands and `APP_DIR`. Do not shorten them, merge them, or replace them with a link, because
+  the validator and every other README depend on them. A change to that text starts in the
+  template and the contract. This rule covers the content: a punctuation fix that the
+  [language rules](../../references/writing.md#language) call for, such as a semicolon
+  replaced with a period, keeps the content and is allowed.
+- `Concept`: after the summary and the image, say in a few sentences what the application does
+  with each input. Behavior goes here and in no other section.
+- `Prepare the Model`: keep the one form that fits the model, the model browser or the Model
+  Zoo, and delete the other. [Model Documentation](../../../CONTRIBUTING.md#model-documentation)
+  lists what the section names.
+- `Prepare` sections after the model: write one section for each thing the run reads, each
+  with the commands that make it.
+- `Configure`: write one bullet per key the customer edits. Leave out a key whose shipped
+  value works for every customer.
+- `Expected Result`: copy the lines from a real run, and replace the values that change from
+  run to run with placeholders. For files, name the folder and the file name pattern.
+- `Troubleshooting`: write one bullet per error this example can print, with the condition
+  first and then the fix. Copy the error text from the code exactly as the code prints it,
+  with a placeholder for each part that changes.
+
+## Examples
+
+- **A key retold in prose.** Bad: "The detector drops every box whose confidence is below the
+  configured threshold of 0.5." Good: "`inference.min_score` sets the lowest score the
+  example keeps."
+- **Shipped values in `Configure`.** Bad: "`<key>` is `<value>` as shipped." Good: "Set
+  `<key>` to `<the place the value comes from>`."
+- **History.** Bad: "Earlier releases served this page from the example itself." Good: one
+  sentence that says what the example does today.
+- **Tuning in `Concept`.** Bad: "Each stage keeps two frames in flight to hold latency down."
+  Good: delete it, or write "If `<symptom>`, `<fix>`." in `Troubleshooting`.
+- **Joined clauses.** Bad: two clauses joined by a semicolon. Good: two sentences.
+- **An empty table cell.** Bad: a cell that holds an em dash for "no value". Good: `none`.
+- **A vague result.** Bad: "You should see detections in Insight." Good: the lines a real run
+  printed, with placeholders for the values that change. For an example that sends its output
+  to Insight, also say what each Insight channel shows.
+- **A generic check.** Bad: "Check that the network works." Good: "If the run prints
+  `failed to probe RTSP frame size: <url>; set input.width and input.height`, check the URL
+  from the DevKit. If the stream plays but does not report its size, set `input.width` and
+  `input.height`."
+
+## Writing
+
+- Follow the [language rules](../../references/writing.md#language).
+- Lay out lines and paragraphs as the template does.
+- Name each thing as the config, the code, and Insight name it, and keep that name in every
+  section.
