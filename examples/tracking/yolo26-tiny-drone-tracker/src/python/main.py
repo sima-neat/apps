@@ -101,7 +101,6 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.decoder_name = "decoder"
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
     graph.add(
@@ -187,7 +186,7 @@ def send_tracks(
     while not stop.is_set() and (frames == 0 or min(processed) < frames):
         sample = run.pull("detections", PULL_TIMEOUT_MS)
         if sample is None:
-            if run.last_error() or not run.running():
+            if run.last_error() or not run.running() or not run.can_pull():
                 reason = run.last_error()
                 raise RuntimeError(
                     "detections output closed unexpectedly" + (f": {reason}" if reason else "")

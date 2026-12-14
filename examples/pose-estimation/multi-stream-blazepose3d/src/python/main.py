@@ -103,7 +103,6 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.type = config.choice("input.codec", DECODE_TYPES)
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
     graph.add(pyneat.nodes.output("frames", pyneat.OutputOptions.latest()))

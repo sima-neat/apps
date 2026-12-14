@@ -27,10 +27,10 @@ pick one of three ways to run it:
 | A loop over many frames, or you need queue settings, several frames in flight, or an explicit close | `model.build(...)`, which returns a `Model::Runner` |
 | The model is one stage of a pipeline with a camera or RTSP input, video output or other models | `model.graph(...)` inside a `Graph`, Neat's pipeline of connected nodes; see [routes.md](routes.md) |
 
-`run` is not slow per call: it builds one internal runner on the first call and
-reuses it. Its limits are that it always uses default route and run options,
-the first call fixes the input shape, and the runner lives until the `Model` is
-destroyed. Switch to `build` as soon as you need control over any of these.
+`run` builds an internal runner on the first call and reuses it with default
+route and run options. Plain tensors must keep the same shape. Tagged images
+can vary in size within the limits of dynamic preprocessing. Use `build` to
+control the options or close the runner yourself.
 
 To measure how fast the model runs on its own, use `Model::benchmark`; see
 [benchmark.md](benchmark.md).
@@ -259,7 +259,7 @@ These calls ask a loaded model about itself. All of them except
   only when it ran, with `[runtime.kernel_binding]`. Two inputs into a
   one-input model fail with `[misconfig.input_shape] Model::build: expected
   exactly 1 ingress tensor inputs (pixel_values), got 2`.
-- **The first `run` fixes the input shape.** After a successful
+- **The first `run` fixes the shape of plain tensors.** After a successful
   `model.run`, a call with another shape failed with
   `[runtime.element_failed] InputStream::try_push_message: tensor changes are
   not supported`. A failed call drops the internal runner, and the next call

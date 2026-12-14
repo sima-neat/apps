@@ -96,7 +96,6 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.next_element = "DSP"
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     decode.num_buffers = config.integer("input.decoder_buffers")
     decode.input_buffers = 2
     decode.decoder_tuning = "throughput-low-latency"

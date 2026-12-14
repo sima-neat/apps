@@ -73,8 +73,8 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspEncodedIn
     options.latency_ms = config.integer("input.rtsp.latency_ms")
     # With input.fps at 0, Core also takes the caps from the stream: above 60 fps, caps set from
     # the probed values alone failed to negotiate in some runs.
-    options.auto_caps_from_stream = config.integer("input.fps") == 0
-    options.source_fps = stream.fps
+    options.source_fps = config.integer("input.fps")
+    options.auto_caps_from_stream = options.source_fps == 0
     options.fallback_h264_width = stream.width
     options.fallback_h264_height = stream.height
     return options
@@ -86,7 +86,6 @@ def decoder_graph(stream: RtspStreamInfo) -> pyneat.Graph:
     decode = pyneat.SimaDecodeOptions()
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
     graph.add(pyneat.nodes.output("frames", pyneat.OutputOptions.latest()))

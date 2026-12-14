@@ -13,6 +13,7 @@ import numpy as np
 
 # WideResNet-50 layer2 (512ch) + upsampled layer3 (1024ch) concatenated patch embedding.
 EMBED_DIM = 1536
+PREPROCESSING = "stretch-224-v1"
 
 
 def sha256_file(path: str | Path) -> str:
@@ -151,6 +152,8 @@ def percentile_threshold(scores: list[float], percentile: float) -> float:
 def confidence(score: float, threshold: float) -> float:
     """A patch distance as the 0 to 1 confidence Insight shows as a percentage: 0.5 at the
     calibrated threshold, 1 at twice the threshold or more."""
+    if threshold <= 0:
+        return 1.0 if score > 0 else 0.0
     return min(max(score / (2.0 * threshold), 0.0), 1.0)
 
 
@@ -174,6 +177,7 @@ def build_bank_meta(
     patch_threshold: float,
 ) -> dict:
     return {
+        "preprocessing": PREPROCESSING,
         "model_sha256": sha256_file(model_path),
         "model_filename": Path(model_path).name,
         # Pins this metadata to the memory_bank.npy its threshold was derived from.
@@ -201,7 +205,10 @@ def build_bank_meta(
 
 def load_bank_meta(path: str | Path) -> dict:
     with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+        meta = json.load(handle)
+    if meta.get("preprocessing") != PREPROCESSING:
+        raise RuntimeError(f"{path} uses incompatible preprocessing. Run with --calibrate again")
+    return meta
 
 
 def save_bank_meta(path: str | Path, meta: dict) -> None:

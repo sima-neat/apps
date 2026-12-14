@@ -1,5 +1,5 @@
-// Per-class ByteTrack tracker, one set per stream. Mirrors utils/tracker.py, so both languages
-// give the same track IDs and boxes to the same detections.
+// Per-class ByteTrack tracker, one set per stream. Mirrors sima_examples/tracker.py
+// so both languages give the same track IDs and boxes to the same detections.
 
 #pragma once
 
@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace multi_stream_tracker {
+namespace sima_examples {
 
 // Tracker settings for one detection class, as tracking sets them. Doubles, as
 // Python reads them, so a score at a threshold falls on the same side in both.
@@ -77,4 +77,4 @@ private:
   std::vector<ByteTracker> trackers_;
 };
 
-} // namespace multi_stream_tracker
+} // namespace sima_examples

@@ -130,7 +130,6 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.decoder_name = "decoder";
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
   graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps")));

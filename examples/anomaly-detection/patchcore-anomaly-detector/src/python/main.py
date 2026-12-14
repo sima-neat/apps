@@ -190,7 +190,8 @@ def region_options(config: Config, meta: dict, width: int, height: int) -> anoma
     return anomaly_regions.RegionOptions(
         width=width,
         height=height,
-        threshold=float(meta["patch_threshold"]["value"]),
+        # The region test is inclusive. A zero distance is an exact match.
+        threshold=max(float(meta["patch_threshold"]["value"]), np.finfo(np.float32).tiny),
         min_region_px=MIN_REGION_PX,
         max_regions=config.integer("inference.max_detections"),
     )
@@ -217,12 +218,17 @@ def defect_regions(
 
 def score_images(config: Config, model_path: Path, bank: memory_bank.MemoryBank, meta: dict) -> None:
     """Score every image of input.source and write it to output.dir with its regions outlined."""
+    input_dir = Path(config.string("input.source"))
+    if not input_dir.is_dir():
+        raise ValueError(f"input.source is not a directory: {input_dir}")
     output_dir = Path(config.string("output.dir"))
     output_dir.mkdir(parents=True, exist_ok=True)
+    if output_dir.samefile(input_dir):
+        raise ValueError("output.dir must differ from input.source")
     threshold = float(meta["threshold"]["value"])
     model = pyneat.Model(str(model_path), image_model_options())
     flagged = 0
-    paths = image_paths(Path(config.string("input.source")))
+    paths = image_paths(input_dir)
     for path in paths:
         bgr = read_image(path)
         options = region_options(config, meta, bgr.shape[1], bgr.shape[0])
@@ -247,7 +253,9 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspEncodedIn
     options.codec = config.choice("input.codec", RTSP_CODECS)
     options.tcp = config.boolean("input.rtsp.tcp")
     options.latency_ms = config.integer("input.rtsp.latency_ms")
-    options.source_fps = stream.fps
+    options.source_fps = (
+        stream.fps if options.codec == pyneat.RtspCodec.MJPEG else config.integer("input.fps")
+    )
     if options.codec == pyneat.RtspCodec.H264:
         options.fallback_h264_width = stream.width
         options.fallback_h264_height = stream.height
@@ -260,7 +268,6 @@ def decoder_graph(config: Config, stream: RtspStreamInfo) -> pyneat.Graph:
     decode.type = config.choice("input.codec", DECODE_TYPES)
     decode.dec_width = stream.width
     decode.dec_height = stream.height
-    decode.dec_fps = stream.fps
     graph = pyneat.Graph("decoder")
     graph.add(pyneat.nodes.sima_decode(decode))
     return graph

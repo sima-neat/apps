@@ -83,7 +83,6 @@ neat::Graph decoder_graph(const sima_examples::RtspStreamInfo& stream) {
   neat::SimaDecodeOptions decode;
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
   return graph;

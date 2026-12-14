@@ -24,7 +24,7 @@ Place each piece of code by the first question it answers yes to:
 | Place | Holds | Examples |
 |---|---|---|
 | Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
-| `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the trackers' `tracker.*` |
+| `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the tiny drone tracker's `tracker.*` |
 | `src/host/`, `src/host/utils/` | A second program that runs on the PC a PCIe card is plugged into, built there from source and not packaged, and its own logic | PCIe high-density `main.cpp`, `frame_tracker.h` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
 | `support/labels/` | Every class-label file, one label per line in the model's class-ID order, named for its class set | `coco80.txt`, `pcb6.txt` |
@@ -55,7 +55,9 @@ Place each piece of code by the first question it answers yes to:
   exceptions are the binaries and the two `deps/*.json` files `scripts/ci/package-apps.sh`
   writes. When a pull request adds a `support/` folder that configs or code read, it adds an
   install rule for that folder there. The installed bundle and a fetched example hold only the
-  folders those rules ship.
+  folders those rules ship. List each runtime and test sample in `assets/datasets.txt` so
+  local images stay out of both bundles. The packaging script points README diagrams and
+  previews at the built commit because the portal stays out.
 - `scripts/get-example.sh` fetches one example with the bundle's whole `support/` and `deps/`.
   It also copies each `assets/datasets/<folder>` that the example's files name. A dataset path
   built in code is missing from a fetched example. A new top-level folder that

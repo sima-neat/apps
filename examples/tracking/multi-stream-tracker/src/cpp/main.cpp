@@ -19,7 +19,6 @@
 // Every stream's video and its tracks, each with a stable ID, go to Insight, one channel per
 // stream.
 
-#include "neat.h"
 #include "sima_examples/config.h"
 #include "sima_examples/detection_egress.h"
 #include "sima_examples/example_utils.h"
@@ -27,7 +26,7 @@
 #include "sima_examples/pull_status.h"
 #include "sima_examples/rtsp_probe.h"
 #include "sima_examples/stop_signals.h"
-#include "utils/tracker.h"
+#include "sima_examples/tracker.h"
 
 #include <algorithm>
 #include <atomic>
@@ -132,7 +131,6 @@ neat::Graph decoder_graph(const sima_examples::Config& config,
   decode.decoder_name = "decoder";
   decode.dec_width = stream.width;
   decode.dec_height = stream.height;
-  decode.dec_fps = stream.fps;
   neat::Graph graph("decoder");
   graph.add(neat::nodes::SimaDecode(std::move(decode)));
   graph.add(neat::nodes::CapsRaw("NV12", stream.width, stream.height, config.integer("input.fps")));
@@ -180,15 +178,15 @@ neat::RunOptions run_options() {
 }
 
 // The tracker settings of each class under tracking.
-std::vector<multi_stream_tracker::ClassSettings>
-class_settings(const sima_examples::Config& config, const std::vector<std::string>& labels) {
+std::vector<sima_examples::ClassSettings> class_settings(const sima_examples::Config& config,
+                                                         const std::vector<std::string>& labels) {
   std::map<std::string, int> class_ids;
   for (int class_id = 0; class_id < static_cast<int>(labels.size()); ++class_id) {
     class_ids.emplace(labels[static_cast<std::size_t>(class_id)], class_id);
   }
-  std::vector<multi_stream_tracker::ClassSettings> settings;
+  std::vector<sima_examples::ClassSettings> settings;
   for (const auto& entry : config.mapping_list("tracking")) {
-    multi_stream_tracker::ClassSettings class_settings;
+    sima_examples::ClassSettings class_settings;
     class_settings.class_id = entry.choice("class", class_ids);
     class_settings.high_score_threshold = entry.number("high_score_threshold");
     class_settings.low_score_threshold = entry.number("low_score_threshold");
@@ -227,7 +225,7 @@ std::vector<neat::Box> decode_boxes(const neat::Sample& sample,
 // stream has tracked inference.frames frames (0: no limit) or a stop signal; return the frames
 // tracked per stream.
 std::vector<int> send_tracks(neat::Run& run,
-                             std::vector<multi_stream_tracker::MultiClassTracker>& trackers,
+                             std::vector<sima_examples::MultiClassTracker>& trackers,
                              std::vector<neat::MetadataSender>& metadata_senders,
                              const std::vector<sima_examples::RtspStreamInfo>& streams,
                              const std::vector<std::string>& labels, int max_detections, int frames,
@@ -286,7 +284,7 @@ int run_app(const fs::path& config_path) {
   neat::Graph graph;
   std::vector<neat::MetadataSender> metadata_senders;
   // One tracker set per stream, so track IDs are unique within a stream.
-  std::vector<multi_stream_tracker::MultiClassTracker> trackers;
+  std::vector<sima_examples::MultiClassTracker> trackers;
   for (int index = 0; index < static_cast<int>(sources.size()); ++index) {
     const auto& stream = streams[static_cast<std::size_t>(index)];
     const neat::Graph rtsp = groups::RtspEncodedInput(

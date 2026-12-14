@@ -119,7 +119,7 @@ groups::RtspDecodedInputOptions rtsp_options(const sima_examples::Config& config
   } else {
     options.dec_width = stream.width;
     options.dec_height = stream.height;
-    options.source_fps = stream.fps;
+    options.source_fps = config.integer("input.fps");
   }
   return options;
 }

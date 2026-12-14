@@ -23,8 +23,17 @@ install(DIRECTORY support/labels support/python DESTINATION support COMPONENT ru
   USE_SOURCE_PERMISSIONS ${_python_cache})
 install(DIRECTORY support/cpp/sima_examples DESTINATION support/cpp COMPONENT runtime
   USE_SOURCE_PERMISSIONS PATTERN "testing" EXCLUDE)
-install(DIRECTORY assets/datasets DESTINATION assets COMPONENT runtime
-  USE_SOURCE_PERMISSIONS PATTERN ".DS_Store" EXCLUDE)
+# A local run may leave private images beside the samples. Install only the listed files.
+file(STRINGS assets/datasets.txt dataset_files)
+foreach(path IN LISTS dataset_files)
+  get_filename_component(folder "${path}" DIRECTORY)
+  if(path MATCHES "^assets/datasets-test/")
+    install(FILES "${path}" DESTINATION "${folder}" COMPONENT tests)
+  else()
+    install(FILES "${path}" DESTINATION "${folder}" COMPONENT runtime)
+  endif()
+endforeach()
+
 # neat-genai-studio's run.sh update runs this copy, so it fetches with the script of its own
 # version.
 install(PROGRAMS scripts/get-example.sh DESTINATION scripts COMPONENT runtime)
@@ -39,5 +48,3 @@ install(DIRECTORY tests/ DESTINATION tests COMPONENT tests USE_SOURCE_PERMISSION
   PATTERN ".env.local" EXCLUDE ${_python_cache})
 install(FILES deps/manifest.json DESTINATION deps COMPONENT tests)
 install(PROGRAMS scripts/download_models.sh DESTINATION scripts COMPONENT tests)
-install(DIRECTORY assets/datasets-test DESTINATION assets COMPONENT tests
-  USE_SOURCE_PERMISSIONS PATTERN ".DS_Store" EXCLUDE)

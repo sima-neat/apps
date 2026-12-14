@@ -91,7 +91,7 @@ def rtsp_options(config: Config, stream: RtspStreamInfo) -> pyneat.RtspDecodedIn
     else:
         options.dec_width = stream.width
         options.dec_height = stream.height
-        options.source_fps = stream.fps
+        options.source_fps = config.integer("input.fps")
     return options
 
 

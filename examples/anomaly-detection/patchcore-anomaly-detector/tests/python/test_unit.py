@@ -110,6 +110,17 @@ def test_confidence_is_half_at_the_threshold_and_capped_at_one():
     assert memory_bank.confidence(30.0, 20.0) == pytest.approx(0.75)
     assert memory_bank.confidence(50.0, 20.0) == 1.0
     assert memory_bank.confidence(-1.0, 20.0) == 0.0
+    assert memory_bank.confidence(0.0, 0.0) == 0.0
+    assert memory_bank.confidence(1.0, 0.0) == 1.0
+
+
+def test_zero_patch_threshold_excludes_exact_matches(tmp_path):
+    config = main_module.Config(tmp_path / "config.yaml", {"inference.max_detections": 4})
+    options = main_module.region_options(config, {"patch_threshold": {"value": 0}}, 224, 224)
+    distances = np.zeros((224, 224), dtype=np.float32)
+    distances[80:120, 50:100] = 1
+    regions = main_module.anomaly_regions.defect_regions(distances, options)
+    assert [region.bbox for region in regions] == [(50, 80, 50, 40)]
 
 
 def test_extract_hwc_transposes_channel_first_output():
@@ -117,6 +128,23 @@ def test_extract_hwc_transposes_channel_first_output():
     hwc = memory_bank.extract_hwc(chw, embed_dim=3)
     assert hwc.shape == (2, 2, 3)
     assert hwc[0, 0].tolist() == [0.0, 4.0, 8.0] and hwc[0, 1].tolist() == [1.0, 5.0, 9.0]
+
+
+def test_image_output_cannot_overwrite_the_input_through_a_symlink(tmp_path):
+    output = tmp_path / "output"
+    output.symlink_to(tmp_path, target_is_directory=True)
+    config = main_module.Config(
+        tmp_path / "config.yaml", {"input.source": str(tmp_path), "output.dir": str(output)}
+    )
+    with pytest.raises(ValueError, match="output.dir must differ from input.source"):
+        main_module.score_images(config, tmp_path / "model", None, {})
+
+
+def test_bank_without_preprocessing_version_requires_recalibration(tmp_path):
+    path = tmp_path / "bank_meta.json"
+    path.write_text('{"patch_threshold": {"value": 8.25}}')
+    with pytest.raises(RuntimeError, match="--calibrate"):
+        memory_bank.load_bank_meta(path)
 
 
 def test_bank_meta_round_trips(tmp_path):

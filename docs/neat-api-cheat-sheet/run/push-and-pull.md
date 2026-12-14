@@ -141,9 +141,9 @@ an output is drained. The one-output Python examples stop on `last_error()`,
 `not running()`, or `not can_pull()`: see `send_detections` in
 [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/src/python/main.py).
 On a graph with more than one output, `running()` plus `last_error()` is all
-that is left. `pull_result_has_sample` in
-[fastflow-anomaly-detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/src/python/main.py)
-checks those two.
+that is left. See how
+[multi-stream-multi-model](../../../examples/multi-model/multi-stream-multi-model/src/python/main.py)
+checks those two while polling each output.
 A C++ application should use the `PullStatus` form rather than either.
 
 **Python rejects a bare `Tensor` or `Sample` in `push()`.** The binding calls
@@ -180,8 +180,8 @@ always `false`; see Language differences.
 
 **`pull()` with the default `timeout_ms = -1` blocks forever.** In a loop that
 drains several outputs, one quiet output blocks the others. Fix: poll with
-`timeout_ms = 0` per output and sleep once per round, which is what the
-high-density detector does.
+`timeout_ms = 0` per output and sleep only after an idle round, as
+`multi-stream-multi-model` does.
 
 **Forgetting `close_input()` turns a clean shutdown into a timeout.** Without
 it, pullers cannot tell the difference between "the producer is done" and "the
@@ -203,10 +203,10 @@ or `DropIncoming`, and the frame was not accepted.
 
 ## Used in
 
-- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — the four-way `PullStatus` loop over many named outputs
+- [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/) — C++ checks the shared `detections` output with [pull_status_has_sample](../../../support/cpp/sima_examples/pull_status.h)
 - [superpoint-feature-extractor](../../../examples/feature-extraction/superpoint-feature-extractor/) — pulls NV12 frames from a named `Output` and runs each one through a `Model::Runner`
 - [single-stream-object-detector](../../../examples/object-detection/single-stream-object-detector/), [high-density-multi-stream-object-detector](../../../examples/object-detection/high-density-multi-stream-object-detector/), [multi-stream-obb-detector](../../../examples/object-detection/multi-stream-obb-detector/), [multi-stream-pose-estimator](../../../examples/pose-estimation/multi-stream-pose-estimator/), and superpoint-feature-extractor — the Python one-output end-of-stream check with `can_pull()`
-- [fastflow-anomaly-detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/) — the Python `pull_result_has_sample` workaround
+- [fastflow-anomaly-detector](../../../examples/anomaly-detection/fastflow-anomaly-detector/) — Python checks `can_pull()` in `send_regions` when the pull returns `None`
 - [rfdetr-detection-segmentation](../../../examples/object-detection/rfdetr-detection-segmentation/) — `close_input()` at shutdown, both languages
 
 ## Source

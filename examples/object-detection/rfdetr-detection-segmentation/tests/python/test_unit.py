@@ -21,6 +21,14 @@ pytestmark = pytest.mark.unit
 LABELS = ["N/A", "person"] + ["N/A"] * 89
 
 
+def test_rejects_compact_coco_labels_before_opening_the_stream(tmp_path):
+    labels = EXAMPLE_DIR.parents[2] / "support/labels/coco80.txt"
+    config = tmp_path / "config.yaml"
+    config.write_text(f"model:\n  labels: {labels}\n")
+    with pytest.raises(ValueError, match="model.labels must contain 91 labels"):
+        main_module.main(["--config", str(config)])
+
+
 def test_shipped_config_names_a_supported_model_stream_and_labels():
     """The checks the application leaves to its config: the values it reads are usable."""
     config = shipped_config(COMMON_DIR / "config.yaml")
