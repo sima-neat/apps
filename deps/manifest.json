@@ -1,7 +1,7 @@
 {
   "neat-core": {
-    "ref": "v1.0.0_B3120",
-    "spec": "9978d7bca2f5"
+    "ref": "v1.0.0_B3393",
+    "spec": "d98360382974"
   },
   "sdk": {
     "channel": "develop"
@@ -9,5 +9,5 @@
   "platform-version": "3.1.0",
   "modelzoo-version": "3.0.0",
   "package-version": "1.0.0",
-  "elxr_version": "3.1.0_develop_B3120"
+  "elxr_version": "3.1.0_develop_B3393"
 }
