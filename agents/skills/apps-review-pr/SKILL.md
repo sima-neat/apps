@@ -50,7 +50,9 @@ finding against the current diff.
   that restates the code, runs past two lines, or carries evidence that belongs in the pull
   request or the cheat sheet.
 - **Behavior:** the example meets `agents/rules.md` "Behavior": matched languages, Insight for
-  real-time visualization, and measured performance changes.
+  real-time visualization, and measured performance changes. For each Core option the
+  example sets, check what changes after Core applies defaults and presets. Report settings
+  that have no effect.
 - **Config:** keys follow `agents/rules.md` "Config keys". Compare each key the change adds
   with every `meaning` in `examples/config-keys.yaml`, and report a key that renames or
   restates in another unit a setting a listed key covers, naming the key to use. Report an
@@ -66,8 +68,10 @@ finding against the current diff.
 - **Demonstration:** every prerequisite meets `agents/rules.md` "Documentation and
   publication". A fixture a test creates does not count.
 - **Outputs:** what the customer sees is true. Inspect printed results, saved files, overlays,
-  labels, and metadata, including a run with no detections when one applies. Each number names
-  what it measures and its unit, and a failed operation reports a failure.
+  labels, and metadata, including a run with no detections when one applies. Check that the
+  example distinguishes a valid empty result from a missing or incorrect result.
+  Compare the preview with the output of this version. Each number names what it measures
+  and its unit, and a failed operation reports a failure.
 - **Models:** the README's model source matches the example's `tests/test-scope.yaml` and
   follows the order `CONTRIBUTING.md` gives.
 - **Documentation:** read every added, changed, or deleted Markdown file as customer content.
@@ -108,7 +112,9 @@ finding against the current diff.
 - **Package:** one customer workflow works from the package: install with
   `sima-cli neat install apps@<branch>`, configure, run, and inspect the result, and the
   description records it. Report source-only paths, missing packaged files, and customer
-  options spread across config, CLI arguments, and environment variables. When sima-cli runs
+  options spread across config, CLI arguments, and environment variables. Trace each runtime
+  asset to the path the example reads in the installed bundle and, when supported, in the
+  single example fetched by `scripts/get-example.sh`. When sima-cli runs
   without a terminal and a newer sima-cli is published, its update question aborts the call.
   Set `SIMA_CLI_CHECK_FOR_UPDATE=0`, or `SIMA_CLI_AUTO_ACCEPT_UPDATE=1` to update instead.
 - **Commands:** README guidance and commands, including every model download, configuration
