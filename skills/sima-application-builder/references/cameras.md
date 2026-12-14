@@ -3,6 +3,7 @@
 Core's `mipi-camera-input.md` and `usb-camera-input.md`, under
 `docs/develop-apps/advanced-concepts/application-design/`, list the supported cameras and
 modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the options.
+[Python spellings](api-surface-map.md#python-spellings) converts the C++ names used here.
 
 - **MIPI camera:** capture is zero-copy. Set `allow_cpu_fallback` only as a deliberate
   compatibility choice. `CameraInputOptions::leaky_queue` defaults to `true` with a
@@ -27,15 +28,15 @@ modes. `include/nodes/io/CameraInput.h` and `UsbCameraInput.h` define the option
 - **Camera to a model and to Insight:** connect the camera graph to the model and to
   `VideoSender` directly, with no `graphs.branch` or `Input` node between them. Link it into the
   model with `RealtimeLatestByStream`, so the model works on the newest frame, and to the sender
-  with a plain link, so the video keeps every frame. On a DevKit with a 1920 × 1080 camera at
-  30 fps, YOLO26n returned 30 results/s and Insight received 30 fps video.
+  with a plain link, so the video keeps every frame.
 - **Camera to a model, to Insight, and to the application:** use this when the application also
-  reads each frame, such as to crop the detected objects. Branch the camera's frames as the
-  graph topologies reference describes ("A second model on crops of the detected objects"). Link
+  reads each frame, such as to crop the detected objects. Branch the camera's frames as
+  [Combine inputs with models](graph-topologies.md#combine-inputs-with-models) describes
+  ("A second model on crops of the detected objects"). Link
   the camera into the `Branch` with `RealtimeLatestByStream`, and to the sender with a plain
   link. The model then reads the `Input` named after its `Branch` output, so add it with the
   default route: `upstream_name` is only for a model the camera feeds directly. Release each
-  pulled frame before the next pull, as the graph topologies reference says ("Output memory").
+  pulled frame before the next pull, as [Output memory](graph-topologies.md#output-memory) says.
 - **Camera modes above 1920 × 1080:** the model's preprocessing takes frames up to
   1920 × 1080 by default. For a larger mode, set `preprocess.input_max_width` and
   `input_max_height` to the mode's size.

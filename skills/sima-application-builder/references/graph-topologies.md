@@ -1,9 +1,12 @@
 # Graph Topologies
 
-How to start a `Graph` at its input, combine it with models and outputs, and drive the `Run`.
 The installed headers under `nodes/`, `nodes/groups/`, and `pipeline/` define every node and
 option and show each default. Set only the options whose default does not fit. Core's
 `docs/develop-apps/development-workflow/graph.mdx` and `pipeline.mdx` explain them.
+
+- [Python spellings](api-surface-map.md#python-spellings) converts the C++ names used here.
+- A value quoted from an example, such as `latency_ms = 100`, is that example's setting for
+  its workload. Keep the default until a measurement on the DevKit justifies another value.
 
 ## Pick the input
 
@@ -19,13 +22,43 @@ option and show each default. Set only the options whose default does not fit. C
 | A USB webcam | `nodes::UsbCameraInput` ([cameras](cameras.md)) |
 | Streams the PC sends to a Modalix PCIe Card | `nodes::PCIeSrc`, one decoder graph per output `src_N` |
 
+## Probe each live feed
+
+Read each feed's codec, size, and rate before you fix its settings. A Modalix DevKit ships no
+`ffprobe`, so run this where FFmpeg is installed and the feed is reachable:
+
+```bash
+ffprobe -v error -select_streams v:0 \
+  -show_entries stream=codec_name,width,height,avg_frame_rate,has_b_frames \
+  -of default=noprint_wrappers=1 <rtsp-url>
+```
+
+- **Two rates.** The source rate is what the feed sends. The required result rate is what the
+  customer needs at the receiver. `source_fps`, `SimaDecodeOptions::dec_fps`, and the `CapsRaw`
+  rate describe the video format. None of them lowers the inference rate.
+- **Leave an announced rate open.** Those three rates are whole numbers. Leave them unset for a
+  feed that announces its rate, because a declared rate that differs from the stream's can
+  stop startup. A probed 30 for a 30000/1001 stream failed caps negotiation on a DevKit, with
+  `source_fps` on H.265 and with `dec_fps` on H.264. On a Modalix PCIe Card it stopped with
+  `not-negotiated` behind `CapsRaw`. `CapsRaw` leaves the rate open for `0` as for `-1`.
+- **Fewer results than frames.** If the customer accepts skipped frames, skip them after the
+  decoder on the model branch. See
+  [Keep every frame or the newest](#keep-every-frame-or-the-newest).
+- **Estimate the decode load.** Every stream is decoded at its source rate, so a lower result
+  rate after the decoder does not lower that load. Sum width times height times frames per
+  second over all streams. One 1080p30 stream is about 62 million pixels per second. Compare
+  the sum with the decoder rate on the [hardware page](https://developer.sima.ai/hardware),
+  which lists the H.264/H.265 decoder at 4Kp60, about 498 million pixels per second. That page
+  states no capacity for several streams. So report the ratio, such as "about 6 times the
+  rated pixel rate", as a planning estimate that the DevKit measurement decides. Never turn it
+  into a number of cameras that one DevKit takes.
+
 ## RTSP and decoder options
 
 `RtspEncodedInputOptions` (C++ `nodes::groups`, Python `pyneat.RtspEncodedInputOptions`):
 
 - `url` and `codec` (`RtspCodec::H264`, `H265`, or `MJPEG`) for every stream.
-- `tcp` (default `true`) and `latency_ms`, the jitter buffer (default `200`). The high-density
-  example sets `latency_ms = 100`.
+- `tcp` (default `true`) and `latency_ms`, the jitter buffer (default `200`).
 - `payload_type` filters the RTP packets by payload type. The default, `-1`, accepts only the
   codec's default: 96 for H.264 and H.265, 26 for MJPEG. `0` accepts any type. Set `0` when a
   camera may announce another dynamic type: Core puts the type in the caps before the
@@ -34,23 +67,22 @@ option and show each default. Set only the options whose default does not fit. C
   matters more than freshness.
 - `buffer_mode = "none"` keeps the RTP timestamps as sent. The RF-DETR example sets it for TCP
   sources, because arrival-time corrections drift during high-rate replay.
-- Frame rate and caps for H.264:
-  - With `auto_caps_from_stream = true` (the default), Neat reads the size and rate from the
-    stream and uses `fallback_h264_width` and `fallback_h264_height` when the stream lacks them.
-    `fallback_h264_fps` has no effect when `source_fps` or `h264_fps` is set.
-  - With `auto_caps_from_stream = false`, Neat takes the rate from `source_fps` or `h264_fps`,
-    then `fallback_h264_fps`, and the size from `h264_width` and `h264_height`, then the
-    fallback fields. The build fails when the rate or a dimension is still missing.
-  - The high-density example sets the fallback fields to the stream's size and rate, turns
-    auto caps off when its configuration gives the rate, and leaves them on when it does not.
-- `source_fps` declares the rate for H.265 and MJPEG too. Set it when the stream does not
+- H.264 size and rate: with `auto_caps_from_stream = true` (the default), Neat reads them from
+  the stream and uses `fallback_h264_width` and `fallback_h264_height` when the stream lacks
+  them. `fallback_h264_fps` has no effect when `source_fps` or `h264_fps` is set. With `false`,
+  Neat takes the rate from `source_fps` or `h264_fps`, then `fallback_h264_fps`, and the size
+  from `h264_width` and `h264_height`, then the fallback fields. The build fails when the rate
+  or a dimension is still missing.
+- `source_fps` declares the rate for H.265 and MJPEG too. Set it only when the stream does not
   announce one, as some MJPEG cameras do not.
-- `source_fps`, `SimaDecodeOptions::dec_fps`, and the `CapsRaw` rate are whole numbers. Leave
-  them unset for a stream that announces its rate. A probed 30 for a 30000/1001 stream can fail
-  caps negotiation. Measured on a DevKit with a Neat Core 0.7 pre-release: `source_fps = 30`
-  on H.265 failed at the RTSP source in every run. On Neat Core 0.6.2, `dec_fps = 30` on H.264
-  failed in some runs; a re-encoded 30000/1001 clip did not reproduce that on 0.6.2 or 0.7.
-  `CapsRaw` leaves the rate open for `0` as for `-1`.
+- `reconnect_interval_sec` is the number of seconds without media before Core retries the
+  source. The default, `0`, disables automatic reconnect. `reconnect_attempts` is the number of
+  retries per outage: `-1`, the default, is unlimited, and `0` only reports the loss.
+  `Run::poll_source_event()` returns the next source transition, or no value when none is
+  pending. The `SourceEvent` names the `source` and its `SourceStatus`: `Reconnecting`,
+  `Recovered`, or `Disconnected`. Core 0.6.2 has none of these, as
+  [Check the installed version](api-surface-map.md#check-the-installed-version) says. There,
+  keep the plan's stream-failure behavior, and name any fallback in the plan.
 
 `SimaDecodeOptions` (Python `pyneat.SimaDecodeOptions`) for `nodes::SimaDecode`:
 
@@ -58,33 +90,37 @@ option and show each default. Set only the options whose default does not fit. C
   default is `H264`, so set it for every other codec.
 - `dec_width`, `dec_height`, and `dec_fps` default to the upstream values. Set `dec_width` and
   `dec_height` to the stream's own size. The model's preprocessing resizes later. Leave `dec_fps`
-  at its default for a stream that announces its rate, as the item on whole-number rates above
-  says.
-- `next_element` selects the decoder's downstream consumer: `"DSP"` for the DSP (EV74) or
-  `"CPU"`, in upper case. The legacy `"CVU"` and `"APU"` still work. The high-density
-  example sets `"DSP"`, where its frames go to the model's DSP preprocessing.
+  at its default for a stream that announces its rate, as
+  [Probe each live feed](#probe-each-live-feed) says.
+- `next_element` names the decoder's downstream consumer: `"DSP"` for the DSP (EV74) or
+  `"CPU"`, in upper case. It does not place the
+  model's stages, which `execution_plan(...)` shows.
   `decoder_name` names the element and its output buffer. The model's preprocessing reads the
   buffer named by `Model::Options::upstream_name`, `"decoder"` by default.
-- `num_buffers`, `input_buffers`, `decoder_tuning`, and `memory_opt` trade memory for
-  throughput. The high-density detector reads `num_buffers` from `input.decoder_buffers`
-  and fixes the other three at `2`, `throughput-low-latency`, and `true`. RF-DETR keeps the
-  defaults for every codec. See the `sima-application-optimizer` tuning reference.
+- `decoder_tuning` selects the decoder profile. For a live stream whose results show on its
+  video, set `"throughput-low-latency"` from the start when the probe shows
+  `has_b_frames=0`. On a DevKit, one RTSP application's boxes reached Insight 200 ms after
+  their frame with the default profile and 35 ms with this one, at the same result rate and
+  CPU. The profile turns off picture reordering, so leave `decoder_tuning` unset for a stream
+  with B-frames, and state the condition in the application's README.
+- `num_buffers`, `input_buffers`, and `memory_opt` trade memory for throughput, as the
+  `sima-application-optimizer` skill's tuning reference ("Queues, buffers, and placement")
+  says.
 
 The high-density decoder subgraph ends with `nodes::CapsRaw("NV12", width, height, fps)` before
 its `Output`, which fixes the format handed to the model. When the caps name a size, each stream
-must match it exactly, or the graph stops with `not-negotiated`. On a Modalix PCIe Card running
-yolo26n w8a8, a named rate failed the same way: a stream at 29.97 FPS behind `CapsRaw` 30
-stopped with `not-negotiated`. Other boards were not checked. `fps` is a whole number, so a
-fractional rate cannot be set. Take the caps from the stream, or require streams at exactly the
-configured size and whole-number rate.
+must match it exactly, or the graph stops with `not-negotiated`. A named rate fails the same
+way, as [Probe each live feed](#probe-each-live-feed) says. Take the caps from the stream, or
+require streams at exactly the configured size and whole-number rate.
 
 ## Build the graph
 
 - `add(...)` appends a stage to a linear chain.
 - `connect(a, b, link_options)` joins two graphs. Use it to send one producer to several
   consumers, join several producers into one consumer, or join subgraphs built separately.
-  A plain `connect(a, b)` is lossless, except that Core promotes live fan-in with the default
-  policy to latest-by-stream.
+  A plain `connect(a, b)` drops nothing on that link, except on live fan-in, as
+  [Keep every frame or the newest](#keep-every-frame-or-the-newest) says. Stages before and
+  after the link can still drop frames.
 - `model.graph()` returns the model's route as one stage. Add or connect it. A default
   `nodes::Input` wired straight to one model image input takes that input's image format. Give
   the `Input` explicit options when it feeds several models.
@@ -96,9 +132,8 @@ configured size and whole-number rate.
   each `connect` creates two copies.
 - **A subgraph that starts at `nodes::Input`:** put the `Input` alone in its own graph and
   `connect` that graph to the first stage. Adding the `Input` and the next stage to one graph
-  with `add` fails at build with `internal runtime-port edge is missing ports`. This applies
-  only where a graph starts at `Input`, such as the shared detector below. A subgraph that starts
-  at another node, such as the decoder subgraph, is built with `add`.
+  with `add` fails at build with `internal runtime-port edge is missing ports`. For other starting
+  nodes, use `add` as in the decoder below.
 - For a model with several inputs, name each upstream `Output` after the model input it feeds.
   `model.graph().inputs()` lists those names.
 
@@ -106,39 +141,45 @@ configured size and whole-number rate.
 
 Each of these drops stale frames or results in favor of newer ones:
 
-- `GraphLinkPolicy::RealtimeLatestByStream` on a link
+- `GraphLinkPolicy::RealtimeLatestByStream` on a link (Python
+  `pyneat.GraphLinkPolicy.RealtimeLatestByStream`)
 - a `nodes::Queue` with `QueueOptions::max_buffers` and `OverflowPolicy::KeepLatest`
-- `OutputOptions::Latest()` on an output
+- `OutputOptions::Latest()` on an output (Python `pyneat.OutputOptions.latest()`)
 - `RunOptions::preset = RunPreset::Realtime`, which sets small queues with `KeepLatest`
   overflow, and which both examples use for live input
 
-Keep plain links and `OutputOptions::EveryFrame(n)`, which holds up to `n` results, on paths
-that must process every frame. That includes every link to a `VideoSender`, as
-[Application output](application-output.md) explains.
+Keep plain links and `OutputOptions::EveryFrame(n)` (Python
+`pyneat.OutputOptions.every_frame(n)`), which holds up to `n` results, on paths that must
+process every frame. That includes every link to a `VideoSender`, as
+[Video to Insight](application-output.md#video-to-insight) explains.
+
+Several live streams that join one model are always latest-by-stream, because Core promotes
+their plain links. A waiting frame is replaced only when its stream's next frame arrives first.
+So a shared model processes every frame only while it keeps pace: leave rate to spare, and
+count each stream's results against its source frames.
 
 Keep a plain link on encoded H.264 or H.265 that goes into a decoder whose frames the
 application processes. A realtime link drops encoded frames there, and every frame after a
 dropped one decodes corrupted until the next keyframe.
 
 `GraphLinkOptions::queue_depth` has no effect: a realtime link keeps one pending sample per
-stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, or a
-`nodes::Queue` with `max_buffers`. See `GraphLinkOptions` in `include/pipeline/GraphOptions.h`.
+stream. To add buffering, use `OutputOptions` on the `Output`, or a `nodes::Queue` with
+`max_buffers`.
 
 ## Combine inputs with models
 
 - **One stream, one model:** `RtspEncodedInput → decoder → model.graph() → Output`. To give the
   model the newest frame when inference lags, the RF-DETR example puts a `KeepLatest`
   `nodes::Queue` with `max_buffers = 4` before the model.
-- **One stream, model and Insight video:** connect the `RtspEncodedInput` graph both to the
-  decoder and to a `VideoSender`. Neat reads the stream once and feeds both.
-  [Application output](application-output.md) owns the sender options and the link to it.
-- **Many streams, one model:** see [Many streams, one model](#many-streams-one-model).
+- **One stream, model and Insight video:** read the stream once. Connect the
+  `RtspEncodedInput` graph to the decoder and to a `VideoSender`, as "Encoded passthrough beside
+  inference" in [Video to Insight](application-output.md#video-to-insight) shows.
+- **[Many streams, one model](#many-streams-one-model).**
 - **Many streams, a different model on each:** build one parent graph and run it with one `Run`.
   For each stream, connect `RtspEncodedInput → SimaDecode → model graph → Output("results_<i>")`
   with a `RealtimeLatestByStream` link from the decoder to the model. Pull every `results_<i>` in
-  one loop. A slowed model slows only its own stream: on a DevKit with Neat Core 0.6.2, MLA at
-  1 GHz, and four 1280x720@30 H.264 streams, one model held to 10 or 1 results/s left the other
-  three at 30 results/s. An oversubscribed MLA was not measured. Bound each model's frames with
+  one loop. A slowed model slows only its own stream, as measured on a DevKit with four
+  streams. An oversubscribed MLA was not measured. Bound each model's frames with
   `SimaDecodeOptions::num_buffers`, because the link's in-flight cap does not, as the optimizer
   skill's tuning reference ("Share the model across streams") says.
 - **Results joined by frame:** before a `graphs::Combine` with `CombinePolicy::ByFrame` or
@@ -157,19 +198,22 @@ stream. Do not raise it to add buffering. Use `OutputOptions` on the `Output`, o
   - The first model runs in the `Graph` and ends at `Output("backbone")`. The second runs as a
     `Model::Runner`, built with a seed of zero tensors shaped by `input_specs()` and with
     `RunOptions::output_memory = OutputMemory::Owned`.
-  - Set `OutputOptions::placement = OutputPlacement::DSP` (Python
+  - Core 0.6.2 has no `OutputPlacement`, as
+    [Check the installed version](api-surface-map.md#check-the-installed-version) says. There,
+    inspect the consumer's input requirements and test the handoff on the DevKit before you
+    choose a design.
+  - Where it exists, set `OutputOptions::placement = OutputPlacement::DSP` (Python
     `pyneat.OutputPlacement.DSP`) on the first model's `Output` when the application pushes
     the pulled tensors into a separately built graph or `Model::Runner` whose input stage runs
     on the DSP, which `AUTO` picks whenever the DSP can run it. Core plans each graph on its
     own, so it cannot see that consumer. Without the placement, that stage fails with
-    `Buffer memory is not accessible to the selected device`, as measured on a Modalix DevKit.
-    With a CPU input stage, a DMA-BUF tensor pushes as it is, and the placement only adds CPU
-    work. A tensor in host memory, such as an `Owned` result, fails that push with
+    `Buffer memory is not accessible to the selected device`. With `DSP`, Core allocates the
+    output in DSP-accessible memory, and the pulled tensor passes without a copy. With a CPU
+    input stage, a DMA-BUF tensor pushes as it is, and the placement only adds CPU work. A
+    tensor in host memory, such as an `Owned` result, fails that push with
     `CPU-backed Tensor pushed into a device-visible DSP/DMS route` unless `dsp()` copies it
-    first. With `DSP`, Core allocates the output in DSP-accessible memory, and the pulled
-    tensor passes without a copy. In the RF-DETR example, `AUTO` puts the transformer's input
-    stage on the DSP. For a first model built with `Model::build`, set
-    `RouteOptions::output.placement` (Python `pyneat.ModelRouteOptions().output.placement`).
+    first. For a first model built with `Model::build`, set `RouteOptions::output.placement`
+    (Python `pyneat.ModelRouteOptions().output.placement`).
   - Leave the first `Run`'s `RunOptions::output_memory` at the default `Auto`. Its build
     rejects `Owned` with DSP placement. The second runner keeps `Owned`.
   - Two kinds of output cannot take the placement: one with no Core-allocated tensor before
@@ -221,27 +265,33 @@ run = graph.build(run_options)
 - Each decoder subgraph ends at `Output("detector_frame")`, the name of the detector's `Input`.
 - Every stream sharing the model needs the same frame size. A stream of another size fails
   `build()` with `input spec mismatch for port 'in' (width)`. Read each stream's size before
-  building, as the example does with its RTSP probe.
+  building, as the example does with its RTSP probe. Give the streams of another size their own
+  model and graph, and state the added model memory in the plan.
 - Streams of different frame rates can share the model through their `RealtimeLatestByStream`
-  links. On a Modalix DevKit with Neat Core 0.6.2, a 25 FPS and a 29.97 FPS RTSP stream fed one
-  yolo26m w8a8 model, with no rate declared. Each kept its own rate: 25 and 30 results per
-  second. When a branch declares a rate, as `source_fps` (H.265), `dec_fps`, or the `CapsRaw`
-  rate does, every branch needs the same one. Another declared rate fails `build()` with
-  `branch output caps differ for framerate`.
-- `model.input_appsrc_options(False)` has `block = true`, so frames wait at the model's input
-  and the dropping happens on the links. `max_bytes` bounds the bytes queued there.
-- `detector_link(index)` is a `GraphLinkOptions` with
-  `policy = GraphLinkPolicy::RealtimeLatestByStream`, `stream_id = f"stream{index}"`,
-  `max_inflight_per_stream`, and `max_inflight_total`. The pulled `Sample` carries the
-  `stream_id`, so one pull loop on `detections` routes each result to its stream. With one
-  source, the sample carries the decoder name instead, so route it to stream 0.
-- `RunOptions` sets `preset = RunPreset::Realtime`, `queue_depth`, and
-  `output_memory = OutputMemory::ZeroCopy`.
+  links, and each keeps its own rate when no branch declares one. When a branch declares a rate,
+  as `source_fps` (H.265), `dec_fps`, or the `CapsRaw` rate does, every branch needs the same
+  one. Another declared rate fails `build()` with `branch output caps differ for framerate`.
+- `model.input_appsrc_options(False)` has `block` set, so frames wait at the model's input and
+  the dropping happens on the links. `max_bytes` bounds the bytes queued there.
+- `detector_link(index)` returns a `pyneat.GraphLinkOptions` with
+  `policy = pyneat.GraphLinkPolicy.RealtimeLatestByStream`, `stream_id = f"stream{index}"`,
+  `max_inflight_per_stream`, and `max_inflight_total` (see
+  [Share the model across streams](../../sima-application-optimizer/references/tuning.md#share-the-model-across-streams)).
+- **Route each result by its stream.** The pulled `Sample` carries the `stream_id`, so one pull
+  loop on `detections` routes each result to its stream. With one source, the sample can carry
+  the decoder name instead, so route every result to the sole output. With several sources,
+  look the `stream_id` up in the channel map and report an unknown ID. A skipped result does
+  not show in a clean exit.
+- `run_options` is a `pyneat.RunOptions` with `preset = pyneat.RunPreset.Realtime`,
+  `queue_depth`, and `output_memory = pyneat.OutputMemory.ZeroCopy`.
 
-The high-density example's three profiles set these values. They are that example's starting
-settings, not the DevKit's capacity, which only a measurement shows. The example sets
-`OutputOptions::EveryFrame(n)` on `detections` and `RunOptions::queue_depth` to the same value,
-and sets both in-flight caps. Start from the row closest to your stream count and rate.
+The high-density example's three profiles set these values, with `OutputOptions::EveryFrame(n)`
+on `detections` equal to `RunOptions::queue_depth`. They are that example's starting settings,
+not the DevKit's capacity, which only a measurement shows. Start from the closest row.
+Sharing one model needs none of them. In an application that already runs, change them one
+at a time, each after a measurement points at it.
+
+Changing these values for speed belongs to the `sima-application-optimizer` skill.
 
 | Streams and rate | `max_inflight_per_stream` | `max_inflight_total` | `EveryFrame(n)` and `queue_depth` | `internal_queue_depth` | Decoder `num_buffers` |
 |---|---|---|---|---|---|
@@ -252,15 +302,13 @@ and sets both in-flight caps. Start from the row closest to your stream count an
 On a Modalix PCIe Card, when the PC sends the streams and receives the results, start from
 `nodes::PCIeSrc` and connect each stream's output to its own decoder graph with
 `Graph::connect(source, "src_" + std::to_string(index), decoder)`. Python has no `connect` that
-takes an output name, so this graph is C++ only. Do not end it with `nodes::PCIeSink`: it emits
-one `neatpciesink` element with no per-stream inputs, and that element takes each stream on its
-own `sink_N` pad and refuses a buffer whose `stream-id` differs from the pad's. Route each result
-by its `stream-id` to its stream's pad instead, as the PCIe high-density example's
-`PcieResultSink` node does. A card that stops returning results does not recover: reboot it
-before the next session. With 60 streams a start sometimes fails, with `Ran out of output
-buffers` in the card's kernel log, and the next start works.
-
-Changing these values for speed belongs to the `sima-application-optimizer` skill.
+takes an output name, so this graph is C++ only. Do not end it with `nodes::PCIeSink`: the node
+has no per-stream inputs, and its `neatpciesink` element takes each stream on its own `sink_N`
+pad and refuses a buffer whose `stream-id` differs from the pad's. Route each result by its
+`stream-id` to its stream's pad instead, as the PCIe high-density example's `PcieResultSink`
+node does. A card that stops returning results does not recover: reboot it before the next
+session. With 60 streams a start sometimes fails, with `Ran out of output buffers` in the
+card's kernel log, and the next start works.
 
 ## Drive the run
 
@@ -280,8 +328,7 @@ Changing these values for speed belongs to the `sima-application-optimizer` skil
 Pushing from one thread and pulling from another is safe. Several threads pushing into the same
 `Run` must take turns behind one lock.
 
-Stop and close the run as [Choose the API shape](api-surface-map.md#choose-the-api-shape)
-says.
+Stop and close the run as [Choose the API shape](api-surface-map.md#choose-the-api-shape) says.
 
 ### Output memory
 
@@ -292,11 +339,10 @@ Choose `RunOptions::output_memory` by how long the application keeps each result
   holding several stalls the producer. In Python, the loop variable keeps the previous result
   until `pull` returns the next one. When a result carries a camera or decoder frame, delete
   the variable at the end of each iteration, because a frame held across the next `pull` slows
-  the source: on a Modalix DevKit, MLA 1 GHz, a 1920 × 1080 camera at 30 fps on a
-  latest-by-stream link returned 20 results/s with the sample held and 30 with it deleted.
-- It keeps results (frame history, a hand-off to another thread): `Owned`.
-  Each pull copies the result into system memory that holds no runtime buffer. The RF-DETR
-  transformer runner uses it so that reading results holds none of the transformer's buffers.
+  the source. On a DevKit, a 30 fps camera on a latest-by-stream link returned 20 results/s
+  with the sample held and 30 with it deleted.
+- It keeps results (frame history, a hand-off to another thread): `Owned`. Each pull copies
+  the result into system memory that holds no runtime buffer.
 
 ### Decoded frames read on the host
 
