@@ -27,6 +27,7 @@ from parallel_apps import (
     DOCKERFILE,
     IMAGE_MODELS,
     app_table,
+    docker,
     entrypoint_config,
     image_workdir,
     run_args,
@@ -187,3 +188,14 @@ def test_run_args_takes_exactly_one_uid_gid_pair(arguments: list[str]) -> None:
     assert result.returncode == 2
     assert "usage:" in result.stderr and "run-args <uid>:<gid>" in result.stderr
     assert result.stdout == ""
+
+
+def test_docker_without_the_cli_reports_a_failed_command(monkeypatch, tmp_path) -> None:
+    # A DevKit without Docker: the e2e skips with the message, and fails under --strict.
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    returncode, stdout, stderr = docker("info")
+
+    assert returncode != 0
+    assert stdout == ""
+    assert "docker" in stderr

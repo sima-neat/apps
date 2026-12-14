@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -30,6 +29,7 @@ from parallel_apps import (
     APPS_ROOT,
     IMAGE_MODELS,
     app_table,
+    docker,
     entrypoint_config,
     image_workdir,
     run_args,
@@ -48,16 +48,6 @@ def _env_int(name: str, default: int) -> int:
     return int(value) if value else default
 
 
-def _docker(*args: str) -> tuple[int, str, str]:
-    """Run a docker command and return its exit code and output. Popen, not run: the harness
-    keeps the output of subprocess.run as the test's logs, and these are not the run."""
-    with subprocess.Popen(
-        ["docker", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
-    ) as process:
-        stdout, stderr = process.communicate()
-    return process.returncode, stdout, stderr
-
-
 @pytest.fixture
 def docker_image(container_image_dir: Path, skip_unless_e2e_ready):
     """Load the container's image from the run's image folder, and remove it afterwards."""
@@ -66,18 +56,18 @@ def docker_image(container_image_dir: Path, skip_unless_e2e_ready):
         image_file.is_file(),
         f"{image_file} not found; CI builds it with scripts/ci/build_container_images.sh",
     )
-    returncode, stdout, stderr = _docker("info")
+    returncode, stdout, stderr = docker("info")
     skip_unless_e2e_ready(
         returncode == 0, f"docker is not usable on this DevKit: {(stderr or stdout).strip()}"
     )
-    returncode, stdout, stderr = _docker("load", "--input", str(image_file))
+    returncode, stdout, stderr = docker("load", "--input", str(image_file))
     assert returncode == 0, f"docker load failed:\n{stderr}"
     loaded = re.search(r"^Loaded image: (\S+)$", stdout, re.M)
     assert loaded, f"docker load named no image:\n{stdout}"
     try:
         yield loaded.group(1)
     finally:
-        _docker("rmi", "--force", loaded.group(1))
+        docker("rmi", "--force", loaded.group(1))
 
 
 @pytest.mark.e2e
@@ -155,7 +145,7 @@ def test_container_sends_video_and_tracks_for_every_stream(
     finally:
         # A run the deadline killed left its container running, because the Docker client's
         # exit does not stop it.
-        _docker("rm", "--force", name)
+        docker("rm", "--force", name)
 
     assert_every_stream_tracked(
         run, streams=len(urls), frames=FRAMES, metadata_port=metadata_port, classes=classes
