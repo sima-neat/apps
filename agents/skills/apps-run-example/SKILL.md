@@ -55,7 +55,15 @@ references, with the bundle this skill installs as the bundle root. Read
    prepare the models and files, get the input, set the config, run, and check. The bundle
    root is `prebuilt-apps/`, so README commands run there unchanged. For Python, set up the
    environment as [source](references/source.md#python) says. Run C++ unless the user asked
-   for Python or both. Done as those steps say.
+   for Python or both.
+
+   Then check that the run finds something, not only that it sends. Insight counts metadata
+   messages, and an example sends one per frame even when it finds nothing. Read the result
+   counts the example prints, such as `poses=` or `(<n> detections)`. When it prints them
+   only at exit, stop it after the Insight check, read them, and start it again for the user.
+   A count near zero on most frames fails the check: name the input and the count, because
+   the input shows nothing the model finds, or the example is broken. Done when the counts
+   are above zero on most frames, or the failure is reported.
 
 8. **Show the result.** Print what `sima-run-example` step 11 prints, and first the source
    and the commit that ran, and whether the working tree held local changes. Then print one

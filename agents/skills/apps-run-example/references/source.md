@@ -47,15 +47,18 @@ with `neat --json` on the DevKit by the three checks of the customer skill's
 [environment](../../../../skills/sima-run-example/references/environment.md#find-the-example).
 
 `./build.sh` without `--all` builds against the Core already installed where it runs, not
-the one the checkout names. When the two differ, the build can still pass, and the run then
-checks the example on the installed Core only. Put both versions in the plan and let the user
-choose:
+the one the checkout names. When the two differ, the build fails when the Core APIs differ,
+such as `develop` against a 0.6 Core, and when it passes, the run checks the example on the
+installed Core only. Put both versions in the plan and let the user choose:
 
-- run on the installed Core, and name it in the result, or
-- install the checkout's Core first. `./build.sh --only-install-neat-core` installs it where
-  the build runs, through `sima-cli neat install core@<ref>:<spec>`. When the build runs in
-  the SDK, the DevKit needs the same command too. It calls `sudo apt-get`, so the user types
-  the password in their own terminal.
+- run on the installed Core, and name it in the result
+- install the checkout's Core. `./build.sh --only-install-neat-core` installs it where the
+  build runs, through `sima-cli neat install core@<ref>:<spec>`. When the build runs in the
+  SDK, the DevKit needs the same command too. It calls `sudo apt-get`, so the user types the
+  password in their own terminal.
+- when the build runs on the DevKit and the user cannot or will not install, such as on a
+  shared DevKit without `sudo`: unpack the checkout's Core in a folder and use it from there,
+  as [Core without installing](#core-without-installing) says
 
 A run that fails with `error while loading shared libraries: libsima_neat.so.<N>` was built
 against another Core than the DevKit runs.
@@ -99,3 +102,27 @@ pip install -r ${APP_DIR}/src/python/requirements.txt
 ```
 
 Check it with `python3 -c 'import pyneat'` before the run.
+
+## Core without installing
+
+On the DevKit, download the checkout's Core and unpack its packages under the home folder:
+
+```bash
+mkdir -p ~/core-<spec>/dl && cd ~/core-<spec>/dl
+SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install core@<ref>:<spec> -t minimal --download-only -d .
+cd ~/core-<spec> && mkdir root && for d in dl/*.deb; do dpkg-deb -x "$d" root; done
+cat > env.sh <<'ENV'
+R=$HOME/core-<spec>/root
+export LD_LIBRARY_PATH=$R/usr/lib:$R/usr/lib/aarch64-linux-gnu:$R/usr/lib/aarch64-linux-gnu/neat/runtime:$R/usr/lib/aarch64-linux-gnu/neat/codecs:$R/usr/lib/aarch64-linux-gnu/neat/gst-plugins
+export GST_PLUGIN_PATH=$R/usr/lib/aarch64-linux-gnu/neat/gst-plugins
+export GST_REGISTRY=$HOME/core-<spec>/gst-registry.bin
+export CMAKE_PREFIX_PATH=$R/usr
+ENV
+```
+
+Run `source ~/core-<spec>/env.sh` before `./build.sh` and in the same command as every run.
+After the build, `ldd` on the executable shows `libsima_neat` from that folder. The download
+also holds the matching `pyneat-<version>-*.whl`. For Python, install it into the venv of
+[Python](#python) in place of the `.pth` line, because the installed PyNeat belongs to the
+installed Core. Name the unpacked Core in the result.
+
