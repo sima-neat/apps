@@ -16,7 +16,7 @@ classic `*_mpk.tar.gz` archive. `include/neat/genai.h`, `include/genai/`, and Co
 
 Direct in-process calls are the simplest path for embedded logic and tests. Choose
 `GenAIServer` when the boundary is HTTP. An application that detects and then generates holds
-its GenAI model beside its Neat `Model` in one process from Neat Core 0.7.0, as
+its GenAI model beside its Neat `Model` in one process on Neat Core newer than 0.6.2, as
 `examples/genai/tracked-object-describer` does: it loads a `VisionLanguageModel` after the
 detector's `Model` and calls `run()` from a worker thread, so a generation never blocks the pull
 loop. On Neat Core 0.6.2 and older the second of the two fails to open the MLA

@@ -38,7 +38,7 @@ The tracker counts the frames it receives, so a lost track ages by the frames it
 is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses
 another object of its class while both are hidden, or a scene cut gets a new ID.
 
-The application loads the vision-language model beside the detector, so one process holds both. Detection and generation share the MLA, so a description costs frame rate while it runs: `app.max_pending_descriptions` and `app.description_interval_seconds` bound that cost. One process holds a GenAI model and a Neat `Model` from Neat Core 0.7.0; on 0.6.2 and older the second one fails to open the MLA (sima-neat/core#1564). `sima-cli neat install apps` installs a Neat Library that supports this example.
+The application loads the vision-language model beside the detector, so one process holds both. Detection and generation share the MLA, so a description costs frame rate while it runs: `app.max_pending_descriptions` and `app.description_interval_seconds` bound that cost. One process holds a GenAI model and a Neat `Model` on Neat Core newer than 0.6.2; on 0.6.2 and older the second one fails to open the MLA (sima-neat/core#1564). `sima-cli neat install apps` installs a Neat Library that supports this example.
 
 ## Preview
 

@@ -290,7 +290,7 @@ running.
 
 ## Pitfalls
 
-- **A GenAI model and a Neat `Model` share one process from Neat Core 0.7.0.**
+- **A GenAI model and a Neat `Model` share one process on Neat Core newer than 0.6.2.**
   On 0.6.2 and older, whichever is second fails on the MLA handle: with the
   GenAI model first, building the `Model`'s graph ends the program after
   `get_handle:FATAL:cannot respecify argc/argv`, and no `try` block catches
