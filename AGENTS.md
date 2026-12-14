@@ -50,6 +50,7 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
 | use, set, or change a Core API in an example | its page in the [cheat sheet](docs/neat-api-cheat-sheet/README.md), checked as [Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) says |
 | change `skills/` or the cheat sheet, or judge whether a change should | [Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) |
 | change an example's layout, README, test registration, or build | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| build and run an example from this checkout on a DevKit, such as to verify a pull request | [`apps-run-example`](agents/skills/apps-run-example/SKILL.md) |
 
 ## Keep these files true
 
