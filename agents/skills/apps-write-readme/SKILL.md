@@ -23,7 +23,8 @@ review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
    item on the list has a source in the config, the code, or the run.
 2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
    replace it with a link to the file that owns the fact, or to delete it, as [Keep](#keep) and
-   [Leave out](#leave-out) say. The step is done when each sentence has a mark and you can name
+   [Leave out](#leave-out) say. If a sentence has no source in the config, the code, or the run,
+   delete it or replace it. The step is done when each sentence has a mark and you can name
    the reader who would stop without it.
 3. **Write the sections.** Start from the [template](../../../examples/TEMPLATE_README.md) and
    write the sections in the contract's order, with the additions in
@@ -36,10 +37,11 @@ review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and
    tables outside code hold no semicolon and no em dash, and each fact appears once.
-6. **Read it as the customer.** Run each command from the installed package as written, or
-   mark it `not verified` in the pull request. Delete each sentence whose removal changes
-   nothing the customer does. The step is done when every command ran or is marked, and every
-   sentence left has a reader who needs it.
+6. **Read it as the customer.** Run each command from the installed package as written. If you
+   cannot run it, mark it `not verified` in the pull request, or in the review report when
+   there is no pull request. Delete each sentence whose removal changes nothing the customer
+   does. The step is done when every command ran or is marked, and every sentence left has a
+   reader who needs it.
 
 ## Keep
 
@@ -72,12 +74,14 @@ Each item names where its text goes instead.
   [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says.
 - **History.** A sentence about an earlier release, a renamed folder, or a deprecated alias
   goes in the commit message or the pull request.
-- **Measurements outside `Performance`.** A frame rate, latency, or clock figure goes in
-  `Performance`, with the DevKit, the Core release, and the input that produced it. This rule
-  belongs to this skill.
+- **Measurements outside `Performance`.** A measured figure, such as a frame rate, latency,
+  bitrate, or clock, goes in `Performance`, with the DevKit, the Core release, and the input
+  that produced it. A hardware or protocol limit is a condition, so it stays and appears once.
+  This rule belongs to this skill.
 - **Test requirements.** A threshold that only the tests enforce stays in the tests.
-- **Internal tuning in `Concept`.** Queue depths, frames in flight, and buffer counts stay in
-  the code. `Concept` says what the application does and what it produces.
+- **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets. Queue
+  depths, buffer counts, pixel formats, preprocessing constants, and the reason Core lacks a
+  feature stay in the code.
 
 ## Section notes
 
@@ -90,20 +94,28 @@ These notes add to the contract and do not repeat it.
   template and the contract. This rule covers the content: a punctuation fix that the
   [language rules](../../references/writing.md#language) call for, such as a semicolon
   replaced with a period, keeps the content and is allowed.
-- `Concept`: after the summary and the image, say in a few sentences what the application does
-  with each input. Behavior goes here and in no other section.
+- `Concept`: after the summary and the image, or one image per input mode, say in a few
+  sentences what the application does with each input. `Concept` owns what the application
+  does, and other sections state only the conditions and the output that follow from it.
 - `Prepare the Model`: keep the one form that fits the model, the model browser or the Model
   Zoo, and delete the other. [Model Documentation](../../../CONTRIBUTING.md#model-documentation)
   lists what the section names.
 - `Prepare` sections after the model: write one section for each thing the run reads, each
   with the commands that make it.
-- `Configure`: write one bullet per key the customer edits. Leave out a key whose shipped
-  value works for every customer.
-- `Expected Result`: copy the lines from a real run, and replace the values that change from
-  run to run with placeholders. For files, name the folder and the file name pattern.
-- `Troubleshooting`: write one bullet per error this example can print, with the condition
-  first and then the fix. Copy the error text from the code exactly as the code prints it,
-  with a placeholder for each part that changes.
+- `Configure`: write one bullet per key the customer must set, such as a host, a URL, an input,
+  or a placeholder in the config. Name the inputs the contract asks for even when their shipped
+  value works. A key the customer changes only under a condition goes in `Troubleshooting`
+  with that condition.
+- `Expected Result`: copy the lines from a real run. Use placeholders for the values that depend
+  on the customer's setup or config, such as hosts, ports, codecs, and frame sizes, and keep the
+  values that the shipped input always gives. Say which output is normal, such as no result for
+  one input. For files, name the folder and the file name pattern.
+- `Troubleshooting`: write one bullet per error that the example's code or the shared code in
+  `support/` can print, and one per symptom the customer can see, with the condition first and
+  then the fix. Copy the error text from the code exactly as the code prints it, with a
+  placeholder for each part that changes. When C++ and Python print different text, quote both.
+  For an error that Core prints, or a traceback, describe the condition, and quote text only
+  from a real run.
 
 ## Examples
 
@@ -129,6 +141,6 @@ These notes add to the contract and do not repeat it.
 ## Writing
 
 - Follow the [language rules](../../references/writing.md#language).
-- Lay out lines and paragraphs as the template does.
+- Write each paragraph and each list item on one line, as the template does.
 - Name each thing as the config, the code, and Insight name it, and keep that name in every
   section.
