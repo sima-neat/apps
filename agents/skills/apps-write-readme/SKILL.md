@@ -30,10 +30,13 @@ review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
    write the sections in the contract's order, with the additions in
    [Section notes](#section-notes). The step is done when each section from `Prerequisites` to
    `Run` is one step the customer takes and `python3 scripts/validate_readmes.py` passes.
-4. **Check the run inputs.** Compare the README with the config that the `Run` command reads.
+4. **Check the run inputs.** Compare the README with the config that the `Run` command reads,
+   and find the config's input kind in the table of
+   [requirements](../../../skills/sima-run-example/references/requirements.md#the-input-kind).
    The step is done when each input the config needs has a source in the README: the catalog
-   video and its FPS, or the folder under `assets/datasets/` that `input.source` holds, every
-   `Prepare` section that makes a file the run reads, and the lines `Expected Result` shows.
+   video and its FPS for a stream, the folder under `assets/datasets/` that `input.source` or
+   `io.input_dir` holds, how to find the camera for a camera input, every `Prepare` section
+   that makes a file the run reads, and the lines `Expected Result` shows.
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and
    tables outside code hold no semicolon and no em dash, and each fact appears once.
@@ -74,9 +77,10 @@ Each item names where its text goes instead.
   [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says.
 - **History.** A sentence about an earlier release, a renamed folder, or a deprecated alias
   goes in the commit message or the pull request.
-- **Measurements outside `Performance`.** A measured figure, such as a frame rate, latency,
-  bitrate, or clock, goes in `Performance`, with the DevKit, the Core release, and the input
-  that produced it. A hardware or protocol limit is a condition, so it stays and appears once.
+- **Measurements outside `Performance`.** A measured figure, such as a frame rate, latency, or
+  bitrate, goes in `Performance`, with the DevKit, the Core release, the input that produced
+  it, and the evidence that [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a
+  performance claim. A hardware or protocol limit is a condition, so it stays and appears once.
   This rule belongs to this skill.
 - **Test requirements.** A threshold that only the tests enforce stays in the tests.
 - **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets. Queue
@@ -97,9 +101,11 @@ These notes add to the contract and do not repeat it.
 - `Concept`: after the summary and the image, or one image per input mode, say in a few
   sentences what the application does with each input. `Concept` owns what the application
   does, and other sections state only the conditions and the output that follow from it.
-- `Prepare the Model`: keep the one form that fits the model, the model browser or the Model
-  Zoo, and delete the other. [Model Documentation](../../../CONTRIBUTING.md#model-documentation)
-  lists what the section names.
+- `Prepare the Model`: use the template's form for the source the model comes from, the model
+  browser or the Model Zoo, and delete the other form. For a direct artifact, an example's own
+  installer, or a GenAI setup script, write that source's commands in its place.
+  [Model Documentation](../../../CONTRIBUTING.md#model-documentation) lists the sources and
+  what the section names.
 - `Prepare` sections after the model: write one section for each thing the run reads, each
   with the commands that make it.
 - `Configure`: write one bullet per key the customer must set, such as a host, a URL, an input,
@@ -122,8 +128,9 @@ These notes add to the contract and do not repeat it.
 - **A key retold in prose.** Bad: "The detector drops every box whose confidence is below the
   configured threshold of 0.5." Good: "`inference.min_score` sets the lowest score the
   example keeps."
-- **Shipped values in `Configure`.** Bad: "`<key>` is `<value>` as shipped." Good: "Set
-  `<key>` to `<the place the value comes from>`."
+- **Shipped values in `Configure`.** Bad: "`<key>` is `<value>` as shipped." for a key the
+  customer never changes. Good: leave that key out. For an input the contract asks for, Good:
+  "`<key>` holds `<shipped value>`. Set it to `<your input>` to use your own."
 - **History.** Bad: "Earlier releases served this page from the example itself." Good: one
   sentence that says what the example does today.
 - **Tuning in `Concept`.** Bad: "Each stage keeps two frames in flight to hold latency down."
@@ -141,6 +148,6 @@ These notes add to the contract and do not repeat it.
 ## Writing
 
 - Follow the [language rules](../../references/writing.md#language).
-- Write each paragraph and each list item on one line, as the template does.
+- In the README, write each paragraph and each list item on one line, as the template does.
 - Name each thing as the config, the code, and Insight name it, and keep that name in every
   section.
