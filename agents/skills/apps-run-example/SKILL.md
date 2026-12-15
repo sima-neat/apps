@@ -61,9 +61,12 @@ references, with the bundle this skill installs as the bundle root. Read
    messages, and an example sends one per frame even when it finds nothing. Read the result
    counts the example prints, such as `poses=` or `(<n> detections)`. When it prints them
    only at exit, stop it after the Insight check, read them, and start it again for the user.
-   A count near zero on most frames fails the check: name the input and the count, because
-   the input shows nothing the model finds, or the example is broken. Done when the counts
-   are above zero on most frames, or the failure is reported.
+   When it prints none, such as `single-stream-object-detector`, whose `processed=` counts
+   frames, count them as
+   [requirements](../../../skills/sima-run-example/references/requirements.md#count-the-results)
+   says. A count near zero on most frames fails the check: name the input and the count,
+   because the input shows nothing the model finds, or the example is broken. Done when the
+   counts are above zero on most frames, or the failure is reported.
 
 8. **Show the result.** Print what `sima-run-example` step 11 prints, and first the source
    and the commit that ran, and whether the working tree held local changes. Then print one
