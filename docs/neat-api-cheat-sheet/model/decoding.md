@@ -367,6 +367,11 @@ payload stores whole pixels, so the floats have no fractional part.
   first run with `resize_mode_override='stretch' conflicts with the active
   preprocess resize mode 'letterbox'`. Fix: set the mode in `preprocess.resize`
   instead (see [preprocessing.md](preprocessing.md)).
+- **A SuperPoint profile other than the one the model's page names costs CPU
+  time.** On a DevKit, one application's SuperPoint stage took 91 ms a frame
+  with `SuperPointProfile::LightGlueV1` and 27 ms with `MagicLeapDemoV1`, the
+  profile the `superpoint_open` page names, with about the same number of
+  matches. Fix: set the profile that the model's page names.
 
 ## Used in
 
