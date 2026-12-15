@@ -9,7 +9,7 @@ input:
 
 inference:
   # Spoken language: a code from support/labels/whisper_languages.txt, such as en or de, or auto
-  # to let Whisper detect it.
-  language: auto
+  # to let Whisper detect it. Keep the quotes: YAML reads the bare Norwegian code no as false.
+  language: "auto"
   # transcribe, or translate into English. Whisper large-v3-turbo does not translate.
   task: transcribe

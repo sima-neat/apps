@@ -70,7 +70,7 @@ Open `${APP_DIR}/src/common/config.yaml`.
 
 - `model.path`: the model folder. The table above lists each.
 - `input.source`: a 16 kHz mono 16-bit PCM WAV file. The shipped `assets/datasets/speech/sample.wav` is 42 s of English speech.
-- `inference.language`: the spoken language, a code from `support/labels/whisper_languages.txt` such as `en`, `de`, or `cy`, or `auto` to let Whisper detect it.
+- `inference.language`: the spoken language, a code from `support/labels/whisper_languages.txt` such as `en`, `de`, or `cy`, or `auto` to let Whisper detect it. Keep the value quoted, as the packaged config does: YAML reads a bare Norwegian `no` as `false`, so write `language: "no"`.
 - `inference.task`: `transcribe`, or `translate` to write English text for speech in another language. Whisper large-v3-turbo ignores `translate` and writes the spoken language, so use Whisper small to translate.
 
 To convert another recording, run `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.

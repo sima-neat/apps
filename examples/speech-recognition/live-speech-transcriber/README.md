@@ -90,7 +90,7 @@ Open `${APP_DIR}/src/common/config.yaml`.
   ```bash
   arecord -L | grep -A1 '^plughw'
   ```
-- `inference.language`: for Nemotron, the spoken language, a code from `support/labels/nemotron_languages.txt` such as `en`, `de`, or `fr-CA`, or `auto` to let Nemotron detect it; Nemotron reads its language input from the code's line. Parakeet detects the language itself and ignores the key.
+- `inference.language`: for Nemotron, the spoken language, a code from `support/labels/nemotron_languages.txt` such as `en`, `de`, or `fr-CA`, or `auto` to let Nemotron detect it; Nemotron reads its language input from the code's line. Keep the value quoted, as the packaged config does: YAML reads a bare Norwegian `no` as `false`, so write `language: "no"`. Parakeet detects the language itself and ignores the key.
 
 To convert another recording, run `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
 
