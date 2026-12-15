@@ -6,8 +6,8 @@ description: Write, rewrite, or review an example README so a customer can follo
 # Write an Example README
 
 An example README has two readers. A customer installs the bundle and follows the README from
-the install to a working run. The `sima-run-example` agent runs the example from the README
-alone, as its [requirements](../../../skills/sima-run-example/references/requirements.md)
+the install to a working run. The `sima-run-example` customer skill runs the example from the
+README alone, as its [requirements](../../../skills/sima-run-example/references/requirements.md)
 describe. The [README contract](../../../CONTRIBUTING.md#readme-contract) sets the sections and
 their order, and the [language rules](../../references/writing.md#language) set how each
 sentence reads. This skill decides what each section keeps and what it leaves out. Draw the
@@ -40,7 +40,8 @@ review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
    video and its FPS for a stream, the folder under `assets/datasets/` that `input.source` or
    `io.input_dir` holds, how to find the camera for a camera input, every `Prepare` section
    that makes a file the run reads, and the lines `Expected Result` shows. When no catalog
-   video fits a stream, the README names the video to use instead.
+   video fits a stream, the README names the video to use instead. For any other input kind,
+   the README gives what the table of requirements asks for.
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and
    tables outside code blocks and inline code hold no semicolon and no em dash, and each fact
@@ -70,8 +71,8 @@ review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
 Each item names where its text goes instead.
 
 - **Text another file owns.** A paragraph that repeats the root README, `support/README.md`,
-  or another example's README becomes a link to that file. The template's own text stays, as
-  [Section notes](#section-notes) says.
+  or another example's README becomes a link to that file. The fixed text that
+  [Section notes](#section-notes) lists stays.
 - **Flags a script sets.** Options that a launcher script or the installer passes, and that the
   customer never changes, stay in the script.
 - **Debug and tuning options.** An option that exists for debugging or tuning stays in its
@@ -86,7 +87,6 @@ Each item names where its text goes instead.
   bitrate, goes in `Performance`, with the DevKit, the Core release, the input that produced
   it, and the evidence that [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a
   performance claim. A hardware or protocol limit is a condition, so it stays and appears once.
-  This rule belongs to this skill.
 - **Test requirements.** A threshold that only the tests enforce stays in the tests.
 - **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets. Queue
   depths, buffer counts, pixel formats, preprocessing constants, and the reason Core lacks a
@@ -143,7 +143,8 @@ These notes add to the contract and do not repeat it.
   shows `not verified`.
 - `Source Files`: list only the example's own packaged files, as the template's bullets name
   them. When the example uses the shared helpers, add one bullet that links to
-  `support/README.md` for them. Delete the template's sentence about what the package holds.
+  `support/README.md` for them. Keep the template's sentence that the C++ source is an
+  implementation reference, and delete the sentence after it about what the package holds.
 
 ## Examples
 
