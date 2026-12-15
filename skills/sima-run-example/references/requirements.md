@@ -42,7 +42,8 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
   `live-speech-transcriber` records one: set `input.type: microphone` and `input.source` to
   a capture device from `arecord -L` on the DevKit, as the README's `Configure` section
   says. Ask the user to start speaking when the first line appears and to keep speaking;
-  recording starts once the model loads, and the run ends only when stopped.
+  recording starts before the model loads, the first words appear once it has loaded, and
+  the run ends only when stopped.
   `speech-transcriber` reads only WAV files, so tell the user that and run it on a WAV file.
 
 If the README names no catalog video, choose one as
