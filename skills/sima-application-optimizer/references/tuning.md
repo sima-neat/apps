@@ -18,6 +18,7 @@ built, and its `patterns.md` reference gives the high-density example's starting
 - [Pace GenAI generation against inference](#pace-genai-generation-against-inference)
 - [Queues, buffers, and placement](#queues-buffers-and-placement)
 - [CPU threads in Python](#cpu-threads-in-python)
+- [Keypoint score threshold](#keypoint-score-threshold)
 
 ## Latency or throughput
 
