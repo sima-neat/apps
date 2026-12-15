@@ -495,11 +495,15 @@ def test_microphone_blocks_record_until_stop_is_set(tmp_path, monkeypatch):
     )
     stop = threading.Event()
     blocks = audio_source.microphone_blocks("plughw:CARD=Test,DEV=0", stop)
-    first, second = next(blocks), next(blocks)
-    assert len(first) == len(second) == audio_source.BLOCK_SAMPLES
-    assert np.allclose(first, 257 / 32768)
-    stop.set()
-    assert list(blocks) == []
+    try:
+        first, second = next(blocks), next(blocks)
+        assert len(first) == len(second) == audio_source.BLOCK_SAMPLES
+        assert np.allclose(first, 257 / 32768)
+        stop.set()
+        assert list(blocks) == []
+    finally:
+        blocks.close()
+    assert blocks.recorder.poll() is not None
 
 
 def test_microphone_blocks_name_the_device_when_arecord_stops(tmp_path, monkeypatch):
