@@ -32,6 +32,7 @@ else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
 from sima_examples.config import Config  # noqa: E402
+from sima_examples.rtsp_probe import probe_rtsp_stream_info  # noqa: E402
 from sima_examples.stop_signals import stop_on_signals  # noqa: E402
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
@@ -358,6 +359,8 @@ def stream_fps(cfg: AppConfig) -> int:
     encoder needs it before the first frame."""
     if cfg.source_fps > 0:
         return cfg.source_fps
+    if cfg.source_type == "rtsp":
+        return probe_rtsp_stream_info(cfg.source, cfg.tcp).fps
     capture = cv2.VideoCapture(cfg.source)
     fps = round(capture.get(cv2.CAP_PROP_FPS) or 0) if capture.isOpened() else 0
     capture.release()

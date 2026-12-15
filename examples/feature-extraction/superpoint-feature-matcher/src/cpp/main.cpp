@@ -12,6 +12,7 @@
 #include "sima_examples/config.h"
 #include "sima_examples/example_utils.h"
 #include "sima_examples/pull_status.h"
+#include "sima_examples/rtsp_probe.h"
 #include "sima_examples/stop_signals.h"
 
 #include <opencv2/calib3d.hpp>
@@ -377,6 +378,9 @@ fs::path parse_config_path(int argc, char** argv) {
 int stream_fps(const AppConfig& cfg) {
   if (cfg.source_fps > 0) {
     return cfg.source_fps;
+  }
+  if (cfg.source_type == "rtsp") {
+    return sima_examples::probe_rtsp_stream_info(cfg.source, cfg.tcp).fps;
   }
   cv::VideoCapture capture(cfg.source);
   const int fps =
