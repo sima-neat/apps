@@ -496,9 +496,24 @@ def test_match_stage_reports_a_rejected_matcher_frame():
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(("width", "height", "level"), [(2560, 720, "4.0"), (3840, 1080, "5.1")])
-def test_encoder_level_fits_the_composed_frame(width, height, level):
-    assert load_example().encoder_level(width, height) == level
+@pytest.mark.parametrize(
+    ("width", "height", "fps", "bitrate_kbps", "level"),
+    [
+        (2560, 720, 30, 8000, "4.0"),
+        (2560, 720, 60, 8000, "4.2"),
+        (2560, 720, 30, 30000, "4.1"),
+        (3840, 1080, 30, 8000, "5.0"),
+        (3840, 1080, 60, 8000, "5.1"),
+    ],
+)
+def test_encoder_level_fits_frame_size_rate_and_bitrate(width, height, fps, bitrate_kbps, level):
+    assert load_example().encoder_level(width, height, fps, bitrate_kbps) == level
+
+
+@pytest.mark.unit
+def test_encoder_level_rejects_output_beyond_level_5_2():
+    with pytest.raises(ValueError, match="3840x2160 at 120 fps"):
+        load_example().encoder_level(3840, 2160, 120, 8000)
 
 
 @pytest.mark.unit

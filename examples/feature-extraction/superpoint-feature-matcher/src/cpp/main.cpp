@@ -112,8 +112,22 @@ const std::map<std::string, std::string> kMatcherTypes{{"lightglue", "lightglue"
                                                        {"superglue", "superglue"}};
 const std::map<std::string, std::string> kRtspCodecs{
     {"h264", "h264"}, {"h265", "h265"}, {"mjpeg", "mjpeg"}};
-// Composed frames this large or larger need H.264 level 5.1; smaller ones fit level 4.0.
-constexpr int kLevel4MaxMacroblocks = 8192;
+// H.264 levels the encoder accepts, lowest first, with each level's largest frame in
+// macroblocks, macroblocks per second, and Main-profile bitrate in kbit/s (ITU-T H.264 Table A-1).
+struct H264Level {
+  const char* name;
+  int max_frame_macroblocks;
+  int64_t max_macroblocks_per_second;
+  int max_bitrate_kbps;
+};
+constexpr std::array<H264Level, 6> kH264Levels{{
+    {"4.0", 8192, 245760, 20000},
+    {"4.1", 8192, 245760, 50000},
+    {"4.2", 8704, 522240, 50000},
+    {"5.0", 22080, 589824, 135000},
+    {"5.1", 36864, 983040, 240000},
+    {"5.2", 36864, 2073600, 240000},
+}};
 
 struct AppConfig {
   // model[0] and model[1], resolved against the config file's folder when relative.
@@ -753,9 +767,19 @@ neat::RunOptions pipelined_run_options() {
   return run_options;
 }
 
-std::string encoder_level(int width, int height) {
+// The lowest H.264 level that holds the frame size, its macroblock rate, and the bitrate.
+std::string encoder_level(int width, int height, int fps, int bitrate_kbps) {
   const int macroblocks = ((width + 15) / 16) * ((height + 15) / 16);
-  return macroblocks <= kLevel4MaxMacroblocks ? "4.0" : "5.1";
+  for (const auto& level : kH264Levels) {
+    if (macroblocks <= level.max_frame_macroblocks &&
+        int64_t{macroblocks} * fps <= level.max_macroblocks_per_second &&
+        bitrate_kbps <= level.max_bitrate_kbps) {
+      return level.name;
+    }
+  }
+  throw std::runtime_error(std::to_string(width) + "x" + std::to_string(height) + " at " +
+                           std::to_string(fps) + " fps and " + std::to_string(bitrate_kbps) +
+                           " kbit/s exceeds H.264 level 5.2");
 }
 
 neat::Plane image_plane(neat::PlaneRole role, int64_t offset, int rows, int width, int pitch) {
@@ -818,7 +842,7 @@ InsightRun build_insight_run(const AppConfig& cfg, int width, int height, int fp
   sender_options.host = cfg.insight_host;
   sender_options.video_port_base = cfg.video_port;
   sender_options.encoder.bitrate_kbps = cfg.bitrate_kbps;
-  sender_options.encoder.level = encoder_level(width, height);
+  sender_options.encoder.level = encoder_level(width, height, fps, cfg.bitrate_kbps);
 
   InsightRun insight;
   insight.graph.add(neat::nodes::Input(input_options));

@@ -108,8 +108,16 @@ LIGHTGLUE_PROJECTION = (
 SOURCE_TYPES = {name: name for name in ("rtsp", "http", "usb", "mipi")}
 MATCHER_TYPES = {name: name for name in ("lightglue", "superglue")}
 RTSP_CODECS = {name: name for name in ("h264", "h265", "mjpeg")}
-# Composed frames this large or larger need H.264 level 5.1; smaller ones fit level 4.0.
-LEVEL_4_MAX_MACROBLOCKS = 8192
+# H.264 levels the encoder accepts, lowest first, with each level's largest frame in
+# macroblocks, macroblocks per second, and Main-profile bitrate in kbit/s (ITU-T H.264 Table A-1).
+H264_LEVELS = (
+    ("4.0", 8192, 245760, 20000),
+    ("4.1", 8192, 245760, 50000),
+    ("4.2", 8704, 522240, 50000),
+    ("5.0", 22080, 589824, 135000),
+    ("5.1", 36864, 983040, 240000),
+    ("5.2", 36864, 2073600, 240000),
+)
 # The encoder reads NV12 with a row pitch that is a multiple of 64 bytes and a row count that is a
 # multiple of 8, the layout its hardware fetches.
 ENCODER_PITCH_ALIGNMENT = 64
@@ -651,9 +659,19 @@ def pipelined_run_options():
     return run_options
 
 
-def encoder_level(width: int, height: int) -> str:
+def encoder_level(width: int, height: int, fps: int, bitrate_kbps: int) -> str:
+    """The lowest H.264 level that holds the frame size, its macroblock rate, and the bitrate."""
     macroblocks = ((width + 15) // 16) * ((height + 15) // 16)
-    return "4.0" if macroblocks <= LEVEL_4_MAX_MACROBLOCKS else "5.1"
+    for level, max_frame, max_rate, max_bitrate in H264_LEVELS:
+        if (
+            macroblocks <= max_frame
+            and macroblocks * fps <= max_rate
+            and bitrate_kbps <= max_bitrate
+        ):
+            return level
+    raise ValueError(
+        f"{width}x{height} at {fps} fps and {bitrate_kbps} kbit/s exceeds H.264 level 5.2"
+    )
 
 
 def build_insight_run(cfg: AppConfig, width: int, height: int, fps: int):
@@ -673,7 +691,7 @@ def build_insight_run(cfg: AppConfig, width: int, height: int, fps: int):
     sender_options.host = cfg.insight_host
     sender_options.video_port_base = cfg.video_port
     sender_options.encoder.bitrate_kbps = cfg.bitrate_kbps
-    sender_options.encoder.level = encoder_level(width, height)
+    sender_options.encoder.level = encoder_level(width, height, fps, cfg.bitrate_kbps)
 
     graph = pyneat.Graph("insight")
     graph.add(pyneat.nodes.input(input_options))
