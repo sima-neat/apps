@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="592.8" height="836" viewBox="0 0 592.8 836" role="img" aria-label="How does an image move through ssd-mobilenet-object-detector?">
+<title>How does an image move through ssd-mobilenet-object-detector?</title>
+<rect x="0.5" y="0.5" width="591.8" height="835" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does an image move through ssd-mobilenet-object-detector?</text>
+<rect x="14" y="320" width="281.9" height="88" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M154.9 146 L154.9 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M154.9 210 L150.4 202 L159.4 202 Z" fill="#5f6972"/>
+<path d="M154.9 270 L154.9 326" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M154.9 334 L150.4 326 L159.4 326 Z" fill="#5f6972"/>
+<path d="M154.9 394 L154.9 450" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M154.9 458 L150.4 450 L159.4 450 Z" fill="#5f6972"/>
+<path d="M154.9 518 L154.9 574" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M154.9 582 L150.4 574 L159.4 574 Z" fill="#5f6972"/>
+<path d="M154.9 642 L154.9 698" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M154.9 706 L150.4 698 L159.4 698 Z" fill="#5f6972"/>
+<rect x="160.9" y="169.8" width="74.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="198.3" y="182.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">image file</text>
+<rect x="160.9" y="293.8" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="215.5" y="306.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, BGR image</text>
+<rect x="160.9" y="417.8" width="116" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="218.9" y="430.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, box tensor</text>
+<rect x="160.9" y="541.8" width="40.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="181.1" y="554.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">boxes</text>
+<rect x="160.9" y="665.8" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="215.5" y="678.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">annotated image</text>
+<rect x="26" y="312" width="101.6" height="16" fill="#ffffff"/>
+<text x="76.8" y="324" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.build()</text>
+<rect x="28" y="86" width="253.9" height="60" rx="8" fill="#D26728"/>
+<text x="154.9" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Image files</text>
+<rect x="28" y="210" width="253.9" height="60" rx="8" fill="#D1CEE6"/>
+<text x="154.9" y="245.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Read the image</text>
+<rect x="28" y="334" width="253.9" height="60" rx="8" fill="#A4CC2D"/>
+<text x="154.9" y="361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="154.9" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">SSD-MobileNet</text>
+<rect x="28" y="458" width="253.9" height="60" rx="8" fill="#D1CEE6"/>
+<text x="154.9" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Boxes from the tensor</text>
+<rect x="28" y="582" width="253.9" height="60" rx="8" fill="#D1CEE6"/>
+<text x="154.9" y="617.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Draw boxes on the image</text>
+<rect x="28" y="706" width="253.9" height="60" rx="8" fill="#D26728"/>
+<text x="154.9" y="741.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">PNG files</text>
+<line x1="28" y1="782" x2="564.8" y2="782" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="130.8" y="797" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="154.8" y="806" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="231.6" y="797" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="255.6" y="806" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="385.2" y="797" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="409.2" y="806" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>

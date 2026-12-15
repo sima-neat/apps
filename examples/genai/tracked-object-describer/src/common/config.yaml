@@ -1,0 +1,77 @@
+# YOLO26 detection and ByteTrack tracking of one MIPI or USB camera stream, with a VLM
+# description of each track, shown in Insight.
+model:
+  # Compiled model package; a relative path starts at this file.
+  path: ../../../../../models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz
+  # Class labels, one per line; a relative path starts at the working directory.
+  labels: support/labels/coco80.txt
+
+input:
+  # mipi or usb. With usb, set source to a camera ID from pyneat.usb_camera_ids(); a MIPI
+  # camera needs no source. Set width, height, and fps to one of the camera's modes either
+  # way: a camera is opened in the mode the config names.
+  type: mipi
+  source: ""                    # USB camera ID; unread with mipi.
+  width: 1920
+  height: 1080
+  fps: 30
+
+inference:
+  frames: 0                     # Frames to process before stopping; 0 runs until stopped.
+  min_score: 0.10               # Lowest score a detection needs. At most every class's
+                                # low_score_threshold, or the tracker's recovery stage
+                                # never sees the weak detections it exists for.
+  nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
+  max_detections: 50            # Boxes kept per frame.
+
+output:
+  insight:
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Insight video port.
+    metadata_port_base: 9100    # Insight metadata port.
+
+app:
+  describe: true                # false tracks without descriptions and needs no GenAI server.
+  max_pending_descriptions: 1   # Descriptions queued or in flight at once. Generation shares
+                                # the MLA with inference, so more than one costs frame rate.
+  description_interval_seconds: 1.0   # Shortest gap between descriptions, which paces a busy
+                                      # scene.
+
+genai:                          # The GenAI server that describes each track. Start it with
+                                # genai_server.py before this application, as the README says.
+  host: 127.0.0.1               # Machine running the GenAI server.
+  port: 9996                    # Its port. GenAI Studio uses 9997, 9998 and 5000.
+  model: Qwen3-VL-4B-Instruct-Autoround-a16w4   # Name the server serves the model under.
+  model_dir: <llima-model-dir>  # LLiMa model directory, used as written by genai_server.py.
+  max_tokens: 24                # Generated tokens per request, which caps the answer's length.
+  # What the model is told before every request.
+  system_prompt: >-
+    Describe the visible attributes of the object in the crop. Be factual and concise.
+    Do not guess identity or protected attributes.
+  # What each request asks about its crop.
+  user_prompt: >-
+    Describe this object's visible attributes, such as color, type, and clothing, in at
+    most eight words.
+
+tracking:                       # The classes to track, each with its own settings. One
+                                # ByteTrack tracker per class, so a track never changes class.
+  - class: person                # A label from model.labels.
+    high_score_threshold: 0.40     # Score that lets a detection continue or start matching.
+    low_score_threshold: 0.10      # Lower scores only keep an active track alive.
+    new_track_threshold: 0.50      # Score an unmatched detection needs to start a track.
+    match_iou_threshold: 0.20      # Overlap a high-score detection needs with a track.
+    low_match_iou_threshold: 0.50  # Overlap a low-score detection needs with a track.
+    max_missing_frames: 30         # Frames a lost track waits to be matched again.
+    min_confirmed_hits: 2          # Matches before a track goes to Insight.
+    position_noise: 0.05           # Kalman position noise, relative to box height.
+    velocity_noise: 0.00625        # Kalman velocity noise, relative to box height.
+  - class: car
+    high_score_threshold: 0.30     # Cars score lower than people on this model.
+    low_score_threshold: 0.10
+    new_track_threshold: 0.40      # Small, angled, or partly hidden cars rarely reach 0.50.
+    match_iou_threshold: 0.20
+    low_match_iou_threshold: 0.25  # Road speed leaves too little overlap for 0.50.
+    max_missing_frames: 20         # A fast lost track drifts; a new ID beats a wrong one.
+    min_confirmed_hits: 2
+    position_noise: 0.05
+    velocity_noise: 0.0125         # Faster motion needs a quicker velocity estimate.

@@ -1,0 +1,29 @@
+{
+  "title": "How does a request move through neat-genai-studio?",
+  "note": "The backend API serves Insight on port 5000 and routes requests to GenAIServer, RAG, and TTS",
+  "nodes": [
+    {"id": "docs", "label": "Markdown documents", "kind": "external", "row": 0, "col": 0},
+    {"id": "insight", "label": "Insight", "kind": "external", "row": 0, "col": 1},
+    {"id": "rag", "label": "RAG document search", "kind": "app", "row": 1, "col": 0},
+    {"id": "api", "label": "Studio backend API", "kind": "app", "row": 1, "col": 1},
+    {"id": "genai", "label": "GenAIServer", "kind": "neat", "row": 1, "col": 2},
+    {"id": "tts_worker", "label": "Supertonic TTS worker", "kind": "app", "row": 2, "col": 1},
+    {"id": "tts_model", "label": "Model", "kind": "neat", "detail": "Supertonic 3", "row": 2, "col": 2}
+  ],
+  "edges": [
+    {"from": "docs", "to": "rag", "label": "local files"},
+    {"from": "rag", "to": "api", "label": "matching passages"},
+    {"from": "insight", "to": "api", "label": "chat, image, speech"},
+    {"from": "api", "to": "insight", "label": "replies and audio"},
+    {"from": "api", "to": "genai", "label": "push, prompts and audio"},
+    {"from": "genai", "to": "api", "label": "pull, replies and transcripts"},
+    {"from": "api", "to": "tts_worker", "label": "reply text"},
+    {"from": "tts_worker", "to": "api", "label": "speech audio"},
+    {"from": "tts_worker", "to": "tts_model", "label": "push, text tensors"},
+    {"from": "tts_model", "to": "tts_worker", "label": "pull, audio waveform"}
+  ],
+  "builds": [
+    {"call": "server.start()", "nodes": ["genai"]},
+    {"call": "model.build()", "nodes": ["tts_model"]}
+  ]
+}
