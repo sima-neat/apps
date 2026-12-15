@@ -20,12 +20,15 @@ review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
 1. **Read what the README must state.** Read the example's config, its entrypoints, the output
    of a real run, the current README, and the contract. List each key the customer edits, each
    input, each command, and each line and file the run produces. The step is done when every
-   item on the list has a source in the config, the code, or the run.
+   item on the list has a source in the config, the code, a real run, this repository, or a
+   public SiMa documentation page.
 2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
-   replace it with a link to the file that owns the fact, or to delete it, as [Keep](#keep) and
-   [Leave out](#leave-out) say. If a sentence has no source in the config, the code, or the run,
-   delete it or replace it. The step is done when each sentence has a mark and you can name
-   the reader who would stop without it.
+   rewrite it, to move it to the section that owns it, to replace it with a link to the file
+   that owns the fact, or to delete it, as [Keep](#keep) and [Leave out](#leave-out) say.
+   Rewrite a sentence whose fact is right and whose detail is wrong. A sentence needs a source
+   in the config, the code, a real run, this repository, or a public SiMa documentation page.
+   If it has none, delete it or replace it. The step is done when each sentence has a mark and
+   you can name the reader who would stop without it.
 3. **Write the sections.** Start from the [template](../../../examples/TEMPLATE_README.md) and
    write the sections in the contract's order, with the additions in
    [Section notes](#section-notes). The step is done when each section from `Prerequisites` to
@@ -75,8 +78,8 @@ Each item names where its text goes instead.
 - **The config in prose.** A sentence that retells a key's shipped value names the key
   instead, because the example's config is the source of truth, as
   [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says.
-- **History.** A sentence about an earlier release, a renamed folder, or a deprecated alias
-  goes in the commit message or the pull request.
+- **History.** A sentence about an earlier or a later release, a renamed folder, or a
+  deprecated alias goes in the commit message or the pull request.
 - **Measurements outside `Performance`.** A measured figure, such as a frame rate, latency, or
   bitrate, goes in `Performance`, with the DevKit, the Core release, the input that produced
   it, and the evidence that [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a
@@ -91,37 +94,50 @@ Each item names where its text goes instead.
 
 These notes add to the contract and do not repeat it.
 
-- Keep the text that the template sets and the lines that
-  [`validate_readmes.py`](../../../scripts/validate_readmes.py) checks, such as the install
-  commands and `APP_DIR`. Do not shorten them, merge them, or replace them with a link, because
-  the validator and every other README depend on them. A change to that text starts in the
-  template and the contract. This rule covers the content: a punctuation fix that the
-  [language rules](../../references/writing.md#language) call for, such as a semicolon
-  replaced with a period, keeps the content and is allowed.
+- Keep the template's fixed text as it is: the section headings, the `Install Apps` commands,
+  the `Development From Source` link, and the other lines that
+  [`validate_readmes.py`](../../../scripts/validate_readmes.py) checks, such as `APP_DIR`. Do
+  not shorten them, merge them, or replace them with a link, because the validator and every
+  other README depend on them. A change to that text starts in the template and the contract.
+- Adapt the rest of the template to the example. Keep a "Set ..." line only when the shipped
+  config still needs that edit, and delete a template line that the example does not need.
+  When the README repeats a fact that the fixed text states, delete the README's copy.
 - `Concept`: after the summary and the image, or one image per input mode, say in a few
   sentences what the application does with each input. `Concept` owns what the application
   does, and other sections state only the conditions and the output that follow from it.
-- `Prepare the Model`: use the template's form for the source the model comes from, the model
-  browser or the Model Zoo, and delete the other form. For a direct artifact, an example's own
-  installer, or a GenAI setup script, write that source's commands in its place.
+  Name each part as its topology image names it. A sentence about what Core does, such as
+  whether a link drops frames, needs a source in the code or on the API's cheat sheet page.
+- `Prepare the Model`: use the template's form for each source the models come from, the model
+  browser or the Model Zoo, and delete a form that no model uses. For a direct artifact, an
+  example's own installer, or a GenAI setup script, write that source's commands in its place.
   [Model Documentation](../../../CONTRIBUTING.md#model-documentation) lists the sources and
   what the section names.
 - `Prepare` sections after the model: write one section for each thing the run reads, each
   with the commands that make it.
 - `Configure`: write one bullet per key the customer must set, such as a host, a URL, an input,
-  or a placeholder in the config. Name the inputs the contract asks for even when their shipped
-  value works. A key the customer changes only under a condition goes in `Troubleshooting`
-  with that condition.
+  or a placeholder in the config. Name the inputs the contract asks for, and, for an example
+  that sends to Insight, the host and ports that `sima-run-example` sets, as
+  [The keys to set](../../../skills/sima-run-example/references/requirements.md#the-keys-to-set)
+  says, even when their shipped value works. When a shipped value makes the run read the value
+  elsewhere, such as 0 for a size read from the stream, say so. For an example with several
+  input types, describe the shipped `input.type` in full, then write one bullet per other type
+  that names only the keys it changes. A key the customer changes only under a condition goes
+  in `Troubleshooting` with that condition.
 - `Expected Result`: copy the lines from a real run. Use placeholders for the values that depend
   on the customer's setup or config, such as hosts, ports, codecs, and frame sizes, and keep the
   values that the shipped input always gives. Say which output is normal, such as no result for
   one input. For files, name the folder and the file name pattern.
-- `Troubleshooting`: write one bullet per error that the example's code or the shared code in
-  `support/` can print, and one per symptom the customer can see, with the condition first and
-  then the fix. Copy the error text from the code exactly as the code prints it, with a
-  placeholder for each part that changes. When C++ and Python print different text, quote both.
-  For an error that Core prints, or a traceback, describe the condition, and quote text only
-  from a real run.
+- `Troubleshooting`: write one bullet per error or warning that the example's code or the
+  shared code in `support/` can print and that the customer can cause or fix, and one per
+  symptom the customer can see, with the condition first and then the fix. Copy the message
+  from the code exactly as the code prints it, with a placeholder for each part that changes.
+  When C++ and Python print different text, quote both. When only one language prints it,
+  name that language. For an error that Core prints, or a traceback, describe the condition,
+  and quote text only from a real run. In a review, mark a Core quote that no run shows
+  `not verified`.
+- `Source Files`: list only the example's own packaged files, as the template's bullets name
+  them. When the example uses the shared helpers, add one bullet that links to
+  `support/README.md` for them.
 
 ## Examples
 
