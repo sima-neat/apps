@@ -148,6 +148,9 @@ results.
   A single source needs the routing that
   [A shared detector for many streams](patterns.md#a-shared-detector-for-many-streams)
   describes.
+- **Each way to run.** When the application can run in more than one way, such as from a
+  folder and from a live stream, or with and without Insight, run each of them on the DevKit.
+  Report a way that never ran as unverified.
 - **Insight:** check that video and the expected overlays appear on every stream.
 - **Rates, delivery, and delay** are KPIs. Measure them as the `sima-application-optimizer`
   skill's measurement reference says ("Where each KPI is counted").

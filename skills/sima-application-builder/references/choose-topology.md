@@ -146,7 +146,9 @@ Choose the model's preprocessing by what the frames are. Then open
   image's pixel order (`BGR` for OpenCV), and the normalization the model was trained with.
   Neat never takes normalization from the model package. Confirm that
   `resolved_preprocess_plan().effective.normalize.enable` is `On`, as
-  [PreprocessOptions](core-api/model/preprocessing.md#pitfalls) says.
+  [PreprocessOptions](core-api/model/preprocessing.md#pitfalls) says. For images of different
+  sizes, build the model once: one model takes every size up to its capacity, and each
+  rebuild loads the model again.
 - **A Python image:** pass a writable HWC array of bytes as an image tensor that names its
   pixel format, as [Tensor](core-api/run/tensors.md#pitfalls) says.
 - **A model with one gray input channel** takes no NV12: pull the NV12 frames and run their

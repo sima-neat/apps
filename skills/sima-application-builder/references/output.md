@@ -1,6 +1,6 @@
 # Application output
 
-Decide where the results go: Insight, stdout, or a local window.
+Decide where the results go: Insight, stdout, a video file, or a local window.
 
 Live results go to Insight, which shows them in a browser: video through the `VideoSender`
 graph fragment and results through `MetadataSender`. Offline applications can save results or
@@ -18,6 +18,7 @@ the C++ names used here.
 - [Pose overlay payload](#pose-overlay-payload)
 - [Mask overlay payload](#mask-overlay-payload)
 - [Result lines on stdout](#result-lines-on-stdout)
+- [A video file](#a-video-file)
 - [Local display](#local-display)
 
 ## Insight
@@ -188,6 +189,20 @@ redirects stdout once it starts GStreamer, so a line still in the buffer at exit
 while the exit code stays 0. Flushing narrows the exit race but does not close it, so a test
 reading the last lines can still miss them. [Run](core-api/run/run.md#pitfalls) gives the
 cause.
+
+## A video file
+
+Core has no node that writes MP4 or another container file. When the application saves
+encoded H.264 as a raw file, wrap that file afterwards where FFmpeg is installed, and name
+that step and where it runs in the plan:
+
+```bash
+ffmpeg -framerate <fps> -i out.h264 -c copy out.mp4
+```
+
+A raw H.264 file carries no timestamps, so the command needs the frame rate. A DevKit ships no
+FFmpeg. There, `gst-launch-1.0 filesrc ! h264parse ! mp4mux` stops with `Buffer has no PTS`,
+with `h264timestamper` too.
 
 ## Local display
 

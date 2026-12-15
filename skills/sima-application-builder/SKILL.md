@@ -18,7 +18,7 @@ question, such as which model fits or how many streams one DevKit handles, from
 `scripts/model_numbers.py` and the references. Review a plan that the customer supplies with
 the `sima-application-optimizer` skill's "Review a plan".
 
-Two rules hold in every step:
+Three rules hold in every step:
 
 - Set `SIMA_CLI_CHECK_FOR_UPDATE=0` for every `sima-cli` command to suppress update prompts.
 - Install or upgrade nothing, and compile no model, without the customer's consent. This holds
@@ -28,6 +28,9 @@ Two rules hold in every step:
   A command that changes after the customer agreed needs a new answer. Installing the
   `.neat-apps/` bundle in step 1 and downloading a published model that the confirmed plan
   names need no consent.
+- Change nothing outside the application's folder that the confirmed plan does not name. That
+  covers media and channels on Insight, a server you start, and any other folder on the
+  DevKit or the host. For a change the plan lacks, ask first, as the rule above says.
 
 ## 1. Find the facts
 
@@ -48,6 +51,10 @@ versions, the DevKit, the existing code, the model files and their numbers, each
 codec, size, and rate, and Insight's address and ports. Ask the customer only for a fact whose
 source fails, in step 2's message.
 
+Look at one frame of every feed and video file, or a sample of a large set of images. Name in
+the plan what differs between them, such as the camera's angle or the size of the objects,
+because a model that fits one view can fail on another.
+
 ## 2. Ask the customer once
 
 If the customer names a model that the Model Browser lacks, settle the model first, as
@@ -60,7 +67,8 @@ are fine". Never ask the customer to choose a graph, and never repeat a question
 starts only when every line has the customer's answer or a default that they saw.
 
 1. **Language:** C++ or Python.
-2. **Inputs:** how many at once. For a feed you cannot reach, its codec, size, and rate.
+2. **Inputs:** how many at once, and how many later if the customer plans more. For a feed
+   you cannot reach, its codec, size, and rate.
 3. **Result:** what the application reports and where it shows. For Insight, name the
    channels you will use, from 0 upward by default, because others may send to the same
    Insight. For a batch, the result for one item and what counts as a match.
@@ -102,16 +110,19 @@ Write the plan in `neat-plan.md` in the application's folder. It holds:
   range covers, each marked checked or unchecked, as [Insight](references/output.md#insight)
   says
 - each check you promise, and each install or model compilation that needs consent
+- what the application and its checks change outside its folder: media and channels on
+  Insight, a server it starts, and files elsewhere on the DevKit
 - the plan review: its verdict and each finding with what you changed
 - later, the customer's confirmation and each KPI's measured result
 
 **The margin.** State the rate the KPIs need against the model's rate. Plan to keep about half
 of the model's rate spare, because the numbers come from one benchmark workload. That margin is
 a planning estimate, not a measured capacity, so call every rate you derive from it estimated.
-Recommend a model that keeps the margin. When the customer ranks accuracy first, also offer the
-most accurate model that meets the rate without the margin. Name its shortfall and say that
-the DevKit must measure it. A backlog drains only at the spare rate, so with a thin margin the
-delay after start can take tens of seconds to settle.
+Recommend a model that keeps the margin. When the customer plans more inputs later, state the
+rate that count needs too, and whether this model still meets it. When the customer ranks
+accuracy first, also offer the most accurate model that meets the rate without the margin. Name
+its shortfall and say that the DevKit must measure it. A backlog drains only at the spare rate,
+so with a thin margin the delay after start can take tens of seconds to settle.
 [A model misses a KPI](references/choose-model.md#a-model-misses-a-kpi) lists the options. For live
 video, estimate the decode load too, as
 [Probe each live feed](references/choose-topology.md#probe-each-live-feed) says.
@@ -171,7 +182,9 @@ that change as in step 3 first. Report a check that you could not run as unverif
 
 The work is done when the output matches the application's contract on the DevKit and the plan
 shows every KPI's result. Each KPI is met, its limit is accepted by the customer, or it is
-named with the missing prerequisite that kept it from being measured. Report each estimate
+named with the missing prerequisite that kept it from being measured. When that holds, stop
+changing the application. Name what you would tune next and what it could gain, and let the
+customer choose. Report each estimate
 against its limit as it is: one above the limit exceeds it, so say that and name the setting
 that brings it under. Report the worst window you measured along with the best, and each
 wrong result you saw along with the right ones. Name where each number was measured, such as
@@ -214,7 +227,7 @@ lacks `OutputPlacement`, the RTSP input options `reconnect_interval_sec` and
 | [references/choose-model.md](references/choose-model.md) | You choose, compare, download, or replace a model, a model misses a KPI, the Model Browser lacks a model, you match the registry's measured route or an evaluation, or you map class IDs to labels |
 | [references/choose-topology.md](references/choose-topology.md) | You choose the API shape, pick or probe an input, decide between every frame and the newest, combine streams and models, write the push and pull loop, or convert a C++ name to Python |
 | [references/patterns.md](references/patterns.md) | You wire one detector for many streams, run two models with host work between them, send a YUYV webcam to a model and to Insight, or write the config reader |
-| [references/output.md](references/output.md) | Results go to Insight, stdout, or a local window: Insight's address and ports, the senders, and the overlay payloads |
+| [references/output.md](references/output.md) | Results go to Insight, stdout, a video file, or a local window: Insight's address and ports, the senders, the overlay payloads, and how a raw H.264 file becomes an MP4 |
 | [references/genai.md](references/genai.md) | The application runs an LLM, VLM, or speech model. A detection task never needs it |
 | [references/build-and-run.md](references/build-and-run.md) | You build, check a Python import, deploy to the DevKit, run and check the output, stop a run, or hand over |
 | [scripts/model_numbers.py](scripts/model_numbers.py) | Run it, and do not read its source: `--help` lists its arguments. You need a model's rate, latency, power, accuracy, license, or measured route settings, as [Choose a model](references/choose-model.md#choose-a-model) says. People can use the [Model Browser](https://developer.sima.ai/models/) |
