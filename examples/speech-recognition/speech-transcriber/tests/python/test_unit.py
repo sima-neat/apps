@@ -168,9 +168,7 @@ def _run_main(tmp_path, monkeypatch, audio: np.ndarray, language: str, task: str
     return model
 
 
-def test_each_pieces_words_are_printed_before_the_next_piece_is_read(
-    tmp_path, monkeypatch, capfd
-):
+def test_each_pieces_words_are_printed_before_the_next_piece_is_read(tmp_path, monkeypatch, capfd):
     """A run that printed the whole transcript at the end would pass a test that reads stdout
     after it exits. This one reads stdout from inside the model, between its pieces."""
     printed_between_pieces = []
