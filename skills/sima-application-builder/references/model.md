@@ -5,6 +5,14 @@ box decoding. Use that route as it is. A route rebuilt by hand loses the adapter
 requires. `include/model/Model.h` and Core's `docs/develop-apps/development-workflow/model.mdx`
 define every option named here. [Python spellings](api-surface-map.md#python-spellings) converts the C++ names used here.
 
+**Contents**
+
+- [Choose a model](#choose-a-model)
+- [Construct and configure](#construct-and-configure)
+- [Detection settings](#detection-settings)
+- [Read outputs](#read-outputs)
+- [Run the model directly](#run-the-model-directly)
+
 ## Choose a model
 
 This skill's `scripts/model_numbers.py` reads the public

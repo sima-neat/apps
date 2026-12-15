@@ -7,6 +7,14 @@ show annotated images in a local window. `include/nodes/groups/VideoSender.h`,
 under `docs/develop-apps/advanced-concepts/application-design/` define both senders. Viewer
 setup belongs to the Insight documentation or the installed Insight skill. [Python spellings](api-surface-map.md#python-spellings) converts the C++ names used here.
 
+**Contents**
+
+- [Insight](#insight)
+- [Video to Insight](#video-to-insight)
+- [Metadata to Insight](#metadata-to-insight)
+- [Result lines on stdout](#result-lines-on-stdout)
+- [Local display](#local-display)
+
 ## Insight
 
 - **Where it runs:** Insight usually runs in the Palette SDK on the host PC. The application

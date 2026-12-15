@@ -81,3 +81,18 @@ def test_skill_has_no_openai_yaml(skill: Path) -> None:
         for path in (APPS_ROOT / skill).rglob("openai.yaml")
     )
     assert not found, f"{skill} must not carry redundant Codex openai.yaml metadata: {found}"
+
+
+@pytest.mark.parametrize("skill", SKILLS, ids=str)
+def test_long_references_link_to_their_sections(skill: Path) -> None:
+    for reference in (APPS_ROOT / skill / "references").glob("*.md"):
+        text = reference.read_text(encoding="utf-8")
+        if len(text.splitlines()) <= 100:
+            continue
+        intro, _, _ = text.partition("\n## ")
+        headings = re.findall(r"^## (.+)$", text, re.MULTILINE)
+        assert headings, f"{reference}: split long references into sections"
+        for heading in headings:
+            anchor = re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+            link = f"[{heading}](#{anchor})"
+            assert link in intro, f"{reference}: missing contents link {link}"
