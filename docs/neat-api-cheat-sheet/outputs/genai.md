@@ -294,7 +294,7 @@ running.
   On 0.6.2 and older, whichever is second fails on the MLA handle: with the
   GenAI model first, building the `Model`'s graph ends the program after
   `get_handle:FATAL:cannot respecify argc/argv`, and no `try` block catches
-  it; with the `Model` first, loading the GenAI model raises
+  it. With the `Model` first, loading the GenAI model raises
   `RuntimeError: Failed to connect MLA-RT`. On those versions run the GenAI
   side behind `GenAIServer` in its own process and call it over HTTP. Core
   issue [#1564](https://github.com/sima-neat/core/issues/1564). In one

@@ -85,8 +85,9 @@ a DevKit, a detector at 30 results/s on a 30 fps camera fell to 25.1 in one of t
 windows while a VLM in a second process generated without a pause. With one request for each
 tracked object, it held 30. With the VLM in the detector's process, at a 1 GHz MLA clock, one
 request on a camera delivering 29 frames/s took the detector's results, counted where Insight
-receives them, from 29 to 20 in the second it ran, and cost 0.3 results/s over the 60 s window
-(28.8 against 29.0 to 29.2 without generation).
+receives them, to 20 in the second it ran, against a lowest second of 26 to 27 in the windows
+without generation, and cost 0.3 results/s over its 60 s window (28.8 against 29.0 to 29.2).
+That is one request in one window, so it sizes one dip, not a rate.
 
 ## Queues, buffers, and placement
 

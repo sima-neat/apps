@@ -346,7 +346,6 @@ def main(argv: list[str] | None = None) -> int:
     graph.connect(decoded, joined)
     graph.connect(detections, joined)
 
-    # The VLM loads after the detector's Model, and both run on the MLA from this one process.
     track_describer = None
     if config.boolean("app.describe"):
         track_describer = describer.TrackDescriber(
