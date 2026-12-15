@@ -34,9 +34,9 @@ finish the independent checks and record what remains unverified.
    the config struct, config checks, and `--validate-config-only` from the application.
    Load every shipped config in the unit tests.
 4. Write `main` as `agents/coding-style.md` "Flow" and "Graph topology" describe. Check each
-   option against its page in `docs/neat-api-cheat-sheet/` and the Core header, as
-   `agents/rules.md` "Skills and cheat sheet" says. Correct pages that disagree with the
-   header and remove assignments that restate defaults.
+   option against its page in `skills/sima-application-builder/references/core-api/` and the
+   Core header, as `agents/rules.md` "Skills and Core API pages" says. Correct pages that
+   disagree with the header and remove assignments that restate defaults.
 5. Place every other piece of code as `agents/rules.md` "Where code goes" decides. Use a public
    Neat API where one does the job, such as `decode_bbox_tensor` for box payloads. Search converted
    and pending examples for copies before keeping a helper local.
@@ -49,9 +49,9 @@ finish the independent checks and record what remains unverified.
    `CONTRIBUTING.md` "README Contract" sets, and draw or update the graph topology image in
    `Concept` with `agents/skills/apps-draw-topology-image/SKILL.md`. Change only the lines the
    change affects. Check the image against every part and link `main` connects.
-9. List what the work taught, and place each lesson as `agents/rules.md` "Skills and cheat
-   sheet" describes. Write each lesson in its owning file and copy the lessons that
-   "Lift" covers into `skills/`. If there are none, record
+9. List what the work taught, and place each lesson as `agents/rules.md` "Skills and Core API
+   pages" describes. Write each lesson, briefly and generally, in the one file that owns it.
+   If there are none, record
    `Rule, skill, and knowledge updates: none` with the reason.
 
 ## Verify the result

@@ -137,5 +137,5 @@ flow, write each piece of code once: when a second example or test needs it, mov
 - A comment is one line, and two at most. A function or file gets a comment only when its
   name and signature leave something unclear.
 - Measurements, Core file and line numbers, and how the code got this way go in the pull
-  request description, the cheat sheet, or the skills. A comment may name the issue instead.
+  request description or the skills. A comment may name the issue instead.
   It describes the code as it is.
