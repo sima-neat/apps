@@ -154,10 +154,10 @@ int main(int argc, char** argv) {
        "inference must be a mapping"},
       {"video_port_out_of_range", config_with(kLightGlue, kRtsp) + "    video_port_base: 70000\n",
        "output.insight.video_port_base must be in [1, 65535]"},
-      {"no_bitrate", config_with(kLightGlue, kRtsp, "app:\n  bitrate_kbps: 0\n"),
-       "app.bitrate_kbps must be > 0"},
-      {"negative_save_every", config_with(kLightGlue, kRtsp, "app:\n  save_every: -1\n"),
-       "app.save_every must be >= 0"},
+      {"no_bitrate", config_with(kLightGlue, kRtsp) + "    bitrate_kbps: 0\n",
+       "output.insight.bitrate_kbps must be > 0"},
+      {"negative_save_every", config_with(kLightGlue, kRtsp) + "  save_every: -1\n",
+       "output.save_every must be >= 0"},
   };
   for (const auto& config_case : cases) {
     ok &= expect_config_error(binary, config_case);

@@ -72,6 +72,16 @@ def input_section(request, source: dict) -> dict:
     return section
 
 
+def app_section(matcher: str, source: dict) -> dict:
+    """The app keys the case's matcher and input type read."""
+    app = {"match_threshold": 0.1 if matcher == "lightglue" else 0.2}
+    if matcher == "superglue":
+        app["sinkhorn_iterations"] = 20
+    if source["type"] == "http":
+        app["ssl_strict"] = source["ssl_strict"]
+    return app
+
+
 @pytest.mark.e2e
 @pytest.mark.parametrize(("matcher", "source"), CASES)
 def test_insight_pipeline(
@@ -102,13 +112,10 @@ def test_insight_pipeline(
             "inference": {"frames": FRAMES},
             "output": {
                 "dir": str(tmp_output_dir),
+                "save_every": SAVE_EVERY,
                 "insight": {"host": insight_host, "video_port_base": video_port},
             },
-            "app": {
-                "match_threshold": 0.1 if matcher == "lightglue" else 0.2,
-                "ssl_strict": source.get("ssl_strict", True),
-                "save_every": SAVE_EVERY,
-            },
+            "app": app_section(matcher, source),
         }
     )
 

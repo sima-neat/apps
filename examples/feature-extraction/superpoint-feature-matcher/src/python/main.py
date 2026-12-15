@@ -24,6 +24,16 @@ from typing import NamedTuple
 
 import yaml
 
+# The helpers the examples share live in <apps root>/support/python.
+for apps_root in Path(__file__).resolve().parents:
+    if (apps_root / "support" / "python" / "sima_examples").is_dir():
+        sys.path.insert(0, str(apps_root / "support" / "python"))
+        break
+else:
+    raise SystemExit("support/python not found above this example; reinstall the Apps package")
+
+from sima_examples.config import Config  # noqa: E402
+
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 # Both matchers take exactly 512 keypoints per image and have no padding mask.
 KEYPOINTS = 512
@@ -94,9 +104,10 @@ LIGHTGLUE_PROJECTION = (
     (0.554409921169281, 1.0818008184432983),
     (0.4458959400653839, 0.6291354298591614),
 )
-SOURCE_TYPES = ("rtsp", "http", "usb", "mipi")
-MATCHER_TYPES = ("lightglue", "superglue")
-RTSP_CODECS = ("h264", "h265", "mjpeg")
+# The names config.choice accepts for input.type, model[1].id, and input.codec.
+SOURCE_TYPES = {name: name for name in ("rtsp", "http", "usb", "mipi")}
+MATCHER_TYPES = {name: name for name in ("lightglue", "superglue")}
+RTSP_CODECS = {name: name for name in ("h264", "h265", "mjpeg")}
 # Composed frames this large or larger need H.264 level 5.1; smaller ones fit level 4.0.
 LEVEL_4_MAX_MACROBLOCKS = 8192
 # The encoder reads NV12 with a row pitch that is a multiple of 64 bytes and a row count that is a
@@ -256,56 +267,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def section(raw: dict, key: str) -> dict:
-    value = raw.get(key) or {}
-    if not isinstance(value, dict):
-        raise ValueError(f"{key} must be a mapping")
-    return value
-
-
-def string_or(raw: dict, key: str, default: str = "") -> str:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, str):
-        raise ValueError(f"{key} must be a string")
-    return value
-
-
-def int_or(raw: dict, key: str, default: int) -> int:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, int) or isinstance(value, bool):
-        raise ValueError(f"{key} must be an integer")
-    return value
-
-
-def float_or(raw: dict, key: str, default: float) -> float:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        raise ValueError(f"{key} must be numeric")
-    return float(value)
-
-
-def bool_or(raw: dict, key: str, default: bool) -> bool:
-    value = raw.get(key, default)
-    if value is None:
-        return default
-    if not isinstance(value, bool):
-        raise ValueError(f"{key} must be true or false")
-    return value
-
-
-def choice(value: str, choices: tuple[str, ...], key: str) -> str:
-    lowered = value.lower()
-    if lowered not in choices:
-        raise ValueError(f"{key} must be {', '.join(choices[:-1])} or {choices[-1]}")
-    return lowered
-
-
 def validate_config(cfg: AppConfig) -> None:
     if not cfg.superpoint_path:
         raise ValueError("model[0].path must be set")
@@ -313,7 +274,7 @@ def validate_config(cfg: AppConfig) -> None:
         raise ValueError("model[1].path must be set")
     if not 0.0 <= cfg.match_threshold < 1.0:
         raise ValueError("app.match_threshold must be in [0, 1)")
-    if cfg.sinkhorn_iterations <= 0:
+    if cfg.matcher_type == "superglue" and cfg.sinkhorn_iterations <= 0:
         raise ValueError("app.sinkhorn_iterations must be > 0")
     if cfg.source_type in ("rtsp", "http", "usb") and not cfg.source:
         raise ValueError("input.source must be set")
@@ -331,70 +292,54 @@ def validate_config(cfg: AppConfig) -> None:
     if not 0 < cfg.video_port <= 65535:
         raise ValueError("output.insight.video_port_base must be in [1, 65535]")
     if cfg.bitrate_kbps <= 0:
-        raise ValueError("app.bitrate_kbps must be > 0")
+        raise ValueError("output.insight.bitrate_kbps must be > 0")
     if cfg.save_every < 0:
-        raise ValueError("app.save_every must be >= 0")
+        raise ValueError("output.save_every must be >= 0")
 
 
-def model_entries(raw: dict) -> tuple[dict, dict]:
-    """The SuperPoint entry and the matcher entry of the config's model list, in that order."""
-    models = raw.get("model")
-    if not isinstance(models, list) or len(models) != 2:
-        raise ValueError("model must list two entries: superpoint, then the matcher")
-    for index, entry in enumerate(models):
-        if not isinstance(entry, dict):
-            raise ValueError(f"model[{index}] must be a mapping")
-    if string_or(models[0], "id") != "superpoint":
-        raise ValueError("model[0].id must be superpoint")
-    return models[0], models[1]
-
-
-def model_path(entry: dict, config_dir: Path) -> str:
+def model_path(entry: Config, config_dir: Path) -> str:
     """The entry's path; a relative path starts at the config file."""
-    path = string_or(entry, "path")
+    path = entry.string("path")
     return str(config_dir / path) if path and not Path(path).is_absolute() else path
 
 
 def load_app_config(path: Path) -> AppConfig:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    if not isinstance(raw, dict):
-        raise ValueError("config root must be a mapping")
-    superpoint, matcher = model_entries(raw)
-    source = section(raw, "input")
-    rtsp = section(source, "rtsp")
-    inference = section(raw, "inference")
-    output = section(raw, "output")
-    insight = section(output, "insight")
-    app = section(raw, "app")
-
-    matcher_type = choice(string_or(matcher, "id"), MATCHER_TYPES, "model[1].id")
-    source_type = choice(string_or(source, "type", "rtsp"), SOURCE_TYPES, "input.type")
-    # Only RTSP reads input.codec and input.rtsp; the other types may leave them out.
-    codec = string_or(source, "codec", "h264") if source_type == "rtsp" else "mjpeg"
+    """The settings the run uses. Only the keys of the configured input type and matcher are
+    read, so a config leaves out the others."""
+    config = Config.load(path)
+    models = config.mapping_list("model")
+    if len(models) != 2:
+        raise ValueError("model must list two entries: superpoint, then the matcher")
+    superpoint, matcher = models
+    if superpoint.string("id") != "superpoint":
+        raise ValueError("model[0].id must be superpoint")
+    matcher_type = matcher.choice("id", MATCHER_TYPES)
+    source_type = config.choice("input.type", SOURCE_TYPES)
+    rtsp = source_type == "rtsp"
 
     cfg = AppConfig(
         superpoint_path=model_path(superpoint, path.parent),
         matcher_type=matcher_type,
         matcher_path=model_path(matcher, path.parent),
-        match_threshold=float_or(
-            app, "match_threshold", 0.1 if matcher_type == "lightglue" else 0.2
+        match_threshold=config.number("app.match_threshold"),
+        sinkhorn_iterations=(
+            config.integer("app.sinkhorn_iterations") if matcher_type == "superglue" else 0
         ),
-        sinkhorn_iterations=int_or(app, "sinkhorn_iterations", 20),
         source_type=source_type,
-        source=string_or(source, "source"),
-        source_codec=choice(codec, RTSP_CODECS, "input.codec"),
-        tcp=bool_or(rtsp, "tcp", True),
-        latency_ms=int_or(rtsp, "latency_ms", 100),
-        ssl_strict=bool_or(app, "ssl_strict", True),
-        source_width=int_or(source, "width", 0),
-        source_height=int_or(source, "height", 0),
-        source_fps=int_or(source, "fps", 0),
-        frames=int_or(inference, "frames", 0),
-        insight_host=string_or(insight, "host"),
-        video_port=int_or(insight, "video_port_base", 9000),
-        bitrate_kbps=int_or(app, "bitrate_kbps", 8000),
-        save_dir=string_or(output, "dir"),
-        save_every=int_or(app, "save_every", 0),
+        source=config.string("input.source"),
+        source_codec=config.choice("input.codec", RTSP_CODECS) if rtsp else "mjpeg",
+        tcp=config.boolean("input.rtsp.tcp") if rtsp else True,
+        latency_ms=config.integer("input.rtsp.latency_ms") if rtsp else 0,
+        ssl_strict=config.boolean("app.ssl_strict") if source_type == "http" else True,
+        source_width=config.integer("input.width"),
+        source_height=config.integer("input.height"),
+        source_fps=config.integer("input.fps"),
+        frames=config.integer("inference.frames"),
+        insight_host=config.string("output.insight.host"),
+        video_port=config.integer("output.insight.video_port_base"),
+        bitrate_kbps=config.integer("output.insight.bitrate_kbps"),
+        save_dir=config.string("output.dir"),
+        save_every=config.integer("output.save_every"),
     )
     validate_config(cfg)
     return cfg
@@ -1119,7 +1064,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         cfg = load_app_config(args.config)
-    except (OSError, ValueError, yaml.YAMLError) as error:
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
     for path in (cfg.superpoint_path, cfg.matcher_path):

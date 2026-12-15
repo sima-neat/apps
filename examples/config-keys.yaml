@@ -136,12 +136,18 @@ output.video_enabled:
 output.dir:
   type: string
   meaning: Folder the example writes its result files to, such as annotated images. A relative path starts at the working directory.
+output.save_every:
+  type: integer
+  meaning: Save every Nth output frame to output.dir. 0 saves none.
 output.insight.host:
   type: string
   meaning: Address of the machine running Insight.
 output.insight.video_port_base:
   type: integer
   meaning: UDP port of stream 0's video. Stream i uses this port + i.
+output.insight.bitrate_kbps:
+  type: integer
+  meaning: Bitrate, in kbit/s, at which the example encodes the video it sends to Insight.
 output.insight.metadata_port_base:
   type: integer
   meaning: UDP port of stream 0's metadata. Stream i uses this port + i.

@@ -1,5 +1,6 @@
 """Unit tests for the Python SuperPoint feature matcher. They run without a board or pyneat."""
 
+import copy
 import importlib.util
 import subprocess
 import sys
@@ -37,13 +38,23 @@ def merge(base: dict, updates: dict) -> dict:
     return base
 
 
+# Values for the shipped config's placeholders.
+SET_VALUES = {
+    "input": {"source": "rtsp://127.0.0.1:8554/src1"},
+    "output": {"insight": {"host": "127.0.0.1"}},
+}
+
+
 def write_config(tmp_path, **sections):
-    config = merge(yaml.safe_load(COMMON_CONFIG.read_text(encoding="utf-8")), sections)
+    """The shipped config with its placeholders set and `sections` merged over it."""
+    config = yaml.safe_load(COMMON_CONFIG.read_text(encoding="utf-8"))
+    config = merge(merge(config, copy.deepcopy(SET_VALUES)), sections)
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     return path
 
 
+LIGHTGLUE = {"id": "lightglue", "path": "lightglue.tar.gz"}
 SUPERGLUE = {
     "id": "superglue",
     "path": "../../../../../models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_mpk.tar.gz",
@@ -52,8 +63,12 @@ SUPERGLUE = {
 
 @pytest.mark.unit
 class TestConfig:
-    def test_common_config_selects_lightglue_on_rtsp(self):
-        cfg = load_example().load_app_config(COMMON_CONFIG)
+    def test_common_config_names_its_unset_values(self):
+        with pytest.raises(ValueError, match="input.source = rtsp://<rtsp-source-ip>"):
+            load_example().load_app_config(COMMON_CONFIG)
+
+    def test_common_config_selects_lightglue_on_rtsp(self, tmp_path):
+        cfg = load_example().load_app_config(write_config(tmp_path))
 
         assert (cfg.matcher_type, cfg.source_type, cfg.source_codec) == (
             "lightglue",
@@ -64,18 +79,22 @@ class TestConfig:
         assert cfg.match_threshold == pytest.approx(0.1)
 
     def test_model_paths_start_at_the_config_file(self, tmp_path):
-        cfg = load_example().load_app_config(COMMON_CONFIG)
+        cfg = load_example().load_app_config(write_config(tmp_path))
 
-        apps_root = EXAMPLE_DIR.parents[2]
-        expected = apps_root / "models" / "superpoint" / "w8a8" / "superpoint_w8a8_mpk.tar.gz"
+        relative = "../../../../../models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz"
+        expected = tmp_path / relative
         assert Path(cfg.superpoint_path).resolve() == expected.resolve()
         absolute = str(tmp_path / "superpoint.tar.gz")
-        path = write_config(tmp_path, model=[{"id": "superpoint", "path": absolute}, SUPERGLUE])
+        path = write_config(tmp_path, model=[{"id": "superpoint", "path": absolute}, LIGHTGLUE])
         assert load_example().load_app_config(path).superpoint_path == absolute
 
     def test_the_matcher_entry_selects_superglue(self, tmp_path):
         superpoint = {"id": "superpoint", "path": "superpoint.tar.gz"}
-        path = write_config(tmp_path, model=[superpoint, SUPERGLUE], app={"match_threshold": 0.2})
+        path = write_config(
+            tmp_path,
+            model=[superpoint, SUPERGLUE],
+            app={"match_threshold": 0.2, "sinkhorn_iterations": 20},
+        )
 
         cfg = load_example().load_app_config(path)
 
@@ -510,7 +529,7 @@ class TestCli:
 
     def test_missing_model_is_reported(self, tmp_path):
         missing = {"id": "superpoint", "path": str(tmp_path / "missing.tar.gz")}
-        path = write_config(tmp_path, model=[missing, SUPERGLUE])
+        path = write_config(tmp_path, model=[missing, LIGHTGLUE])
         result = self.run("--config", str(path))
         assert result.returncode == 2
         assert "model does not exist" in result.stderr

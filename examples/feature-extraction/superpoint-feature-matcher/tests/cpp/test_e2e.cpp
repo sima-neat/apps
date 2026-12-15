@@ -78,7 +78,7 @@ int run_case(const std::string& binary, const fs::path& superpoint, const Matche
                           {"input.source", source_value},
                           {"inference.frames", "0"},
                           {"output.dir", output_dir},
-                          {"app.save_every", std::to_string(kSaveEvery)},
+                          {"output.save_every", std::to_string(kSaveEvery)},
                           {"output.insight.host", insight_host},
                           {"output.insight.video_port_base", std::to_string(video_port)}};
   if (source.type == "rtsp") {

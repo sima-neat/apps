@@ -335,8 +335,8 @@ void validate_config(const AppConfig& cfg) {
   require(!cfg.insight_host.empty(), "output.insight.host must be set");
   require(cfg.video_port > 0 && cfg.video_port <= 65535,
           "output.insight.video_port_base must be in [1, 65535]");
-  require(cfg.bitrate_kbps > 0, "app.bitrate_kbps must be > 0");
-  require(cfg.save_every >= 0, "app.save_every must be >= 0");
+  require(cfg.bitrate_kbps > 0, "output.insight.bitrate_kbps must be > 0");
+  require(cfg.save_every >= 0, "output.save_every must be >= 0");
 }
 
 // A relative model path starts at the config file's folder; an absolute one is kept.
@@ -397,9 +397,9 @@ AppConfig load_app_config(const fs::path& path) {
   cfg.frames = inference.int_or("frames", 0);
   cfg.insight_host = insight.string_or("host");
   cfg.video_port = insight.int_or("video_port_base", 9000);
-  cfg.bitrate_kbps = app.int_or("bitrate_kbps", 8000);
+  cfg.bitrate_kbps = insight.int_or("bitrate_kbps", 8000);
   cfg.output_dir = output.string_or("dir");
-  cfg.save_every = app.int_or("save_every", 0);
+  cfg.save_every = output.int_or("save_every", 0);
   validate_config(cfg);
   return cfg;
 }
