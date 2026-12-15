@@ -118,3 +118,14 @@ Change these only after a measurement points at them, one at a time:
 
 When per-thread CPU use shows OpenCV or BLAS worker threads competing with the pipeline, set
 `OPENBLAS_NUM_THREADS=1` before `import cv2` and call `cv2.setNumThreads(1)`.
+
+## Keypoint score threshold
+
+When a keypoint model such as SuperPoint feeds a matcher that takes a fixed number of keypoints,
+and per-stage timing shows the CPU keypoint decode as the slowest stage, raise the score
+threshold the decode keeps candidates above. On a DevKit with 640x480 camera frames, SuperPoint's
+reference threshold of 0.0005 kept over 16,000 candidates and took about 70 ms per frame on one
+thread. At 0.005 the decode took about 14 ms and returned the same best 512 keypoints. A higher
+threshold leaves fewer candidates on a frame with little texture, so check how many frames fall
+short of the keypoint count the matcher needs, and skip or report those frames. The
+`superpoint-feature-matcher` example sets `SCORE_THRESHOLD` this way.
