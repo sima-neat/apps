@@ -41,9 +41,9 @@ Check these points:
   more processes add queues, not capacity.
   - A model that runs on each detection needs the detections per frame times the frame rate.
   - An LLM or VLM has no frame rate. Compare its time to first token and decode rate instead.
-  - For live video, estimate the decode load too, as "Estimate the decode load" in
-    [Probe each live feed](../sima-application-builder/references/graph-topologies.md#probe-each-live-feed)
-    says. That load and the margin are planning estimates. Report
+  - For live video, estimate the decode load too, as the builder's `choose-topology.md`
+    reference says under "Probe each live feed" ("Estimate the decode load"). That load and
+    the margin are planning estimates. Report
     them as estimates that the DevKit measurement decides, never as limits.
 - **Each KPI is counted where the customer observes it,** as
   [Measurement](references/measurement.md#where-each-kpi-is-counted) lists.
@@ -55,7 +55,8 @@ Check these points:
   harder to change is in the plan. A latest-only link, queue, output, or run preset drops
   frames, so it is a finding on a path whose KPI needs every frame. The join of live streams
   into a shared model is always latest-only, so there the fix is spare rate and a per-stream
-  count. The builder's graph topologies reference ("Keep every frame or the newest") explains.
+  count. The builder's `choose-topology.md` reference ("Keep every frame or the newest")
+  explains.
 
 ## The measurement loop
 
@@ -82,6 +83,6 @@ the plan or for the customer, and name a KPI that you could not observe as unver
 - **A model looks slow.** Before you recommend a new model build, follow
   [Compare model builds](references/measurement.md#compare-model-builds).
 - **A KPI is still missed.** When the model is the limit, offer the options in the builder's
-  model reference ("A model misses a KPI"). When the application is the limit and no tuning
+  `choose-model.md` reference ("A model misses a KPI"). When the application is the limit and no tuning
   change reaches the KPI, reread the Core source of the stages involved, then list the
   options. Each option changes the confirmed plan, so the customer chooses.

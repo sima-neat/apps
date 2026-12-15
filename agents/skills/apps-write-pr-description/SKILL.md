@@ -76,8 +76,8 @@ and why, and every test and number in it traces to a file or a run.
 
 ## Rule, skill, and knowledge updates
 
-<The rule, skill, and cheat sheet files changed and the lesson each teaches, as
-`agents/rules.md` "Skills and cheat sheet" defines, or
+<The rule and skill files changed and the lesson each teaches, as
+`agents/rules.md` "Skills and Core API pages" defines, or
 `Rule, skill, and knowledge updates: none` with the reason.>
 
 Refs #<issue>, #<issue>

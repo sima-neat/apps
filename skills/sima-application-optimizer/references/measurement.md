@@ -1,11 +1,26 @@
 # Measurement
 
+Measure each KPI of a running application on the DevKit, and find what limits it.
+
+## Contents
+
+- [Where each KPI is counted](#where-each-kpi-is-counted)
+- [DevKit conditions](#devkit-conditions)
+- [Frame rate](#frame-rate)
+- [Find the limit](#find-the-limit)
+- [Latency](#latency)
+- [Power](#power)
+- [Accuracy](#accuracy)
+- [Compare model builds](#compare-model-builds)
+- [Model::benchmark](#modelbenchmark)
+
 A plan review reads only [Where each KPI is counted](#where-each-kpi-is-counted). Every later
 section is for an application that runs, and its details stay out of a review's answer.
 
 From the Palette SDK, deploy, run, and stop the application on the DevKit as the
-`sima-application-builder` skill's validation reference says ("From the Palette SDK to the
-DevKit"). That skill's API surface map ("Python spellings") converts the C++ names used here.
+`sima-application-builder` skill's `build-and-run.md` reference says ("From the Palette SDK to
+the DevKit"). That skill's `choose-topology.md` reference ("Python spellings") converts the C++
+names used here.
 
 ## Where each KPI is counted
 
@@ -71,8 +86,9 @@ Only a measurement on the DevKit needs these. Check them before the baseline:
   - Run [Model::benchmark](#modelbenchmark) (`model.benchmark(...)` in Python) with the
     application's `Model::Options` and real `inputs`, such as decoded stream frames. Read
     `BenchmarkReport::fps`. A model near capacity can limit the application. When the model has
-    spare capacity, time decoding, [copies](tuning.md#remove-copies),
-    [queues](tuning.md#queues-buffers-and-placement), CPU work and the senders.
+    spare capacity, time decoding, copies, queues, CPU work and the senders.
+    [Remove copies](tuning.md#remove-copies) covers copies and
+    [Queues, buffers, and placement](tuning.md#queues-buffers-and-placement) covers queues.
   - When the model itself is slower than expected, [compare builds](#compare-model-builds)
     before changing the application.
 - **Where each stage runs:** `Model::execution_plan(...)` takes the same arguments as
@@ -118,7 +134,8 @@ Only a measurement on the DevKit needs these. Check them before the baseline:
   and the metric reports samples.
 - One reading per sample misses short spikes. Use the values as an average over a long
   window, not as a peak.
-- `TelemetryMonitor` replaces the deprecated `PowerMonitor` and `RunOptions::power_monitor`.
+- `TelemetryMonitor` replaces the deprecated `PowerMonitor` and `RunOptions::power_monitor`,
+  as the builder's Core API page `core-api/outputs/measuring.md` says under "Pitfalls".
 
 ## Accuracy
 
@@ -126,7 +143,8 @@ Only a measurement on the DevKit needs these. Check them before the baseline:
   inputs can be the customer's own recordings, or the dataset that the
   `sima-application-builder` skill's `scripts/model_numbers.py` names.
 - Compare the result with the Model Browser's accuracy only on the same dataset. Use the
-  settings that the builder's model reference lists under "Match the measured route".
+  settings that the builder's `choose-model.md` reference lists under "Match the measured
+  route".
 - Check a speed change on a recorded file or one repeated source, so every run sees the same
   frames. Compare the boxes per frame and their
   labels with the baseline, and look at the overlays in Insight on every stream.
@@ -174,24 +192,6 @@ Do not quote its `fps` as the throughput of the finished application.
   input specs are not supported by the synthetic benchmark`, so pass an NV12 tensor in `inputs`.
   In Python, a tensor from `Tensor.from_numpy(..., image_format=NV12)` has no Y and UV planes,
   and `Model::benchmark` then fails with `map_nv12_read: missing Y/UV planes`. Build the planes
-  yourself, in the layout Core uses. The Y plane has `h` rows, and the interleaved UV plane
-  after it has `h / 2` rows, each `w` bytes.
-
-  ```python
-  buf = np.empty((h * 3 // 2, w), np.uint8)  # fill: Y rows, then UV rows
-  tensor = pyneat.Tensor.from_numpy(buf)  # copied into DSP memory
-  image = pyneat.ImageSpec()
-  image.format = pyneat.PixelFormat.NV12
-  semantic = tensor.semantic
-  semantic.image = image
-  tensor.semantic = semantic
-  y, uv = pyneat.Plane(), pyneat.Plane()
-  y.role, y.shape, y.strides_bytes, y.byte_offset = pyneat.PlaneRole.Y, [h, w], [w, 1], 0
-  uv.role, uv.shape, uv.strides_bytes = pyneat.PlaneRole.UV, [h // 2, w], [w, 1]
-  uv.byte_offset = w * h
-  tensor.shape, tensor.planes = [h, w], [y, uv]
-  options = pyneat.BenchmarkOptions()
-  options.inputs = [tensor]
-  report = model.benchmark(options)
-  ```
+  yourself, with the code that the builder's Core API page `core-api/run/tensors.md` gives
+  under "Pitfalls" ("`Tensor.from_numpy` sets no NV12 planes").
 - `report.save(path)` writes the whole report, as JSON for a `.json` path.
