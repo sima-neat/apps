@@ -1103,7 +1103,7 @@ std::optional<Reference> capture_reference(neat::Run& source_run,
   while (!stop) {
     cv::Mat frame = pull_frame(source_run);
     auto features = superpoint_features(
-        superpoint_runner.run(neat::TensorList{luma_tensor(luma_plane(frame))}));
+        superpoint_runner.run(neat::TensorList{luma_tensor(luma_plane(frame))}, kModelTimeoutMs));
     if (features) {
       return Reference{std::move(frame), std::move(*features)};
     }

@@ -874,7 +874,9 @@ def capture_reference(cfg, source_run, superpoint_runner, stop: threading.Event)
     """The first frame with 512 keypoints, or None when the run stops first."""
     while not stop.is_set():
         nv12 = pull_frame(source_run)
-        features = superpoint_features(superpoint_runner.run([luma_tensor(luma_plane(nv12))]))
+        features = superpoint_features(
+            superpoint_runner.run([luma_tensor(luma_plane(nv12))], timeout_ms=MODEL_TIMEOUT_MS)
+        )
         if features is not None:
             return Frame(nv12, features)
     return None
