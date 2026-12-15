@@ -538,6 +538,30 @@ def _run_main(tmp_path, monkeypatch, transcriber: type, input_type: str, source:
     return main_module.main(["--config", str(config)])
 
 
+def test_each_steps_words_are_printed_before_the_next_step_is_decoded(tmp_path, monkeypatch, capfd):
+    """A run that printed the whole transcript at the end would pass a test that reads stdout
+    after it exits. This one reads stdout from inside the model, between its steps."""
+    wav = _write_wav(tmp_path / "speech.wav", _noise(1.0))
+    printed_between_steps = []
+
+    class _PausingTranscriber:
+        LANGUAGES = None
+
+        def __init__(self, model_path, language, languages):
+            pass
+
+        def transcribe(self, blocks):
+            yield "Severe weather"
+            # main asked for the next step, so the first step's words must be out already.
+            printed_between_steps.append(capfd.readouterr().out)
+            yield "Severe weather is the generic term"
+
+    stop = threading.Event()
+    assert _run_main(tmp_path, monkeypatch, _PausingTranscriber, "file", str(wav), stop) == 0
+    assert printed_between_steps == [f"model=parakeet source={wav}\nSevere weather"]
+    assert capfd.readouterr().out.startswith(" is the generic term\ntranscribed in ")
+
+
 def _wait_for(path: Path) -> bool:
     deadline = time.monotonic() + 5
     while not path.exists() and time.monotonic() < deadline:

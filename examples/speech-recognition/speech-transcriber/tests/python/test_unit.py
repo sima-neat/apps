@@ -145,7 +145,7 @@ class _CountingAsr:
         return iter([SimpleNamespace(text=f" clip{self.requests}")])
 
 
-def _run_main(tmp_path, monkeypatch, audio: np.ndarray, language: str, task: str) -> _CountingAsr:
+def _run_main(tmp_path, monkeypatch, audio: np.ndarray, language: str, task: str, model=None):
     """Run main on `audio` with an ASRModel stand-in, and return the stand-in."""
     wav = tmp_path / "speech.wav"
     with wave.open(str(wav), "wb") as file:
@@ -159,13 +159,33 @@ def _run_main(tmp_path, monkeypatch, audio: np.ndarray, language: str, task: str
         f"inference:\n  language: {language!r}\n  task: {task}\n",
         encoding="utf-8",
     )
-    model = _CountingAsr()
+    model = model or _CountingAsr()
     monkeypatch.setattr(pyneat.genai, "ASRModel", lambda path: model)
     monkeypatch.setattr(main_module, "stop_on_signals", threading.Event)
     # main replaces sys.stdout; monkeypatch puts it back.
     monkeypatch.setattr(main_module.sys, "stdout", main_module.sys.stdout)
     assert main_module.main(["--config", str(config)]) == 0
     return model
+
+
+def test_each_pieces_words_are_printed_before_the_next_piece_is_read(
+    tmp_path, monkeypatch, capfd
+):
+    """A run that printed the whole transcript at the end would pass a test that reads stdout
+    after it exits. This one reads stdout from inside the model, between its pieces."""
+    printed_between_pieces = []
+
+    class _PausingAsr:
+        def stream(self, request):
+            yield SimpleNamespace(text=" Severe weather")
+            # main asked for the next piece, so the first piece's words must be out already.
+            printed_between_pieces.append(capfd.readouterr().out)
+            yield SimpleNamespace(text=" is the generic term")
+
+    _run_main(tmp_path, monkeypatch, _noise_with_gaps(2.0, []), "en", "transcribe", _PausingAsr())
+    assert len(printed_between_pieces) == 1
+    assert printed_between_pieces[0].endswith("\nSevere weather")
+    assert capfd.readouterr().out.startswith(" is the generic term\ntranscribed in ")
 
 
 def test_whisper_sends_no_request_for_silence(tmp_path, monkeypatch):
