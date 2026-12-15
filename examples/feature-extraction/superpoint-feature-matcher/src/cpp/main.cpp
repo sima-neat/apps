@@ -760,8 +760,16 @@ Matcher select_matcher(const AppConfig& cfg) {
           }};
 }
 
-neat::RunOptions pipelined_run_options() {
+// Run options for a seeded build, whose startup push and pull of the seed waits at most
+// kModelTimeoutMs instead of forever.
+neat::RunOptions seeded_run_options() {
   neat::RunOptions run_options;
+  run_options.input_timeout_ms = kModelTimeoutMs;
+  return run_options;
+}
+
+neat::RunOptions pipelined_run_options() {
+  neat::RunOptions run_options = seeded_run_options();
   run_options.queue_depth = kRunnerQueueDepth;
   run_options.overflow_policy = neat::OverflowPolicy::Block;
   return run_options;
@@ -848,7 +856,7 @@ InsightRun build_insight_run(const AppConfig& cfg, int width, int height, int fp
   insight.graph.add(neat::nodes::Input(input_options));
   insight.graph.add(groups::VideoSender(sender_options));
   const cv::Mat seed = cv::Mat::zeros(height * 3 / 2, width, CV_8UC1);
-  insight.run = insight.graph.build(neat::TensorList{encoder_tensor(seed)});
+  insight.run = insight.graph.build(neat::TensorList{encoder_tensor(seed)}, seeded_run_options());
   insight.video_port = sender_options.video_port();
   return insight;
 }

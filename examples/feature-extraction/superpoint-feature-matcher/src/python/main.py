@@ -652,8 +652,16 @@ def select_matcher(cfg: AppConfig) -> Matcher:
     )
 
 
-def pipelined_run_options():
+def seeded_run_options():
+    """Run options for a seeded build, whose startup push and pull of the seed waits at most
+    MODEL_TIMEOUT_MS instead of forever."""
     run_options = pyneat.RunOptions()
+    run_options.input_timeout_ms = MODEL_TIMEOUT_MS
+    return run_options
+
+
+def pipelined_run_options():
+    run_options = seeded_run_options()
     run_options.queue_depth = RUNNER_QUEUE_DEPTH
     run_options.overflow_policy = pyneat.OverflowPolicy.Block
     return run_options
@@ -697,7 +705,7 @@ def build_insight_run(cfg: AppConfig, width: int, height: int, fps: int):
     graph.add(pyneat.nodes.input(input_options))
     graph.add(pyneat.groups.video_sender(sender_options))
     seed = encoder_tensor(np.zeros((height * 3 // 2, width), np.uint8))
-    return graph, graph.build([seed]), sender_options.video_port
+    return graph, graph.build([seed], seeded_run_options()), sender_options.video_port
 
 
 def image_plane(role, offset: int, rows: int, width: int, pitch: int):
