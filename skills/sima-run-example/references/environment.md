@@ -146,6 +146,15 @@ dk shell "cd <bundle root on the DevKit> && source ~/pyneat/bin/activate && pip 
 dk ${APP_DIR}/src/python/main.py --config ${APP_DIR}/src/common/config.yaml
 ```
 
+If that `pip install` fails with `Permission denied`, `~/pyneat` belongs to root, as on a shared
+DevKit. Do not change it. Install the requirements into a folder of your own, and set
+`PYTHONPATH` to it in the same command as the run:
+
+```bash
+source ~/pyneat/bin/activate && pip install --target /tmp/<example>-pydeps -r ${APP_DIR}/src/python/requirements.txt
+PYTHONPATH=/tmp/<example>-pydeps python3 -u ${APP_DIR}/src/python/main.py --config ${APP_DIR}/src/common/config.yaml
+```
+
 `dk shell "<command>"` runs one command on the DevKit over SSH. `dk status` prints the
 DevKit's path for `/workspace`.
 
@@ -161,25 +170,31 @@ dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL 
 
 `stdbuf -oL -eL` writes each line to the log when the program prints it. Without it, a C++
 example's output to a file stays in its buffer until the program exits, so the startup lines
-that `Expected Result` shows are missing while it runs. Keep the printed process ID (PID).
+that `Expected Result` shows are missing while it runs. Never put `stdbuf` before a launcher
+script such as `run.sh`: every command in the script inherits it, and a pipeline such as `sed |
+head` then fails under `pipefail` and stops the script. Keep the printed process ID (PID).
 
 Stop only that process, never by name with `pkill -f`, which can stop another program. Check
-that the PID still runs the example, then send it `SIGTERM`, which every example that runs until
-stopped handles as it does Ctrl-C. The stop command you print for the user carries the same check. Name the binary, `main.py`,
-or the launcher script, such as `run.sh`. On the DevKit, drop the `dk shell` wrapper:
+that the PID still runs the example, then send it `SIGINT`, as Ctrl-C does. A C++ example of a
+released bundle handles only `SIGINT`, and `SIGTERM` ends it before it prints its last lines. If
+it still runs after about 10 seconds, send `SIGTERM`: a Python example started in the
+background can ignore `SIGINT`. The stop command you print for the user carries the same check.
+Name the binary, `main.py`, or the launcher script, such as `run.sh`. On the DevKit, drop the
+`dk shell` wrapper:
 
 ```bash
-dk shell "ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -TERM <pid>"
+dk shell "ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -INT <pid>"
+dk shell "sleep 10; ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -TERM <pid>"
 ```
 
 A command that sends nothing means that the process has already exited, or that the PID now
 belongs to another program.
 
-If it still runs after about 10 seconds, read its log before you send `SIGKILL` to that PID.
-An example that promises lines at exit, such as `processed=`, prints them then, so read the
-log after it exits. Core forwards a program's output through its own thread, and a line still
-in that thread at exit can be lost. A missing line at exit fails no check when the Insight
-counters rose while it ran.
+If it still runs about 10 seconds after `SIGTERM`, read its log before you send `SIGKILL` to
+that PID. An example that promises lines at exit, such as `processed=`, prints them then, so
+read the log after it exits. Core forwards a program's output through its own thread, and a
+line still in that thread at exit can be lost. A missing line at exit fails no check when the
+Insight counters rose while it ran.
 
 Python buffers its own output when it writes to a file, and `stdbuf` does not change that.
 Start a Python example in the background with `python3 -u`, or with `PYTHONUNBUFFERED=1` set

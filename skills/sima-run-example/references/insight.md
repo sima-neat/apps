@@ -88,8 +88,12 @@ Its `sources` describe each scene, and its `assets` list each scene's encodings,
 - the asset in the codec the config's `input.codec` reads, where `hevc` is `h265`
 - the `1080p30` profile, unless the README asks for another size or rate anywhere, such as in
   `Prerequisites` or a profile table
-- for an example that runs several tasks on the same streams, a scene that serves all of them,
-  such as a street with people and vehicles
+- for an example that runs several tasks on the same streams, a scene that serves all of them
+
+A title can promise more than the video shows. `sj_walking_street` is mostly empty pavement,
+and person, pose, and segmentation models find almost nothing in it. `sj_intersection` shows
+vehicles and pedestrians on most frames, and `person_gym_workout` shows one person close up,
+for poses, faces, and person masks.
 
 An example with several streams can use one video on every stream, unless its README asks
 for different videos.
@@ -124,8 +128,10 @@ for different videos.
    file. If the README or the config says that one URL may repeat in every `input.source`
    entry, such as a high-density example with 20 or more streams, start one slot and put its
    URL in every entry. A stopped slot that you set up earlier, for this or another example,
-   counts as free. Never use a slot that another program set up, whatever its state, and never one that
-   is `external` or `pulled`.
+   counts as free. When too few slots have no `file`, the plan may name `stopped` slots that
+   already hold one and ask the user for them. Write down their `file` and `fps` first, and
+   assign both again after the run. Never use such a slot without the user's yes, and never one
+   that is `playing`, `external`, or `pulled`.
 4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
    none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
    `Rendition ready:`, `Reusing rendition:`, `Source frame rate matches`, or `Error:`:

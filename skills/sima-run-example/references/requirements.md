@@ -77,11 +77,31 @@ in the sky, ask the user for a video or an RTSP URL.
 - The run finds something, not only that it sends. Insight counts metadata messages, and an
   example sends one per frame even when it finds nothing, so its counters rise for an empty
   result. Read the result counts the example prints, such as `poses=` or `(<n> detections)`.
-  When it prints them only at exit, stop it after the Insight check, read them, and start it
-  again for the user. A count near zero on most frames fails the check: name the input and the
-  count, because the input shows nothing the model finds, such as people too small for a pose
-  estimator, or the example is broken.
+  Some examples print them only after a config key such as `runtime.profile` is `true`. When it
+  prints them only at exit, stop it after the Insight check, read them, and start it again for
+  the user. When it prints none, [count them](#count-the-results). A count near zero on most
+  frames fails the check: name the input and the count, because the input shows nothing the
+  model finds, such as people too small for a pose estimator, or the example is broken.
 
 For a run that keeps running, check its log after 10 seconds, and again after the first
 counters rise. A run that exits early fails the check, even with exit code 0. Check the lines
 `Expected Result` shows at exit only after you stop the run.
+
+## Count the results
+
+For an example that sends metadata to Insight and prints no result counts, run it once more for
+a short time with the metadata sent to `scripts/count_results.py` of this skill instead of
+Insight. Copy the script to the DevKit, and stop the first run before this one. Copy the config
+the run used to `/tmp/<example>-count.yaml`, and in the copy set the Insight host to
+`127.0.0.1`, the video port to `19000`, and the metadata port to `19100`. Leave the config in
+the bundle as it is. From the bundle root on the DevKit:
+
+```bash
+python3 /tmp/count_results.py --video-port 19000 --metadata-port 19100 --channels <streams> --seconds 40 & C=$!
+sleep 1; timeout -s INT -k 10 35 <run command> --config /tmp/<example>-count.yaml > /tmp/<example>-count.log 2>&1; wait $C
+```
+
+It prints, for each channel, the messages received, how many hold results, the average per
+message, and the labels. With many streams it can miss messages, so read the rate from
+Insight's counters and only the results from here. Then start the example again with its own
+config for the user.
