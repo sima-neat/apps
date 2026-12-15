@@ -3,15 +3,15 @@
 Build the application, deploy it from the Palette SDK to the DevKit, run it, check its output,
 and hand it over.
 
-## Contents
+Choose checks that establish the changed behavior in the available environment. Report which
+checks you ran, including any source inspection, build, import or DevKit run.
+
+**Contents**
 
 - [C++ build](#c-build)
 - [Python import](#python-import)
 - [From the Palette SDK to the DevKit](#from-the-palette-sdk-to-the-devkit)
 - [Run on the DevKit](#run-on-the-devkit)
-
-Choose checks that establish the changed behavior in the available environment. Report which
-checks you ran, including any source inspection, build, import or DevKit run.
 
 ## C++ build
 

@@ -2,7 +2,15 @@
 
 Measure each KPI of a running application on the DevKit, and find what limits it.
 
-## Contents
+A plan review reads only [Where each KPI is counted](#where-each-kpi-is-counted). Every later
+section is for an application that runs, and its details stay out of a review's answer.
+
+From the Palette SDK, deploy, run, and stop the application on the DevKit as the
+`sima-application-builder` skill's `build-and-run.md` reference says ("From the Palette SDK to
+the DevKit"). That skill's `choose-topology.md` reference ("Python spellings") converts the C++
+names used here.
+
+**Contents**
 
 - [Where each KPI is counted](#where-each-kpi-is-counted)
 - [DevKit conditions](#devkit-conditions)
@@ -13,14 +21,6 @@ Measure each KPI of a running application on the DevKit, and find what limits it
 - [Accuracy](#accuracy)
 - [Compare model builds](#compare-model-builds)
 - [Model::benchmark](#modelbenchmark)
-
-A plan review reads only [Where each KPI is counted](#where-each-kpi-is-counted). Every later
-section is for an application that runs, and its details stay out of a review's answer.
-
-From the Palette SDK, deploy, run, and stop the application on the DevKit as the
-`sima-application-builder` skill's `build-and-run.md` reference says ("From the Palette SDK to
-the DevKit"). That skill's `choose-topology.md` reference ("Python spellings") converts the C++
-names used here.
 
 ## Where each KPI is counted
 

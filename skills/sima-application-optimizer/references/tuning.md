@@ -2,7 +2,12 @@
 
 Make one change that addresses the limit the measurement found.
 
-## Contents
+Read an option's default in its installed header before you set it. The
+`sima-application-builder` skill's `choose-topology.md` reference shows how these graphs are
+built, and its `patterns.md` reference gives the high-density example's starting values. Its
+`choose-topology.md` reference ("Python spellings") converts the C++ names used here.
+
+**Contents**
 
 - [Latency or throughput](#latency-or-throughput)
 - [Remove copies](#remove-copies)
@@ -13,11 +18,6 @@ Make one change that addresses the limit the measurement found.
 - [Pace GenAI generation against inference](#pace-genai-generation-against-inference)
 - [Queues, buffers, and placement](#queues-buffers-and-placement)
 - [CPU threads in Python](#cpu-threads-in-python)
-
-Read an option's default in its installed header before you set it. The
-`sima-application-builder` skill's `choose-topology.md` reference shows how these graphs are
-built, and its `patterns.md` reference gives the high-density example's starting values. Its
-`choose-topology.md` reference ("Python spellings") converts the C++ names used here.
 
 ## Latency or throughput
 

@@ -2,7 +2,7 @@
 
 Decide which model and variant the application uses, and get its files.
 
-## Contents
+**Contents**
 
 - [Choose a model](#choose-a-model)
 - [A model misses a KPI](#a-model-misses-a-kpi)

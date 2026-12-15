@@ -3,10 +3,16 @@
 Decide where the frames come from, how they reach the model, and how the application drives
 the run. Each choice names the Core API page to open next.
 
-## Contents
+The installed headers under `nodes/`, `nodes/groups/`, and `pipeline/` define every node and
+option and show each default. Set only the options whose default does not fit.
+
+- [Python spellings](#python-spellings) converts the C++ names used here.
+- A value quoted from an example, such as `latency_ms = 100`, is that example's setting for
+  its workload. Keep the default until a measurement on the DevKit justifies another value.
+
+**Contents**
 
 - [Choose the API shape](#choose-the-api-shape)
-  - [Python spellings](#python-spellings)
 - [Pick the input](#pick-the-input)
 - [Probe each live feed](#probe-each-live-feed)
 - [A stream that fails](#a-stream-that-fails)
@@ -15,13 +21,6 @@ the run. Each choice names the Core API page to open next.
 - [Combine inputs with models](#combine-inputs-with-models)
 - [Many streams, one model](#many-streams-one-model)
 - [Drive the run](#drive-the-run)
-
-The installed headers under `nodes/`, `nodes/groups/`, and `pipeline/` define every node and
-option and show each default. Set only the options whose default does not fit.
-
-- [Python spellings](#python-spellings) converts the C++ names used here.
-- A value quoted from an example, such as `latency_ms = 100`, is that example's setting for
-  its workload. Keep the default until a measurement on the DevKit justifies another value.
 
 ## Choose the API shape
 

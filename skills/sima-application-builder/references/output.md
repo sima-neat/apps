@@ -2,7 +2,13 @@
 
 Decide where the results go: Insight, stdout, or a local window.
 
-## Contents
+Live results go to Insight, which shows them in a browser: video through the `VideoSender`
+graph fragment and results through `MetadataSender`. Offline applications can save results or
+show annotated images in a local window. Viewer setup belongs to the Insight documentation or
+the installed Insight skill. [Python spellings](choose-topology.md#python-spellings) converts
+the C++ names used here.
+
+**Contents**
 
 - [Insight](#insight)
 - [Video to Insight](#video-to-insight)
@@ -13,12 +19,6 @@ Decide where the results go: Insight, stdout, or a local window.
 - [Mask overlay payload](#mask-overlay-payload)
 - [Result lines on stdout](#result-lines-on-stdout)
 - [Local display](#local-display)
-
-Live results go to Insight, which shows them in a browser: video through the `VideoSender`
-graph fragment and results through `MetadataSender`. Offline applications can save results or
-show annotated images in a local window. Viewer setup belongs to the Insight documentation or
-the installed Insight skill. [Python spellings](choose-topology.md#python-spellings) converts
-the C++ names used here.
 
 ## Insight
 

@@ -7,14 +7,24 @@ description: Review a sima-neat/apps pull request, branch, or working diff for m
 
 Review the complete affected example: entrypoints, configuration, tests, README, and preview.
 A changed line can break code it does not touch. `agents/coding-style.md`, `agents/rules.md`,
-and `CONTRIBUTING.md` own the rules. This skill says what to check and in which order, and
-each finding cites the owning file and section.
+and `CONTRIBUTING.md` own the rules. Cite the owning file and section for each
+finding. Review the change without editing the checkout or publishing comments. When a
+skill covers both reviewing and writing, use only its review guidance.
 
 Review the full diff from the merge base of the change and the pull request's target branch,
 and state the base and the revision reviewed. On a follow-up review, check each earlier
 finding against the current diff.
 
-## Steps
+## Scope the review
+
+Use the full diff to choose the checks that apply. Follow shared changes into the examples
+that depend on them. For a skill change, try a representative request and a nearby
+request that should take a different path. See the
+[skill behavior cases](../../references/skill-behavior.md). Check which actions the agent
+would take. For customer skills, check that the shipped files work on their own.
+Use isolated examples for actions that would change external state. Distinguish a walkthrough from an observed run.
+
+## Review checks
 
 1. Read the linked issue and the pull request description. List every behavior the change
    claims. Check the description against `agents/skills/apps-write-pr-description/SKILL.md` and
@@ -26,7 +36,8 @@ finding against the current diff.
    output, and the example's own logic. Individually valid API calls do not prove the topology
    fits the requirement, so judge it with `skills/sima-application-builder/SKILL.md`. The step
    is done when every claimed behavior maps to code you read, or is reported missing.
-4. Check every item under Shape and under Evidence, and report each one that fails.
+4. Apply Shape and Evidence to each affected area. Report failures and mark missing
+   evidence for applicable checks as `not verified`.
 5. Compare the change with the customer skills, as `agents/rules.md` "Skills and Core API
    pages" defines. Check each Core API the change uses or changes against its page in
    `skills/sima-application-builder/references/core-api/`, each added lesson against

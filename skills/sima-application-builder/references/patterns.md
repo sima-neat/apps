@@ -2,14 +2,14 @@
 
 Complete code patterns that span several Core APIs, and the application-config rule.
 
-## Contents
+[Python spellings](choose-topology.md#python-spellings) converts the C++ names used here.
+
+**Contents**
 
 - [A shared detector for many streams](#a-shared-detector-for-many-streams)
 - [Two models with host work between them](#two-models-with-host-work-between-them)
 - [A YUYV webcam to a model and to Insight](#a-yuyv-webcam-to-a-model-and-to-insight)
 - [Application config](#application-config)
-
-[Python spellings](choose-topology.md#python-spellings) converts the C++ names used here.
 
 ## A shared detector for many streams
 

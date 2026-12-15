@@ -105,7 +105,7 @@ def test_long_file_opens_with_a_contents_list(path: Path) -> None:
     lines = path.read_text("utf-8").splitlines()
     if len(lines) <= CONTENTS_LIST_OVER_LINES:
         return
-    contents = [line for line in lines if line == "## Contents" or line.startswith("Contents: ")]
+    contents = [line for line in lines if line == "**Contents**" or line.startswith("Contents: ")]
     assert contents, f"{relative(path)}: {len(lines)} lines and no contents list"
 
 
