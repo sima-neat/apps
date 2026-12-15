@@ -40,37 +40,63 @@ FRONTEND_SETTINGS = {
 }
 NEMOTRON_FRONTEND = nemotron.Frontend(**FRONTEND_SETTINGS)
 PARAKEET_FRONTEND = parakeet.Frontend(**FRONTEND_SETTINGS)
-# Nemotron's runtime_config.json values, with a shortened state list.
-NEMOTRON = {
-    "sample_rate": RATE,
-    "first_mel_frames": 49,
-    "mel_frames": 56,
-    "chunk_frames": 7,
-    "history_frames": 56,
-    "mel_bins": 128,
-    "features_input": "features",
-    "feature_state": {"input": "sub0", "width": 136, "left_padding": 2},
-    "subsampling_mask": {
-        "input": "subsampling_mask",
-        "rows": 48,
-        "first_chunk_zero_rows": [0, 1, 2, 32],
-    },
-    "attention_bias": {"input": "attention_bias", "width": 64, "masked_score": -10000.0},
-    "language": {"input": "language_one_hot", "prompts": 128},
-    "state_feedback": {"b00/next_keys": "b00/keys"},
-    "inputs": [
-        {"name": "features", "shape": [1, 56, 128, 1]},
-        {"name": "sub0", "shape": [1, 1, 136, 1]},
-        {"name": "subsampling_mask", "shape": [1, 48, 1, 1]},
-        {"name": "b00/keys", "shape": [1, 128, 8, 56]},
-        {"name": "attention_bias", "shape": [1, 7, 64, 1]},
-        {"name": "language_one_hot", "shape": [1, 1, 128]},
-    ],
-    "outputs": [
-        {"name": "encoded", "shape": [1, 7, 640]},
-        {"name": "b00/next_keys", "shape": [1, 128, 8, 56]},
-    ],
-}
+# The encoder returns one row per 8 mel frames.
+SUBSAMPLING_FACTOR = 8
+
+
+def _nemotron_runtime(lookahead: int) -> dict:
+    """Nemotron's runtime_config.json values for a package with `lookahead` frames of lookahead,
+    as the recipe's surgery derives them, with a shortened state list. One call returns one frame
+    and its lookahead; the first call reads one frame of audio plus the lookahead."""
+    chunk_frames = lookahead + 1
+    mel_frames = SUBSAMPLING_FACTOR * chunk_frames
+    state_shape = [1, 128, 8, 56]
+    return {
+        "sample_rate": RATE,
+        "chunk_ms": 80 * chunk_frames,
+        "first_mel_frames": 1 + SUBSAMPLING_FACTOR * lookahead,
+        "mel_frames": mel_frames,
+        "chunk_frames": chunk_frames,
+        "history_frames": 56,
+        "mel_bins": 128,
+        "features_input": "features",
+        "feature_state": {"input": "sub0", "width": 136, "left_padding": 2},
+        "subsampling_mask": {
+            "input": "subsampling_mask",
+            "rows": 48,
+            "first_chunk_zero_rows": [0, 1, 2, 32],
+        },
+        "attention_bias": {"input": "attention_bias", "width": 64, "masked_score": -10000.0},
+        "language": {"input": "language_one_hot", "prompts": 128},
+        "encoded_output": "encoded",
+        "state_feedback": {"b00/next_keys": "b00/keys", "b00/next_values": "b00/values"},
+        "inputs": [
+            {"name": "features", "shape": [1, mel_frames, 128, 1]},
+            {"name": "sub0", "shape": [1, 1, 136, 1]},
+            {"name": "subsampling_mask", "shape": [1, 48, 1, 1]},
+            {"name": "b00/keys", "shape": state_shape},
+            {"name": "b00/values", "shape": state_shape},
+            {"name": "attention_bias", "shape": [1, chunk_frames, 64, 1]},
+            {"name": "language_one_hot", "shape": [1, 1, 128]},
+        ],
+        "outputs": [
+            {"name": "encoded", "shape": [1, chunk_frames, 640]},
+            {"name": "b00/next_keys", "shape": state_shape},
+            {"name": "b00/next_values", "shape": state_shape},
+        ],
+    }
+
+
+# The two packages the README offers: 320 ms chunks with 3 frames of lookahead, and 80 ms chunks
+# with none. Their sizes are those the recipes' tests pin.
+NEMOTRON_320MS = _nemotron_runtime(lookahead=3)
+NEMOTRON_80MS = _nemotron_runtime(lookahead=0)
+assert (NEMOTRON_320MS["first_mel_frames"], NEMOTRON_320MS["mel_frames"]) == (25, 32)
+assert (NEMOTRON_80MS["first_mel_frames"], NEMOTRON_80MS["mel_frames"]) == (1, 8)
+NEMOTRON = NEMOTRON_320MS
+nemotron_packages = pytest.mark.parametrize(
+    "runtime", [NEMOTRON_320MS, NEMOTRON_80MS], ids=["320ms", "80ms"]
+)
 # prompt_dictionary of processor_config.json in Nemotron's w8a16 package: the slot of each key in
 # the encoder's one-hot language input. Several keys share a slot.
 PACKAGE_PROMPTS = {
@@ -223,38 +249,56 @@ def test_log_mel_keeps_one_frame_per_hop_when_centered():
     assert nemotron.log_mel(audio[:9360], NEMOTRON_FRONTEND, center=False).shape == (56, 128)
 
 
-def test_nemotron_reads_560_ms_chunks_that_overlap_by_the_transform():
-    def window(index):
-        return nemotron.audio_window(NEMOTRON, NEMOTRON_FRONTEND, index)
+@nemotron_packages
+def test_nemotron_reads_one_chunk_of_audio_per_call_overlapping_by_the_transform(runtime):
+    first, frames = runtime["first_mel_frames"], runtime["mel_frames"]
 
-    assert window(0) == (0, 48 * 160 + 200)
-    assert window(1) == (49 * 160 - 256, 56 * 160 + 400)
-    assert window(2) == (105 * 160 - 256, 56 * 160 + 400)
-    # 2 s of audio: the first chunk, then chunks until one reads past the end.
-    calls = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, 0, [_noise(2.0)]))
-    assert len(calls) == 4
+    def window(index):
+        return nemotron.audio_window(runtime, NEMOTRON_FRONTEND, index)
+
+    # The first call reads its frames' hops to the middle of the last window; each later call
+    # starts half a transform before its first frame and reads its hops plus one window.
+    assert window(0) == (0, (first - 1) * 160 + 200)
+    assert window(1) == (first * 160 - 256, frames * 160 + 400)
+    assert window(2) == ((first + frames) * 160 - 256, frames * 160 + 400)
+    # 2 s of audio is 200 frames: the first call, then a call per mel_frames, the last one short.
+    calls = list(nemotron.chunk_inputs(runtime, NEMOTRON_FRONTEND, 0, [_noise(2.0)]))
+    assert len(calls) == 1 + -(-(200 - first) // frames)
+    assert len(calls) == {32: 7, 8: 26}[frames]
+    states = set(runtime["state_feedback"].values())
     assert {name: list(value.shape) for name, value in calls[0].items()} == {
-        port["name"]: port["shape"] for port in NEMOTRON["inputs"] if port["name"] != "b00/keys"
+        port["name"]: port["shape"] for port in runtime["inputs"] if port["name"] not in states
     }
 
 
-def test_nemotron_masks_the_first_chunk_and_the_unfilled_history():
+@nemotron_packages
+def test_nemotron_masks_the_first_chunk_and_the_unfilled_history(runtime):
+    chunk_frames, history = runtime["chunk_frames"], runtime["history_frames"]
     slot = main_module.load_labels(NEMOTRON_LANGUAGES).index("de")
-    calls = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, slot, [_noise(5.0)]))
+    # 5 s: enough chunks to fill the 56 cached frames, 14 of 320 ms or 56 of 80 ms, and more.
+    calls = list(nemotron.chunk_inputs(runtime, NEMOTRON_FRONTEND, slot, [_noise(5.0)]))
+    assert len(calls) > history // chunk_frames + 1
     first_mask = calls[0]["subsampling_mask"].reshape(-1)
     assert np.flatnonzero(first_mask == 0).tolist() == [0, 1, 2, 32]
-    assert calls[1]["subsampling_mask"].all()
-    for index, call in enumerate(calls[:10]):
-        bias = call["attention_bias"].reshape(7, 64)
-        empty_slots = 56 - min(index * 7, 56)
+    assert all(call["subsampling_mask"].all() for call in calls[1:])
+    # The key slots no earlier chunk has filled come first and are masked, until the history is
+    # full.
+    for index, call in enumerate(calls):
+        bias = call["attention_bias"].reshape(chunk_frames, 64)
+        empty_slots = history - min(index * chunk_frames, history)
         assert (bias[:, :empty_slots] == -10000).all() and (bias[:, empty_slots:] == 0).all()
-    # The shorter first chunk starts with zero frames.
-    assert not calls[0]["features"][0, :7].any() and calls[0]["features"][0, 7:].any()
+    assert not calls[history // chunk_frames]["attention_bias"].any()
+    # The shorter first chunk starts with 7 zero frames in both packages.
+    zero_frames = runtime["mel_frames"] - runtime["first_mel_frames"]
+    assert zero_frames == 7
+    features = calls[0]["features"][0, :, :, 0]
+    assert not features[:zero_frames].any() and features[zero_frames:].all()
     # Each chunk continues from the previous chunk's last frame, padded 2 left and 6 right.
     assert not calls[0]["sub0"].any()
-    state = calls[1]["sub0"].reshape(-1)
-    np.testing.assert_array_equal(state[2:130], calls[0]["features"][0, -1, :, 0])
-    assert not state[:2].any() and not state[130:].any()
+    for previous, call in zip(calls, calls[1:], strict=False):
+        state = call["sub0"].reshape(-1)
+        np.testing.assert_array_equal(state[2:130], previous["features"][0, -1, :, 0])
+        assert not state[:2].any() and not state[130:].any()
     language = calls[3]["language_one_hot"].reshape(-1)
     assert np.flatnonzero(language).tolist() == [9]
 
@@ -319,10 +363,23 @@ def test_nemotron_language_slot_rejects_a_label_the_package_has_no_slot_for():
         nemotron.language_slot(labels, "xx", 128, PACKAGE_PROMPTS)
 
 
-def test_nemotron_feeds_each_state_output_back_to_its_input():
-    outputs = {"encoded": "rows", "b00/next_keys": "keys", "b00/next_values": "values"}
-    feedback = {"b00/next_keys": "b00/keys", "b00/next_values": "b00/values"}
-    assert nemotron.next_states(outputs, feedback) == {"b00/keys": "keys", "b00/values": "values"}
+@nemotron_packages
+def test_nemotron_feeds_each_state_output_back_to_its_input(runtime):
+    feedback = runtime["state_feedback"]
+    inputs = {port["name"]: port["shape"] for port in runtime["inputs"]}
+    outputs = {port["name"]: port["shape"] for port in runtime["outputs"]}
+    # Every input the first call does not build is a state, and one output of its shape feeds it.
+    built = {"features", "sub0", "subsampling_mask", "attention_bias", "language_one_hot"}
+    assert set(feedback.values()) == set(inputs) - built
+    assert all(outputs[output] == inputs[state] for output, state in feedback.items())
+    assert set(outputs) - set(feedback) == {runtime["encoded_output"]}
+    assert outputs[runtime["encoded_output"]][1] == runtime["chunk_frames"]
+    # Each state output goes back in under the name of the input it feeds; the rows do not.
+    results = {name: f"tensor of {name}" for name in outputs}
+    assert nemotron.next_states(results, feedback) == {
+        "b00/keys": "tensor of b00/next_keys",
+        "b00/values": "tensor of b00/next_values",
+    }
 
 
 def test_parakeet_reads_14_s_windows_every_2_s_and_decodes_their_new_rows():
@@ -359,8 +416,7 @@ def _blocks(audio: np.ndarray, size: int) -> list[np.ndarray]:
 def test_the_80_ms_second_window_reads_zeros_before_the_audio():
     # With 80 ms chunks the first call reads 1 mel frame, so the second window starts 96 samples
     # before sample 0, where the centered STFT pads with zeros.
-    runtime = {**NEMOTRON, "first_mel_frames": 1, "mel_frames": 8, "chunk_frames": 1}
-    start, size = nemotron.audio_window(runtime, NEMOTRON_FRONTEND, 1)
+    start, size = nemotron.audio_window(NEMOTRON_80MS, NEMOTRON_FRONTEND, 1)
     assert start == -96
     audio = np.arange(1, 2001, dtype=np.float32)
     received = audio_source.ReceivedAudio([audio])
@@ -370,12 +426,13 @@ def test_the_80_ms_second_window_reads_zeros_before_the_audio():
 
 
 # Block sizes that split chunks and windows at every offset, and one block larger than a window.
+@nemotron_packages
 @pytest.mark.parametrize("size", [1234, audio_source.BLOCK_SAMPLES, 20 * RATE])
-def test_chunks_and_windows_do_not_depend_on_the_block_size(size):
+def test_chunks_and_windows_do_not_depend_on_the_block_size(runtime, size):
     for seconds in (0.0, 2.0, 2.0 + 1 / RATE, 13.0):
         audio = _noise(seconds)
-        whole = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, 0, [audio]))
-        split = list(nemotron.chunk_inputs(NEMOTRON, NEMOTRON_FRONTEND, 0, _blocks(audio, size)))
+        whole = list(nemotron.chunk_inputs(runtime, NEMOTRON_FRONTEND, 0, [audio]))
+        split = list(nemotron.chunk_inputs(runtime, NEMOTRON_FRONTEND, 0, _blocks(audio, size)))
         assert len(split) == len(whole)
         for got, expected in zip(split, whole, strict=True):
             for name in expected:
@@ -401,14 +458,18 @@ def test_parakeet_waits_for_the_audio_after_the_new_audio():
     assert sum(read) == 4 * RATE
 
 
-def test_file_blocks_are_100_ms_and_end_when_stop_is_set(tmp_path):
-    path = tmp_path / "speech.wav"
-    audio = _noise(1.05)
+def _write_wav(path: Path, audio: np.ndarray) -> Path:
     with wave.open(str(path), "wb") as file:
         file.setnchannels(1)
         file.setsampwidth(2)
         file.setframerate(RATE)
         file.writeframes((audio * 32767).astype("<i2").tobytes())
+    return path
+
+
+def test_file_blocks_are_100_ms_and_end_when_stop_is_set(tmp_path):
+    audio = _noise(1.05)
+    path = _write_wav(tmp_path / "speech.wav", audio)
     stop = threading.Event()
     blocks = list(audio_source.file_blocks(str(path), stop))
     assert [len(block) for block in blocks] == [1600] * 10 + [800]
