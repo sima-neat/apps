@@ -15,7 +15,15 @@ topology image with [`apps-draw-topology-image`](../apps-draw-topology-image/SKI
 the pull request with [`apps-write-pr-description`](../apps-write-pr-description/SKILL.md), and
 review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
 
-## Steps
+## Review a README
+
+Read the README against [Keep](#keep), [Leave out](#leave-out),
+[Section notes](#section-notes), and the [language rules](../../references/writing.md#language).
+For each sentence, name its mark, as step 2 below defines, and the rule behind it. Mark each
+command and output line that no run checked as `not verified`. Stop after reporting the
+findings. Leave the README unchanged.
+
+## Write or rewrite a README
 
 1. **Read what the README must state.** Read the example's config, its entrypoints, the output
    of a real run, the current README, and the contract. List each key the customer edits, each
