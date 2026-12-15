@@ -152,8 +152,9 @@ These notes add to the contract and do not repeat it.
   configured threshold of 0.5." Good: "`inference.min_score` sets the lowest score the
   example keeps."
 - **Shipped values in `Configure`.** Bad: "`<key>` is `<value>` as shipped." for a key the
-  customer never changes. Good: leave that key out. For an input the contract asks for, Good:
-  "`<key>` holds `<shipped value>`. Set it to `<your input>` to use your own."
+  customer never changes. Good: leave that key out. For an input the contract asks for, or an
+  Insight host or port that `sima-run-example` sets, Good: "`<key>` holds `<shipped value>`.
+  Set it to `<your value>` to use your own."
 - **History.** Bad: "Earlier releases served this page from the example itself." Good: one
   sentence that says what the example does today.
 - **Tuning in `Concept`.** Bad: "Each stage keeps two frames in flight to hold latency down."

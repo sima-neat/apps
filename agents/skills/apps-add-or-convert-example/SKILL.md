@@ -41,12 +41,13 @@ then `agents/coding-style.md` and `agents/rules.md`.
    config reader makes. Inline a helper that has one caller and hides nothing. The step is
    done when you can say, for each remaining function and option, who needs it.
 7. Write the tests with `agents/skills/apps-write-example-tests/SKILL.md`.
-8. Update the README with `agents/skills/apps-write-readme/SKILL.md` for every changed key,
-   argument, and output, in the sections and order `CONTRIBUTING.md` "README Contract" sets,
-   and draw or update the graph topology image in `Concept` with
-   `agents/skills/apps-draw-topology-image/SKILL.md`. Change only the lines the change affects,
-   and mark only the sentences in those lines. The step is done when the image shows every part
-   and link `main` connects.
+8. Write the README with `agents/skills/apps-write-readme/SKILL.md`, in the sections and order
+   `CONTRIBUTING.md` "README Contract" sets, and draw or update the graph topology image in
+   `Concept` with `agents/skills/apps-draw-topology-image/SKILL.md`. For a new example or a
+   conversion, apply the skill to the whole README. For a later change to an example added or
+   converted earlier, change only the lines that each changed key, argument, and output
+   affects, and mark only the sentences in those lines. The step is done when the image shows
+   every part and link `main` connects.
 9. List what the work taught, and place each lesson as `agents/rules.md` "Skills and cheat
    sheet" describes. The step is done when each lesson is written, briefly and generally, into its
    file, each one Lift covers is also in `skills/`, or the pull request records
