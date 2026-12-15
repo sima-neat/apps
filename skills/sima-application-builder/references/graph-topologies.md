@@ -8,6 +8,17 @@ option and show each default. Set only the options whose default does not fit. C
 - A value quoted from an example, such as `latency_ms = 100`, is that example's setting for
   its workload. Keep the default until a measurement on the DevKit justifies another value.
 
+**Contents**
+
+- [Pick the input](#pick-the-input)
+- [Probe each live feed](#probe-each-live-feed)
+- [RTSP and decoder options](#rtsp-and-decoder-options)
+- [Build the graph](#build-the-graph)
+- [Keep every frame or the newest](#keep-every-frame-or-the-newest)
+- [Combine inputs with models](#combine-inputs-with-models)
+- [Many streams, one model](#many-streams-one-model)
+- [Drive the run](#drive-the-run)
+
 ## Pick the input
 
 | The frames come from | Start the graph with |

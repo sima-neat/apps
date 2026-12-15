@@ -3,6 +3,14 @@
 Choose checks that establish the changed behavior in the available environment. Report which
 checks you ran, including any source inspection, build, import or DevKit run.
 
+**Contents**
+
+- [C++ build](#c-build)
+- [Python import](#python-import)
+- [Application config](#application-config)
+- [From the Palette SDK to the DevKit](#from-the-palette-sdk-to-the-devkit)
+- [Run on the DevKit](#run-on-the-devkit)
+
 ## C++ build
 
 A standalone C++ application links the installed package with CMake. To build directly on the
