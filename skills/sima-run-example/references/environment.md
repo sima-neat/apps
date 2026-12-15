@@ -2,6 +2,12 @@
 
 Where the agent runs, where the example's files are, and how a command runs on the DevKit.
 
+**Contents**
+
+- [Where the agent runs](#where-the-agent-runs)
+- [Find the example](#find-the-example)
+- [Run on the DevKit](#run-on-the-devkit)
+
 ## Where the agent runs
 
 Run `neat --json` and read `environment.mode`:
