@@ -1,60 +1,42 @@
-superpoint:
-  # See Prepare the Model in the README for all three packages.
-  path: models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz
+# SuperPoint keypoints of one RTSP, HTTP MJPEG, USB, or MIPI camera stream, matched to a
+# reference frame with LightGlue or SuperGlue, shown in Insight.
+model:                       # One entry per stage; a relative path starts at this file.
+  - id: superpoint           # Keypoints and descriptors of every frame.
+    path: ../../../../../models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz
+  # The matcher, lightglue or superglue. For SuperGlue, set id to superglue, path to
+  # ../../../../../models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_mpk.tar.gz,
+  # and app.match_threshold to 0.2.
+  - id: lightglue
+    path: ../../../../../models/lightglue_superpoint/w8a8/lightglue_superpoint_w8a8_mpk.tar.gz
 
-matcher:
-  type: lightglue            # lightglue or superglue. Only the matching section below is read.
-
-  lightglue:
-    path: models/lightglue_superpoint/w8a8/lightglue_superpoint_w8a8_mpk.tar.gz
-    match_threshold: 0.1     # Lowest assignment probability that counts as a match.
-
-  superglue:
-    path: models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_mpk.tar.gz
-    match_threshold: 0.2     # Lowest match score after the Sinkhorn iterations.
-    sinkhorn_iterations: 20  # Sinkhorn iterations on the CPU.
-
-source:
-  type: rtsp                 # rtsp, http, usb or mipi. Only the matching section below is read.
-
+input:
+  # rtsp, http, usb, or mipi. For http, delete codec and rtsp, and set source to the http:// or
+  # https:// MJPEG URL. For usb, delete codec and rtsp, set source to a camera ID from
+  # pyneat.usb_camera_ids(), and set width, height, and fps to one of the camera's MJPEG modes.
+  # For mipi, delete codec and rtsp, set source to a libcamera name from `cam -l`, or "" for
+  # the default camera, and set width, height, and fps to a mode the sensor supports.
+  type: rtsp
+  source: rtsp://<rtsp-source-ip>:<port>/<stream-name>  # The RTSP URL.
+  codec: h264                # h264, h265, or mjpeg.
+  width: 0                   # 0 takes an RTSP or HTTP stream's frame size from its frames.
+  height: 0
+  fps: 0                     # 0 reads the stream's rate. Set it for a stream that reports none.
   rtsp:
-    url: <rtsp-url>          # rtsp://<rtsp-source-ip>:<port>/<stream-name>
-    codec: h264              # h264, h265 or mjpeg.
-    tcp: true                # RTSP over TCP.
-    latency_ms: 100          # Receive latency.
-    fps: 0                   # 0 detects it from the stream. Set it for MJPEG streams that don't report one.
-
-  http:
-    url: <http-mjpeg-url>    # http(s)://... MJPEG streams only.
-    ssl_strict: true         # false accepts self-signed HTTPS certificates.
-    fps: 0                   # 0 detects it from the stream.
-
-  usb:
-    camera: ""               # A camera ID from pyneat.usb_camera_ids().
-    width: 1280              # One of the camera's MJPEG modes, exactly: width, height and fps.
-    height: 720
-    fps: 30
-
-  mipi:
-    camera: ""               # A libcamera camera name from `cam -l`. Empty picks the default camera.
-    width: 1920              # A mode the sensor supports: width, height and fps.
-    height: 1080
-    fps: 30
+    tcp: true                # Receive RTSP over TCP.
+    latency_ms: 100          # RTSP jitter buffer.
 
 inference:
-  frames: 0                  # Frame limit. 0 means run continuously.
+  frames: 0                  # Frames to process before stopping; 0 runs until stopped.
 
 output:
-  save_dir: ""               # Optional directory for composed frames.
-  save_every: 0              # Save every Nth composed frame. 0 disables saving.
+  dir: ""                    # Folder for every app.save_every-th joined frame; "" saves none.
   insight:
-    host: <insight-host-ip>  # Host running the Insight receiver/viewer.
-    video_port: 9000         # UDP video port.
-    bitrate_kbps: 8000       # H.264 bitrate of the composed frame, twice the source width.
+    host: <insight-host-ip>  # Machine running Insight.
+    video_port_base: 9000    # Insight video port.
 
-# Test harness settings only. Normal example runs ignore this section.
-testing:
-  e2e:
-    output:
-      save_every: 10
-      total_saved_frames: 20
+app:
+  match_threshold: 0.1       # Lowest match score: 0.1 for LightGlue, 0.2 for SuperGlue.
+  sinkhorn_iterations: 20    # SuperGlue's Sinkhorn iterations on the CPU; unread by LightGlue.
+  ssl_strict: true           # HTTP only: false accepts a self-signed certificate.
+  save_every: 0              # Save every Nth joined frame to output.dir; 0 saves none.
+  bitrate_kbps: 8000         # H.264 bitrate of the joined frame, twice the source width.

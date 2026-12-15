@@ -2,9 +2,9 @@
 // frames to the reference, save side-by-side frames twice the stream's width, and publish RTP H.264
 // video to Insight. Every source runs with LightGlue, and SuperGlue runs on RTSP H.264: the source
 // graph does not depend on the matcher, and the matcher does not depend on the source.
-#include "support/testing/source_cases.h"
-#include "support/testing/test_config.h"
-#include "support/testing/test_process.h"
+#include "sima_examples/testing/source_cases.h"
+#include "sima_examples/testing/test_config.h"
+#include "sima_examples/testing/test_process.h"
 
 #include <arpa/inet.h>
 #include <sys/socket.h>
@@ -25,11 +25,23 @@ using namespace sima_examples::testing;
 namespace {
 
 constexpr const char* kExampleName = "superpoint-feature-matcher";
+// Each case saves every 10th joined frame and passes once it has saved 20.
+constexpr int kSaveEvery = 10;
+constexpr int kTotalSavedFrames = 20;
+// The camera modes the USB and MIPI cases capture.
+constexpr int kUsbWidth = 1280;
+constexpr int kUsbHeight = 720;
+constexpr int kMipiWidth = 1920;
+constexpr int kMipiHeight = 1080;
+constexpr int kCameraFps = 30;
+// The shipped config names LightGlue; SuperGlue's package is the one tests/test-scope.yaml
+// downloads.
+constexpr const char* kSuperGlueFile = "superglue_outdoor_w16a16_mpk.tar.gz";
 
-// The model the shipped config names under `key`, in the test model directory.
-fs::path test_model(const std::string& models_dir, const std::string& key) {
-  return fs::path(models_dir) /
-         fs::path(example_common_config(kExampleName).string_or(key, "")).filename();
+// The file name of the shipped config's model entry `index`, in the test model directory.
+fs::path test_model(const std::string& models_dir, std::size_t index) {
+  const auto models = example_common_config(kExampleName).mapping_list("model");
+  return fs::path(models_dir) / fs::path(models.at(index).string_or("path", "")).filename();
 }
 
 // The first saved frame, in name order.
@@ -44,7 +56,7 @@ cv::Mat first_saved_frame(const std::string& dir) {
 }
 
 struct MatcherCase {
-  std::string type;  // the config's matcher.type
+  std::string type;  // the config's model[1].id
   std::string label; // the matcher's name in the app's start line
   fs::path model;
 };
@@ -62,31 +74,33 @@ int run_case(const std::string& binary, const fs::path& superpoint, const Matche
   // This test is the Insight video receiver, so it publishes to its own loopback address.
   const std::string insight_host = "127.0.0.1";
   const int video_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000);
-  const int save_every = e2e_int(kExampleName, "testing.e2e.output", "save_every");
-  const int total_saved_frames = e2e_int(kExampleName, "testing.e2e.output", "total_saved_frames");
-  const bool camera = source.type == "usb" || source.type == "mipi";
-  const std::string section = "source." + source.type + ".";
-  ConfigScalars overrides{
-      {"superpoint.path", fs::absolute(superpoint).string()},
-      {"matcher.type", matcher.type},
-      {"matcher." + matcher.type + ".path", fs::absolute(matcher.model).string()},
-      {"source.type", source.type},
-      {section + (camera ? "camera" : "url"), source_value},
-      {"inference.frames", "0"},
-      {"output.save_dir", output_dir},
-      {"output.save_every", std::to_string(save_every)},
-      {"output.insight.host", insight_host},
-      {"output.insight.video_port", std::to_string(video_port)}};
+  ConfigScalars overrides{{"input.type", source.type},
+                          {"input.source", source_value},
+                          {"inference.frames", "0"},
+                          {"output.dir", output_dir},
+                          {"app.save_every", std::to_string(kSaveEvery)},
+                          {"output.insight.host", insight_host},
+                          {"output.insight.video_port_base", std::to_string(video_port)}};
   if (source.type == "rtsp") {
-    overrides[section + "codec"] = source.codec;
+    overrides["input.codec"] = source.codec;
   }
   if (source.type == "http") {
-    overrides[section + "ssl_strict"] = source.ssl_strict ? "true" : "false";
+    overrides["app.ssl_strict"] = source.ssl_strict ? "true" : "false";
+  }
+  if (source.type == "usb" || source.type == "mipi") {
+    const bool usb = source.type == "usb";
+    overrides["input.width"] = std::to_string(usb ? kUsbWidth : kMipiWidth);
+    overrides["input.height"] = std::to_string(usb ? kUsbHeight : kMipiHeight);
   }
   if (source.fps > 0) {
-    overrides[section + "fps"] = std::to_string(source.fps);
+    overrides["input.fps"] = std::to_string(source.fps);
   }
-  write_e2e_config(kExampleName, config, overrides);
+  // Absolute model paths, since a relative one would start at the generated config's folder.
+  const ConfigEntries models{
+      {"model",
+       {{{"id", "superpoint"}, {"path", fs::absolute(superpoint).string()}},
+        {{"id", matcher.type}, {"path", fs::absolute(matcher.model).string()}}}}};
+  write_e2e_config(kExampleName, config, overrides, {}, models);
 
   const int video_socket = ::socket(AF_INET, SOCK_DGRAM, 0);
   sockaddr_in video_address{};
@@ -106,7 +120,7 @@ int run_case(const std::string& binary, const fs::path& superpoint, const Matche
 
   const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
   const ProcessResult result = spawn_until_output_files(binary, {"--config", config.string()},
-                                                        output_dir, total_saved_frames, timeout_ms);
+                                                        output_dir, kTotalSavedFrames, timeout_ms);
   std::array<unsigned char, 65536> video_packet{};
   const auto video_bytes =
       ::recv(video_socket, video_packet.data(), video_packet.size(), MSG_DONTWAIT);
@@ -122,7 +136,7 @@ int run_case(const std::string& binary, const fs::path& superpoint, const Matche
   std::smatch totals;
   const bool started = std::regex_search(result.stdout_text, start, start_line);
   const bool summarized = std::regex_search(result.stdout_text, totals, summary);
-  const std::string problem = streamed_frames_problem(output_dir, total_saved_frames);
+  const std::string problem = streamed_frames_problem(output_dir, kTotalSavedFrames);
   const cv::Mat saved = first_saved_frame(output_dir);
 
   int rc = 0;
@@ -167,10 +181,10 @@ int main(int argc, char** argv) {
   }
   const char* models_dir_raw = env_or_null("SIMANEAT_APPS_TEST_MODELS_DIR");
   const std::string models_dir = models_dir_raw ? models_dir_raw : "models";
-  const fs::path superpoint = test_model(models_dir, "superpoint.path");
+  const fs::path superpoint = test_model(models_dir, 0);
   const std::vector<MatcherCase> matchers = {
-      {"lightglue", "LightGlue", test_model(models_dir, "matcher.lightglue.path")},
-      {"superglue", "SuperGlue", test_model(models_dir, "matcher.superglue.path")},
+      {"lightglue", "LightGlue", test_model(models_dir, 1)},
+      {"superglue", "SuperGlue", fs::path(models_dir) / kSuperGlueFile},
   };
   if (!fs::is_regular_file(superpoint)) {
     return skip_or_fail("SuperPoint model not found under " + models_dir);
@@ -205,7 +219,7 @@ int main(int argc, char** argv) {
     camera_ran = true;
     camera_rc |=
         run_case(argv[1], superpoint, lightglue,
-                 {"usb_camera", "SIMANEAT_TEST_USB_CAMERA", "usb", "mjpeg", 30, true}, usb);
+                 {"usb_camera", "SIMANEAT_TEST_USB_CAMERA", "usb", "mjpeg", kCameraFps, true}, usb);
   } else {
     std::cerr << "[SKIP] set SIMANEAT_TEST_USB_CAMERA to a USB camera ID to run usb_camera e2e\n";
   }
@@ -213,9 +227,10 @@ int main(int argc, char** argv) {
       mipi != nullptr && std::string(mipi) == "1") {
     camera_ran = true;
     const char* name = env_or_null("SIMA_NEAT_MIPI_CAMERA_NAME");
-    camera_rc |= run_case(argv[1], superpoint, lightglue,
-                          {"mipi_camera", "SIMA_NEAT_TEST_MIPI_CAMERA", "mipi", "", 0, true},
-                          name != nullptr ? name : "");
+    camera_rc |=
+        run_case(argv[1], superpoint, lightglue,
+                 {"mipi_camera", "SIMA_NEAT_TEST_MIPI_CAMERA", "mipi", "", kCameraFps, true},
+                 name != nullptr ? name : "");
   } else {
     std::cerr << "[SKIP] set SIMA_NEAT_TEST_MIPI_CAMERA=1 on a DevKit with a camera to run "
                  "mipi_camera e2e\n";

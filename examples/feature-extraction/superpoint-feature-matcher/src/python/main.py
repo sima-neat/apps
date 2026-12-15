@@ -117,18 +117,14 @@ class AppConfig:
     match_threshold: float
     sinkhorn_iterations: int
     source_type: str
-    # The key that names the source in errors: source.<type>.url or source.<type>.camera.
-    source_key: str
-    source_url: str
+    source: str
     source_codec: str
     tcp: bool
     latency_ms: int
     ssl_strict: bool
-    # source.usb and source.mipi: the camera and the exact mode it captures.
-    camera: str
     source_width: int
     source_height: int
-    # 0 probes the stream; USB and MIPI cameras take it from their mode.
+    # 0 reads an RTSP or HTTP stream's rate; USB and MIPI cameras take it from their mode.
     source_fps: int
     frames: int
     insight_host: str
@@ -312,82 +308,93 @@ def choice(value: str, choices: tuple[str, ...], key: str) -> str:
 
 def validate_config(cfg: AppConfig) -> None:
     if not cfg.superpoint_path:
-        raise ValueError("superpoint.path must be set")
+        raise ValueError("model[0].path must be set")
     if not cfg.matcher_path:
-        raise ValueError(f"matcher.{cfg.matcher_type}.path must be set")
+        raise ValueError("model[1].path must be set")
     if not 0.0 <= cfg.match_threshold < 1.0:
-        raise ValueError(f"matcher.{cfg.matcher_type}.match_threshold must be in [0, 1)")
+        raise ValueError("app.match_threshold must be in [0, 1)")
     if cfg.sinkhorn_iterations <= 0:
-        raise ValueError("matcher.superglue.sinkhorn_iterations must be > 0")
-    if cfg.source_type in ("rtsp", "http") and not cfg.source_url:
-        raise ValueError(f"{cfg.source_key} must be set")
-    if cfg.source_type == "usb" and not cfg.camera:
-        raise ValueError("source.usb.camera must be set")
+        raise ValueError("app.sinkhorn_iterations must be > 0")
+    if cfg.source_type in ("rtsp", "http", "usb") and not cfg.source:
+        raise ValueError("input.source must be set")
     if cfg.source_type in ("usb", "mipi"):
-        prefix = f"source.{cfg.source_type}"
         if cfg.source_width <= 0 or cfg.source_height <= 0 or cfg.source_fps <= 0:
-            raise ValueError(f"{prefix}.width, {prefix}.height and {prefix}.fps must be > 0")
+            raise ValueError("input.width, input.height and input.fps must be > 0")
     if cfg.latency_ms < 0:
-        raise ValueError("source.rtsp.latency_ms must be >= 0")
+        raise ValueError("input.rtsp.latency_ms must be >= 0")
     if cfg.source_fps < 0:
-        raise ValueError(f"source.{cfg.source_type}.fps must be >= 0")
+        raise ValueError("input.fps must be >= 0")
     if cfg.frames < 0:
         raise ValueError("inference.frames must be >= 0")
     if not cfg.insight_host:
         raise ValueError("output.insight.host must be set")
     if not 0 < cfg.video_port <= 65535:
-        raise ValueError("output.insight.video_port must be in [1, 65535]")
+        raise ValueError("output.insight.video_port_base must be in [1, 65535]")
     if cfg.bitrate_kbps <= 0:
-        raise ValueError("output.insight.bitrate_kbps must be > 0")
+        raise ValueError("app.bitrate_kbps must be > 0")
     if cfg.save_every < 0:
-        raise ValueError("output.save_every must be >= 0")
+        raise ValueError("app.save_every must be >= 0")
+
+
+def model_entries(raw: dict) -> tuple[dict, dict]:
+    """The SuperPoint entry and the matcher entry of the config's model list, in that order."""
+    models = raw.get("model")
+    if not isinstance(models, list) or len(models) != 2:
+        raise ValueError("model must list two entries: superpoint, then the matcher")
+    for index, entry in enumerate(models):
+        if not isinstance(entry, dict):
+            raise ValueError(f"model[{index}] must be a mapping")
+    if string_or(models[0], "id") != "superpoint":
+        raise ValueError("model[0].id must be superpoint")
+    return models[0], models[1]
+
+
+def model_path(entry: dict, config_dir: Path) -> str:
+    """The entry's path; a relative path starts at the config file."""
+    path = string_or(entry, "path")
+    return str(config_dir / path) if path and not Path(path).is_absolute() else path
 
 
 def load_app_config(path: Path) -> AppConfig:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     if not isinstance(raw, dict):
         raise ValueError("config root must be a mapping")
-    superpoint = section(raw, "superpoint")
-    matcher = section(raw, "matcher")
-    source = section(raw, "source")
+    superpoint, matcher = model_entries(raw)
+    source = section(raw, "input")
+    rtsp = section(source, "rtsp")
     inference = section(raw, "inference")
     output = section(raw, "output")
     insight = section(output, "insight")
+    app = section(raw, "app")
 
-    # Only the sections that source.type and matcher.type name are read; the others may hold
-    # placeholders.
-    matcher_type = choice(string_or(matcher, "type", "lightglue"), MATCHER_TYPES, "matcher.type")
-    selected_matcher = section(matcher, matcher_type)
-    source_type = choice(string_or(source, "type", "rtsp"), SOURCE_TYPES, "source.type")
-    selected_source = section(source, source_type)
-    camera_source = source_type in ("usb", "mipi")
-    codec = string_or(selected_source, "codec", "h264") if source_type == "rtsp" else "mjpeg"
+    matcher_type = choice(string_or(matcher, "id"), MATCHER_TYPES, "model[1].id")
+    source_type = choice(string_or(source, "type", "rtsp"), SOURCE_TYPES, "input.type")
+    # Only RTSP reads input.codec and input.rtsp; the other types may leave them out.
+    codec = string_or(source, "codec", "h264") if source_type == "rtsp" else "mjpeg"
 
     cfg = AppConfig(
-        superpoint_path=string_or(superpoint, "path"),
+        superpoint_path=model_path(superpoint, path.parent),
         matcher_type=matcher_type,
-        matcher_path=string_or(selected_matcher, "path"),
+        matcher_path=model_path(matcher, path.parent),
         match_threshold=float_or(
-            selected_matcher, "match_threshold", 0.1 if matcher_type == "lightglue" else 0.2
+            app, "match_threshold", 0.1 if matcher_type == "lightglue" else 0.2
         ),
-        sinkhorn_iterations=int_or(selected_matcher, "sinkhorn_iterations", 20),
+        sinkhorn_iterations=int_or(app, "sinkhorn_iterations", 20),
         source_type=source_type,
-        source_key=f"source.{source_type}.{'camera' if camera_source else 'url'}",
-        source_url=string_or(selected_source, "url"),
-        source_codec=choice(codec, RTSP_CODECS, "source.rtsp.codec"),
-        tcp=bool_or(selected_source, "tcp", True),
-        latency_ms=int_or(selected_source, "latency_ms", 100),
-        ssl_strict=bool_or(selected_source, "ssl_strict", True),
-        camera=string_or(selected_source, "camera"),
-        source_width=int_or(selected_source, "width", 0),
-        source_height=int_or(selected_source, "height", 0),
-        source_fps=int_or(selected_source, "fps", 0),
+        source=string_or(source, "source"),
+        source_codec=choice(codec, RTSP_CODECS, "input.codec"),
+        tcp=bool_or(rtsp, "tcp", True),
+        latency_ms=int_or(rtsp, "latency_ms", 100),
+        ssl_strict=bool_or(app, "ssl_strict", True),
+        source_width=int_or(source, "width", 0),
+        source_height=int_or(source, "height", 0),
+        source_fps=int_or(source, "fps", 0),
         frames=int_or(inference, "frames", 0),
         insight_host=string_or(insight, "host"),
-        video_port=int_or(insight, "video_port", 9000),
-        bitrate_kbps=int_or(insight, "bitrate_kbps", 8000),
-        save_dir=string_or(output, "save_dir"),
-        save_every=int_or(output, "save_every", 0),
+        video_port=int_or(insight, "video_port_base", 9000),
+        bitrate_kbps=int_or(app, "bitrate_kbps", 8000),
+        save_dir=string_or(output, "dir"),
+        save_every=int_or(app, "save_every", 0),
     )
     validate_config(cfg)
     return cfg
@@ -398,22 +405,23 @@ def stream_fps(cfg: AppConfig) -> int:
     encoder needs it before the first frame."""
     if cfg.source_fps > 0:
         return cfg.source_fps
-    capture = cv2.VideoCapture(cfg.source_url)
+    capture = cv2.VideoCapture(cfg.source)
     fps = round(capture.get(cv2.CAP_PROP_FPS) or 0) if capture.isOpened() else 0
     capture.release()
     if fps <= 0:
-        raise RuntimeError(
-            f"could not read the frame rate of {cfg.source_key}; set source.{cfg.source_type}.fps"
-        )
+        raise RuntimeError(f"could not read the frame rate of {cfg.source}; set input.fps")
     return fps
 
 
 def rtsp_source_options(cfg: AppConfig, fps: int):
     options = pyneat.RtspDecodedInputOptions()
-    options.url = cfg.source_url
+    options.url = cfg.source
     options.tcp = cfg.tcp
     options.latency_ms = cfg.latency_ms
-    options.source_fps = fps
+    # A probed rate rounded into H.264 or H.265 caps, such as 30 for 30000/1001, fails to
+    # negotiate, so Core reads those caps from the stream unless input.fps sets the rate.
+    if cfg.source_codec == "mjpeg" or cfg.source_fps > 0:
+        options.source_fps = fps
     options.codec = {
         "h264": pyneat.RtspCodec.H264,
         "h265": pyneat.RtspCodec.H265,
@@ -425,7 +433,7 @@ def rtsp_source_options(cfg: AppConfig, fps: int):
 
 def http_source_options(cfg: AppConfig, fps: int):
     options = pyneat.HttpMjpegDecodedInputOptions()
-    options.url = cfg.source_url
+    options.url = cfg.source
     options.ssl_strict = cfg.ssl_strict
     options.source_fps = fps
     return options
@@ -433,7 +441,7 @@ def http_source_options(cfg: AppConfig, fps: int):
 
 def usb_camera_options(cfg: AppConfig):
     options = pyneat.UsbCameraInputOptions()
-    options.camera_name = cfg.camera
+    options.camera_name = cfg.source
     options.width = cfg.source_width
     options.height = cfg.source_height
     options.framerate_num = cfg.source_fps
@@ -453,8 +461,8 @@ def usb_decode_options(cfg: AppConfig, decoded_format):
 
 def mipi_camera_options(cfg: AppConfig):
     options = pyneat.CameraInputOptions()
-    if cfg.camera:
-        options.camera_name = cfg.camera
+    if cfg.source:
+        options.camera_name = cfg.source
     options.width = cfg.source_width
     options.height = cfg.source_height
     options.framerate_num = cfg.source_fps
@@ -891,18 +899,18 @@ def get_unless_failed(items: queue.Queue, failed: threading.Event):
     return None
 
 
-def pull_frame(source_run, source_key: str):
+def pull_frame(source_run):
     """The newest decoded frame, in NV12."""
     sample = source_run.pull("frame", SOURCE_TIMEOUT_MS)
     if sample is None:
-        raise RuntimeError(f"no frame arrived from {source_key} for {SOURCE_TIMEOUT_MS} ms")
+        raise RuntimeError(f"no frame arrived from input.source for {SOURCE_TIMEOUT_MS} ms")
     return frame_nv12(frame_tensor(sample))
 
 
 def capture_reference(cfg, source_run, superpoint_runner, stop: threading.Event) -> Frame | None:
     """The first frame with 512 keypoints, or None when the run stops first."""
     while not stop.is_set():
-        nv12 = pull_frame(source_run, cfg.source_key)
+        nv12 = pull_frame(source_run)
         features = superpoint_features(superpoint_runner.run([luma_tensor(luma_plane(nv12))]))
         if features is not None:
             return Frame(nv12, features)
@@ -916,7 +924,7 @@ def capture_frames(
     count = 0
     try:
         while not stop.is_set() and (cfg.frames == 0 or count < cfg.frames):
-            nv12 = pull_frame(source_run, cfg.source_key)
+            nv12 = pull_frame(source_run)
             if not superpoint_runner.push([luma_tensor(luma_plane(nv12))]):
                 raise RuntimeError("SuperPoint rejected a frame")
             if not put_unless_failed(links.captured, nv12, links.failed):
@@ -1026,7 +1034,7 @@ def run(cfg: AppConfig, stop: threading.Event) -> int:
     _source_graph, source_run = build_source_run(cfg, fps)
     runners = [source_run]
     try:
-        first = pull_frame(source_run, cfg.source_key)
+        first = pull_frame(source_run)
         height, width = nv12_height(first), first.shape[1]
         superpoint = pyneat.Model(cfg.superpoint_path, superpoint_options(width, height))
         model_width, model_height = model_input_size(superpoint)

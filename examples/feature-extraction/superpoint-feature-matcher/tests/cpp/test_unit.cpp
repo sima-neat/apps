@@ -1,15 +1,14 @@
 // Unit test for superpoint-feature-matcher: CLI handling and the configuration rules the binary
 // checks before it loads a model or opens a stream. Each case exits with code 2 and names the key.
-#include "support/testing/test_checks.h"
-#include "support/testing/test_config.h"
-#include "support/testing/test_process.h"
+#include "sima_examples/testing/test_checks.h"
+#include "sima_examples/testing/test_config.h"
+#include "sima_examples/testing/test_process.h"
 
 #include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
 
-using sima_examples::testing::example_common_config;
 using sima_examples::testing::example_common_config_path;
 using sima_examples::testing::expect_contains;
 using sima_examples::testing::expect_true;
@@ -21,25 +20,23 @@ namespace {
 
 constexpr const char* kExampleName = "superpoint-feature-matcher";
 
-// A config the validator accepts, with `extra` appended under the caller's own sections. The
-// model files do not exist, so a config that passes validation stops at the model check.
-std::string config_with(const std::string& matcher, const std::string& source,
+// A config the validator accepts, from the model list, the input section, and the caller's
+// other sections. The model files do not exist, so a config that passes validation stops at the
+// model check. `rest` comes before the output section, so a test can add a key to it at the end.
+std::string config_with(const std::string& models, const std::string& input,
                         const std::string& rest = "") {
-  return "superpoint:\n"
-         "  path: models/superpoint.tar.gz\n"
-         "matcher:\n" +
-         matcher + "source:\n" + source + rest +
+  return "model:\n" + models + "input:\n" + input + rest +
          "output:\n"
          "  insight:\n"
          "    host: 127.0.0.1\n";
 }
 
-const std::string kLightGlue = "  type: lightglue\n"
-                               "  lightglue:\n"
-                               "    path: models/lightglue.tar.gz\n";
+const std::string kSuperPoint = "  - id: superpoint\n"
+                                "    path: /does/not/exist/superpoint.tar.gz\n";
+const std::string kLightGlue = kSuperPoint + "  - id: lightglue\n"
+                                             "    path: models/lightglue.tar.gz\n";
 const std::string kRtsp = "  type: rtsp\n"
-                          "  rtsp:\n"
-                          "    url: rtsp://127.0.0.1:8554/src1\n";
+                          "  source: rtsp://127.0.0.1:8554/src1\n";
 
 struct ConfigCase {
   std::string name;
@@ -83,56 +80,84 @@ int main(int argc, char** argv) {
   ok &= expect_true(missing_config.exit_code == 2, "missing config exits with code 2") &&
         expect_contains(missing_config.stderr_text, "Error:", "missing config is reported");
 
-  // The shipped config parses; its models are prepared separately, so the model check stops it.
+  // The shipped config holds placeholders, such as the RTSP URL's, that a user sets first.
   const auto shipped = spawn_and_wait(
       binary, {"--config", example_common_config_path(kExampleName).string()}, 20000);
-  ok &= expect_true(shipped.exit_code == 2, "shipped config without models exits with code 2") &&
-        expect_contains(shipped.stderr_text,
-                        "Error: model does not exist: " +
-                            example_common_config(kExampleName).string_or("superpoint.path", ""),
-                        "shipped config names its missing SuperPoint model");
+  ok &= expect_true(shipped.exit_code == 2, "shipped config with placeholders exits with code 2") &&
+        expect_contains(shipped.stderr_text, "input.source = rtsp://<rtsp-source-ip>",
+                        "shipped config names its unset input.source");
 
+  // A relative model path starts at the config file's folder, not the working directory.
+  const auto relative = write_scratch_config(kExampleName, "relative_model_path",
+                                             config_with("  - id: superpoint\n"
+                                                         "    path: models/superpoint.tar.gz\n"
+                                                         "  - id: lightglue\n"
+                                                         "    path: models/lightglue.tar.gz\n",
+                                                         kRtsp));
+  const auto relative_result = spawn_and_wait(binary, {"--config", relative.string()}, 20000);
+  remove_dir(relative.parent_path().string());
+  ok &= expect_true(relative_result.exit_code == 2, "relative_model_path exits with code 2") &&
+        expect_contains(
+            relative_result.stderr_text,
+            "Error: model does not exist: " +
+                (std::filesystem::absolute(relative).parent_path() / "models/superpoint.tar.gz")
+                    .string(),
+            "a relative model path starts at the config file's folder");
+
+  const std::string superglue = kSuperPoint + "  - id: superglue\n"
+                                              "    path: models/superglue.tar.gz\n";
   const std::vector<ConfigCase> cases = {
-      {"valid_config_missing_model", config_with(kLightGlue, kRtsp),
-       "model does not exist: models/superpoint.tar.gz"},
-      {"unknown_matcher", config_with("  type: orb\n", kRtsp),
-       "matcher.type must be lightglue or superglue"},
-      {"unknown_source", config_with(kLightGlue, "  type: ftp\n"),
-       "source.type must be rtsp, http, usb or mipi"},
-      {"unknown_codec", config_with(kLightGlue, kRtsp + "    codec: vp9\n"),
-       "source.rtsp.codec must be h264, h265 or mjpeg"},
-      {"missing_matcher_path", config_with("  type: superglue\n", kRtsp),
-       "matcher.superglue.path must be set"},
-      {"threshold_out_of_range", config_with(kLightGlue + "    match_threshold: 1.0\n", kRtsp),
-       "matcher.lightglue.match_threshold must be in [0, 1)"},
-      {"no_sinkhorn_iterations",
-       config_with("  type: superglue\n"
-                   "  superglue:\n"
-                   "    path: models/superglue.tar.gz\n"
-                   "    sinkhorn_iterations: 0\n",
+      {"absolute_model_path", config_with(kLightGlue, kRtsp),
+       "model does not exist: /does/not/exist/superpoint.tar.gz"},
+      {"one_model", config_with(kSuperPoint, kRtsp),
+       "model must list 2 entries: superpoint, then lightglue or superglue"},
+      {"model_not_a_list", "model:\n  path: models/superpoint.tar.gz\n",
+       "model must be a list of mappings, got a mapping"},
+      {"matcher_first",
+       config_with("  - id: lightglue\n"
+                   "    path: models/lightglue.tar.gz\n"
+                   "  - id: superpoint\n"
+                   "    path: models/superpoint.tar.gz\n",
                    kRtsp),
-       "matcher.superglue.sinkhorn_iterations must be > 0"},
-      {"missing_rtsp_url", config_with(kLightGlue, "  type: rtsp\n"),
-       "source.rtsp.url must be set"},
-      {"missing_usb_camera", config_with(kLightGlue, "  type: usb\n"),
-       "source.usb.camera must be set"},
+       "model[0].id must be superpoint"},
+      {"unknown_matcher",
+       config_with(kSuperPoint + "  - id: orb\n"
+                                 "    path: models/orb.tar.gz\n",
+                   kRtsp),
+       "model[1].id must be lightglue or superglue"},
+      {"unknown_source", config_with(kLightGlue, "  type: ftp\n"),
+       "input.type must be rtsp, http, usb or mipi"},
+      {"unknown_codec", config_with(kLightGlue, kRtsp + "  codec: vp9\n"),
+       "input.codec must be h264, h265 or mjpeg"},
+      {"missing_matcher_path", config_with(kSuperPoint + "  - id: superglue\n", kRtsp),
+       "model[1].path must be set"},
+      {"threshold_out_of_range", config_with(kLightGlue, kRtsp, "app:\n  match_threshold: 1.0\n"),
+       "app.match_threshold must be in [0, 1)"},
+      {"no_sinkhorn_iterations", config_with(superglue, kRtsp, "app:\n  sinkhorn_iterations: 0\n"),
+       "app.sinkhorn_iterations must be > 0"},
+      {"missing_rtsp_url", config_with(kLightGlue, "  type: rtsp\n"), "input.source must be set"},
+      {"missing_usb_camera", config_with(kLightGlue, "  type: usb\n"), "input.source must be set"},
       {"missing_mipi_mode",
        config_with(kLightGlue, "  type: mipi\n"
-                               "  mipi:\n"
-                               "    width: 0\n"),
-       "source.mipi.width, source.mipi.height and source.mipi.fps must be > 0"},
-      {"negative_latency", config_with(kLightGlue, kRtsp + "    latency_ms: -1\n"),
-       "source.rtsp.latency_ms must be >= 0"},
-      {"text_latency", config_with(kLightGlue, kRtsp + "    latency_ms: soon\n"),
-       "latency_ms must be an integer"},
-      {"text_tcp", config_with(kLightGlue, kRtsp + "    tcp: maybe\n"),
-       "tcp must be true or false"},
+                               "  width: 0\n"),
+       "input.width, input.height and input.fps must be > 0"},
+      {"negative_latency", config_with(kLightGlue, kRtsp + "  rtsp:\n    latency_ms: -1\n"),
+       "input.rtsp.latency_ms must be >= 0"},
+      {"text_latency", config_with(kLightGlue, kRtsp + "  rtsp:\n    latency_ms: soon\n"),
+       "input.rtsp.latency_ms must be an integer"},
+      {"text_tcp", config_with(kLightGlue, kRtsp + "  rtsp:\n    tcp: maybe\n"),
+       "input.rtsp.tcp must be true or false"},
+      {"negative_fps", config_with(kLightGlue, kRtsp + "  fps: -1\n"), "input.fps must be >= 0"},
       {"negative_frames", config_with(kLightGlue, kRtsp, "inference:\n  frames: -1\n"),
        "inference.frames must be >= 0"},
       {"scalar_section", config_with(kLightGlue, kRtsp, "inference: 5\n"),
        "inference must be a mapping"},
-      {"video_port_out_of_range", config_with(kLightGlue, kRtsp) + "    video_port: 70000\n",
-       "output.insight.video_port must be in [1, 65535]"},
+      {"video_port_out_of_range", config_with(kLightGlue, kRtsp) + "    video_port_base: 70000\n",
+       "output.insight.video_port_base must be in [1, 65535]"},
+      {"no_bitrate", config_with(kLightGlue, kRtsp, "app:\n  bitrate_kbps: 0\n"),
+       "app.bitrate_kbps must be > 0"},
+      {"negative_save_every", config_with(kLightGlue, kRtsp, "app:\n  save_every: -1\n"),
+       "app.save_every must be >= 0"},
   };
   for (const auto& config_case : cases) {
     ok &= expect_config_error(binary, config_case);

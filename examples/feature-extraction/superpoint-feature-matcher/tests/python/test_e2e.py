@@ -22,6 +22,11 @@ MODEL_FILES = {
     "lightglue": "lightglue_superpoint_w8a8_mpk.tar.gz",
     "superglue": "superglue_outdoor_w16a16_mpk.tar.gz",
 }
+# The mode each camera case asks for: a common webcam MJPEG mode, and a common sensor mode.
+CAMERA_MODES = {
+    "usb": {"width": 1280, "height": 720, "fps": 30},
+    "mipi": {"width": 1920, "height": 1080, "fps": 30},
+}
 MATCHER_NAMES = {"lightglue": "LightGlue", "superglue": "SuperGlue"}
 RTSP_H264 = {"type": "rtsp", "codec": "h264", "url_fixture": "rtsp_h264_url"}
 SOURCES = [
@@ -48,26 +53,23 @@ SOURCES = [
 if os.environ.get("SIMA_NEAT_TEST_MIPI_CAMERA") == "1":
     SOURCES.append(pytest.param({"type": "mipi"}, id="mipi-camera"))
 CASES = [
-    pytest.param("lightglue", source.values[0], id=f"lightglue-{source.id}")
-    for source in SOURCES
+    pytest.param("lightglue", source.values[0], id=f"lightglue-{source.id}") for source in SOURCES
 ]
 CASES.append(pytest.param("superglue", RTSP_H264, id="superglue-rtsp-h264"))
 
 
-def source_section(request, source: dict) -> dict:
-    """The config's source section for one case; a USB or MIPI case's camera stands in for a URL."""
+def input_section(request, source: dict) -> dict:
+    """The config's input keys for one case; a USB or MIPI camera stands in for a URL."""
     if source["type"] == "mipi":
-        section = {"camera": os.environ.get("SIMA_NEAT_MIPI_CAMERA_NAME", "")}
+        value = os.environ.get("SIMA_NEAT_MIPI_CAMERA_NAME", "")
     else:
         value = request.getfixturevalue(source["url_fixture"])
-        section = {"camera" if source["type"] == "usb" else "url": value}
+    section = {"type": source["type"], "source": value, "fps": source.get("fps", 0)}
     if "codec" in source:
         section["codec"] = source["codec"]
-    if "ssl_strict" in source:
-        section["ssl_strict"] = source["ssl_strict"]
-    if "fps" in source:
-        section["fps"] = source["fps"]
-    return {"type": source["type"], source["type"]: section}
+    if source["type"] in ("usb", "mipi"):
+        section.update(CAMERA_MODES[source["type"]])
+    return section
 
 
 @pytest.mark.e2e
@@ -87,21 +89,25 @@ def test_insight_pipeline(
 
     models = {name: models_dir / file for name, file in MODEL_FILES.items()}
     for name in ("superpoint", matcher):
-        skip_unless_e2e_ready(
-            models[name].is_file(), f"model not found: {models[name]}"
-        )
+        skip_unless_e2e_ready(models[name].is_file(), f"model not found: {models[name]}")
     insight_host = os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_HOST", "127.0.0.1")
     video_port = int(os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", "9000"))
     config = e2e_config_writer(
         {
-            "superpoint": {"path": str(models["superpoint"])},
-            "matcher": {"type": matcher, matcher: {"path": str(models[matcher])}},
-            "source": source_section(request, source),
+            "model": [
+                {"id": "superpoint", "path": str(models["superpoint"])},
+                {"id": matcher, "path": str(models[matcher])},
+            ],
+            "input": input_section(request, source),
             "inference": {"frames": FRAMES},
             "output": {
-                "save_dir": str(tmp_output_dir),
+                "dir": str(tmp_output_dir),
+                "insight": {"host": insight_host, "video_port_base": video_port},
+            },
+            "app": {
+                "match_threshold": 0.1 if matcher == "lightglue" else 0.2,
+                "ssl_strict": source.get("ssl_strict", True),
                 "save_every": SAVE_EVERY,
-                "insight": {"host": insight_host, "video_port": video_port},
             },
         }
     )

@@ -16,6 +16,8 @@
 
 Matches each live frame's SuperPoint keypoints to a reference frame with LightGlue or SuperGlue and sends both frames, joined by colored match lines, to Insight.
 
+![superpoint-feature-matcher graph topology](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology.svg)
+
 The first frame with 512 keypoints becomes the reference, on the left. Every later frame runs SuperPoint, then the selected matcher compares its keypoints with the reference's. Insight receives the reference beside the live frame, with one line per match, a dot at each end, colored from red (weak) to green (strong). Frames where SuperPoint finds fewer than 512 keypoints are shown without lines, because both matchers take exactly 512.
 
 The application runs two Neat graphs and two models:
@@ -68,25 +70,22 @@ sima-cli models download --id superglue_outdoor --variant w16a16 -o models
 ```
 
 Each package lands in `models/<model>/<variant>/`, the paths `config.yaml` already names. Only the
-matcher that `matcher.type` selects must be present.
+matcher that the second `model` entry names must be present.
 
 ## Configure
 
-Upload `assets/datasets/tum-rgbd/freiburg1-desk.mp4` to Insight and start it under Media Sources. The clip loops at its native 30 FPS.
+[Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and show the joined frames. Install a video from the Insight catalog under **Media Sources**, such as San Jose Highway 4, or upload a clip of your own. Then assign it under **Streaming Sources** and start the source. Matches follow the view best on a textured scene filmed by a moving camera, such as a handheld clip of a desk.
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `source.type` and the matching `source.rtsp`, `source.http`, `source.usb`, or `source.mipi` section, then `output.insight.host`. Only the selected source and matcher sections are read.
+Open `${APP_DIR}/src/common/config.yaml`. Set `input.type`, `input.source`, and `output.insight.host`. The comments at `input.type` list the keys each input type reads.
 
-- `matcher.type` selects `lightglue` or `superglue`. Each has its own model path and `match_threshold`.
-- An RTSP source takes H.264, H.265, or MJPEG. Set `source.rtsp.fps` for an MJPEG stream that does not report a frame rate.
-- A USB camera needs its stable ID in `source.usb.camera` and one of its MJPEG modes. List them on the DevKit with `python3 -c "import pyneat; print(pyneat.usb_camera_ids())"` and `v4l2-ctl -d /dev/video<N> --list-formats-ext`.
-- A MIPI camera takes a libcamera name from `cam -l`, or an empty name for the default camera, and a mode the sensor supports.
-- `inference.frames: 0` runs until Ctrl-C. Set `output.save_dir` and `output.save_every` to also save every Nth joined frame as a JPEG.
+- The second `model` entry selects the matcher: `id: lightglue`, or `id: superglue` with its path and `app.match_threshold: 0.2`. A relative model path starts at the config file.
+- An RTSP source takes H.264, H.265, or MJPEG. Set `input.fps` for an MJPEG stream that does not report a frame rate.
+- A USB camera needs its stable ID in `input.source` and one of its MJPEG modes in `input.width`, `input.height`, and `input.fps`. List them on the DevKit with `python3 -c "import pyneat; print(pyneat.usb_camera_ids())"` and `v4l2-ctl -d /dev/video<N> --list-formats-ext`.
+- A MIPI camera takes a libcamera name from `cam -l` in `input.source`, or `""` for the default camera, and a mode the sensor supports.
+- `inference.frames: 0` runs until Ctrl-C. Set `output.dir` and `app.save_every` to also save every Nth joined frame as a JPEG.
 
 The output frame is twice the source width. Sources up to 1080p are supported, and their joined
 frame is encoded at H.264 level 5.1 when it exceeds level 4.0.
-
-The TUM RGB-D clip's attribution and CC BY 4.0 license are in
-`assets/datasets/tum-rgbd/LICENSE.md`.
 
 ## Run
 
@@ -127,7 +126,7 @@ On a DevKit, both implementations keep up with 30 FPS streams up to 1080p and wi
 ## Troubleshooting
 
 - The run waits until a frame with 512 keypoints arrives. Point the camera at a textured scene.
-- `could not read the frame rate` means the stream does not report one. Set `fps` in the selected source section.
+- `could not read the frame rate` means the stream does not report one. Set `input.fps`.
 - Confirm the selected matcher's package exists at its configured path.
 - Confirm Insight is reachable at the configured host and UDP video port.
 - Set `inference.frames: 30` for a short smoke run.

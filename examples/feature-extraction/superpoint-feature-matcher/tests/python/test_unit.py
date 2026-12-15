@@ -44,6 +44,12 @@ def write_config(tmp_path, **sections):
     return path
 
 
+SUPERGLUE = {
+    "id": "superglue",
+    "path": "../../../../../models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_mpk.tar.gz",
+}
+
+
 @pytest.mark.unit
 class TestConfig:
     def test_common_config_selects_lightglue_on_rtsp(self):
@@ -57,38 +63,76 @@ class TestConfig:
         assert cfg.matcher_path.endswith("lightglue_superpoint_w8a8_mpk.tar.gz")
         assert cfg.match_threshold == pytest.approx(0.1)
 
-    def test_superglue_reads_only_its_own_section(self, tmp_path):
-        path = write_config(tmp_path, matcher={"type": "superglue", "lightglue": {"path": ""}})
+    def test_model_paths_start_at_the_config_file(self, tmp_path):
+        cfg = load_example().load_app_config(COMMON_CONFIG)
+
+        apps_root = EXAMPLE_DIR.parents[2]
+        expected = apps_root / "models" / "superpoint" / "w8a8" / "superpoint_w8a8_mpk.tar.gz"
+        assert Path(cfg.superpoint_path).resolve() == expected.resolve()
+        absolute = str(tmp_path / "superpoint.tar.gz")
+        path = write_config(tmp_path, model=[{"id": "superpoint", "path": absolute}, SUPERGLUE])
+        assert load_example().load_app_config(path).superpoint_path == absolute
+
+    def test_the_matcher_entry_selects_superglue(self, tmp_path):
+        superpoint = {"id": "superpoint", "path": "superpoint.tar.gz"}
+        path = write_config(tmp_path, model=[superpoint, SUPERGLUE], app={"match_threshold": 0.2})
 
         cfg = load_example().load_app_config(path)
 
+        assert cfg.matcher_type == "superglue"
         assert cfg.matcher_path.endswith("superglue_outdoor_w16a16_mpk.tar.gz")
         assert (cfg.match_threshold, cfg.sinkhorn_iterations) == (pytest.approx(0.2), 20)
 
-    def test_camera_sources_take_the_fps_from_their_mode(self, tmp_path):
-        path = write_config(tmp_path, source={"type": "usb", "usb": {"camera": "cam0"}})
+    def test_camera_inputs_take_the_fps_from_their_mode(self, tmp_path):
+        mode = {"width": 1280, "height": 720, "fps": 30}
+        path = write_config(tmp_path, input={"type": "usb", "source": "cam0", **mode})
 
         cfg = load_example().load_app_config(path)
 
-        assert (cfg.source_key, cfg.source_codec, cfg.source_fps) == (
-            "source.usb.camera",
-            "mjpeg",
-            30,
-        )
+        assert (cfg.source, cfg.source_codec, cfg.source_fps) == ("cam0", "mjpeg", 30)
 
     @pytest.mark.parametrize(
         ("sections", "message"),
         [
-            ({"matcher": {"type": "orb"}}, "matcher.type"),
-            ({"source": {"type": "file"}}, "source.type"),
-            ({"source": {"type": "usb"}}, "source.usb.camera must be set"),
-            ({"matcher": {"lightglue": {"match_threshold": 1.0}}}, "match_threshold"),
-            ({"output": {"insight": {"video_port": 0}}}, "video_port"),
+            ({"model": [{"id": "superpoint", "path": "a"}]}, "two entries"),
+            ({"model": [{"id": "orb", "path": "a"}, SUPERGLUE]}, r"model\[0\]\.id"),
+            (
+                {"model": [{"id": "superpoint", "path": "a"}, {"id": "orb", "path": "b"}]},
+                r"model\[1\]\.id",
+            ),
+            ({"input": {"type": "file"}}, "input.type"),
+            ({"input": {"type": "usb", "source": ""}}, "input.source must be set"),
+            ({"input": {"type": "mipi", "fps": 0}}, "input.width, input.height and input.fps"),
+            ({"app": {"match_threshold": 1.0}}, "app.match_threshold"),
+            ({"output": {"insight": {"video_port_base": 0}}}, "video_port_base"),
         ],
     )
     def test_invalid_settings_are_reported(self, tmp_path, sections, message):
         with pytest.raises(ValueError, match=message):
             load_example().load_app_config(write_config(tmp_path, **sections))
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("codec", "configured_fps", "expected"),
+    [("h264", 0, None), ("h265", 0, None), ("h265", 25, 25), ("mjpeg", 0, 30)],
+)
+def test_only_mjpeg_or_a_configured_rate_sets_the_rtsp_source_fps(
+    tmp_path, codec, configured_fps, expected
+):
+    """A probed rate, such as 30 for a 30000/1001 stream, fails H.264 and H.265 caps
+    negotiation, so Core reads those streams' rate unless input.fps sets it."""
+    example = load_example()
+    example.pyneat = SimpleNamespace(
+        RtspDecodedInputOptions=lambda: SimpleNamespace(source_fps=None),
+        RtspCodec=SimpleNamespace(H264="h264", H265="h265", MJPEG="mjpeg"),
+    )
+    path = write_config(tmp_path, input={"codec": codec, "fps": configured_fps})
+    cfg = example.load_app_config(path)
+
+    options = example.rtsp_source_options(cfg, configured_fps or 30)
+
+    assert options.source_fps == expected
 
 
 def decoded_frame(planes: dict, payload: np.ndarray, width: int, height: int, nv16: bool):
@@ -465,7 +509,8 @@ class TestCli:
         assert "Error:" in result.stderr
 
     def test_missing_model_is_reported(self, tmp_path):
-        path = write_config(tmp_path, superpoint={"path": str(tmp_path / "missing.tar.gz")})
+        missing = {"id": "superpoint", "path": str(tmp_path / "missing.tar.gz")}
+        path = write_config(tmp_path, model=[missing, SUPERGLUE])
         result = self.run("--config", str(path))
         assert result.returncode == 2
         assert "model does not exist" in result.stderr

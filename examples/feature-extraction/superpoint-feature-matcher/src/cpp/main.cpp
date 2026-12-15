@@ -9,9 +9,9 @@
  * Usage: superpoint-feature-matcher [--config <path>]
  */
 #include "neat.h"
-#include "support/runtime/config_utils.h"
-#include "support/runtime/example_utils.h"
-#include "support/runtime/pull_status.h"
+#include "sima_examples/config.h"
+#include "sima_examples/example_utils.h"
+#include "sima_examples/pull_status.h"
 
 #include <opencv2/calib3d.hpp>
 #include <opencv2/core.hpp>
@@ -118,30 +118,34 @@ void request_stop(int) {
 }
 
 struct AppConfig {
+  // model[0] and model[1], resolved against the config file's folder when relative.
   std::string superpoint_path;
+  // model[1].id: lightglue or superglue.
   std::string matcher_type;
   std::string matcher_path;
   double match_threshold = 0.0;
-  int sinkhorn_iterations = 0;
+  // Read for SuperGlue only.
+  int sinkhorn_iterations = 20;
   std::string source_type;
-  // The key that names the source in errors: source.<type>.url or source.<type>.camera.
-  std::string source_key;
-  std::string source_url;
+  // input.source: the RTSP or HTTP URL, the USB camera ID, or the MIPI camera name, "" for the
+  // default camera.
+  std::string source;
   std::string source_codec;
+  // input.rtsp, read for RTSP only.
   bool tcp = true;
-  int latency_ms = 0;
+  int latency_ms = 100;
+  // Read for HTTP only.
   bool ssl_strict = true;
-  // source.usb and source.mipi: the camera and the exact mode it captures.
-  std::string camera;
+  // USB and MIPI cameras: the exact mode the camera captures.
   int source_width = 0;
   int source_height = 0;
-  // 0 probes the stream; USB and MIPI cameras take it from their mode.
+  // 0 reads an RTSP or HTTP stream's rate; USB and MIPI cameras take it from their mode.
   int source_fps = 0;
   int frames = 0;
   std::string insight_host;
   int video_port = 0;
   int bitrate_kbps = 0;
-  std::string save_dir;
+  std::string output_dir;
   int save_every = 0;
 };
 
@@ -255,15 +259,16 @@ struct MatchStats {
   }
 };
 
-// One mapping of the config. Reports a bad value by its own key, as the Python app does.
+// One mapping of the config, or one entry of the model list. A bad value's error names its whole
+// key, such as input.rtsp.latency_ms or model[1].path.
 class ConfigSection {
 public:
-  ConfigSection(const sima_examples::ScalarConfig& raw, std::string path)
+  ConfigSection(const sima_examples::Config& raw, std::string path)
       : raw_(raw), path_(std::move(path)) {}
 
   ConfigSection section(const std::string& key) const {
     if (raw_.string_value(full(key))) {
-      throw std::invalid_argument(key + " must be a mapping");
+      throw std::invalid_argument(full(key) + " must be a mapping");
     }
     return ConfigSection(raw_, full(key));
   }
@@ -273,27 +278,15 @@ public:
   }
 
   int int_or(const std::string& key, int fallback) const {
-    try {
-      return raw_.int_or(full(key), fallback);
-    } catch (const std::exception&) {
-      throw std::invalid_argument(key + " must be an integer");
-    }
+    return raw_.int_or(full(key), fallback);
   }
 
   double float_or(const std::string& key, double fallback) const {
-    try {
-      return raw_.double_or(full(key), fallback);
-    } catch (const std::exception&) {
-      throw std::invalid_argument(key + " must be numeric");
-    }
+    return raw_.double_or(full(key), fallback);
   }
 
   bool bool_or(const std::string& key, bool fallback) const {
-    try {
-      return raw_.bool_or(full(key), fallback);
-    } catch (const std::exception&) {
-      throw std::invalid_argument(key + " must be true or false");
-    }
+    return raw_.bool_or(full(key), fallback);
   }
 
 private:
@@ -301,7 +294,7 @@ private:
     return path_.empty() ? key : path_ + "." + key;
   }
 
-  const sima_examples::ScalarConfig& raw_;
+  const sima_examples::Config& raw_;
   std::string path_;
 };
 
@@ -325,72 +318,88 @@ void validate_config(const AppConfig& cfg) {
       throw std::invalid_argument(message);
     }
   };
-  require(!cfg.superpoint_path.empty(), "superpoint.path must be set");
-  require(!cfg.matcher_path.empty(), "matcher." + cfg.matcher_type + ".path must be set");
+  require(!cfg.superpoint_path.empty(), "model[0].path must be set");
+  require(!cfg.matcher_path.empty(), "model[1].path must be set");
   require(cfg.match_threshold >= 0.0 && cfg.match_threshold < 1.0,
-          "matcher." + cfg.matcher_type + ".match_threshold must be in [0, 1)");
-  require(cfg.sinkhorn_iterations > 0, "matcher.superglue.sinkhorn_iterations must be > 0");
-  const bool stream = cfg.source_type == "rtsp" || cfg.source_type == "http";
-  const bool camera = cfg.source_type == "usb" || cfg.source_type == "mipi";
-  require(!stream || !cfg.source_url.empty(), cfg.source_key + " must be set");
-  require(cfg.source_type != "usb" || !cfg.camera.empty(), "source.usb.camera must be set");
-  if (camera) {
-    const std::string prefix = "source." + cfg.source_type;
+          "app.match_threshold must be in [0, 1)");
+  require(cfg.sinkhorn_iterations > 0, "app.sinkhorn_iterations must be > 0");
+  // An empty MIPI camera name selects the default camera.
+  require(cfg.source_type == "mipi" || !cfg.source.empty(), "input.source must be set");
+  if (cfg.source_type == "usb" || cfg.source_type == "mipi") {
     require(cfg.source_width > 0 && cfg.source_height > 0 && cfg.source_fps > 0,
-            prefix + ".width, " + prefix + ".height and " + prefix + ".fps must be > 0");
+            "input.width, input.height and input.fps must be > 0");
   }
-  require(cfg.latency_ms >= 0, "source.rtsp.latency_ms must be >= 0");
-  require(cfg.source_fps >= 0, "source." + cfg.source_type + ".fps must be >= 0");
+  require(cfg.latency_ms >= 0, "input.rtsp.latency_ms must be >= 0");
+  require(cfg.source_fps >= 0, "input.fps must be >= 0");
   require(cfg.frames >= 0, "inference.frames must be >= 0");
   require(!cfg.insight_host.empty(), "output.insight.host must be set");
   require(cfg.video_port > 0 && cfg.video_port <= 65535,
-          "output.insight.video_port must be in [1, 65535]");
-  require(cfg.bitrate_kbps > 0, "output.insight.bitrate_kbps must be > 0");
-  require(cfg.save_every >= 0, "output.save_every must be >= 0");
+          "output.insight.video_port_base must be in [1, 65535]");
+  require(cfg.bitrate_kbps > 0, "app.bitrate_kbps must be > 0");
+  require(cfg.save_every >= 0, "app.save_every must be >= 0");
+}
+
+// A relative model path starts at the config file's folder; an absolute one is kept.
+std::string model_path(const std::string& configured, const fs::path& config_dir) {
+  return configured.empty() ? configured : (config_dir / configured).string();
 }
 
 AppConfig load_app_config(const fs::path& path) {
-  const auto raw = sima_examples::ScalarConfig::load(path);
+  const auto raw = sima_examples::Config::load(path);
   const ConfigSection root(raw, "");
-  const ConfigSection superpoint = root.section("superpoint");
-  const ConfigSection matcher = root.section("matcher");
-  const ConfigSection source = root.section("source");
+  const ConfigSection input = root.section("input");
   const ConfigSection inference = root.section("inference");
   const ConfigSection output = root.section("output");
   const ConfigSection insight = output.section("insight");
+  const ConfigSection app = root.section("app");
 
-  // Only the sections that source.type and matcher.type name are read; the others may hold
-  // placeholders.
+  // model[0] is SuperPoint and model[1] the matcher its features go to.
+  const std::vector<sima_examples::Config> models = raw.mapping_list("model");
+  if (models.size() != 2) {
+    throw std::invalid_argument("model must list 2 entries: superpoint, then lightglue or "
+                                "superglue");
+  }
+  const ConfigSection superpoint(models[0], "");
+  const ConfigSection matcher(models[1], "");
+  if (superpoint.string_or("id") != "superpoint") {
+    throw std::invalid_argument("model[0].id must be superpoint");
+  }
+
+  // input.codec and input.rtsp are read for RTSP only, app.sinkhorn_iterations for SuperGlue
+  // only, and app.ssl_strict for HTTP only; a config may leave the others out.
   AppConfig cfg;
-  cfg.matcher_type = choice(matcher.string_or("type", "lightglue"), kMatcherTypes, "matcher.type");
-  const ConfigSection selected_matcher = matcher.section(cfg.matcher_type);
-  cfg.source_type = choice(source.string_or("type", "rtsp"), kSourceTypes, "source.type");
-  const ConfigSection selected_source = source.section(cfg.source_type);
-  const bool camera_source = cfg.source_type == "usb" || cfg.source_type == "mipi";
-  const std::string codec =
-      cfg.source_type == "rtsp" ? selected_source.string_or("codec", "h264") : "mjpeg";
+  cfg.matcher_type = choice(matcher.string_or("id"), kMatcherTypes, "model[1].id");
+  cfg.source_type = choice(input.string_or("type", "rtsp"), kSourceTypes, "input.type");
+  const bool rtsp = cfg.source_type == "rtsp";
+  const fs::path config_dir = fs::absolute(path).parent_path();
 
-  cfg.superpoint_path = superpoint.string_or("path");
-  cfg.matcher_path = selected_matcher.string_or("path");
+  cfg.superpoint_path = model_path(superpoint.string_or("path"), config_dir);
+  cfg.matcher_path = model_path(matcher.string_or("path"), config_dir);
   cfg.match_threshold =
-      selected_matcher.float_or("match_threshold", cfg.matcher_type == "lightglue" ? 0.1 : 0.2);
-  cfg.sinkhorn_iterations = selected_matcher.int_or("sinkhorn_iterations", 20);
-  cfg.source_key = "source." + cfg.source_type + "." + (camera_source ? "camera" : "url");
-  cfg.source_url = selected_source.string_or("url");
-  cfg.source_codec = choice(codec, kRtspCodecs, "source.rtsp.codec");
-  cfg.tcp = selected_source.bool_or("tcp", true);
-  cfg.latency_ms = selected_source.int_or("latency_ms", 100);
-  cfg.ssl_strict = selected_source.bool_or("ssl_strict", true);
-  cfg.camera = selected_source.string_or("camera");
-  cfg.source_width = selected_source.int_or("width", 0);
-  cfg.source_height = selected_source.int_or("height", 0);
-  cfg.source_fps = selected_source.int_or("fps", 0);
+      app.float_or("match_threshold", cfg.matcher_type == "lightglue" ? 0.1 : 0.2);
+  if (cfg.matcher_type == "superglue") {
+    cfg.sinkhorn_iterations = app.int_or("sinkhorn_iterations", cfg.sinkhorn_iterations);
+  }
+  cfg.source = input.string_or("source");
+  cfg.source_codec =
+      choice(rtsp ? input.string_or("codec", "h264") : "mjpeg", kRtspCodecs, "input.codec");
+  if (rtsp) {
+    const ConfigSection rtsp_input = input.section("rtsp");
+    cfg.tcp = rtsp_input.bool_or("tcp", cfg.tcp);
+    cfg.latency_ms = rtsp_input.int_or("latency_ms", cfg.latency_ms);
+  }
+  if (cfg.source_type == "http") {
+    cfg.ssl_strict = app.bool_or("ssl_strict", cfg.ssl_strict);
+  }
+  cfg.source_width = input.int_or("width", 0);
+  cfg.source_height = input.int_or("height", 0);
+  cfg.source_fps = input.int_or("fps", 0);
   cfg.frames = inference.int_or("frames", 0);
   cfg.insight_host = insight.string_or("host");
-  cfg.video_port = insight.int_or("video_port", 9000);
-  cfg.bitrate_kbps = insight.int_or("bitrate_kbps", 8000);
-  cfg.save_dir = output.string_or("save_dir");
-  cfg.save_every = output.int_or("save_every", 0);
+  cfg.video_port = insight.int_or("video_port_base", 9000);
+  cfg.bitrate_kbps = app.int_or("bitrate_kbps", 8000);
+  cfg.output_dir = output.string_or("dir");
+  cfg.save_every = app.int_or("save_every", 0);
   validate_config(cfg);
   return cfg;
 }
@@ -420,33 +429,38 @@ int stream_fps(const AppConfig& cfg) {
   if (cfg.source_fps > 0) {
     return cfg.source_fps;
   }
-  cv::VideoCapture capture(cfg.source_url);
+  cv::VideoCapture capture(cfg.source);
   const int fps =
       capture.isOpened() ? static_cast<int>(std::nearbyint(capture.get(cv::CAP_PROP_FPS))) : 0;
   capture.release();
   if (fps <= 0) {
-    throw std::runtime_error("could not read the frame rate of " + cfg.source_key +
-                             "; set source." + cfg.source_type + ".fps");
+    throw std::runtime_error("could not read the frame rate of input.source; set input.fps");
   }
   return fps;
 }
 
+// `fps` is the configured or probed rate. MJPEG needs it in its caps. H.264 and H.265 take it only
+// when input.fps sets it: with input.fps at 0, Core reads the stream's own rate, because a probed
+// fractional rate such as 30000/1001, rounded to 30, fails caps negotiation.
 groups::RtspDecodedInputOptions rtsp_source_options(const AppConfig& cfg, int fps) {
   groups::RtspDecodedInputOptions options;
-  options.url = cfg.source_url;
+  options.url = cfg.source;
   options.tcp = cfg.tcp;
   options.latency_ms = cfg.latency_ms;
-  options.source_fps = fps;
+  const bool mjpeg = cfg.source_codec == "mjpeg";
+  if (mjpeg || cfg.source_fps > 0) {
+    options.source_fps = fps;
+  }
   options.codec = cfg.source_codec == "h264"   ? groups::RtspCodec::H264
                   : cfg.source_codec == "h265" ? groups::RtspCodec::H265
                                                : groups::RtspCodec::MJPEG;
-  options.auto_caps_from_stream = cfg.source_codec != "mjpeg";
+  options.auto_caps_from_stream = !mjpeg;
   return options;
 }
 
 groups::HttpMjpegDecodedInputOptions http_source_options(const AppConfig& cfg, int fps) {
   groups::HttpMjpegDecodedInputOptions options;
-  options.url = cfg.source_url;
+  options.url = cfg.source;
   options.ssl_strict = cfg.ssl_strict;
   options.source_fps = fps;
   return options;
@@ -454,7 +468,7 @@ groups::HttpMjpegDecodedInputOptions http_source_options(const AppConfig& cfg, i
 
 neat::UsbCameraInputOptions usb_camera_options(const AppConfig& cfg) {
   neat::UsbCameraInputOptions options;
-  options.camera_name = cfg.camera;
+  options.camera_name = cfg.source;
   options.width = static_cast<std::uint32_t>(cfg.source_width);
   options.height = static_cast<std::uint32_t>(cfg.source_height);
   options.framerate_num = static_cast<std::uint32_t>(cfg.source_fps);
@@ -474,8 +488,8 @@ neat::SimaDecodeOptions usb_decode_options(const AppConfig& cfg, neat::FormatTag
 
 neat::CameraInputOptions mipi_camera_options(const AppConfig& cfg) {
   neat::CameraInputOptions options;
-  if (!cfg.camera.empty()) {
-    options.camera_name = cfg.camera;
+  if (!cfg.source.empty()) {
+    options.camera_name = cfg.source;
   }
   options.width = static_cast<std::uint32_t>(cfg.source_width);
   options.height = static_cast<std::uint32_t>(cfg.source_height);
@@ -622,12 +636,12 @@ cv::Mat luma_plane(const cv::Mat& nv12) {
 
 // The newest decoded frame, in NV12. The decoder's buffer is released on return: the frame is a
 // CPU copy.
-cv::Mat pull_frame(neat::Run& source_run, const std::string& source_key) {
+cv::Mat pull_frame(neat::Run& source_run) {
   neat::Sample sample;
   neat::PullError error;
   const auto status = source_run.pull("frame", kSourceTimeoutMs, sample, &error);
   if (!sima_examples::pull_status_has_sample(status, "frame", error, source_run.last_error())) {
-    throw std::runtime_error("no frame arrived from " + source_key + " for " +
+    throw std::runtime_error("no frame arrived from input.source for " +
                              std::to_string(kSourceTimeoutMs) + " ms");
   }
   return frame_nv12(frame_tensor(sample));
@@ -1122,10 +1136,10 @@ struct Stages {
 };
 
 // The first frame with 512 keypoints, or nothing when a stop was requested first.
-std::optional<Reference> capture_reference(neat::Run& source_run, const std::string& source_key,
+std::optional<Reference> capture_reference(neat::Run& source_run,
                                            neat::Model::Runner& superpoint_runner) {
   while (!stop_requested) {
-    cv::Mat frame = pull_frame(source_run, source_key);
+    cv::Mat frame = pull_frame(source_run);
     auto features = superpoint_features(
         superpoint_runner.run(neat::TensorList{luma_tensor(luma_plane(frame))}));
     if (features) {
@@ -1141,7 +1155,7 @@ void capture_frames(Stages& stages) {
   try {
     int count = 0;
     while (!stop_requested && (cfg.frames == 0 || count < cfg.frames)) {
-      cv::Mat frame = pull_frame(stages.source_run, cfg.source_key);
+      cv::Mat frame = pull_frame(stages.source_run);
       if (!stages.superpoint_runner.push(neat::TensorList{luma_tensor(luma_plane(frame))})) {
         throw std::runtime_error("SuperPoint rejected a frame");
       }
@@ -1231,8 +1245,8 @@ void send(Stages& stages, const Rendered& rendered) {
   MatchStats& stats = stages.stats;
   stats.record(rendered.matches, rendered.inlier_ratio);
   const AppConfig& cfg = stages.cfg;
-  if (!cfg.save_dir.empty() && cfg.save_every && stats.frames % cfg.save_every == 0) {
-    const fs::path path = fs::path(cfg.save_dir) / cv::format("frame_%06d.jpg", stats.frames);
+  if (!cfg.output_dir.empty() && cfg.save_every && stats.frames % cfg.save_every == 0) {
+    const fs::path path = fs::path(cfg.output_dir) / cv::format("frame_%06d.jpg", stats.frames);
     cv::Mat bgr;
     cv::cvtColor(rendered.canvas, bgr, cv::COLOR_YUV2BGR_NV12);
     if (!cv::imwrite(path.string(), bgr)) {
@@ -1278,7 +1292,7 @@ int run(const AppConfig& cfg) {
   const int fps = stream_fps(cfg);
   SourceRun source = build_source_run(cfg, fps);
 
-  const cv::Mat first = pull_frame(source.run, cfg.source_key);
+  const cv::Mat first = pull_frame(source.run);
   const int width = first.cols;
   const int height = nv12_height(first);
   neat::Model superpoint(cfg.superpoint_path, superpoint_options(width, height));
@@ -1294,7 +1308,7 @@ int run(const AppConfig& cfg) {
   auto superpoint_runner = superpoint.build(neat::TensorList{luma_tensor(luma_plane(first))},
                                             neat::Model::RouteOptions{}, pipelined_run_options());
 
-  const auto reference = capture_reference(source.run, cfg.source_key, superpoint_runner);
+  const auto reference = capture_reference(source.run, superpoint_runner);
   if (!reference) {
     return 0;
   }
@@ -1352,8 +1366,8 @@ int main(int argc, char** argv) {
   }
 
   try {
-    if (!cfg.save_dir.empty()) {
-      fs::create_directories(cfg.save_dir);
+    if (!cfg.output_dir.empty()) {
+      fs::create_directories(cfg.output_dir);
     }
     // The app runs frames in parallel on its own threads, so OpenCV uses one thread. Its idle
     // workers otherwise spin at full CPU between calls and take every core of the board.
