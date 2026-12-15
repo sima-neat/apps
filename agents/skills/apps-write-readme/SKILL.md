@@ -39,10 +39,12 @@ review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
    The step is done when each input the config needs has a source in the README: the catalog
    video and its FPS for a stream, the folder under `assets/datasets/` that `input.source` or
    `io.input_dir` holds, how to find the camera for a camera input, every `Prepare` section
-   that makes a file the run reads, and the lines `Expected Result` shows.
+   that makes a file the run reads, and the lines `Expected Result` shows. When no catalog
+   video fits a stream, the README names the video to use instead.
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and
-   tables outside code hold no semicolon and no em dash, and each fact appears once.
+   tables outside code blocks and inline code hold no semicolon and no em dash, and each fact
+   appears once.
 6. **Read it as the customer.** Run each command from the installed package as written. If you
    cannot run it, mark it `not verified` in the pull request, or in the review report when
    there is no pull request. Delete each sentence whose removal changes nothing the customer
@@ -122,22 +124,26 @@ These notes add to the contract and do not repeat it.
   elsewhere, such as 0 for a size read from the stream, say so. For an example with several
   input types, describe the shipped `input.type` in full, then write one bullet per other type
   that names only the keys it changes. A key the customer changes only under a condition goes
-  in `Troubleshooting` with that condition.
+  in `Troubleshooting` with that condition. A key that a `Prepare` section sets stays in that
+  section.
 - `Expected Result`: copy the lines from a real run. Use placeholders for the values that depend
   on the customer's setup or config, such as hosts, ports, codecs, and frame sizes, and keep the
   values that the shipped input always gives. Say which output is normal, such as no result for
-  one input. For files, name the folder and the file name pattern.
+  one input. For files, name the folder and the file name pattern. The same rules hold for the
+  lines a `Prepare` section shows.
 - `Troubleshooting`: write one bullet per error or warning that the example's code or the
   shared code in `support/` can print and that the customer can cause or fix, and one per
-  symptom the customer can see, with the condition first and then the fix. Copy the message
-  from the code exactly as the code prints it, with a placeholder for each part that changes.
-  When C++ and Python print different text, quote both. When only one language prints it,
-  name that language. For an error that Core prints, or a traceback, describe the condition,
-  and quote text only from a real run. In a review, mark a Core quote that no run shows
-  `not verified`.
+  symptom the customer can see, with the condition first and then the fix. When the code adds
+  the same prefix to every message, such as `[ERR] `, say so in one sentence and leave the
+  prefix out of each quote. Copy the rest of each message from the code exactly as the code
+  prints it, with a placeholder for each part that changes. When C++ and Python print
+  different text, quote both. When only one language prints it, name that language. For an
+  error that Core, Python, or the operating system prints, or a traceback, describe the
+  condition, and quote text only from a real run. In a review, mark such a quote that no run
+  shows `not verified`.
 - `Source Files`: list only the example's own packaged files, as the template's bullets name
   them. When the example uses the shared helpers, add one bullet that links to
-  `support/README.md` for them.
+  `support/README.md` for them. Delete the template's sentence about what the package holds.
 
 ## Examples
 
