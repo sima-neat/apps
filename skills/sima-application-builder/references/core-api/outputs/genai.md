@@ -304,6 +304,18 @@ running.
   issue [#1564](https://github.com/sima-neat/core/issues/1564). In one
   process a frame can wait behind queued generation, so bound how much
   generation is outstanding, as tracked-object-describer does.
+- **Python that exits while a thread is inside a generation aborts.** A
+  worker thread still inside `run()`, or a `GenerationStream`, when the
+  interpreter shuts down ends the process with `terminate called without an
+  active exception` and exit code 134, after an unhandled exception and after
+  Ctrl-C alike, instead of the exception's or the signal's exit code. The same
+  holds for a thread inside `Model.run()`. Core issue
+  [#1652](https://github.com/sima-neat/core/issues/1652), on 0.6.2 and
+  `develop`. Fix: when generation runs on a worker thread, stop giving it
+  requests and `join()` it with no timeout before `main` returns, then close
+  the run, as the describer's `close()` in `tracked-object-describer` does. A
+  join with a timeout leaves the thread inside the call and reproduces the
+  abort.
 - **`start()` with a busy port throws** `GenAIServer failed to listen on
   <host>:<port>`. The server keeps its models, so pick a free port in a new
   `GenAIServerOptions` or free the port and call `start()` again.
