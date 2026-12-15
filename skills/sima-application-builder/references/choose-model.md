@@ -30,7 +30,8 @@ sima-cli 2.1.22 or newer and Python's standard library.
   power, accuracy, and license. Quote the rate as inferences or frames, never as detections,
   because one inference returns any number of objects. A model with several measured parts, such as an image and a text encoder, gets
   a row per part. An LLM or VLM gets its time to first token and token rates per workload.
-  A speech recognition (ASR) model gets no numbers.
+  A speech recognition (ASR) model gets the latency of one step and its power, with no rate
+  and no accuracy. Its workload line says what one step is.
 - The workload line under a row is the registry's own text for what it measured, such as one
   still image in a 1280x720 frame. It says which CPU work is in the numbers and whether
   accuracy used a separate route. The registry records no MLA clock.

@@ -39,9 +39,9 @@ runs the GenAI model behind `GenAIServer` in its own process and calls it over H
 ## Measure it
 
 The Model Browser gives an LLM or VLM its time to first token and its decode and prefill
-rates. It gives an ASR model no numbers. Measure the application's own KPIs on the DevKit.
-`GenerationResult.metrics` holds `tokens_per_second`, `time_to_first_token_s`, and
-`generated_tokens` for each request, as
+rates. It gives an ASR model the latency of one step and no accuracy. Measure the
+application's own KPIs on the DevKit. `GenerationResult.metrics` holds `tokens_per_second`,
+`time_to_first_token_s`, and `generated_tokens` for each request, as
 [Result types](core-api/outputs/genai.md#result-types) says.
 
 ## Serve it over HTTP
