@@ -1,24 +1,25 @@
-// E2E test for single-stream-instance-segmenter.
-// Runs every supported model family over every supported input path and checks the three
-// outputs the application advertises: annotated frames, Insight segmentation metadata,
-// and Insight video.
-#include "support/testing/metadata_json_listener.h"
-#include "support/testing/source_cases.h"
-#include "support/testing/test_config.h"
-#include "support/testing/test_process.h"
+// End-to-end test: one RTSP stream reaches Insight as video and segmentation outlines.
+// tests/python/test_e2e.py runs the same test in Python.
+
+#include "sima_examples/testing/metadata_json_listener.h"
+#include "sima_examples/testing/source_cases.h"
+#include "sima_examples/testing/test_config.h"
+#include "sima_examples/testing/test_process.h"
 
 #include <nlohmann/json.hpp>
-
-#include <regex>
 
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include <array>
+#include <atomic>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <map>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -26,185 +27,196 @@ using namespace sima_examples::testing;
 
 namespace {
 
-const char* kExample = "single-stream-instance-segmenter";
+constexpr const char* kExampleName = "single-stream-instance-segmenter";
+constexpr int kFrames = 40;
+// Low enough that the smaller packages find objects in the test streams.
+constexpr double kMinScore = 0.25;
+// VideoSender forwards the stream as received: RTP H.264 (96), H.265 (98), or JPEG (26).
+const std::map<std::string, int> kPayloadTypes = {{"h264", 96}, {"h265", 98}, {"mjpeg", 26}};
 
-struct ModelCase {
-  std::string family;
-  std::string model_path;
+std::set<std::string> coco_labels() {
+  std::set<std::string> labels;
+  std::ifstream file("support/labels/coco80.txt");
+  for (std::string line; std::getline(file, line);) {
+    labels.insert(line);
+  }
+  return labels;
+}
+
+// The Insight video port, bound on loopback; -1 when it could not be bound.
+int bind_video_port(int port) {
+  const int video = ::socket(AF_INET, SOCK_DGRAM, 0);
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  address.sin_port = htons(static_cast<uint16_t>(port));
+  if (video < 0 || ::bind(video, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {
+    if (video >= 0) {
+      ::close(video);
+    }
+    return -1;
+  }
+  return video;
+}
+
+// What the example sent, as Insight would receive it.
+struct Received {
+  ProcessResult result;
+  std::vector<MetadataJsonMessage> messages;
+  std::vector<unsigned char> packet; // The first video packet.
 };
 
-// The YOLOv8 package tests/test-scope.yaml downloads. The YOLO26 packages come from the
-// scope's selection, so the nightly run also exercises the YOLO26 variants.
-const char* kYoloV8ModelFile = "yolo_v8n_seg_mpk.tar.gz";
-
-bool valid_metadata(const MetadataJsonListenerResult& result) {
-  for (const auto& message : result.messages) {
-    if (message.frame_id.empty() ||
-        message.frame_id.find_first_not_of("0123456789") != std::string::npos ||
-        message.timestamp_ms < 0) {
-      return false;
+// Runs the example with Insight's ports bound; false with a [FAIL] line when the ports could not
+// be bound or a metadata datagram was invalid.
+bool run_example(const std::string& binary, const fs::path& config_path, int video_port,
+                 int metadata_port, Received& received) {
+  MetadataJsonListenerOptions options;
+  options.base_port = metadata_port;
+  options.num_ports = 1;
+  options.metadata_type = "segmentation";
+  options.data_array_key = "segments";
+  MetadataJsonListener listener(options);
+  const int video = bind_video_port(video_port);
+  if (!listener.ok() || video < 0) {
+    std::cerr << "[FAIL] could not bind the Insight ports " << listener.error() << "\n";
+    if (video >= 0) {
+      ::close(video);
     }
-    const auto payload = nlohmann::json::parse(message.payload);
-    for (const auto& segment : payload.at("data").at("segments")) {
-      if (!segment.contains("label") || segment.at("label").get<std::string>().empty() ||
-          !segment.contains("confidence") || !segment.at("confidence").is_number() ||
-          segment.at("confidence").get<double>() < 0.0 ||
-          segment.at("confidence").get<double>() > 1.0 || !segment.contains("bbox") ||
-          !segment.at("bbox").is_array() || segment.at("bbox").size() != 4U ||
-          !segment.contains("mask_format") || segment.at("mask_format") != "polygon" ||
-          !segment.contains("mask") || !segment.at("mask").is_array() ||
-          segment.at("mask").size() < 3U) {
-        return false;
-      }
-      for (const auto& value : segment.at("bbox")) {
-        if (!value.is_number() || value.get<double>() < 0.0) {
-          return false;
-        }
-      }
-      for (const auto& point : segment.at("mask")) {
-        if (!point.is_array() || point.size() != 2U || !point[0].is_number() ||
-            !point[1].is_number() || point[0].get<double>() < 0.0 ||
-            point[1].get<double>() < 0.0) {
-          return false;
-        }
+    return false;
+  }
+  // Read while the example runs, so the socket buffer never drops a message.
+  std::atomic<bool> running{true};
+  std::vector<std::string> errors;
+  std::thread reader([&] {
+    while (running) {
+      // Wait up to 200 ms for a datagram, then read every one already queued: a frame with many
+      // segments arrives as several chunks.
+      MetadataJsonListenerResult round;
+      (void)listener.poll_messages(round, 200);
+      listener.read_ready(round);
+      received.messages.insert(received.messages.end(), round.messages.begin(),
+                               round.messages.end());
+      if (!round.error.empty()) {
+        errors.push_back(round.error);
       }
     }
+  });
+  received.result = spawn_and_wait(binary, {"--config", config_path.string()},
+                                   env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000));
+  running = false;
+  reader.join();
+  const auto rest = listener.drain_pending();
+  received.messages.insert(received.messages.end(), rest.messages.begin(), rest.messages.end());
+  if (!rest.error.empty()) {
+    errors.push_back(rest.error);
+  }
+  unsigned char packet[65536];
+  const auto size = ::recv(video, packet, sizeof(packet), MSG_DONTWAIT);
+  if (size > 0) {
+    received.packet.assign(packet, packet + size);
+  }
+  ::close(video);
+  if (!errors.empty()) {
+    std::cerr << "[FAIL] invalid metadata: " << errors.front() << "\nstderr:\n"
+              << received.result.stderr_text << "\n";
+    return false;
   }
   return true;
 }
 
-/// Every result due a picture is accounted for: written, or reported as having lost the decoded
-/// frame it needed. A source faster than the model legitimately produces some of the latter on
-/// the host-decoded route, so the run is checked for complete accounting rather than a fixed
-/// yield the platform cannot promise.
-bool accounted_saves(const std::string& summary, int attempts, int files) {
-  std::smatch match;
-  const std::regex pattern(R"(saved=(\d+) unpaired=(\d+))");
-  if (!std::regex_search(summary, match, pattern)) {
-    return false;
+// Empty when every segment is valid, else the problem.
+std::string segments_problem(const std::vector<MetadataJsonMessage>& messages) {
+  static const std::set<std::string> labels = coco_labels();
+  int count = 0;
+  long long last_frame = -1;
+  for (const auto& message : messages) {
+    const long long frame = std::stoll(message.frame_id);
+    if (frame <= last_frame) {
+      return "frame " + message.frame_id + " does not follow frame " + std::to_string(last_frame);
+    }
+    last_frame = frame;
+    // A named payload: a range-for over parse(...).at(...) would iterate a destroyed temporary.
+    const nlohmann::json payload = nlohmann::json::parse(message.payload);
+    for (const auto& segment : payload.at("data").at("segments")) {
+      const double confidence = segment.at("confidence").get<double>();
+      const auto& bbox = segment.at("bbox");
+      const int x = bbox.at(0).get<int>();
+      const int y = bbox.at(1).get<int>();
+      const int width = bbox.at(2).get<int>();
+      const int height = bbox.at(3).get<int>();
+      bool inside = width > 0 && height > 0;
+      // The outline lies inside its box, in frame pixels.
+      for (const auto& point : segment.at("mask")) {
+        const int px = point.at(0).get<int>();
+        const int py = point.at(1).get<int>();
+        inside = inside && px >= x && px < x + width && py >= y && py < y + height;
+      }
+      if (labels.count(segment.at("label").get<std::string>()) == 0U || confidence < kMinScore ||
+          confidence > 1.0 || segment.at("mask_format") != "polygon" ||
+          segment.at("mask").size() < 3U || !inside) {
+        return "unexpected segment " + segment.dump();
+      }
+      ++count;
+    }
   }
-  const int saved = std::stoi(match[1].str());
-  const int unpaired = std::stoi(match[2].str());
-  return saved + unpaired == attempts && saved > 0 && files == saved;
+  // The test streams show people, so the example segments some.
+  return count == 0 ? "no frame carried a segment" : "";
 }
 
-int run_case(const std::string& binary, const ModelCase& model,
-             const StreamSourceCase& source_case, const std::string& source_url,
-             const std::string& case_name) {
-  const int video_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000);
-  const int metadata_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100);
-  const int timeout_ms = env_int_or_default("SIMANEAT_APPS_TEST_TIMEOUT_MS", 180000);
-  const int frames = e2e_int(kExample, "testing.e2e.inference", "frames");
-  const int save_every = e2e_int(kExample, "testing.e2e.output", "save_every");
-  const int attempts = save_every > 0 ? frames / save_every : 0;
-
-  const std::string output_dir = create_test_output_dir(kExample, "test_" + case_name);
+int run_case(const std::string& binary, const std::string& model_path,
+             const StreamSourceCase& source_case, const std::string& url,
+             const std::string& label) {
+  const std::string output_dir = create_test_output_dir(kExampleName, "test_" + label);
   if (output_dir.empty()) {
     return 1;
   }
-  const fs::path config_path = fs::path(output_dir).parent_path() / "config.yaml";
-  // The case fills its source type's section; a USB case's "URL" is the camera's stable ID.
-  const std::string src = "source." + source_case.type + ".";
-  ConfigScalars overrides{{"model.family", model.family},
-                          {"model.path", model.model_path},
-                          {"source.type", source_case.type},
-                          {src + (source_case.type == "usb" ? "camera" : "url"), source_url},
-                          {"output.save_dir", output_dir},
-                          // This test is the Insight receiver, so it publishes to loopback.
-                          {"output.insight.host", "127.0.0.1"},
-                          {"output.insight.video_port", std::to_string(video_port)},
-                          {"output.insight.metadata_port", std::to_string(metadata_port)}};
-  if (source_case.type == "rtsp") {
-    overrides[src + "codec"] = source_case.codec;
-  }
-  if (source_case.type == "http") {
-    overrides[src + "ssl_strict"] = source_case.ssl_strict ? "true" : "false";
-  }
-  if (source_case.fps > 0) {
-    overrides[src + "fps"] = std::to_string(source_case.fps);
-  }
-  write_e2e_config(kExample, config_path, overrides);
-
-  MetadataJsonListenerOptions listener_options;
-  listener_options.host = "127.0.0.1";
-  listener_options.base_port = metadata_port;
-  listener_options.num_ports = 1;
-  listener_options.timeout_ms = 5000;
-  listener_options.metadata_type = "segmentation";
-  listener_options.data_array_key = "segments";
-  listener_options.require_all_ports = true;
-  listener_options.min_object_count = 1;
-  MetadataJsonListener listener(listener_options);
-  if (!listener.ok()) {
-    std::cerr << "[FAIL] metadata listener failed: " << listener.error() << "\n";
-    remove_dir(output_dir);
-    return 1;
-  }
-
-  const int video_socket = ::socket(AF_INET, SOCK_DGRAM, 0);
-  sockaddr_in video_address{};
-  video_address.sin_family = AF_INET;
-  video_address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-  video_address.sin_port = htons(static_cast<uint16_t>(video_port));
-  if (video_socket < 0 || ::bind(video_socket, reinterpret_cast<sockaddr*>(&video_address),
-                                 sizeof(video_address)) != 0) {
-    if (video_socket >= 0) {
-      ::close(video_socket);
-    }
-    std::cerr << "[FAIL] could not bind Insight video port\n";
-    remove_dir(output_dir);
-    return 1;
-  }
-
-  const ProcessResult process =
-      spawn_and_wait(binary, {"--config", config_path.string()}, timeout_ms);
-  std::array<unsigned char, 65536> video_packet{};
-  const auto video_bytes =
-      ::recv(video_socket, video_packet.data(), video_packet.size(), MSG_DONTWAIT);
-  ::close(video_socket);
-
-  int rc = 0;
-  std::string frames_problem;
-  if (process.exit_code != 0) {
-    std::cerr << "[FAIL] " << case_name << " exited with " << process.exit_code
-              << "\nstdout:\n"
-              << process.stdout_text << "\nstderr:\n"
-              << process.stderr_text << "\n";
-    rc = 1;
-  } else if (process.stdout_text.find("model=" + model.family) == std::string::npos ||
-             process.stdout_text.find("processed=" + std::to_string(frames)) ==
-                 std::string::npos) {
-    std::cerr << "[FAIL] " << case_name << " did not run the configured family to completion\n"
-              << process.stdout_text;
-    rc = 1;
-  } else if (!accounted_saves(process.stdout_text, attempts, count_output_files(output_dir))) {
-    std::cerr << "[FAIL] " << case_name << " did not account for every annotated frame\n"
-              << process.stdout_text;
-    rc = 1;
-  } else if (frames_problem = streamed_frames_problem(output_dir, count_output_files(output_dir));
-             !frames_problem.empty()) {
-    std::cerr << "[FAIL] " << case_name << " " << frames_problem << "\n";
-    rc = 1;
-  } else if (video_bytes <= 12 || (video_packet[0] >> 6) != 2 ||
-             (video_packet[1] & 0x7F) != (source_case.type == "usb" ? 26 : 96)) {
-    // Streams are re-encoded to RTP H.264 (payload type 96); a USB camera's own JPEG is
-    // forwarded as RTP/JPEG (payload type 26).
-    std::cerr << "[FAIL] " << case_name << " did not publish RTP "
-              << (source_case.type == "usb" ? "JPEG" : "H.264") << " video to Insight\n";
-    rc = 1;
-  } else {
-    const auto metadata = listener.wait_for_messages();
-    if (!metadata.success || !valid_metadata(metadata)) {
-      std::cerr << "[FAIL] " << case_name << " metadata invalid: " << metadata.error << "\n";
-      rc = 1;
-    } else {
-      std::cout << "[OK] " << case_name << " published " << count_output_files(output_dir)
-                << " annotated frames, Insight video, and segmentation metadata\n";
-    }
-  }
-
+  // This test is the Insight receiver, so the example publishes to loopback.
+  const int video_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", 9000);
+  const int metadata_port = env_int_or_default("SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT", 9100);
+  const fs::path config =
+      write_e2e_config(kExampleName, fs::path(output_dir).parent_path() / (label + ".yaml"),
+                       {{"model.path", model_path},
+                        {"input.source", url},
+                        {"input.codec", source_case.codec},
+                        {"inference.frames", std::to_string(kFrames)},
+                        {"inference.min_score", std::to_string(kMinScore)},
+                        {"output.insight.host", "127.0.0.1"},
+                        {"output.insight.video_port_base", std::to_string(video_port)},
+                        {"output.insight.metadata_port_base", std::to_string(metadata_port)}});
+  Received received;
+  const bool ran = run_example(binary, config, video_port, metadata_port, received);
   remove_dir(output_dir);
-  return rc;
+  if (!ran) {
+    return 1;
+  }
+  const std::string& stdout_text = received.result.stdout_text;
+  std::string problem = exit_problem(received.result);
+  if (problem.empty() && stdout_text.find("sent " + std::to_string(kFrames) +
+                                          " results to Insight") == std::string::npos) {
+    problem = "the output lacks the closing line";
+  }
+  if (problem.empty() && !(received.packet.size() > 12U && (received.packet[0] >> 6) == 2)) {
+    problem = "no RTP video reached Insight";
+  }
+  if (problem.empty() && (received.packet[1] & 0x7F) != kPayloadTypes.at(source_case.codec)) {
+    problem = "the video is not the stream as received";
+  }
+  // Every result sends one message, even without segments.
+  if (problem.empty() && static_cast<int>(received.messages.size()) != kFrames) {
+    problem = "sent " + std::to_string(received.messages.size()) + " messages, not " +
+              std::to_string(kFrames);
+  }
+  if (problem.empty()) {
+    problem = segments_problem(received.messages);
+  }
+  if (!problem.empty()) {
+    std::cerr << "[FAIL] " << label << ": " << problem << "\nstdout:\n"
+              << stdout_text << "\nstderr:\n"
+              << received.result.stderr_text << "\n";
+    return 1;
+  }
+  std::cout << "[OK] " << label << " sent " << kFrames << " results\n";
+  return 0;
 }
 
 } // namespace
@@ -214,74 +226,34 @@ int main(int argc, char** argv) {
     std::cerr << "[ERR] usage: " << argv[0] << " <example-binary>\n";
     return 2;
   }
-
   const std::string binary = argv[1];
   const char* models_dir_raw = env_or_null("SIMANEAT_APPS_TEST_MODELS_DIR");
-  const std::string models_dir = models_dir_raw != nullptr ? models_dir_raw : "models";
-
+  // Absolute, because the example resolves a relative model.path from its config's folder.
+  const std::string models_dir =
+      fs::absolute(models_dir_raw != nullptr ? models_dir_raw : "models").string();
   int rc = 0;
-  std::vector<ModelCase> models;
-  for (const std::string& path :
-       available_model_paths(configured_model_paths(kExample, models_dir), rc)) {
-    models.push_back({"yolo26", path});
-  }
-  const fs::path yolov8_path = fs::path(models_dir) / kYoloV8ModelFile;
-  if (fs::exists(yolov8_path)) {
-    models.push_back({"yolov8", yolov8_path.string()});
-  } else {
-    record_unavailable_case("missing yolov8 package: " + yolov8_path.string(),
-                            "yolov8 package not found: " + yolov8_path.string(), rc);
-  }
-  if (models.empty()) {
-    return skip_or_fail("no instance segmentation model found under "
+  const std::vector<std::string> model_paths =
+      available_model_paths(configured_model_paths(kExampleName, models_dir), rc);
+  if (model_paths.empty()) {
+    return skip_or_fail("configured segmentation model not found under "
                         "SIMANEAT_APPS_TEST_MODELS_DIR");
   }
-
-  // One case per source/codec combination the application accepts. The
-  // validator only allows http with mjpeg, so that is the single http case.
-  const std::vector<StreamSourceCase> source_cases = {
-      {"rtsp_h264", "SIMANEAT_TEST_RTSP_H264_URL", "rtsp", "h264", 0, true},
-      {"rtsp_h265", "SIMANEAT_TEST_RTSP_H265_URL", "rtsp", "h265", 0, true},
-      {"rtsp_mjpeg", "SIMANEAT_TEST_RTSP_MJPEG_URL", "rtsp", "mjpeg", 0, true},
-      // HTTPS MJPEG sources commonly carry a self-signed certificate.
-      {"http_mjpeg", "SIMANEAT_TEST_HTTP_MJPEG_URL", "http", "mjpeg", 30, false},
-  };
-
   const int cases_rc = run_single_stream_source_cases(
-      "single-stream instance segmenter", source_cases,
-      [&](const StreamSourceCase& source_case, const std::string& source_url) {
+      "Single-stream instance segmenter",
+      {
+          {"rtsp_h264", "SIMANEAT_TEST_RTSP_H264_URL", "rtsp", "h264", 0, true},
+          {"rtsp_h265", "SIMANEAT_TEST_RTSP_H265_URL", "rtsp", "h265", 0, true},
+          {"rtsp_mjpeg", "SIMANEAT_TEST_RTSP_MJPEG_URL", "rtsp", "mjpeg", 0, true},
+      },
+      [&](const StreamSourceCase& source_case, const std::string& url) {
         int case_rc = 0;
-        for (const ModelCase& model : models) {
-          const std::string case_name =
-              model_case_label(model.family + "_" + source_case.name, model.model_path, 2);
-          if (run_case(binary, model, source_case, source_url, case_name) != 0) {
+        for (const std::string& model_path : model_paths) {
+          if (run_case(binary, model_path, source_case, url,
+                       model_case_label(source_case.name, model_path, model_paths.size())) != 0) {
             case_rc = 1;
           }
         }
         return case_rc;
       });
-
-  // USB capture needs a camera on the DevKit, which CI runners do not have, so this case runs
-  // only when SIMANEAT_TEST_USB_CAMERA names one (see usb_camera_ids()), even under --strict.
-  int usb_rc = 0;
-  bool usb_ran = false;
-  const StreamSourceCase usb_case{"usb_camera", "SIMANEAT_TEST_USB_CAMERA", "usb", "mjpeg", 30,
-                                  true};
-  if (const char* camera = env_or_null(usb_case.env_key.c_str())) {
-    usb_ran = true;
-    for (const ModelCase& model : models) {
-      const std::string case_name =
-          model_case_label(model.family + "_" + usb_case.name, model.model_path, 2);
-      if (run_case(binary, model, usb_case, camera, case_name) != 0) {
-        usb_rc = 1;
-      }
-    }
-  } else {
-    std::cerr << "[SKIP] set SIMANEAT_TEST_USB_CAMERA to a USB camera ID to run usb_camera e2e\n";
-  }
-  if (rc != 0 || usb_rc != 0) {
-    return 1;
-  }
-  // A camera-only run on a DevKit is a pass, not "no stream URLs configured".
-  return usb_ran && cases_rc == 77 ? 0 : cases_rc;
+  return rc != 0 ? 1 : cases_rc;
 }
