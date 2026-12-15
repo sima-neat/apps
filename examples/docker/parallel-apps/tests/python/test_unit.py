@@ -27,10 +27,10 @@ from parallel_apps import (
     DOCKERFILE,
     IMAGE_MODELS,
     app_table,
-    docker,
     entrypoint_config,
     image_workdir,
     run_args,
+    run_docker,
     run_script,
 )
 
@@ -194,8 +194,4 @@ def test_docker_without_the_cli_reports_a_failed_command(monkeypatch, tmp_path) 
     # A DevKit without Docker: the e2e skips with the message, and fails under --strict.
     monkeypatch.setenv("PATH", str(tmp_path))
 
-    returncode, stdout, stderr = docker("info")
-
-    assert returncode != 0
-    assert stdout == ""
-    assert "docker" in stderr
+    assert run_docker("info") == (127, "", "docker: command not found")

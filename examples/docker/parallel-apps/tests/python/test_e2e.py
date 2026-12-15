@@ -29,10 +29,10 @@ from parallel_apps import (
     APPS_ROOT,
     IMAGE_MODELS,
     app_table,
-    docker,
     entrypoint_config,
     image_workdir,
     run_args,
+    run_docker,
 )
 
 # The container this test runs: the multi-stream tracker, whose suite the checks below mirror.
@@ -56,18 +56,18 @@ def docker_image(container_image_dir: Path, skip_unless_e2e_ready):
         image_file.is_file(),
         f"{image_file} not found; CI builds it with scripts/ci/build_container_images.sh",
     )
-    returncode, stdout, stderr = docker("info")
+    returncode, stdout, stderr = run_docker("info")
     skip_unless_e2e_ready(
         returncode == 0, f"docker is not usable on this DevKit: {(stderr or stdout).strip()}"
     )
-    returncode, stdout, stderr = docker("load", "--input", str(image_file))
+    returncode, stdout, stderr = run_docker("load", "--input", str(image_file))
     assert returncode == 0, f"docker load failed:\n{stderr}"
     loaded = re.search(r"^Loaded image: (\S+)$", stdout, re.M)
     assert loaded, f"docker load named no image:\n{stdout}"
     try:
         yield loaded.group(1)
     finally:
-        docker("rmi", "--force", loaded.group(1))
+        run_docker("rmi", "--force", loaded.group(1))
 
 
 @pytest.mark.e2e
@@ -145,7 +145,7 @@ def test_container_sends_video_and_tracks_for_every_stream(
     finally:
         # A run the deadline killed left its container running, because the Docker client's
         # exit does not stop it.
-        docker("rm", "--force", name)
+        run_docker("rm", "--force", name)
 
     assert_every_stream_tracked(
         run, streams=len(urls), frames=FRAMES, metadata_port=metadata_port, classes=classes

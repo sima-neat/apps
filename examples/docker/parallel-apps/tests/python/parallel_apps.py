@@ -29,10 +29,9 @@ def run_script(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def docker(*args: str) -> tuple[int, str, str]:
-    """Run a docker command and return its exit code and output. A DevKit without the
-    docker CLI gets the shell's exit code and wording, so a missing CLI reads as a failed
-    command. Popen, not run: the harness keeps subprocess.run's output as the test's logs."""
+def run_docker(*args: str) -> tuple[int, str, str]:
+    """Run a docker command and return its exit code and output. A missing CLI gets the shell's
+    exit code and wording. Popen, not run: the harness keeps subprocess.run's output as logs."""
     try:
         with subprocess.Popen(
             ["docker", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
