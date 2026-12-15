@@ -375,7 +375,8 @@ int stream_fps(const AppConfig& cfg) {
     return cfg.source_fps;
   }
   if (cfg.source_type == "rtsp") {
-    return sima_examples::probe_rtsp_stream_info(cfg.source, cfg.tcp).fps;
+    const sima_examples::RtspStreamInfo configured{cfg.source_width, cfg.source_height, 0};
+    return sima_examples::probe_rtsp_stream_info(cfg.source, cfg.tcp, configured).fps;
   }
   cv::VideoCapture capture(cfg.source);
   const int fps =

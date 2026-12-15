@@ -102,6 +102,23 @@ class TestConfig:
         assert cfg.matcher_path.endswith("superglue_outdoor_w16a16_mpk.tar.gz")
         assert (cfg.match_threshold, cfg.sinkhorn_iterations) == (pytest.approx(0.2), 20)
 
+    def test_rtsp_rate_probe_keeps_the_configured_frame_size(self, tmp_path, monkeypatch):
+        import sima_examples.rtsp_probe as rtsp_probe
+
+        example = load_example()
+        probed = []
+
+        def read_stream_info(url, tcp):
+            probed.append((url, tcp))
+            return rtsp_probe.RtspStreamInfo(0, 0, 25)
+
+        monkeypatch.setattr(rtsp_probe, "_read_stream_info", read_stream_info)
+        path = write_config(tmp_path, input={"width": 1280, "height": 720, "rtsp": {"tcp": False}})
+        cfg = example.load_app_config(path)
+
+        assert example.stream_fps(cfg) == 25
+        assert probed == [(cfg.source, False)]
+
     def test_camera_inputs_take_the_fps_from_their_mode(self, tmp_path):
         mode = {"width": 1280, "height": 720, "fps": 30}
         path = write_config(tmp_path, input={"type": "usb", "source": "cam0", **mode})
