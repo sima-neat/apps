@@ -89,6 +89,9 @@ Add a line only when the request calls for it:
   [Reproduce an evaluation](references/choose-model.md#reproduce-an-evaluation) says.
 - **Several models on a batch:** the largest input, and whether the models must run together.
   Loading one model at a time saves DevKit memory.
+- **Results that change the frame,** such as a blur or a mask: what happens to a frame whose
+  result is late or missing. Propose to drop it, because sending it unchanged shows what the
+  change hides.
 
 ## 3. Plan, review, and confirm once
 
@@ -105,7 +108,8 @@ Write the plan in `neat-plan.md` in the application's folder. It holds:
   [Choose a model](references/choose-model.md#choose-a-model) says
 - the design, with the API shape from
   [Choose the API shape](references/choose-topology.md#choose-the-api-shape), and what it costs, such
-  as frames dropped under load, and the DevKit folder it runs from
+  as frames dropped under load, and the DevKit folder it runs from. When a result changes the
+  frame, the design says what happens to a frame whose result is late or missing.
 - where the results go. For Insight: its address, both port bases, and the last channel each
   range covers, each marked checked or unchecked, as [Insight](references/output.md#insight)
   says
