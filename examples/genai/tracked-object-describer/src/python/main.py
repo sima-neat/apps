@@ -11,10 +11,13 @@ model this process holds beside the detector, and the description follows its la
 from __future__ import annotations
 
 import argparse
+import functools
 import sys
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pyneat
 
 # The helpers the examples share live in <apps root>/support/python.
@@ -43,6 +46,15 @@ USB_DECODE_TYPE = pyneat.SimaDecodeType.MJPEG
 PULL_TIMEOUT_MS = 100
 # The joined output: one frame paired with the detections found in it.
 OUTPUT_NAME = "tracked"
+
+
+@dataclass(frozen=True)
+class GenerationSettings:
+    """What each request asks the VLM: both prompts and the token cap."""
+
+    system_prompt: str
+    user_prompt: str
+    max_new_tokens: int
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -218,13 +230,18 @@ def decode_boxes(bbox: pyneat.Tensor, stream: RtspStreamInfo, max_detections: in
 
 
 def describer_options(config: Config) -> describer.DescriberOptions:
-    """What each description asks, and how many may be outstanding."""
+    """How many descriptions may be outstanding, and how far apart they are asked for."""
     return describer.DescriberOptions(
+        max_pending_descriptions=config.integer("app.max_pending_descriptions"),
+        description_interval_seconds=config.number("app.description_interval_seconds"),
+    )
+
+
+def generation_settings(config: Config) -> GenerationSettings:
+    return GenerationSettings(
         system_prompt=config.string("genai.system_prompt"),
         user_prompt=config.string("genai.user_prompt"),
         max_new_tokens=config.integer("genai.max_tokens"),
-        max_pending_descriptions=config.integer("app.max_pending_descriptions"),
-        description_interval_seconds=config.number("app.description_interval_seconds"),
     )
 
 
@@ -234,6 +251,28 @@ def vision_language_model(config: Config) -> pyneat.VisionLanguageModel:
     if not model_dir.is_dir():
         raise ValueError(f"genai.model_dir is not a directory: {model_dir}")
     return pyneat.VisionLanguageModel(model_dir)
+
+
+def generation_request(crop: np.ndarray, settings: GenerationSettings) -> pyneat.GenerationRequest:
+    """One request: both prompts, the crop as the prompt's image, and the token cap."""
+    request = pyneat.GenerationRequest()
+    request.system_prompt = settings.system_prompt
+    request.prompt = settings.user_prompt
+    # pyneat reads a list of HxWx3 uint8 arrays as RGB images.
+    request.images = [crop]
+    request.max_new_tokens = settings.max_new_tokens
+    return request
+
+
+def describe_crop(
+    model: pyneat.VisionLanguageModel, settings: GenerationSettings, crop: np.ndarray
+) -> str:
+    """The model's answer about one crop, on the describer's worker thread. pyneat raises
+    RuntimeError when generation fails."""
+    text = model.run(generation_request(crop, settings)).text.strip()
+    if not text:
+        raise ValueError("the model returned no description")
+    return text
 
 
 def describe_new_tracks(
@@ -348,9 +387,10 @@ def main(argv: list[str] | None = None) -> int:
 
     track_describer = None
     if config.boolean("app.describe"):
-        track_describer = describer.TrackDescriber(
-            vision_language_model(config), describer_options(config)
+        describe = functools.partial(
+            describe_crop, vision_language_model(config), generation_settings(config)
         )
+        track_describer = describer.TrackDescriber(describe, describer_options(config))
     metadata_sender = pyneat.MetadataSender(metadata_options(config))
     stop = stop_on_signals()
     run = graph.build(run_options())

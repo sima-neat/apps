@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import threading
@@ -306,10 +307,11 @@ def test_shipped_config_names_a_usable_vlm():
     assert isinstance(config.boolean("app.describe"), bool)
     assert config.string("genai.model_dir")
     options = main_module.describer_options(config)
-    assert options.max_new_tokens > 0
     assert options.max_pending_descriptions >= 1
     assert options.description_interval_seconds >= 0
-    assert options.system_prompt.strip() and options.user_prompt.strip()
+    settings = main_module.generation_settings(config)
+    assert settings.max_new_tokens > 0
+    assert settings.system_prompt.strip() and settings.user_prompt.strip()
 
 
 def test_a_vlm_directory_that_does_not_exist_is_rejected_by_name(tmp_path):
@@ -343,18 +345,16 @@ class _Vlm:
         return SimpleNamespace(text=answer)
 
 
+SETTINGS = main_module.GenerationSettings(system_prompt="s", user_prompt="u", max_new_tokens=8)
+
+
 def _describer(vlm=None, **overrides):
-    options = dict(
-        system_prompt="s",
-        user_prompt="u",
-        max_new_tokens=8,
-        max_pending_descriptions=4,
-        description_interval_seconds=0.0,
-    )
+    """A describer whose worker calls the entrypoint's `describe_crop` on a stand-in model."""
+    options = dict(max_pending_descriptions=4, description_interval_seconds=0.0)
     options.update(overrides)
-    return describer_module.TrackDescriber(
-        vlm if vlm is not None else _Vlm(), describer_module.DescriberOptions(**options)
-    )
+    vlm = vlm if vlm is not None else _Vlm()
+    describe = functools.partial(main_module.describe_crop, vlm, SETTINGS)
+    return describer_module.TrackDescriber(describe, describer_module.DescriberOptions(**options))
 
 
 def _wait_until_idle(describer):

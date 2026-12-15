@@ -368,7 +368,7 @@ running.
 ## Used in
 
 - `neat-genai-studio` in the installed examples (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
-- `tracked-object-describer` in the installed examples (`VisionLanguageModel` beside a `Model` in one process, with `run`; `GenerationRequest` with `system_prompt`, `prompt`, `images` and `max_new_tokens`, in `src/python/utils/describer.py`; Python)
+- `tracked-object-describer` in the installed examples (`VisionLanguageModel` beside a `Model` in one process, with `run`; `GenerationRequest` with `system_prompt`, `prompt`, `images` and `max_new_tokens`, in `src/python/main.py`; Python)
 
 No shipped example uses C++, `GenAIModel`, `GenerationStream`, or the graph
 fragments.
