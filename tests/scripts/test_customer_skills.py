@@ -146,16 +146,17 @@ def test_reference_named_in_prose_exists_with_its_heading(path: Path) -> None:
     Core API pages are left out: they name Core's own files as their sources.
     """
     references = {
-        found.name: found
+        str(found.relative_to(skill / "references")): found
         for skill in STRUCTURED_SKILLS
-        for found in (skill / "references").glob("*.md")
+        for found in (skill / "references").rglob("*.md")
     }
     text = " ".join(FENCED_BLOCK.sub("", path.read_text("utf-8")).split())
     problems = []
-    for name in set(re.findall(r"`([a-z-]+\.md)`", text)) - OTHER_MARKDOWN_NAMES:
+    named = r"`((?:core-api/[a-z-]+/)?[a-z-]+\.md)`"
+    for name in set(re.findall(named, text)) - OTHER_MARKDOWN_NAMES:
         if name not in references:
             problems.append(f"{name}: no such reference")
-    quoted = r"`([a-z-]+\.md)`[^`\"]{0,60}?(?:\(|under )\"([^\"]+)\""
+    quoted = named + r"[^`\"]{0,60}?(?:\(|under )\"([^\"]+)\""
     for name, heading in re.findall(quoted, text):
         if name in references and slug(heading) not in anchors(references[name].read_text("utf-8")):
             problems.append(f"{name}: no heading {heading!r}")
