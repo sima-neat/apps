@@ -104,7 +104,7 @@ with them instead:
    `ffprobe` when the DevKit has it, otherwise by the source and frame size the example prints
    when it starts in step 9. The Insight output still needs its free channels. For a camera, find it as the
    README's `Configure` section says. For a speech example, the shipped WAV file is already
-   in the bundle; for a microphone, pick a capture device from `arecord -L` on the DevKit,
+   in the bundle; for `live-speech-transcriber`'s microphone, pick a capture device from `arecord -L` on the DevKit,
    as [requirements](references/requirements.md#the-input-the-readme-names) says. If the README tells you to verify a source, such as
    with `ffprobe` from the DevKit, run that check. Done when every input the config needs
    exists, and each RTSP stream's Insight slot is `playing` or the URL the user gave answers.

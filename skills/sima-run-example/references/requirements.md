@@ -20,7 +20,7 @@ Its comments list the other input types and the keys each reads.
 | `input` with only `width`, `height`, and `fps` | the MIPI camera the README names, one stream | the camera, found as `Configure` says |
 | `input.type: http` | an MJPEG stream over HTTP | an Insight stream or a camera URL |
 | `input.source` set to a `.wav` file, such as `assets/datasets/speech/sample.wav`, with no `input.type` or `input.type: file` | a recording | the shipped WAV file under `assets/datasets/speech/`; a speech example |
-| `input.type: microphone` | a microphone on the DevKit | an ALSA capture device that `arecord -L` lists, set in `input.source` |
+| `input.type: microphone` | a microphone on the DevKit | an ALSA capture device that `arecord -L` lists, set in `input.source`; `live-speech-transcriber` only |
 | no `input` | nothing to supply, such as a GenAI example | the README's `Configure` section |
 
 An example that takes several input types sets one in the packaged config. Run that type
@@ -38,10 +38,12 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
 - For images, the README names the folder under `assets/datasets/`, and the config's
   `input.source` or `io.input_dir` holds the same folder.
 - For speech, the README names the shipped recording, `assets/datasets/speech/sample.wav`,
-  and the packaged config reads it. Use it unless the user asked for a microphone. Then set
-  `input.type: microphone` and `input.source` to a capture device from `arecord -L` on the
-  DevKit, as the README's `Configure` section says, and ask the user to speak after the
-  first words appear; the run ends only when stopped.
+  and the packaged config reads it. Use it unless the user asked for a microphone. Only
+  `live-speech-transcriber` records one: set `input.type: microphone` and `input.source` to
+  a capture device from `arecord -L` on the DevKit, as the README's `Configure` section
+  says. Ask the user to start speaking when the first line appears and to keep speaking;
+  recording starts once the model loads, and the run ends only when stopped.
+  `speech-transcriber` reads only WAV files, so tell the user that and run it on a WAV file.
 
 If the README names no catalog video, choose one as
 [Insight](insight.md#choose-a-catalog-video) says, and tell the user which video you chose and
