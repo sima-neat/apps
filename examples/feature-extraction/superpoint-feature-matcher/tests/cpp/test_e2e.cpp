@@ -81,6 +81,11 @@ int run_case(const std::string& binary, const fs::path& superpoint, const Matche
                           {"output.save_every", std::to_string(kSaveEvery)},
                           {"output.insight.host", insight_host},
                           {"output.insight.video_port_base", std::to_string(video_port)}};
+  // The shipped config names LightGlue, so SuperGlue's app keys come from here.
+  if (matcher.type == "superglue") {
+    overrides["app.match_threshold"] = "0.2";
+    overrides["app.sinkhorn_iterations"] = "20";
+  }
   if (source.type == "rtsp") {
     overrides["input.codec"] = source.codec;
   }

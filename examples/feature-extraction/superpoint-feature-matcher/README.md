@@ -75,8 +75,15 @@ sima-cli models download --id lightglue_superpoint --variant w8a8 -o models
 sima-cli models download --id superglue_outdoor --variant w16a16 -o models
 ```
 
-Each package lands in `models/<model>/<variant>/`, the paths `config.yaml` already names. Only the
-matcher that the second `model` entry names must be present.
+Each download is a ZIP in `models/<model>/<variant>/`. Unpack the package inside it there, at the path `config.yaml` already names:
+
+```bash
+unzip -o models/superpoint/w8a8/superpoint_w8a8_default.zip -d models/superpoint/w8a8
+unzip -o models/lightglue_superpoint/w8a8/lightglue_superpoint_w8a8_default.zip -d models/lightglue_superpoint/w8a8
+unzip -o models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_default.zip -d models/superglue_outdoor/w16a16
+```
+
+Only the matcher that the second `model` entry names must be present.
 
 ## Configure
 

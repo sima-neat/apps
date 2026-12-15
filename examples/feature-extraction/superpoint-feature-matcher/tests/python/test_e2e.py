@@ -5,8 +5,10 @@ depend on the matcher, and the matcher does not depend on the source."""
 
 import os
 import re
+import socket
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -72,6 +74,17 @@ def input_section(request, source: dict) -> dict:
     return section
 
 
+def drain_video(sock: socket.socket, stop: threading.Event, headers: list[bytes]) -> None:
+    """Keep each video packet's RTP header until `stop` is set and the socket is empty."""
+    sock.settimeout(0.2)
+    while True:
+        try:
+            headers.append(sock.recv(65536)[:12])
+        except TimeoutError:
+            if stop.is_set():
+                return
+
+
 def app_section(matcher: str, source: dict) -> dict:
     """The app keys the case's matcher and input type read."""
     app = {"match_threshold": 0.1 if matcher == "lightglue" else 0.2}
@@ -100,7 +113,8 @@ def test_insight_pipeline(
     models = {name: models_dir / file for name, file in MODEL_FILES.items()}
     for name in ("superpoint", matcher):
         skip_unless_e2e_ready(models[name].is_file(), f"model not found: {models[name]}")
-    insight_host = os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_HOST", "127.0.0.1")
+    # This test is the Insight video receiver, so the example publishes to loopback.
+    insight_host = "127.0.0.1"
     video_port = int(os.environ.get("SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT", "9000"))
     config = e2e_config_writer(
         {
@@ -119,14 +133,24 @@ def test_insight_pipeline(
         }
     )
 
-    result = subprocess.run(
-        [sys.executable, str(MAIN_PY), "--config", str(config)],
-        capture_output=True,
-        text=True,
-        timeout=test_timeout_ms / 1000,
-        cwd=apps_root,
-        check=False,
-    )
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as video:
+        video.bind((insight_host, video_port))
+        headers: list[bytes] = []
+        stop = threading.Event()
+        drain = threading.Thread(target=drain_video, args=(video, stop, headers))
+        drain.start()
+        try:
+            result = subprocess.run(
+                [sys.executable, str(MAIN_PY), "--config", str(config)],
+                capture_output=True,
+                text=True,
+                timeout=test_timeout_ms / 1000,
+                cwd=apps_root,
+                check=False,
+            )
+        finally:
+            stop.set()
+            drain.join()
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
 
     stream = re.search(
@@ -146,6 +170,10 @@ def test_insight_pipeline(
     assert 0 < float(summary.group(3)) <= 512
     assert float(summary.group(5)) > 0
     assert f"video_sender={insight_host}:{video_port}" in result.stdout
+    # RTP version 2 with the H.264 payload type 96, as Insight receives the video.
+    assert any(
+        len(header) == 12 and header[0] >> 6 == 2 and header[1] & 0x7F == 96 for header in headers
+    ), f"no H.264 RTP packet arrived on {insight_host}:{video_port}"
 
     saved = sorted(tmp_output_dir.glob("frame_*.jpg"))
     assert len(saved) == FRAMES // SAVE_EVERY

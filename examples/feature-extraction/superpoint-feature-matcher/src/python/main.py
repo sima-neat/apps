@@ -12,7 +12,6 @@ import collections
 import functools
 import os
 import queue
-import signal
 import sys
 import threading
 import time
@@ -33,6 +32,7 @@ else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
 from sima_examples.config import Config  # noqa: E402
+from sima_examples.stop_signals import stop_on_signals  # noqa: E402
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 # Both matchers take exactly 512 keypoints per image and have no padding mask.
@@ -1075,9 +1075,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(cfg.save_dir).mkdir(parents=True, exist_ok=True)
 
     load_runtime_dependencies()
-    stop = threading.Event()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, lambda _signum, _frame: stop.set())
+    stop = stop_on_signals()
     try:
         return run(cfg, stop)
     except Exception as error:  # noqa: BLE001
