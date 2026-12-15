@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-EXAMPLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+EXAMPLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 PYTHON_DIR="${EXAMPLE_DIR}/src/python"
 DEFAULT_APP_VENV="${EXAMPLE_DIR}/.venv"
 DEFAULT_LOCAL_CONFIG="${EXAMPLE_DIR}/config.local.yaml"
@@ -263,14 +263,16 @@ Usage:
                       Runs ./setup.sh automatically on the first launch.
   ./run.sh stop       Cleanly stop a running instance.
   ./run.sh status     Report whether the studio is running.
-  ./run.sh update     Update to the latest version (preserves models, config,
-                      venvs and RAG db). Dependency refresh is opt-in.
+  ./run.sh update     Update to the latest build of the installed branch or tag
+                      (preserves models, config, venvs and RAG db). Dependency
+                      refresh is opt-in.
   ./run.sh --clean    Remove app-generated data (venvs, config, RAG db, TTS
                       voices, caches, logs). Add -y to skip the prompt.
 
 Environment:
   AUTO_SETUP=0        Do not auto-run ./setup.sh on first launch (error instead).
-  NEAT_APPS_BRANCH    Branch to pull for `update` (default: main).
+  NEAT_APPS_BRANCH    Branch or tag whose published bundle `update` fetches
+                      (default: the one deps/neat-apps.json names, else main).
   UPDATE_DEPS=1       Run full setup.sh dependency refresh during `update`.
   BACKEND_CORS_ORIGINS
                       Origins (comma-separated, or *) whose browser pages may
@@ -482,12 +484,6 @@ do_clean() {
   ok "Clean complete. Re-run ./setup.sh to reinstall."
 }
 
-# Update the example's source to the latest published version. User data — venvs,
-# config.local.yaml, RAG db, and downloaded models (which live outside this dir) —
-# is preserved. In a git checkout this is `git pull`; standalone (fetched via
-# get-example.sh) it re-fetches the release archive and mirrors the source. Set
-# NEAT_APPS_BRANCH chooses a branch (default main); UPDATE_DEPS=1 refreshes only
-# the Python dependencies.
 # src/python/ui/ became src/python/api/. An update keeps the install's own files
 # (voices, RAG database, uploads, logs) where they were, so the first start
 # after it moves them into api/. A file api/ already has is dropped from ui/
@@ -556,8 +552,28 @@ migrate_piper_voices() {
   "${py}" "${PYTHON_DIR}/api/tts/split_voices.py" "${assets}"
 }
 
+# The folder that holds examples/, deps/ and scripts/ of this install. Empty for a Studio
+# outside examples/genai/neat-genai-studio, such as one an earlier get-example.sh fetched alone.
+apps_root() {
+  [[ "${EXAMPLE_DIR}" == */examples/genai/neat-genai-studio ]] || return 0
+  printf '%s\n' "${EXAMPLE_DIR%/examples/genai/neat-genai-studio}"
+}
+
+# NEAT_APPS_BRANCH, else the ref deps/neat-apps.json names, else main.
+update_ref() {
+  local root ref="${NEAT_APPS_BRANCH:-}"
+  root="$(apps_root)"
+  if [[ -z "${ref}" && -n "${root}" && -f "${root}/deps/neat-apps.json" ]]; then
+    ref="$(sed -n 's/.*"ref": *"\([^"]*\)".*/\1/p' "${root}/deps/neat-apps.json" | head -n 1)"
+  fi
+  printf '%s\n' "${ref:-main}"
+}
+
+# Update the Studio's source and keep its venvs, config.local.yaml, RAG db and models. A git
+# checkout runs git pull, and an install mirrors the Studio of its published bundle.
 do_update() {
-  local branch="${NEAT_APPS_BRANCH:-main}"
+  local ref
+  ref="$(update_ref)"
   local supertonic_before
   supertonic_before="$(supertonic_fingerprint)"
   if do_status >/dev/null 2>&1; then
@@ -575,38 +591,33 @@ do_update() {
       errln "git pull failed (local changes or a diverged branch). Resolve it manually."
       return 1
     fi
+  elif [[ -n "$(apps_root)" && -e "$(apps_root)/.git" ]]; then
+    # A checkout git cannot read (git missing, or "dubious ownership"): the
+    # standalone path would mirror the bundle over the working tree.
+    errln "This Studio is in a git checkout, but git cannot read it (is git installed, and does it trust the folder?)."
+    errln "Fix that and run ./run.sh update again, or update with git pull yourself."
+    return 1
   else
-    # Standalone (fetched via get-example.sh): re-download and mirror the source.
-    command -v tar >/dev/null 2>&1 || { errln "tar is required to update."; return 1; }
     command -v rsync >/dev/null 2>&1 || { errln "rsync is required to update a standalone install."; return 1; }
-    local repo repo_url archive_url tmp root ex_path
-    repo_url="${NEAT_APPS_REPO_URL:-https://github.com/sima-neat/apps.git}"
-    repo="${repo_url%.git}"; repo="${repo#https://github.com/}"; repo="${repo#git@github.com:}"
-    archive_url="${NEAT_APPS_ARCHIVE_URL:-https://github.com/${repo}/archive/refs/heads/${branch}.tar.gz}"
+    local root script url tmp src
+    root="$(apps_root)"
     tmp="$(mktemp -d)" || { errln "mktemp failed."; return 1; }
-    step "Fetching the latest source (${branch})…"
-    if [[ -f "${archive_url}" ]]; then
-      cp "${archive_url}" "${tmp}/src.tar.gz" \
-        || { errln "Cannot read archive: ${archive_url}"; rm -rf "${tmp}"; return 1; }
-    elif command -v curl >/dev/null 2>&1; then
-      curl -fsSL "${archive_url}" -o "${tmp}/src.tar.gz" \
-        || { errln "Download failed: ${archive_url}"; rm -rf "${tmp}"; return 1; }
-    elif command -v wget >/dev/null 2>&1; then
-      wget -qO "${tmp}/src.tar.gz" "${archive_url}" \
-        || { errln "Download failed: ${archive_url}"; rm -rf "${tmp}"; return 1; }
-    else
-      errln "curl or wget is required to update."; rm -rf "${tmp}"; return 1
+    step "Fetching the latest published version (${ref})…"
+    # An install runs its own get-example.sh. A Studio without one downloads the ref's script.
+    script="${root}/scripts/get-example.sh"
+    if [[ -z "${root}" || ! -f "${script}" ]]; then
+      script="${tmp}/get-example.sh"
+      url="https://raw.githubusercontent.com/sima-neat/apps/${ref}/scripts/get-example.sh"
+      if command -v curl >/dev/null 2>&1; then curl -fsSL "${url}" -o "${script}"
+      else wget -qO "${script}" "${url}"; fi \
+        || { errln "Download failed: ${url}"; rm -rf "${tmp}"; return 1; }
     fi
-    # Read the whole listing (awk, not head/grep -q): under pipefail, a reader
-    # that exits early kills tar with SIGPIPE and the update aborts with 141.
-    root="$(tar -tzf "${tmp}/src.tar.gz" 2>/dev/null | awk -F/ 'NR == 1 { print $1 }')"
-    ex_path="${root}/examples/genai/neat-genai-studio"
-    if ! tar -tzf "${tmp}/src.tar.gz" 2>/dev/null | grep -xF "${ex_path}/" >/dev/null; then
-      errln "neat-genai-studio not found in the archive (branch ${branch})."
-      rm -rf "${tmp}"; return 1
-    fi
-    tar -xzf "${tmp}/src.tar.gz" -C "${tmp}" "${ex_path}" \
-      || { errln "Extract failed."; rm -rf "${tmp}"; return 1; }
+    # get-example.sh reports its own errors.
+    # The update fetches the published bundle, so a bundle path set for get-example.sh is ignored.
+    env -u NEAT_APPS_ARCHIVE_URL bash "${script}" --ref "${ref}" --dest "${tmp}/out" neat-genai-studio >/dev/null \
+      || { errln "Cannot fetch neat-genai-studio for ${ref}. Pick another branch or tag with NEAT_APPS_BRANCH=<ref> ./run.sh update, or reinstall with sima-cli neat install apps."
+           rm -rf "${tmp}"; return 1; }
+    src="${tmp}/out/examples/genai/neat-genai-studio"
     step "Applying update (keeping your models, venvs, config and RAG db)…"
     # The Supertonic venv and models root are configurable and may be pointed at
     # a non-default directory INSIDE the example, where --delete-delay would
@@ -673,11 +684,11 @@ do_update() {
       --exclude='/src/python/ui/assets/*.onnx.json' \
       --exclude='/src/python/ui/assets/piper-plus/' \
       --exclude='/src/python/ui/assets/mms-tts-kor/' \
-      "${tmp}/${ex_path}/" "${EXAMPLE_DIR}/" \
+      "${src}/" "${EXAMPLE_DIR}/" \
       || { errln "Source replacement failed."; rm -rf "${tmp}"; return 1; }
     rm -rf "${tmp}"
     chmod +x "${EXAMPLE_DIR}/run.sh" "${EXAMPLE_DIR}/setup.sh" 2>/dev/null || true
-    ok "Source updated from ${branch}."
+    ok "Source updated from ${ref}."
   fi
 
   # Dependency refresh is opt-in and deliberately avoids setup's data-writing

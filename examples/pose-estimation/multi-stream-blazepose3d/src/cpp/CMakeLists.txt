@@ -12,12 +12,15 @@ include("${CMAKE_CURRENT_LIST_DIR}/../../../../../cmake/ExampleModule.cmake")
 
 sima_neat_apps_module(
   "multi-stream-blazepose3d"
+  OUTPUT_TARGET_VAR BLAZEPOSE3D_TARGET
   UNIT_TEST
   E2E_TEST
-  OUTPUT_TARGET_VAR MULTISTREAM_BLAZEPOSE3D_TARGET
 )
 
-if (BUILD_TESTING)
-  find_package(OpenCV REQUIRED COMPONENTS core videoio)
-  target_link_libraries(multi-stream-blazepose3d_e2e_test PRIVATE opencv_videoio)
+set(BLAZEPOSE3D_UTILS "${CMAKE_CURRENT_LIST_DIR}/utils/pose.cpp")
+target_sources(${BLAZEPOSE3D_TARGET} PRIVATE ${BLAZEPOSE3D_UTILS})
+
+# The unit test checks the pose logic in process, so it compiles the utils too.
+if (TARGET multi-stream-blazepose3d_unit_test)
+  target_sources(multi-stream-blazepose3d_unit_test PRIVATE ${BLAZEPOSE3D_UTILS})
 endif()

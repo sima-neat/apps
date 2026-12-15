@@ -14,8 +14,18 @@
 ## Concept
 Runs language, vision-language, and speech models on a Modalix device as the board-side backend for the GenAI tab in Neat Insight, with an OpenAI-compatible API.
 
+![neat-genai-studio graph topology](../../../portal/assets/examples/genai/neat-genai-studio/topology.svg)
+
 The Studio has no user interface of its own. Insight's **GenAI** tab is the UI:
 it relays every call to this backend, which listens on `https://<board-ip>:5000`.
+That address serves only the API: a browser shows a short JSON status there,
+not a page. Insight is a separate web application that
+`sima-cli neat install apps` installs on the DevKit next to the Studio; you
+start it on the board and open it from any browser on your PC. The PC needs
+nothing but that browser: not the Palette SDK, not Docker.
+Releases before 0.6.0 served the Studio's own web page on port `5000`; the
+GenAI tab replaces that page, and the pre-compiled models are still downloaded
+from Hugging Face on the board.
 The backend starts without a chat model loaded. Through Insight, or directly
 through the API, you can:
 
@@ -30,9 +40,10 @@ Once set up, the Studio runs without internet access. The first `setup.sh` run a
 ![Neat GenAI Studio preview](../../../portal/assets/examples/genai/neat-genai-studio/image.png)
 
 ## Prerequisites
-- A Modalix DevKit with `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)), the Neat Development Environment, and the Neat Library installed.
+- A Modalix DevKit with `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) installed. `sima-cli neat install apps` installs the Neat Library and Neat Insight on the board; the Palette SDK is not required.
 - The Neat Library's Python environment at `~/pyneat/bin/python`. If it is somewhere else, set `PYNEAT_PYTHON=/path/to/python-with-pyneat` before running the commands below.
-- Neat Insight, to use the GenAI tab.
+- Neat Insight, the GenAI tab's web UI: on the board (installed with Apps), or on another machine that can reach the board, such as the Palette SDK.
+- A PC with a web browser on the board's network, to open Insight.
 - Internet access on the board for the first `setup.sh` run and for Hugging Face downloads. Behind a firewall or proxy, allow `pypi.org` and `files.pythonhosted.org` (Python packages), `download.pytorch.org` (PyTorch for document search), `huggingface.co` and its download hosts (models and voices), `raw.githubusercontent.com` (English text-to-speech data for Piper, fetched with NLTK), and `docs.sima.ai` (Supertonic's compiled models, through `sima-cli`).
 
 Run every command below in a shell on the board.
@@ -152,13 +163,23 @@ it highlights **Open Neat Insight → GenAI**, prints the backend API address
 until you press `Ctrl+C`. If `setup.sh` has not been run yet, `run.sh` runs it
 first.
 
-Connect Insight:
+Open the GenAI tab in Insight:
 
-1. Open Insight and select the **GenAI** tab. On the board itself Insight finds
-   the backend at `https://127.0.0.1:5000`; from the Neat Development
-   Environment it uses the paired DevKit. Otherwise enter the board address
+1. Start Insight on the board if it is not running yet. The Apps installer put
+   it under `~/.simaai/neat-insight`; in a second shell on the board run:
+
+   ```bash
+   source ~/.simaai/neat-insight/venv/bin/activate
+   neat-insight --port 9900
+   ```
+
+2. On your PC, open `https://<board-ip>:9900` in any browser (accept the
+   certificate warning the first time) and select the **GenAI** tab. Insight
+   on the board finds the backend at `https://127.0.0.1:5000` by itself.
+   Insight running elsewhere works too: in the Palette SDK
+   it uses the paired DevKit, and any other Insight takes the board address
    (`https://<board-ip>:5000`) in the tab's settings.
-2. Load a model from the tab's model settings, or download one from Hugging
+3. Load a model from the tab's model settings, or download one from Hugging
    Face there, then send a chat message.
 
 Other commands:
@@ -190,7 +211,9 @@ The output lists the speech-to-text model and any chat model you loaded.
 
 ## Troubleshooting
 - **The model server does not start:** confirm `pyneat` imports in the environment at `PYNEAT_PYTHON` (default `~/pyneat/bin/python`).
+- **`https://<board-ip>:5000` shows no page:** that address is the Studio's API; a browser only gets a short JSON status there. The user interface is Insight's GenAI tab: open Insight (`https://<board-ip>:9900` when it runs on the board, see [Run](#run)).
 - **Insight cannot reach the backend:** check `${APP_DIR}/run.sh status`, then `curl -sk https://<board-ip>:5000/health` from the machine running Insight. The backend uses a self-signed certificate generated on first start; `NEAT_TLS_CERT` and `NEAT_TLS_KEY` select your own.
+- **`setup.sh` ends with `Install complete, but Supertonic 3 (MLA text-to-speech) is not available`:** the line names the cause, for example a failed model zoo download. Fix it and run `${APP_DIR}/setup.sh` again; everything already installed is kept. Until then only the CPU voices speak.
 - **`setup.sh` says the runtime refuses the speech-to-text model:** check the model card's runtime requirements and update Neat or choose a compatible model from SiMa's Speech & Audio collection.
 - **`setup.sh` stops on a download (connection refused, timeout, `429`):** `setup.sh` already retries Hugging Face rate limits, server errors and dropped connections a few times, so this is a lasting problem. Check that the board reaches the hosts listed in [Prerequisites](#prerequisites); behind a proxy, export `HTTPS_PROXY` first. Run `${APP_DIR}/setup.sh` again: files already downloaded and verified are kept.
 - **A model download fails:** the message says why. For a model that needs approval, request access on Hugging Face and set `HF_TOKEN`; for a model Hugging Face renamed, download the new id it names.
@@ -453,9 +476,19 @@ run. Allowed origins get CORS headers (the `X-*` timing and engine headers are
 exposed) and preflight answers on the API paths; `/shutdown` never does.
 
 ### Update and clean up
-To update, install the newer Apps release with `sima-cli neat install apps` and
-run `${APP_DIR}/setup.sh` again. (`${APP_DIR}/run.sh update` refreshes a source
-checkout or a single-example download instead; see Development From Source.)
+To update a `sima-cli` install, run `sima-cli neat install apps` again, which
+also updates the Neat Library, and then `${APP_DIR}/setup.sh`.
+In a source checkout, `${APP_DIR}/run.sh update` runs `git pull` for the whole
+checkout. In an install, it updates only the Studio folder. It fetches the
+latest build of the branch or tag in `deps/neat-apps.json` with the install's
+`scripts/get-example.sh`. An install from a tag therefore stays on its release.
+`NEAT_APPS_BRANCH=main` or a newer tag moves it. If the install has no
+`scripts/get-example.sh`, the update downloads that ref's script from GitHub.
+The update leaves `deps/`, which holds the Core pin and the Apps commit, and
+`scripts/get-example.sh` as they are. Only a reinstall refreshes them.
+`NEAT_APPS_BRANCH=<branch or tag>` applies to one update, and the next plain
+update returns to the ref in `deps/neat-apps.json`. `UPDATE_DEPS=1` also
+refreshes the Python environments.
 
 `${APP_DIR}/run.sh --clean` stops a running instance, lists what it will remove
 (the venvs, `config.local.yaml`, the RAG database, downloaded TTS voices,
@@ -510,11 +543,17 @@ carries the host-runnable unit suites under `tests/python/`, collected by
 `tests/python/test_unit.py`; `./tests/test.sh --unit` runs them and they need
 only pytest and PyYAML.
 
-Outside the installed bundle, the Studio can also be fetched on its own with
+Without the whole bundle, the Studio can also be fetched on its own with
 `curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- neat-genai-studio`.
-`${APP_DIR}/run.sh update` refreshes such a download, or runs `git pull` in a checkout;
-`NEAT_APPS_BRANCH=<branch>` picks the branch and `UPDATE_DEPS=1` also refreshes
-the Python environments.
+It lands in `neat-genai-studio/examples/genai/neat-genai-studio/`. Run
+`cd neat-genai-studio` and `APP_DIR=examples/genai/neat-genai-studio`, then the
+commands above. To update it, run `${APP_DIR}/run.sh update` as Update and clean
+up describes. To reinstall it, run the same `curl` command with `--force` before
+`neat-genai-studio`, from the folder above `neat-genai-studio`. `--force` keeps
+`models/` and deletes everything else in the folder, including
+`config.local.yaml`, the venvs, the RAG database and the downloaded voices. A
+Studio that an older `get-example.sh` fetched has no `deps/`, so `--force`
+refuses it. Move that folder away and fetch the Studio again.
 
 The backend folder was called ui before it became `src/python/api/`. After
 `run.sh update` from such a version, the next `run.sh` start moves the

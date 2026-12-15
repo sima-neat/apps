@@ -1,0 +1,33 @@
+# SCRFD face detection and ArcFace recognition of one RTSP stream, shown in Insight.
+model:                          # One entry per stage; a relative path starts at this file.
+  - id: detector                # SCRFD face detector.
+    path: ../../../../../models/scrfd_2.5g_bnkps.mla_mpk.tar.gz
+  - id: embedding               # ArcFace face embedding, run on each face crop.
+    path: ../../../../../models/w600k_r50.surgery_mpk.tar.gz
+
+input:
+  source: rtsp://<rtsp-source-ip>:<port>/<stream-name>  # The RTSP URL.
+  codec: h264                   # h264 or h265.
+  width: 0                      # 0 reads the stream's frame size and rate with a probe.
+  height: 0                     # Set them only for a stream that does not report them.
+  fps: 0
+  rtsp:
+    tcp: true                   # Receive RTSP over TCP.
+    latency_ms: 100             # RTSP jitter buffer.
+
+inference:
+  frames: 0                     # Frames to process before stopping; 0 runs until stopped.
+  min_score: 0.50               # Lowest score a face needs, in the stream and in the photos.
+
+output:
+  insight:
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Insight video port.
+    metadata_port_base: 9100    # Insight metadata port.
+
+app:
+  # Known people: one subfolder per person, named after them, with photos of that person.
+  # A relative path starts at the working directory.
+  gallery_dir: people
+  match_threshold: 0.55         # Lowest cosine similarity that names a person.
+  match_margin: 0.12            # Lead the best person needs over the second best.
