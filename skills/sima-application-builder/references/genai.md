@@ -77,5 +77,5 @@ encrypts traffic.
 ## GenAI in a graph
 
 GenAI graph fragments follow the same named-endpoint rules as other graphs:
-[graph topologies](graph-topologies.md). In Python they are
+[Build the graph](graph-topologies.md#build-the-graph). In Python they are
 `pyneat.genai.graphs.vision_language(...)` and `pyneat.genai.graphs.speech_transcriber(...)`.

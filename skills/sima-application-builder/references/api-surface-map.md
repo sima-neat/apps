@@ -1,9 +1,22 @@
 # API Surface Map
 
-Where each public API lives in Core source of the installed version. Paths are relative to the
-source root. The installed headers are the callable contract and mark deprecated APIs.
-Before you build, find every class, function, and option field the planned code names in its
-header or binding. List each one that could not be found.
+Paths start at the source root of the installed Core version.
+
+## Check the installed version
+
+The installed headers and Python binding are the callable contract. They mark deprecated APIs,
+and they differ between Core versions. Before a plan or code names a class, function, or option
+field, find it in the installed Core:
+
+- **C++:** `grep -rn <name> $SYSROOT/usr/include` in the Palette SDK, or under `/usr/include` on
+  the DevKit.
+- **Python:** `hasattr(pyneat, "<Name>")` for a class or enum, and `hasattr` on a constructed
+  options object for a field. [Python import](validation.md#python-import) says what an import
+  alone does not check.
+
+List each name you could not find, and promise no behavior that depends on it. Core 0.6.2
+lacks `OutputPlacement`, the RTSP input options `reconnect_interval_sec` and
+`reconnect_attempts`, `Run::poll_source_event`, `SourceStatus`, and `PullError::source`.
 
 ## Choose the API shape
 
@@ -16,9 +29,6 @@ deployed LLiMa model directory.
 | Supplies inputs and pushes and pulls many of them | `Model::build(...)`, which returns a `Model::Runner` | [Model](model.md) |
 | Lets Neat own a camera, file, or RTSP source, or chains several stages, streams, or models | `Graph`, whose `build(...)` returns a `Run` | [Graph topologies](graph-topologies.md), and the "Construct and configure", "Detection settings", and "Read outputs" sections of [Model](model.md) |
 | Runs an LLM, VLM, or ASR model, or serves one over HTTP | `GenAIModel`, `VisionLanguageModel`, `ASRModel`, or `GenAIServer` | [GenAI](genai.md) |
-
-The shape is chosen when the artifact type and the owner of the input are known and one row
-is chosen. The owner is the application or the `Graph`.
 
 C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for GenAI.
 
@@ -57,6 +67,9 @@ setting a stop flag that every pull loop checks between pulls. It closes every `
 
 - Umbrella includes: `include/neat/nodes.h`, `include/neat/node_groups.h`,
   `docs/develop-apps/development-workflow/node.mdx`
+- C++ namespaces: a node's factory is in `simaai::neat::nodes`, and its options struct and
+  enums are in `simaai::neat`, such as `simaai::neat::SimaDecodeOptions`. A group and its
+  options are both in `simaai::neat::nodes::groups`. Read the namespace from the header.
 - `nodes::Input`, `nodes::Output`, `nodes::Queue`, and other common nodes:
   `include/nodes/io/Input.h`, `include/nodes/common/`
 - Cameras, images, video, RTSP, HTTP, UDP, and `MetadataSender`: `include/nodes/io/`,
@@ -74,8 +87,7 @@ setting a stop flag that every pull loop checks between pulls. It closes every `
 - Preprocessing options: `include/model/PreprocessPlan.h`, `include/nodes/sima/Preproc.h`
 - Box decoding and detection types: `include/pipeline/DetectionTypes.h`, `BoxDecodeType.h`,
   `BoxDecodeOptions.h`, `SuperPointTypes.h`, `FeatureTypes.h` (`decode_superpoint`),
-  `include/nodes/sima/SimaBoxDecode.h`,
-  `docs/reference/boxdecode_decode_types.md`
+  `include/nodes/sima/SimaBoxDecode.h`, `docs/reference/boxdecode_decode_types.md`
 
 ## GenAI
 
@@ -93,14 +105,28 @@ setting a stop flag that every pull loop checks between pulls. It closes every `
 - `Run::start_measurement`, `MeasureScope`, `MeasureReport`: `include/pipeline/Run.h`
 - `TelemetryMonitor`: `include/pipeline/TelemetryMonitor.h`
 
-## Python
+## Python spellings
 
-Python spells functions in snake case (`pyneat.nodes.input`,
-`pyneat.groups.rtsp_encoded_input`), and names `Model::Options` and `Model::Runner`
-`pyneat.ModelOptions` and `pyneat.ModelRunner`.
+The references write a name in C++ unless it starts with `pyneat.` or stands in a Python code
+block. A name with `::` is C++ and never valid Python. Convert it by these rules, and check
+the result as [Check the installed version](#check-the-installed-version) says:
 
-Python bindings follow the C++ concepts, but names and helper methods can differ.
-`python/src/module.cpp` is the binding source, and `docs/reference/pythonapi/` documents it
-when the installed docs include it. `python/pyneat/_wrappers.py` replaces `Model.run`,
-`Run.push`, and `ModelRunner.push` and adds the NumPy and DLPack helpers. Those calls take a
-list, so a bare `Tensor` or `Sample` raises `TypeError`: pass `[tensor]`.
+| C++ | Python |
+|---|---|
+| A class or enum, `GraphLinkOptions`, `RunPreset` | The same name on the module: `pyneat.GraphLinkOptions`, `pyneat.RunPreset` |
+| An enum value, `GraphLinkPolicy::RealtimeLatestByStream` | The same value name after a dot: `pyneat.GraphLinkPolicy.RealtimeLatestByStream` |
+| A nested class, `Model::Options`, `Model::RouteOptions`, `Model::Runner` | One joined name: `pyneat.ModelOptions`, `pyneat.ModelRouteOptions`, `pyneat.ModelRunner` |
+| A field, `options.max_inflight_per_stream` | The same field name on the object |
+| A static factory, `OutputOptions::EveryFrame(n)`, `VideoSenderOptions::Passthrough(codec)` | Snake case: `pyneat.OutputOptions.every_frame(n)`, `pyneat.VideoSenderOptions.passthrough(codec)` |
+| A node or group factory, `nodes::Input`, `nodes::SimaDecode`, `nodes::groups::RtspEncodedInput`, `graphs::Combine` | Snake case in a submodule: `pyneat.nodes.input`, `pyneat.nodes.sima_decode`, `pyneat.groups.rtsp_encoded_input`, `pyneat.graphs.combine` |
+| A method, `run.close_input()`, `graph.describe_backend()` | The same method name. Where the arguments or the return value differ, the reference gives both forms |
+
+- A format field, such as `out_format`, takes a `pyneat.Format` value, such as
+  `pyneat.Format.NV12`. A string raises `TypeError`.
+- Use integer arithmetic where the C++ type is an integer. `send_metadata` takes
+  `timestamp_ms` as an integer, so write `sample.pts_ns // 1_000_000`, not `/`.
+- `python/src/module.cpp` is the binding source, and `docs/reference/pythonapi/` documents it
+  when the installed docs include it.
+- `python/pyneat/_wrappers.py` replaces `Model.run`, `Run.push`, and `ModelRunner.push` and adds
+  the NumPy and DLPack helpers. Those calls take a list, so a bare `Tensor` or `Sample` raises
+  `TypeError`: pass `[tensor]`.
