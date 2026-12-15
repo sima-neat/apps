@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import stat
 import threading
+import time
 import wave
 from pathlib import Path
 
@@ -455,6 +456,86 @@ def test_microphone_blocks_report_a_missing_arecord(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(RuntimeError, match=r"input.source: arecord not found"):
         next(audio_source.microphone_blocks("plughw:CARD=Test,DEV=0", threading.Event()))
+
+
+MICROPHONE = "plughw:CARD=Test,DEV=0"
+
+
+def _run_main(tmp_path, monkeypatch, transcriber: type, input_type: str, source: str, stop):
+    """Run main with `transcriber` as the parakeet class on `source`, and return its exit code."""
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        f"model:\n  id: parakeet\n  path: unused\n"
+        f"input:\n  type: {input_type}\n  source: {source!r}\n"
+        'inference:\n  language: "auto"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(main_module.TRANSCRIBERS, "parakeet", transcriber)
+    monkeypatch.setattr(main_module, "stop_on_signals", lambda: stop)
+    # main replaces sys.stdout; monkeypatch puts it back.
+    monkeypatch.setattr(main_module.sys, "stdout", main_module.sys.stdout)
+    return main_module.main(["--config", str(config)])
+
+
+def _wait_for(path: Path) -> bool:
+    deadline = time.monotonic() + 5
+    while not path.exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    return path.exists()
+
+
+def test_the_microphone_records_before_the_model_loads(tmp_path, monkeypatch):
+    started = tmp_path / "arecord-started"
+    monkeypatch.setenv("ARECORD_STARTED", str(started))
+    _fake_arecord(
+        tmp_path,
+        monkeypatch,
+        'touch "$ARECORD_STARTED"; '
+        "while :; do head -c 3200 /dev/zero | tr '\\0' '\\1'; sleep 0.1; done",
+    )
+    stop = threading.Event()
+    recording_at_load = []
+
+    class _LateTranscriber:
+        LANGUAGES = None
+
+        def __init__(self, model_path, language, languages):
+            # Loading the model takes a while; arecord must be running by then.
+            recording_at_load.append(_wait_for(started))
+
+        def transcribe(self, blocks):
+            block = next(iter(blocks))
+            assert len(block) == audio_source.BLOCK_SAMPLES
+            yield "hi"
+            stop.set()
+
+    assert _run_main(tmp_path, monkeypatch, _LateTranscriber, "microphone", MICROPHONE, stop) == 0
+    assert recording_at_load == [True]
+
+
+def test_the_microphone_stops_when_the_model_fails_to_load(tmp_path, monkeypatch):
+    started, stopped = tmp_path / "arecord-started", tmp_path / "arecord-stopped"
+    monkeypatch.setenv("ARECORD_STARTED", str(started))
+    monkeypatch.setenv("ARECORD_STOPPED", str(stopped))
+    _fake_arecord(
+        tmp_path,
+        monkeypatch,
+        'trap \'touch "$ARECORD_STOPPED"; exit 0\' TERM; touch "$ARECORD_STARTED"; '
+        "while :; do head -c 3200 /dev/zero; sleep 0.1; done",
+    )
+
+    class _FailingTranscriber:
+        LANGUAGES = None
+
+        def __init__(self, model_path, language, languages):
+            # A real model takes seconds to load; by then arecord is recording.
+            assert _wait_for(started)
+            raise RuntimeError("no model at unused")
+
+    stop = threading.Event()
+    with pytest.raises(RuntimeError, match="no model at unused"):
+        _run_main(tmp_path, monkeypatch, _FailingTranscriber, "microphone", MICROPHONE, stop)
+    assert _wait_for(stopped), "arecord kept recording after the model failed to load"
 
 
 class _Predictor:

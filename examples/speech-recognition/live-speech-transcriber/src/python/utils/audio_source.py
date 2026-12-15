@@ -25,31 +25,51 @@ def file_blocks(source: str, stop: threading.Event) -> Iterator[np.ndarray]:
         yield audio[start : start + BLOCK_SAMPLES]
 
 
-def microphone_blocks(device: str, stop: threading.Event) -> Iterator[np.ndarray]:
-    """The blocks arecord records from the ALSA capture device `device` until `stop` is set."""
-    command = ["arecord", "-q", "-D", device, "-f", "S16_LE", "-r", str(SAMPLE_RATE), "-c", "1"]
-    try:
-        # Its own session keeps Ctrl-C from ending arecord before this program stops reading.
-        recorder = subprocess.Popen(
-            [*command, "-t", "raw", "-"], stdout=subprocess.PIPE, start_new_session=True
-        )
-    except FileNotFoundError:
-        raise RuntimeError("input.source: arecord not found; install alsa-utils") from None
-    blocks: queue.Queue[np.ndarray | None] = queue.Queue()
-    # A thread empties the pipe, so no audio is lost while a model loads or decodes.
-    threading.Thread(target=read_blocks, args=(recorder.stdout, blocks), daemon=True).start()
-    try:
-        while not stop.is_set():
+def microphone_blocks(device: str, stop: threading.Event) -> MicrophoneBlocks:
+    """The blocks arecord records from the ALSA capture device `device`, from now until `stop` is
+    set or the blocks are closed."""
+    return MicrophoneBlocks(device, stop)
+
+
+class MicrophoneBlocks:
+    """An iterator over the blocks of a recording that arecord starts at once, so speech during a
+    model's load is kept, and that `close` ends."""
+
+    def __init__(self, device: str, stop: threading.Event) -> None:
+        self.device, self.stop = device, stop
+        command = ["arecord", "-q", "-D", device, "-f", "S16_LE", "-r", str(SAMPLE_RATE), "-c", "1"]
+        try:
+            # Its own session keeps Ctrl-C from ending arecord before this program stops reading.
+            self.recorder = subprocess.Popen(
+                [*command, "-t", "raw", "-"], stdout=subprocess.PIPE, start_new_session=True
+            )
+        except FileNotFoundError:
+            raise RuntimeError("input.source: arecord not found; install alsa-utils") from None
+        self.blocks: queue.Queue[np.ndarray | None] = queue.Queue()
+        # A thread empties the pipe, so no audio is lost while a model loads or decodes.
+        threading.Thread(
+            target=read_blocks, args=(self.recorder.stdout, self.blocks), daemon=True
+        ).start()
+
+    def __iter__(self) -> Iterator[np.ndarray]:
+        return self
+
+    def __next__(self) -> np.ndarray:
+        while not self.stop.is_set():
             try:
-                block = blocks.get(timeout=0.1)
+                block = self.blocks.get(timeout=0.1)
             except queue.Empty:
                 continue
             if block is None:
-                raise RuntimeError(f"input.source: arecord stopped recording from {device}")
-            yield block
-    finally:
-        recorder.terminate()
-        recorder.wait()
+                raise RuntimeError(f"input.source: arecord stopped recording from {self.device}")
+            return block
+        raise StopIteration
+
+    def close(self) -> None:
+        """Stop recording."""
+        if self.recorder.poll() is None:
+            self.recorder.terminate()
+        self.recorder.wait()
 
 
 def read_blocks(pipe: BinaryIO, blocks: queue.Queue) -> None:

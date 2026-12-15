@@ -78,9 +78,14 @@ def main(argv: list[str] | None = None) -> int:
 
     language = config.string("inference.language")
     languages = model_languages(Transcriber, config)
-    transcriber = Transcriber(model_path, language, languages)
-    # The blocks end when stop is set, so a model waiting for audio ends too.
+    # A microphone records from here, so nothing said while the model loads is lost. The blocks
+    # end when stop is set, so a model waiting for audio ends too.
     blocks = read_audio(source, stop)
+    try:
+        transcriber = Transcriber(model_path, language, languages)
+    except BaseException:
+        blocks.close()  # Stops recording.
+        raise
     steps = transcriber.transcribe(blocks)
     printed = ""
     for text in steps:
