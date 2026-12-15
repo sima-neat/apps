@@ -33,6 +33,7 @@ function(sima_neat_apps_add_example example_name)
   )
 
   set_target_properties("${target_name}" PROPERTIES OUTPUT_NAME "${example_name}")
+  install(TARGETS "${target_name}" DESTINATION "${example_source_dir}/pre-built" COMPONENT runtime)
 
   if (APP_OUTPUT_TARGET_VAR)
     set(${APP_OUTPUT_TARGET_VAR} "${target_name}" PARENT_SCOPE)
@@ -40,7 +41,6 @@ function(sima_neat_apps_add_example example_name)
 endfunction()
 
 add_subdirectory(classification)
-add_subdirectory(benchmarking)
 add_subdirectory(object-detection)
 add_subdirectory(tracking)
 add_subdirectory(segmentation)

@@ -1,0 +1,48 @@
+models:
+  yolo26n_w8a8_mpk:
+    source: model-registry
+    name: yolo26n
+    ref: main
+    spec: latest
+    variant: w8a8
+    file: yolo26n_w8a8_mpk.tar.gz
+  yolo26n_pose_w16a16_mpk:
+    source: model-registry
+    name: yolo26n_pose
+    ref: main
+    spec: latest
+    variant: w16a16
+    file: yolo26n_pose_w16a16_mpk.tar.gz
+  yolo26n_seg_w16a16_mpk:
+    source: model-registry
+    name: yolo26n_seg
+    ref: main
+    spec: latest
+    variant: w16a16
+    file: yolo26n_seg_w16a16_mpk.tar.gz
+  ssd_mobilenet_v2:
+    source: url
+    url: https://docs.sima.ai/pkg_downloads/SDK{modelzoo_version}/models/modalix/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz
+    file: ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz
+unit:
+  python: true
+  cpp: true
+e2e:
+  python:
+    enabled: false
+    reason: Needs a MIPI camera on the Modalix target; run it by hand on a DevKit with one.
+    requires_rtsp: false
+    models:
+      - yolo26n_w8a8_mpk
+      - yolo26n_seg_w16a16_mpk
+      - yolo26n_pose_w16a16_mpk
+      - ssd_mobilenet_v2
+  cpp:
+    enabled: false
+    reason: Needs a MIPI camera on the Modalix target; run it by hand on a DevKit with one.
+    requires_rtsp: false
+    models:
+      - yolo26n_w8a8_mpk
+      - yolo26n_seg_w16a16_mpk
+      - yolo26n_pose_w16a16_mpk
+      - ssd_mobilenet_v2

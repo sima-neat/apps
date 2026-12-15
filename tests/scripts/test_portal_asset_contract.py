@@ -71,6 +71,35 @@ def test_generate_catalog_uses_repo_level_portal_assets_for_example():
     )
 
 
+def test_generate_catalog_gives_the_detail_page_its_topology_image():
+    module = _load_module(
+        "generate_catalog_for_topology_test",
+        APPS_ROOT / "scripts" / "generate_catalog.py",
+    )
+    app_dir = APPS_ROOT / "examples" / "tracking" / "multi-stream-tracker"
+
+    assert module.find_topology_path(app_dir) == (
+        "portal/assets/examples/tracking/multi-stream-tracker/topology.svg"
+    )
+    assert module.find_topology_path(APPS_ROOT / "examples" / "genai" / "neat-genai-studio") == (
+        "portal/assets/examples/genai/neat-genai-studio/topology.svg"
+    )
+    assert module.find_topology_path(APPS_ROOT / "examples" / "genai" / "missing-example") is None
+    single_stream = module.find_topologies(
+        APPS_ROOT / "examples" / "object-detection" / "single-stream-object-detector"
+    )
+    assert [item["label"] for item in single_stream] == ["RTSP", "HTTP MJPEG", "USB MJPEG", "USB YUYV"]
+    tracked = module.find_topologies(APPS_ROOT / "examples" / "genai" / "tracked-object-describer")
+    assert [item["label"] for item in tracked] == ["MIPI", "USB"]
+    patchcore = module.find_topologies(
+        APPS_ROOT / "examples" / "anomaly-detection" / "patchcore-anomaly-detector"
+    )
+    assert [item["label"] for item in patchcore] == ["RTSP", "Image folder"]
+    app_jsx = (APPS_ROOT / "portal" / "src" / "App.jsx").read_text(encoding="utf-8")
+    assert "example?.topologies" in app_jsx
+    assert "example?.topology_path" in app_jsx
+
+
 def test_generate_catalog_rewrites_readme_preview_images_to_portal_assets(tmp_path):
     module = _load_module(
         "generate_catalog_for_preview_test",
@@ -172,6 +201,64 @@ def test_sync_portal_assets_copies_repo_level_portal_asset(tmp_path):
     synced_image = asset_root / "tracking" / "demo-example" / "image.png"
     assert synced_image.read_bytes() == b"png"
 
+
+def test_sync_portal_assets_copies_every_mode_topology(tmp_path):
+    module = _load_module(
+        "sync_portal_assets_topologies_test",
+        APPS_ROOT / "scripts" / "sync_portal_assets.py",
+    )
+
+    repo_root = tmp_path / "apps"
+    portal_public = repo_root / "portal" / "public"
+    asset_root = portal_public / "example-assets"
+    source_dir = repo_root / "portal" / "assets" / "examples" / "tracking" / "demo-example"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    (source_dir / "topology.svg").write_text("<svg>default</svg>", encoding="utf-8")
+    (source_dir / "topology-usb.svg").write_text("<svg>usb</svg>", encoding="utf-8")
+
+    catalog_path = portal_public / "catalog.json"
+    catalog_path.parent.mkdir(parents=True, exist_ok=True)
+    catalog_path.write_text(
+        json.dumps(
+            {
+                "examples": [
+                    {
+                        "id": "tracking/demo-example",
+                        "image_path": None,
+                        "topology_path": "portal/assets/examples/tracking/demo-example/topology.svg",
+                        "topologies": [
+                            {
+                                "label": "MIPI",
+                                "path": "portal/assets/examples/tracking/demo-example/topology.svg",
+                            },
+                            {
+                                "label": "USB",
+                                "path": "portal/assets/examples/tracking/demo-example/topology-usb.svg",
+                            },
+                        ],
+                        "asset_paths": [],
+                        "sections": [],
+                    }
+                ]
+            }
+        )
+    )
+
+    module.REPO_ROOT = repo_root
+    module.PORTAL_PUBLIC = portal_public
+    module.CATALOG_PATH = catalog_path
+    module.ASSET_ROOT = asset_root
+
+    assert module.main() == 0
+
+    assert (asset_root / "tracking" / "demo-example" / "topology.svg").read_text() == "<svg>default</svg>"
+    assert (asset_root / "tracking" / "demo-example" / "topology-usb.svg").read_text() == "<svg>usb</svg>"
+    synced = json.loads(catalog_path.read_text())["examples"][0]
+    assert synced["topologies"] == [
+        {"label": "MIPI", "path": "example-assets/tracking/demo-example/topology.svg"},
+        {"label": "USB", "path": "example-assets/tracking/demo-example/topology-usb.svg"},
+    ]
+
     updated_catalog = json.loads(catalog_path.read_text())
     assert updated_catalog["examples"][0]["image_path"] == (
         "example-assets/tracking/demo-example/image.png"
@@ -231,6 +318,64 @@ def test_sync_portal_assets_copies_readme_linked_assets(tmp_path):
 
     synced_image = asset_root / "tracking" / "demo-example" / "image.png"
     assert synced_image.read_bytes() == b"png"
+
+
+def test_sync_portal_assets_copies_every_mode_topology(tmp_path):
+    module = _load_module(
+        "sync_portal_assets_topologies_test",
+        APPS_ROOT / "scripts" / "sync_portal_assets.py",
+    )
+
+    repo_root = tmp_path / "apps"
+    portal_public = repo_root / "portal" / "public"
+    asset_root = portal_public / "example-assets"
+    source_dir = repo_root / "portal" / "assets" / "examples" / "tracking" / "demo-example"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    (source_dir / "topology.svg").write_text("<svg>default</svg>", encoding="utf-8")
+    (source_dir / "topology-usb.svg").write_text("<svg>usb</svg>", encoding="utf-8")
+
+    catalog_path = portal_public / "catalog.json"
+    catalog_path.parent.mkdir(parents=True, exist_ok=True)
+    catalog_path.write_text(
+        json.dumps(
+            {
+                "examples": [
+                    {
+                        "id": "tracking/demo-example",
+                        "image_path": None,
+                        "topology_path": "portal/assets/examples/tracking/demo-example/topology.svg",
+                        "topologies": [
+                            {
+                                "label": "MIPI",
+                                "path": "portal/assets/examples/tracking/demo-example/topology.svg",
+                            },
+                            {
+                                "label": "USB",
+                                "path": "portal/assets/examples/tracking/demo-example/topology-usb.svg",
+                            },
+                        ],
+                        "asset_paths": [],
+                        "sections": [],
+                    }
+                ]
+            }
+        )
+    )
+
+    module.REPO_ROOT = repo_root
+    module.PORTAL_PUBLIC = portal_public
+    module.CATALOG_PATH = catalog_path
+    module.ASSET_ROOT = asset_root
+
+    assert module.main() == 0
+
+    assert (asset_root / "tracking" / "demo-example" / "topology.svg").read_text() == "<svg>default</svg>"
+    assert (asset_root / "tracking" / "demo-example" / "topology-usb.svg").read_text() == "<svg>usb</svg>"
+    synced = json.loads(catalog_path.read_text())["examples"][0]
+    assert synced["topologies"] == [
+        {"label": "MIPI", "path": "example-assets/tracking/demo-example/topology.svg"},
+        {"label": "USB", "path": "example-assets/tracking/demo-example/topology-usb.svg"},
+    ]
 
 
 def test_algolia_apps_records_use_examples_source_and_route(tmp_path):

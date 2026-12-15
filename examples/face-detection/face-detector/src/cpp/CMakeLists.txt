@@ -9,5 +9,12 @@ if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../../../../cmake/ExampleModule.cmake")
-sima_neat_apps_module("face-detector" UNIT_TEST E2E_TEST)
+sima_neat_apps_module("face-detector" UNIT_TEST E2E_TEST
+                      OUTPUT_TARGET_VAR FACE_DETECTOR_TARGET)
+
+# The RetinaFace decode and the image size check; the unit test includes the same headers.
+target_sources(${FACE_DETECTOR_TARGET} PRIVATE
+  "${CMAKE_CURRENT_LIST_DIR}/utils/images.h"
+  "${CMAKE_CURRENT_LIST_DIR}/utils/retinaface.h"
+)
 

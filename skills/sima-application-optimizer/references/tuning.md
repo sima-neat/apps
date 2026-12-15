@@ -1,0 +1,108 @@
+# Tuning
+
+Read an option's default in its installed header before you set it. The
+`sima-application-builder` skill's graph topologies reference shows how these graphs are built
+and gives the high-density example's starting values. Its API surface map ("Python spellings")
+converts the C++ names used here.
+
+## Latency or throughput
+
+For lower latency on live input to a model, use a latest-only control from the builder's graph
+topologies reference ("Keep every frame or the newest"). None raises the model's throughput.
+
+## Remove copies
+
+- Feed decoder or camera output to the model as NV12 frames with the model's NV12
+  preprocessing, as the builder's model reference ("Construct and configure") sets it up. That
+  moves color conversion and resizing from the CPU to the DSP (EV74). A gray-input model is
+  the exception that reference names.
+- Send video to Insight with `VideoSenderOptions::Passthrough(codec)` from the encoded stream,
+  which skips decoding and re-encoding for the display path. See
+  [Video to Insight](../../sima-application-builder/references/application-output.md#video-to-insight)
+  for the sender's link.
+- Connect an encoded source to its decoder with a plain `connect`, so Neat runs the source and
+  decoder as one pipeline. A `graphs::Branch`, a decoder fed through `nodes::Input`, or a
+  realtime link between source and decoder splits them into separate pipelines with a hand-off
+  between them.
+- For the copy cost of `RunOptions::output_memory = OutputMemory::Owned`, see the builder's
+  [Output memory](../../sima-application-builder/references/graph-topologies.md#output-memory).
+  For one read per result, see
+  [Read outputs](../../sima-application-builder/references/model.md#read-outputs).
+- A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
+  `TensorMemory` its first stage runs on. Keep the default placement, `TensorMemory::DSP`, for a
+  model with preprocessing, `MLA` for direct model input, `CPU` for CPU work.
+- `EV74`, `A65`, `CVU`, `APU`, and `cvu()` are deprecated aliases. Use `DSP`, `CPU`, and
+  `dsp()`.
+
+## Resize a full frame without antialiasing
+
+An antialiased resize costs much more on a large frame. On a DevKit, 1920 × 1080 NV12 camera
+frames with `resize.interpolation = BilinearAntialiased` returned about one result every
+0.6 s, and the route kept up with the 30 fps camera without it. When the source is much larger
+than the model input, leave `interpolation` unset, or downscale the frames before the model.
+
+## Keep metadata small
+
+A `send_metadata` call costs more the larger the message: on a DevKit about 9 ms for 37 KB and
+3 ms for 10 KB. For many points per frame, send only the fields Insight draws, in whole pixels.
+
+## Share the model across streams
+
+These `GraphLinkOptions` on each stream's `RealtimeLatestByStream` link control how streams
+share one model:
+
+- `max_inflight_per_stream`: frames of one stream the model holds at once. The field's
+  default, `-1`, resolves to 4. Lower it to share the model more evenly and keep each stream
+  fresh. When each stream's decoder feeds its own model graph, the cap did not bound that
+  model's frames on a DevKit with a Neat Core 0.7 pre-release. Bound those frames with
+  `SimaDecodeOptions::num_buffers`. The caps here still apply to a model that streams share.
+- `max_inflight_total`: frames of all streams the model holds at once. The field's default,
+  `-1`, resolves to the sum of the streams' per-stream caps, with an upper bound of 8. The
+  bound is not the default: six streams with a per-stream cap of 1 resolve to 6, and two
+  streams with the default cap of 4 resolve to 8. Raise it above 8 only when the sum of the
+  per-stream caps exceeds 8 and a measurement shows the per-stream rate below target while the
+  model has spare throughput.
+
+## Several runs on one host thread
+
+When one host thread polls several runs, pull each with a timeout of 0. Wait on one run only
+after a round without a new sample. Otherwise the waits add up across idle runs and can slow every
+run below its source rate.
+
+Build independent runs on separate threads, since each `build` waits for its own pipeline to
+start.
+
+## Pace GenAI generation against inference
+
+Generation and inference share the MLA even across processes, so generation reduces inference
+throughput. Limit outstanding requests. Count running requests as well as queued ones, or the
+worker can exceed the limit by one.
+
+Pace generation by how often the application needs an answer, not by how fast it can ask. The
+cost of generation varies from run to run, so measure several windows. On a DevKit, a detector
+at 30 results/s on a 30 fps camera fell to 25.1 in one of three 60 s windows while a VLM in a
+second process generated without a pause. With one request for each tracked object, it held 30.
+
+## Queues, buffers, and placement
+
+Change these only after a measurement points at them, one at a time:
+
+| Option | What it controls |
+|---|---|
+| `OutputOptions::EveryFrame(n)`, `max_buffers` | Results waiting on a named `Output` for the application to pull |
+| `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. The high-density example keeps it equal to its `EveryFrame(n)`. A graph with no named `Input` or `Output` can leave it unset |
+| `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the pre- and postprocessing (`processcvu`), MLA, and decode stages. Model stages then overlap. Unset, live fan-in keeps one chain with no stage queues, and on a linear graph the queues Neat inserts hold 5 frames. On live fan-in at 1, the MLA stage takes one frame at a time, so the model runs at most one frame per MLA stage time, host work and device time together. When the streams' total frame rate is close to that limit, 1 loses frames and 2 keeps up, which is why the high-density example's profiles use 2 |
+| `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
+| `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
+| `SimaDecodeOptions::num_buffers`, `input_buffers` | Decoded frames and encoded input buffers each decoder keeps. The high-density example uses `input_buffers = 2` |
+| `SimaDecodeOptions::decoder_tuning`, `memory_opt` | Decoder profile and its lower-memory path. The high-density example uses `throughput-low-latency` with `memory_opt = true`. See [RTSP and decoder options](../../sima-application-builder/references/graph-topologies.md#rtsp-and-decoder-options) for `decoder_tuning` conditions |
+| `Model::Options::processcvu.pre_run_target`, `post_run_target` | Where the model's pre and post stages run: `AUTO`, `DSP`, or `CPU`. Box decoding always runs on the CPU |
+| `RunOptions::startup_preflight` | Whether a build with a first input pushes and pulls it once at startup |
+
+`RtspDecodedInputOptions` carries the same decoder controls as `num_buffers`,
+`decoder_input_buffers`, and `decoder_tuning`.
+
+## CPU threads in Python
+
+When per-thread CPU use shows OpenCV or BLAS worker threads competing with the pipeline, set
+`OPENBLAS_NUM_THREADS=1` before `import cv2` and call `cv2.setNumThreads(1)`.
