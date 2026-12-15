@@ -5,6 +5,18 @@ Read an option's default in its installed header before you set it. The
 and gives the high-density example's starting values. Its API surface map ("Python spellings")
 converts the C++ names used here.
 
+**Contents**
+
+- [Latency or throughput](#latency-or-throughput)
+- [Remove copies](#remove-copies)
+- [Resize a full frame without antialiasing](#resize-a-full-frame-without-antialiasing)
+- [Keep metadata small](#keep-metadata-small)
+- [Share the model across streams](#share-the-model-across-streams)
+- [Several runs on one host thread](#several-runs-on-one-host-thread)
+- [Pace GenAI generation against inference](#pace-genai-generation-against-inference)
+- [Queues, buffers, and placement](#queues-buffers-and-placement)
+- [CPU threads in Python](#cpu-threads-in-python)
+
 ## Latency or throughput
 
 For lower latency on live input to a model, use a latest-only control from the builder's graph

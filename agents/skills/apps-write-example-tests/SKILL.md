@@ -9,7 +9,14 @@ A test earns its place by running what the example does for a customer and faili
 breaks. A few tests of the example's own logic and its end-to-end output cover more than many
 checks of flags and messages.
 
-## Steps
+## Review tests
+
+Map each README mode and each piece of example logic to the assertions below. Check the
+reported failures and reruns. If a regression would pass, describe the input, the wrong
+result, and the missing assertion. Mark missing evidence as `not verified`. Stop after
+reporting the findings. Leave the example and tests unchanged.
+
+## Write or trim tests
 
 1. List the behaviors the README promises: what the example outputs, where, how fast, and for
    which inputs. List the example's own logic: code in its entrypoint or `utils/` that turns

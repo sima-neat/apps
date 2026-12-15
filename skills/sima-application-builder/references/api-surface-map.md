@@ -2,6 +2,18 @@
 
 Paths start at the source root of the installed Core version.
 
+**Contents**
+
+- [Check the installed version](#check-the-installed-version)
+- [Choose the API shape](#choose-the-api-shape)
+- [Application surface](#application-surface)
+- [Data types](#data-types)
+- [Nodes and node groups](#nodes-and-node-groups)
+- [Preprocessing and decoding](#preprocessing-and-decoding)
+- [GenAI](#genai)
+- [Diagnostics and measurement](#diagnostics-and-measurement)
+- [Python spellings](#python-spellings)
+
 ## Check the installed version
 
 The installed headers and Python binding are the callable contract. They mark deprecated APIs,

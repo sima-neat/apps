@@ -7,6 +7,18 @@ From the Palette SDK, deploy, run, and stop the application on the DevKit as the
 `sima-application-builder` skill's validation reference says ("From the Palette SDK to the
 DevKit"). That skill's API surface map ("Python spellings") converts the C++ names used here.
 
+**Contents**
+
+- [Where each KPI is counted](#where-each-kpi-is-counted)
+- [DevKit conditions](#devkit-conditions)
+- [Frame rate](#frame-rate)
+- [Find the limit](#find-the-limit)
+- [Latency](#latency)
+- [Power](#power)
+- [Accuracy](#accuracy)
+- [Compare model builds](#compare-model-builds)
+- [Model::benchmark](#modelbenchmark)
+
 ## Where each KPI is counted
 
 Count each KPI where the customer observes it, per stream and in total, over one window after
