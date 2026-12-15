@@ -40,31 +40,25 @@ DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
 KEYPOINTS = 512
 # SuperPoint's input size, which both matchers' keypoint normalization assumes.
 MODEL_INPUT_SIZE = (640, 480)
-# SuperPoint's keypoint score threshold. LightGlue's extractor uses 0.0005, which on camera frames
-# leaves over 16,000 candidates and a single-threaded decode of about 70 ms per frame. At 0.005 the
-# decode takes about 14 ms and returns the same best 512 keypoints; only a frame with too little
-# texture to reach 512 is skipped.
+# SuperPoint's keypoint score threshold, ten times LightGlue's, so that the CPU decode sorts far
+# fewer candidates. A frame with too little texture to reach 512 keypoints is skipped.
 SCORE_THRESHOLD = 0.005
 SOURCE_TIMEOUT_MS = 20000
 MODEL_TIMEOUT_MS = 10000
-# Frames each model runner may hold, so that its stages overlap: on the board, SuperPoint
-# alone runs at 11.6 ms per frame one at a time and 7.4 ms with two frames in flight.
+# Frames each model runner may hold, so that its stages overlap.
 RUNNER_QUEUE_DEPTH = 2
 # Frames waiting between two stages; a full queue holds back the stage before it.
 STAGE_QUEUE_DEPTH = 2
-# Frames matched and drawn at once, each on its own worker. On the board SuperGlue's Sinkhorn
-# iterations take 40 to 70 ms of CPU per frame. OpenCV and numpy run without holding the GIL, so
-# frames proceed in parallel and a 30 fps stream keeps its rate.
+# Frames matched and drawn at once, each on its own worker. OpenCV and numpy release the GIL, so
+# SuperGlue's CPU Sinkhorn iterations on several frames run in parallel.
 RENDER_WORKERS = 3
 # Line colors, from red at the match threshold to green at score 1. Each color's lines are drawn
-# in one call, without anti-aliasing: on the board this takes 2.5 ms per 2560x720 frame with 320
-# matches, against 21 ms for one anti-aliased call per line.
+# in one call, without anti-aliasing.
 COLOR_STEPS = 16
 # Each match also gets a dot at both ends, a disc of this radius in luma pixels. All dots are set
-# in one numpy assignment: one OpenCV call per dot holds the GIL long enough to cost frames at
-# 60 fps.
+# in one numpy assignment, because an OpenCV call per dot holds the GIL too long.
 DOT_RADIUS = 2
-# The summary's inlier ratio samples every tenth frame: RANSAC takes about 18 ms.
+# The summary's inlier ratio samples every tenth frame, as RANSAC is too slow for every frame.
 INLIER_SAMPLE_INTERVAL = 10
 # Frames the displayed rate is measured over.
 FPS_WINDOW = 30
@@ -633,7 +627,7 @@ def superglue_matches(scores, threshold: float, iterations: int) -> Matches:
     kernel_t = cv2.transpose(kernel)
     u = np.ones((KEYPOINTS + 1, 1), np.float32)
     v = np.ones((KEYPOINTS + 1, 1), np.float32)
-    # cv2.gemm, as numpy's reference BLAS on the board is several times slower.
+    # cv2.gemm, as numpy's reference BLAS on the DevKit is slower.
     for _ in range(iterations):
         u = marginal / cv2.gemm(kernel, v, 1.0, None, 0.0)
         v = marginal / cv2.gemm(kernel_t, u, 1.0, None, 0.0)

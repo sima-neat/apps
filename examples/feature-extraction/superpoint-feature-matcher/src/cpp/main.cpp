@@ -56,32 +56,27 @@ namespace {
 constexpr int kKeypoints = 512;
 // SuperPoint's input size, which both matchers' keypoint normalization assumes.
 const cv::Size kModelInputSize(640, 480);
-// SuperPoint's keypoint score threshold. LightGlue's extractor uses 0.0005, which on camera frames
-// leaves over 16,000 candidates and a single-threaded decode of about 70 ms per frame. At 0.005 the
-// decode takes about 14 ms and returns the same best 512 keypoints; only a frame with too little
-// texture to reach 512 is skipped.
+// SuperPoint's keypoint score threshold, ten times LightGlue's, so that the CPU decode sorts far
+// fewer candidates. A frame with too little texture to reach 512 keypoints is skipped.
 constexpr float kScoreThreshold = 0.005F;
 constexpr int kSourceTimeoutMs = 20000;
 constexpr int kModelTimeoutMs = 10000;
-// Frames each model runner may hold, so that its stages overlap: on the board, SuperPoint
-// alone runs at 11.6 ms per frame one at a time and 7.4 ms with two frames in flight.
+// Frames each model runner may hold, so that its stages overlap.
 constexpr int kRunnerQueueDepth = 2;
 // Frames waiting between two stages; a full queue holds back the stage before it.
 constexpr std::size_t kStageQueueDepth = 2;
-// Frames matched and drawn at once, each on its own worker. On the board SuperGlue's Sinkhorn
-// iterations take tens of milliseconds of CPU per frame, so a 30 fps stream needs several frames
-// in parallel.
+// Frames matched and drawn at once, each on its own worker, so that SuperGlue's CPU Sinkhorn
+// iterations on several frames run in parallel.
 constexpr std::size_t kRenderWorkers = 3;
 // Line colors, from red at the match threshold to green at score 1. Each color's lines are drawn
-// in one call, without anti-aliasing: on the board this takes about 2.5 ms per 2560x720 frame
-// with 320 matches, against about 17 ms for one anti-aliased call per line.
+// in one call, without anti-aliasing.
 constexpr int kColorSteps = 16;
 // Each match also gets a dot at both ends, drawn the same way.
 constexpr int kDotDiameter = 5;
 // The encoder reads NV12 rows at a pitch rounded up to 64 bytes and planes of rows rounded up to 8.
 constexpr int kEncoderPitchAlignment = 64;
 constexpr int kEncoderRowAlignment = 8;
-// The summary's inlier ratio samples every tenth frame: RANSAC takes about 18 ms.
+// The summary's inlier ratio samples every tenth frame, as RANSAC is too slow for every frame.
 constexpr int kInlierSampleInterval = 10;
 // Frames the displayed rate is measured over.
 constexpr std::size_t kFpsWindow = 30;
