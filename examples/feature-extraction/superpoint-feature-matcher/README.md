@@ -16,7 +16,13 @@
 
 Matches each live frame's SuperPoint keypoints to a reference frame with LightGlue or SuperGlue and sends both frames, joined by colored match lines, to Insight.
 
-![superpoint-feature-matcher graph topology](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology.svg)
+![superpoint-feature-matcher graph topology (RTSP)](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology.svg)
+
+![superpoint-feature-matcher graph topology (HTTP MJPEG)](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology-http.svg)
+
+![superpoint-feature-matcher graph topology (USB)](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology-usb.svg)
+
+![superpoint-feature-matcher graph topology (MIPI)](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology-mipi.svg)
 
 The first frame with 512 keypoints becomes the reference, on the left. Every later frame runs SuperPoint, then the selected matcher compares its keypoints with the reference's. Insight receives the reference beside the live frame, with one line per match, a dot at each end, colored from red (weak) to green (strong). Frames where SuperPoint finds fewer than 512 keypoints are shown without lines, because both matchers take exactly 512.
 
@@ -82,7 +88,7 @@ Open `${APP_DIR}/src/common/config.yaml`. Set `input.type`, `input.source`, and 
 - An RTSP source takes H.264, H.265, or MJPEG. Set `input.fps` for an MJPEG stream that does not report a frame rate.
 - A USB camera needs its stable ID in `input.source` and one of its MJPEG modes in `input.width`, `input.height`, and `input.fps`. List them on the DevKit with `python3 -c "import pyneat; print(pyneat.usb_camera_ids())"` and `v4l2-ctl -d /dev/video<N> --list-formats-ext`.
 - A MIPI camera takes a libcamera name from `cam -l` in `input.source`, or `""` for the default camera, and a mode the sensor supports.
-- `inference.frames: 0` runs until Ctrl-C. Set `output.dir` and `app.save_every` to also save every Nth joined frame as a JPEG.
+- `inference.frames: 0` runs until Ctrl-C. Set `output.dir` and `output.save_every` to also save every Nth joined frame as a JPEG.
 
 The output frame is twice the source width. Sources up to 1080p are supported, and their joined
 frame is encoded at H.264 level 5.1 when it exceeds level 4.0.

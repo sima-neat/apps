@@ -1,5 +1,6 @@
 {
   "title": "How does a frame move through superpoint-feature-matcher?",
+  "mode": "RTSP",
   "note": "Drawn for input.type rtsp, the default",
   "nodes": [
     {"id": "input", "label": "RtspDecodedInput", "kind": "neat", "row": 0, "col": 0},
