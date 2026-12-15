@@ -193,6 +193,14 @@ models:
     spec: latest
     variant: w8a8
     file: model_name_w8a8_mpk.tar.gz
+  packaged_model_id:     # a package staged whole under models/<name>/<variant>/
+    source: model-registry
+    name: packaged_model_name
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: packaged_model_name_w8a16_mpk.tar.gz   # the file inside it the tests check
   other_model_id:        # a model only the Model Zoo has
     source: modelzoo
     name: other_model_name

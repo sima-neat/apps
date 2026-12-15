@@ -1,9 +1,10 @@
-"""End-to-end tests: each Whisper model transcribes the shipped WAV file, printing growing text, and
-Whisper small translates it into English.
+"""End-to-end tests: each scoped Whisper model transcribes the shipped WAV file, printing growing
+text, and Whisper small translates it into English.
 
-The model folders sit under the models folder as the README downloads them. tests/test-scope.yaml
-keeps these tests off in CI, which downloads no Hugging Face model folder; run them by hand on a
-DevKit.
+tests/test-scope.yaml names the models, and scripts/download_models.sh stages each one under the
+models folder as the folder the CLI delivers, `<name>/w8a16/`, whose manifest.json is the file
+the scope checks for. A pull request run uses Whisper small; a run with
+SIMANEAT_APPS_TEST_MODEL_VARIANTS=1 adds large-v3-turbo. Run them through tests/test.sh.
 """
 
 from __future__ import annotations
@@ -17,45 +18,46 @@ import pytest
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-# Where the README puts each model folder, under the models folder.
-MODELS = ("whisper-small-a16w8", "whisper-large-v3-turbo-a16w8")
+# Whisper small's folder under the models folder, as the scope stages it; only it translates.
+WHISPER_SMALL = Path("whisper_small") / "w8a16"
 # Words every model gets right in the sample.
 EXPECTED_WORDS = ("severe weather", "thunderstorms", "philosopher", "copper")
 
 pytestmark = pytest.mark.e2e
 
 
-@pytest.mark.parametrize("model", MODELS)
-def test_transcribes_the_sample(
-    model, models_dir, test_timeout_ms, skip_unless_e2e_ready, e2e_config_writer
-):
-    model_path = models_dir / model
-    skip_unless_e2e_ready(model_path.exists(), f"{model} not found: {model_path}")
-    config = e2e_config_writer({"model": {"path": str(model_path)}})
+def model_folder(model_path: Path) -> Path:
+    """The folder ASRModel loads: the scope points at the folder's manifest.json."""
+    return model_path.parent if model_path.name == "manifest.json" else model_path
 
-    transcript = read_transcript(run_main(config, test_timeout_ms), model)
+
+def test_transcribes_the_sample(e2e_model_path, test_timeout_ms, e2e_config_writer):
+    folder = model_folder(e2e_model_path)
+    config = e2e_config_writer({"model": {"path": str(folder)}})
+
+    transcript = read_transcript(run_main(config, test_timeout_ms))
 
     missing = [word for word in EXPECTED_WORDS if word not in transcript]
     assert not missing, f"missing {missing} in: {transcript}"
-    # Each step prints only the words it adds, so the opening words appear once.
+    # Each piece prints only the words it adds, so the opening words appear once.
     assert transcript.count("severe weather is") == 1, transcript
 
 
-def test_whisper_translates_the_sample(
+def test_whisper_small_translates_the_sample(
     models_dir, test_timeout_ms, skip_unless_e2e_ready, e2e_config_writer
 ):
-    model_path = models_dir / "whisper-small-a16w8"
-    skip_unless_e2e_ready(model_path.exists(), f"whisper-small-a16w8 not found: {model_path}")
+    folder = models_dir / WHISPER_SMALL
+    skip_unless_e2e_ready(folder.is_dir(), f"whisper_small not found: {folder}")
     # With the language set to German, transcribing this English sample writes German, so only
     # translating gives the English words.
     config = e2e_config_writer(
         {
-            "model": {"path": str(model_path)},
+            "model": {"path": str(folder)},
             "inference": {"language": "de", "task": "translate"},
         }
     )
 
-    transcript = read_transcript(run_main(config, test_timeout_ms), "whisper-small-a16w8")
+    transcript = read_transcript(run_main(config, test_timeout_ms))
 
     missing = [word for word in EXPECTED_WORDS if word not in transcript]
     assert not missing, f"missing {missing} in: {transcript}"
@@ -71,11 +73,12 @@ def run_main(config: Path, test_timeout_ms: int) -> subprocess.CompletedProcess[
     )
 
 
-def read_transcript(result: subprocess.CompletedProcess[str], model: str) -> str:
-    """The lowercase text a successful run of the model folder `model` streamed."""
+def read_transcript(result: subprocess.CompletedProcess[str]) -> str:
+    """The lowercase text a successful run streamed."""
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     lines = result.stdout.splitlines()
-    assert lines[0].startswith(f"model={model} "), result.stdout
+    # The first line names the model folder and the source.
+    assert lines[0].startswith("model=") and " source=" in lines[0], result.stdout
     # The runtime may log after the run ends, so the summary need not be the last line.
     done = [index for index, line in enumerate(lines) if line.startswith("transcribed in ")]
     assert done, result.stdout

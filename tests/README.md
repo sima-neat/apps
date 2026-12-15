@@ -81,7 +81,18 @@ repository branch (`ref`) and the catalog spec (`spec`), and is installed with
 downloads only that build variant's latest artifact with `sima-cli models download
 --id <name> --variant <variant> --branch <ref>`; such a model must use
 `spec: latest`. Either way, `file` is the flat filename the E2E tests read from
-the models directory.
+the models directory. A variant model with `package: true` is staged whole instead,
+under `<name>/<variant>/` in the models directory, as the README's `unzip` command
+lays it out: a packaged model's ZIP is unpacked there, with the encoder tar.gz beside
+its `model/` folder of runtime files, and a LLiMa model's folder is moved there as the
+CLI delivers it. Then `file` is the file inside the package the tests check for, such as
+the encoder tar.gz or `manifest.json`, and the E2E tests read `<name>/<variant>/<file>`.
+Whole packages are downloaded on every run; the CI model cache holds flat files only.
+
+Before the Python e2e tests, `tests/test.sh` runs `pip install -r` on each enabled
+example's `src/python/requirements.txt` with the test interpreter, so an example that
+imports more than pyneat, such as onnxruntime for a CPU decoder, gets it the way the
+README installs it. Set `NEAT_APPS_SKIP_PYTHON_REQUIREMENTS=1` to skip this step.
 
 The README `Model` row remains customer-facing metadata. Test selection and
 test model downloads are controlled by `examples/*/*/tests/test-scope.yaml`, so large

@@ -1,15 +1,60 @@
-models: {}
+# Each package is staged whole under models/<name>/w8a16/, as the README's unzip command
+# lays it out: the encoder tar.gz beside its model/ folder of runtime files.
+models:
+  parakeet_tdt_0_6b_v3:
+    source: model-registry
+    name: parakeet_tdt_0_6b_v3
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz
+  nemotron_3_5_asr_streaming_0_6b_320ms:
+    source: model-registry
+    name: nemotron_3_5_asr_streaming_0_6b_320ms
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz
+  nemotron_3_5_asr_streaming_0_6b_80ms:
+    source: model-registry
+    name: nemotron_3_5_asr_streaming_0_6b_80ms
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz
+  fluid_speech_pro_verbatim:
+    source: model-registry
+    name: fluid_speech_pro_verbatim
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: fluid_speech_pro_verbatim_w8a16_mpk.tar.gz
+  fluid_speech_pro_clean:
+    source: model-registry
+    name: fluid_speech_pro_clean
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: fluid_speech_pro_clean_w8a16_mpk.tar.gz
 unit:
   python: true
   cpp: false
 e2e:
   python:
-    enabled: false
-    reason: scripts/download_models.sh stages one file per model, and these packages need their
-      model/ folder of runtime files beside the encoder; the DevKit test environment also lacks
-      onnxruntime and tokenizers. Run it by hand on a DevKit with the packages under models/.
+    enabled: true
     requires_rtsp: false
-    models: []
+    models:
+    - parakeet_tdt_0_6b_v3
+    variants:
+    - nemotron_3_5_asr_streaming_0_6b_320ms
+    - nemotron_3_5_asr_streaming_0_6b_80ms
+    - fluid_speech_pro_verbatim
+    - fluid_speech_pro_clean
   cpp:
     enabled: false
     reason: Python only; the Apps C++ build has no ONNX Runtime or tokenizers dependency for the
