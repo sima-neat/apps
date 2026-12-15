@@ -91,17 +91,17 @@ counters rise. A run that exits early fails the check, even with exit code 0. Ch
 
 For an example that sends metadata to Insight and prints no result counts, run it once more for
 a short time with the metadata sent to `scripts/count_results.py` of this skill instead of
-Insight. Copy the script to the DevKit, and stop the first run before this one. Copy the config
-the run used to `/tmp/<example>-count.yaml`, and in the copy set the Insight host to
-`127.0.0.1`, the video port to `19000`, and the metadata port to `19100`. Leave the config in
-the bundle as it is. From the bundle root on the DevKit:
+Insight. Copy the script to `/tmp` on the DevKit, and stop the first run before this one. Copy
+the config the run used to `count.yaml` in the same folder, because a model path can be
+relative to the config file. In the copy, set the Insight host to `127.0.0.1`, the video port
+to `19000`, and the metadata port to `19100`. From the bundle root on the DevKit:
 
 ```bash
 python3 /tmp/count_results.py --video-port 19000 --metadata-port 19100 --channels <streams> --seconds 40 & C=$!
-sleep 1; timeout -s INT -k 10 35 <run command> --config /tmp/<example>-count.yaml > /tmp/<example>-count.log 2>&1; wait $C
+sleep 1; timeout -s INT -k 10 35 <run command> --config <config folder>/count.yaml > /tmp/<example>-count.log 2>&1; wait $C
 ```
 
 It prints, for each channel, the messages received, how many hold results, the average per
 message, and the labels. With many streams it can miss messages, so read the rate from
-Insight's counters and only the results from here. Then start the example again with its own
-config for the user.
+Insight's counters and only the results from here. Then remove `count.yaml`, and start the
+example again with its own config for the user.

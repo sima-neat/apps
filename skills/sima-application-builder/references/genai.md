@@ -14,8 +14,8 @@ classic `*_mpk.tar.gz` archive. `include/neat/genai.h`, `include/genai/`, and Co
 | Serves one or more models over HTTP to a browser, UI, or remote client | `genai::GenAIServer` / `pyneat.genai.GenAIServer` |
 | Runs GenAI as one stage inside a larger `Graph` | `genai::graphs::VisionLanguage(...)` or `genai::graphs::SpeechTranscriber(...)` |
 
-Direct in-process calls are the simplest path for embedded logic and tests. Choose
-`GenAIServer` when the boundary is HTTP. Choose it also when the same process already holds a
+Direct in-process calls are the simplest path for embedded logic and tests. Use
+`GenAIServer` when the same process already holds a
 Neat `Model`: a GenAI model and a Neat `Model` cannot be built in one process
 ([core#1564](https://github.com/sima-neat/core/issues/1564)). With the GenAI model built first,
 building the `Model`'s graph ends the process after `get_handle:FATAL:cannot respecify argc/argv`.
@@ -74,5 +74,5 @@ encrypts traffic.
 ## GenAI in a graph
 
 GenAI graph fragments follow the same named-endpoint rules as other graphs:
-[graph topologies](graph-topologies.md). In Python they are
+[Build the graph](graph-topologies.md#build-the-graph). In Python they are
 `pyneat.genai.graphs.vision_language(...)` and `pyneat.genai.graphs.speech_transcriber(...)`.

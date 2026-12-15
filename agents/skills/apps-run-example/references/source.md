@@ -31,19 +31,31 @@ not ignore, so the copy builds what the user sees:
 git ls-files -z --cached --others --exclude-standard -- . ':!portal' ':!docs' \
   | tar --null -T - -czf /tmp/apps-src.tgz
 scp /tmp/apps-src.tgz sima@<devkit>:
-ssh sima@<devkit> 'rm -rf ~/apps-src && mkdir ~/apps-src && tar -xzf ~/apps-src.tgz -C ~/apps-src'
+ssh sima@<devkit> 'mkdir -p ~/apps-src && cd ~/apps-src \
+  && find . -mindepth 1 -maxdepth 1 ! -name prebuilt-apps -exec rm -rf {} + && tar -xzf ~/apps-src.tgz'
 ```
 
 `portal/` and `docs/` hold the Apps Portal and documentation, which the build does not read,
-and leaving them out cuts the copy to about a fifth. Copy the checkout again after each
-change, and keep its `prebuilt-apps/models/` on the DevKit, because the models are large.
+and leaving them out cuts the copy to about a fifth. Copy the checkout again after each change.
+The command replaces the source and the build directory, and keeps `prebuilt-apps/` with its
+large `models/`.
 
 ## The Core
 
 `./build.sh --only-resolve-neat-core` writes `deps/neat-core.json` and prints the Core the
 checkout builds against as `<ref>-<spec>`, as `CONTRIBUTING.md` "Dependency Selection"
-describes. A branch takes the Core branch of the same name, or `develop`. Compare that file
-with `neat --json` on the DevKit by the three checks of the customer skill's
+describes. A branch takes the Core branch of the same name, or `develop`. The script reads the
+branch from git. Name it in `NEAT_APPS_DEPENDENCY_BRANCH` where git cannot: a copy on the
+DevKit has no `.git` and silently takes `develop`, and a local `pr-<number>` branch is not the
+name Core knows. For a pull request, `<branch>` is its head branch. Set the variable for
+`--only-install-neat-core` too:
+
+```bash
+NEAT_APPS_DEPENDENCY_BRANCH=<branch> ./build.sh --only-resolve-neat-core
+```
+
+Compare `deps/neat-core.json` with `neat --json` on the DevKit by the three checks of the
+customer skill's
 [environment](../../../../skills/sima-run-example/references/environment.md#check-the-core).
 
 `./build.sh` without `--all` builds against the Core already installed where it runs, not
@@ -120,9 +132,11 @@ export CMAKE_PREFIX_PATH=$R/usr
 ENV
 ```
 
-Run `source ~/core-<spec>/env.sh` before `./build.sh` and in the same command as every run.
-After the build, `ldd` on the executable shows `libsima_neat` from that folder. The download
-also holds the matching `pyneat-<version>-*.whl`. For Python, install it into the venv of
-[Python](#python) in place of the `.pth` line, because the installed PyNeat belongs to the
-installed Core. Name the unpacked Core in the result.
+Run `source ~/core-<spec>/env.sh` in the same command as the build and as every run. Build with
+`./build.sh --clean` the first time after you switch to this Core or back, because CMake keeps
+the Core it found first in its cache and ignores the new path. After the build, `ldd` on the
+executable shows `libsima_neat` from that folder. The download also holds the matching
+`pyneat-<version>-*.whl`. For Python, install it into the venv of [Python](#python) in place of
+the `.pth` line, because the installed PyNeat belongs to the installed Core. Name the unpacked
+Core in the result.
 
