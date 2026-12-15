@@ -1,20 +1,30 @@
 ---
 name: apps-review-pr
-description: Review a sima-neat/apps pull request, branch, or working diff for merge readiness. Use for a full review, for an author's self-review before requesting review, for a review of one example's change, and for judging whether a change should update the customer skills or the cheat sheet.
+description: Review a sima-neat/apps pull request, branch, or working diff for merge readiness. Use for a full review, for an author's self-review before requesting review, for a review of one example's change, and for judging whether a change should update the customer skills or their Core API pages.
 ---
 
 # Review an Apps Pull Request
 
 Review the complete affected example: entrypoints, configuration, tests, README, and preview.
 A changed line can break code it does not touch. `agents/coding-style.md`, `agents/rules.md`,
-and `CONTRIBUTING.md` own the rules. This skill says what to check and in which order, and
-each finding cites the owning file and section.
+and `CONTRIBUTING.md` own the rules. Cite the owning file and section for each
+finding. Review the change without editing the checkout or publishing comments. When a
+skill covers both reviewing and writing, use only its review guidance.
 
 Review the full diff from the merge base of the change and the pull request's target branch,
 and state the base and the revision reviewed. On a follow-up review, check each earlier
 finding against the current diff.
 
-## Steps
+## Scope the review
+
+Use the full diff to choose the checks that apply. Follow shared changes into the examples
+that depend on them. For a skill change, try a representative request and a nearby
+request that should take a different path. See the
+[skill behavior cases](../../references/skill-behavior.md). Check which actions the agent
+would take. For customer skills, check that the shipped files work on their own.
+Use isolated examples for actions that would change external state. Distinguish a walkthrough from an observed run.
+
+## Review checks
 
 1. Read the linked issue and the pull request description. List every behavior the change
    claims. Check the description against `agents/skills/apps-write-pr-description/SKILL.md` and
@@ -26,11 +36,13 @@ finding against the current diff.
    output, and the example's own logic. Individually valid API calls do not prove the topology
    fits the requirement, so judge it with `skills/sima-application-builder/SKILL.md`. The step
    is done when every claimed behavior maps to code you read, or is reported missing.
-4. Check every item under Shape and under Evidence, and report each one that fails.
-5. Compare the change with the customer skills and the cheat sheet, as `agents/rules.md`
-   "Skills and cheat sheet" defines. Check each Core API the change uses or changes against
-   its page in `docs/neat-api-cheat-sheet/`, each added lesson against "Generalize", and each
-   lesson "Lift" covers for its copy in `skills/`. Name the file and the text to add or change.
+4. Apply Shape and Evidence to each affected area. Report failures and mark missing
+   evidence for applicable checks as `not verified`.
+5. Compare the change with the customer skills, as `agents/rules.md` "Skills and Core API
+   pages" defines. Check each Core API the change uses or changes against its page in
+   `skills/sima-application-builder/references/core-api/`, each added lesson against
+   "Generalize", and each changed skill file against "Structure". Name the file and the text
+   to add or change.
 6. Report the two verdicts `AGENTS.md` requires, then the findings.
 
 ## Shape
@@ -50,9 +62,11 @@ finding against the current diff.
   model under the exception to "Where code goes" #1 when the models' orchestration does not
   really differ. Report each comment
   that restates the code, runs past two lines, or carries evidence that belongs in the pull
-  request or the cheat sheet.
+  request or a Core API page.
 - **Behavior:** the example meets `agents/rules.md` "Behavior": matched languages, Insight for
-  real-time visualization, and measured performance changes.
+  real-time visualization, and measured performance changes. For each Core option the
+  example sets, check what changes after Core applies defaults and presets. Report settings
+  that have no effect.
 - **Config:** keys follow `agents/rules.md` "Config keys". Compare each key the change adds
   with every `meaning` in `examples/config-keys.yaml`, and report a key that renames or
   restates in another unit a setting a listed key covers, naming the key to use. Report an
@@ -68,8 +82,10 @@ finding against the current diff.
 - **Demonstration:** every prerequisite meets `agents/rules.md` "Documentation and
   publication". A fixture a test creates does not count.
 - **Outputs:** what the customer sees is true. Inspect printed results, saved files, overlays,
-  labels, and metadata, including a run with no detections when one applies. Each number names
-  what it measures and its unit, and a failed operation reports a failure.
+  labels, and metadata, including a run with no detections when one applies. Check that the
+  example distinguishes a valid empty result from a missing or incorrect result.
+  Compare the preview with the output of this version. Each number names what it measures
+  and its unit, and a failed operation reports a failure.
 - **Models:** the README's model source matches the example's `tests/test-scope.yaml` and
   follows the order `CONTRIBUTING.md` gives.
 - **Documentation:** read every added, changed, or deleted Markdown file as customer content.
@@ -110,7 +126,9 @@ finding against the current diff.
 - **Package:** one customer workflow works from the package: install with
   `sima-cli neat install apps@<branch>`, configure, run, and inspect the result, and the
   description records it. Report source-only paths, missing packaged files, and customer
-  options spread across config, CLI arguments, and environment variables. When sima-cli runs
+  options spread across config, CLI arguments, and environment variables. Trace each runtime
+  asset to the path the example reads in the installed bundle and, when supported, in the
+  single example fetched by `scripts/get-example.sh`. When sima-cli runs
   without a terminal and a newer sima-cli is published, its update question aborts the call.
   Set `SIMA_CLI_CHECK_FOR_UPDATE=0`, or `SIMA_CLI_AUTO_ACCEPT_UPDATE=1` to update instead.
 - **Commands:** README guidance and commands, including every model download, configuration

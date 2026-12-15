@@ -191,7 +191,7 @@ def show(row):
         cells = [number("ttft_ms", 1, "ms to first token"), number("decode_tps", 1,
                  "decode tokens/s"), number("prefill_tps", 1, "prefill tokens/s")]  # fmt: skip
     else:
-        cells = [number("per_s", 1, "per s"), number("latency_ms", 2, "ms")]
+        cells = [number("per_s", 1, "inferences/s"), number("latency_ms", 2, "ms")]
     cells += [number("som_power_w", 1, "W SoM"), row["accuracy"], row["license"]]
     print(f"{name}: " + ", ".join(cells))
     if row.get("workload"):
@@ -228,7 +228,13 @@ def numbers():
     found = {e["metadata"]["model_id"] for e in entries}
     known = {e["metadata"]["model_id"] for e in listed}
     lacks = "not in the Model Browser. Measure it on the DevKit"
-    messages = [f"{m}: {'no variant or task matched' if m in known else lacks}"
+
+    def unknown(model):
+        key = "".join(c for c in model.lower() if c.isalnum())
+        near = sorted(k for k in known if key and key in k.replace("_", "").replace("-", ""))
+        return f"not a model id. Ids that contain it: {', '.join(near)}" if near else lacks
+
+    messages = [f"{m}: {'no variant or task matched' if m in known else unknown(m)}"
                 for m in args.model if m not in found]  # fmt: skip
     messages += [] if entries or messages else ["No model matched."]
     if args.json:
