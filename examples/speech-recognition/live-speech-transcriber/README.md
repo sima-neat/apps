@@ -52,7 +52,7 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The default model is Parakeet TDT 0.6B v3. Download it from the [model browser](https://developer.sima.ai/models/) and unpack it with `sima-cli` 2.1.20 or newer:
+The default model is Parakeet TDT 0.6B v3. Download it from the [model browser](https://developer.sima.ai/models/) and unpack it with `sima-cli` 2.1.25 or newer, the first release whose licence check accepts the speech packages:
 
 ```bash
 sima-cli models download --id parakeet_tdt_0_6b_v3 --variant w8a16
