@@ -132,6 +132,26 @@ def test_configure_rejects_a_wrong_key_or_type(repo: Path, setting: str, error: 
     assert error in result.stderr
 
 
+def test_configure_switches_to_another_input_type(repo: Path) -> None:
+    (repo / "examples").mkdir(exist_ok=True)
+    shutil.copy(APPS_ROOT / "examples/config-keys.yaml", repo / "examples/config-keys.yaml")
+    command = ("configure.py", "streams", "--delete=input.fps", "--set=output.insight.host=h")
+    command += ("--set=input.source=camera-1", "--add=app.ssl_strict=true")
+    result = _script(repo, *command, "--add=input.usb.format=mjpeg")
+    assert result.returncode == 0, result.stderr
+    config = yaml.safe_load(_run_config(repo, "streams").read_text(encoding="utf-8"))
+    assert config["input"] == {"source": ["camera-1"] * 2, "usb": {"format": "mjpeg"}}
+    assert config["app"] == {"ssl_strict": True}
+
+    for option, error in (
+        ("--add=input.usb.fromat=mjpeg", "has no key input.usb.fromat"),
+        ("--add=inference.min_score=1", "Change it with --set"),
+        ("--delete=input.rtsp", "has no key input.rtsp"),
+    ):
+        result = _script(repo, *command, option)
+        assert result.returncode != 0 and error in result.stderr
+
+
 def test_configure_names_each_placeholder_and_removes_the_old_run_config(repo: Path) -> None:
     assert _configure_streams(repo).returncode == 0
     result = _script(repo, "configure.py", "streams", "--set", "input.fps=30")

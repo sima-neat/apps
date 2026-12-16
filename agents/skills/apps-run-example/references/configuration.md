@@ -2,14 +2,16 @@
 
 ## The config of a run
 
-`configure.py <example> [--from <packaged config>] [--set KEY=VALUE]...` writes
-`config.run.yaml` next to the packaged config, and the other scripts read it. The packaged config
+`configure.py <example> [--from <packaged config>] [--set KEY=VALUE]... [--add KEY=VALUE]...
+[--delete KEY]...` writes `config.run.yaml` next to the packaged config, and the other scripts read it. The packaged config
 stays unchanged. Each call starts from the packaged config again, so pass every key each time.
 
 | Option | Meaning |
 |---|---|
 | `--from` | The packaged config to start from, such as `config-30x720p20fps.yaml`. Default: `config.yaml`. |
 | `--set KEY=VALUE` | Sets one key. The key must exist in the packaged config, and the value must have its type. |
+| `--add KEY=VALUE` | Adds a key the packaged config does not have. `examples/config-keys.yaml` must list it, unless it starts with `app.`. |
+| `--delete KEY` | Deletes a key, or a section such as `input.rtsp`. |
 
 - A nested key is dotted, such as `output.insight.host`. An entry of a list of mappings has an
   index, such as `model[0].path`.
@@ -39,7 +41,16 @@ RTSP URL, set it and start no slot.
 **Images.** The packaged `input.source` names a folder of the bundle. For other images, set it to
 a folder under `prebuilt-apps/`.
 
-**Camera.** Set the keys that the README's `Configure` section names for the camera.
+**Another input type.** The packaged config holds only the keys of one input type. For a camera or
+an HTTP stream, set, add, and delete the keys that the README's `Configure` section names. For
+example, for a USB camera in `single-stream-object-detector`:
+
+```bash
+$PY $S/configure.py single-stream-object-detector --delete input.codec --delete input.rtsp \
+  --add input.usb.format=mjpeg --set input.type=usb --set input.source=<camera id> \
+  --set input.width=1280 --set input.height=720 --set input.fps=30 \
+  --set output.insight.host=<host>
+```
 
 ## Insight
 

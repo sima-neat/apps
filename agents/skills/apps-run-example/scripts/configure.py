@@ -10,7 +10,7 @@ import re
 from typing import Any
 
 import yaml
-from bundle import RUN_CONFIG, Example, UsageError, load_yaml, run_main
+from bundle import REPO, RUN_CONFIG, Example, UsageError, load_yaml, run_main
 
 PLACEHOLDER = re.compile(r"<[a-z0-9-]+>")
 KEY_PART = re.compile(r"([A-Za-z0-9_-]+)((?:\[[0-9]+\])*)")
@@ -54,19 +54,51 @@ def new_value(key: str, old: Any, text: str) -> Any:
     return value
 
 
-def set_key(config: dict[str, Any], key: str, text: str) -> tuple[Any, Any]:
+def find_key(config: dict[str, Any], key: str) -> tuple[Any, str | int]:
+    """The mapping or list that holds `key`, and the last step of `key` in it."""
     steps = parse_key(key)
     parent: Any = config
     try:
         for step in steps[:-1]:
             parent = parent[step]
-        old = parent[steps[-1]]
+        parent[steps[-1]]
     except (KeyError, IndexError, TypeError):
         raise UsageError(
             f"the packaged config has no key {key}. Its keys: {', '.join(leaves(config))}"
         ) from None
-    parent[steps[-1]] = new_value(key, old, text)
-    return old, parent[steps[-1]]
+    return parent, steps[-1]
+
+
+def set_key(config: dict[str, Any], key: str, text: str) -> tuple[Any, Any]:
+    parent, name = find_key(config, key)
+    old = parent[name]
+    parent[name] = new_value(key, old, text)
+    return old, parent[name]
+
+
+def add_key(config: dict[str, Any], key: str, text: str) -> Any:
+    """Add a key that another input type reads, such as input.usb.format."""
+    # Keys under app. belong to one example, so the registry does not list them.
+    registry = load_yaml(REPO / "examples" / "config-keys.yaml")
+    if key not in registry and not key.startswith("app."):
+        raise UsageError(f"examples/config-keys.yaml has no key {key}")
+    *sections, name = key.split(".")
+    parent: Any = config
+    for section in sections:
+        parent = parent.setdefault(section, {})
+        if not isinstance(parent, dict):
+            raise UsageError(f"{key}: {section} of the packaged config holds no keys")
+    if name in parent:
+        raise UsageError(f"the packaged config has the key {key}. Change it with --set")
+    parent[name] = new_value(key, None, text)
+    return parent[name]
+
+
+def split_assignment(option: str, assignment: str) -> tuple[str, str]:
+    key, separator, text = assignment.partition("=")
+    if not separator:
+        raise UsageError(f"{option} takes KEY=VALUE, got '{assignment}'")
+    return key, text
 
 
 def leaves(value: Any, key: str = "") -> dict[str, Any]:
@@ -89,6 +121,12 @@ def main() -> int:
     parser.add_argument(
         "--set", dest="values", action="append", default=[], metavar="KEY=VALUE", help="repeatable"
     )
+    parser.add_argument(
+        "--add", action="append", default=[], metavar="KEY=VALUE", help="a new key; repeatable"
+    )
+    parser.add_argument(
+        "--delete", action="append", default=[], metavar="KEY", help="a key or section; repeatable"
+    )
     args = parser.parse_args()
 
     example = Example(args.example)
@@ -101,10 +139,15 @@ def main() -> int:
     config = load_yaml(example.config_dir / args.base)
 
     changes = []
+    for key in args.delete:
+        parent, name = find_key(config, key)
+        del parent[name]
+        changes.append(f"  {key}: deleted")
+    for assignment in args.add:
+        key, text = split_assignment("--add", assignment)
+        changes.append(f"  {key}: added {add_key(config, key, text)}")
     for assignment in args.values:
-        key, separator, text = assignment.partition("=")
-        if not separator:
-            raise UsageError(f"--set takes KEY=VALUE, got '{assignment}'")
+        key, text = split_assignment("--set", assignment)
         old, new = set_key(config, key, text)
         changes.append(f"  {key}: {old} -> {new}")
 
