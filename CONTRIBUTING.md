@@ -62,8 +62,14 @@ The validator requires these sections in order:
 Each section is one step the customer takes, in that order, and every command
 runs as written from `prebuilt-apps/`. Optional sections go in these places:
 
-- a `Prepare <input>` section, such as `Prepare Insight`, after `Prepare the Model`
-- `Expected Result`, `Troubleshooting`, and `Performance` after `Run`
+- a `Prepare <input>` section, such as `Prepare Insight`, after `Prepare the Model`.
+  When it runs a Python command that needs the example's dependencies, it runs
+  `pip install -r ${APP_DIR}/src/python/requirements.txt` once, before that command,
+  and `Run` does not repeat it.
+- `Expected Result`, `Output Metadata`, `API`, `Troubleshooting`, and `Performance`
+  after `Run`. `Output Metadata` and `API` each link, by its
+  `https://github.com/sima-neat/apps/blob/main/examples/<category>/<example>/` URL,
+  to `OUTPUT_METADATA.md` or `API.md` next to the README.
 
 Keep each section minimal and precise. `Concept` starts with the one- or
 two-sentence portal summary, then shows the graph topology as an image,
@@ -103,7 +109,8 @@ The installed workflow must:
 - use packaged `src/python/` entrypoints or supported wrappers for Python
 - keep clone, CMake, build, and test commands out of the primary workflow
 
-The installed package excludes CMake files and tests. List only packaged files
+The installed package holds only `README.md`, `run.sh`, `setup.sh`, and `src/` of
+each example, without CMake files and tests. List only packaged files
 under `Source Files`, and describe C++ source as implementation reference.
 Link `Development From Source` back to this guide instead of copying build and
 test instructions into every example.

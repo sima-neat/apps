@@ -107,6 +107,8 @@ Do not copy the packaged configuration into the README. Keep a focused snippet o
 
 ### Python
 
+Keep `pip install` here only when no earlier section ran it. When a `Prepare` section runs a Python command that needs the example's dependencies, such as a calibration, run `pip install -r ${APP_DIR}/src/python/requirements.txt` once there, before that command, and keep only `source` and `python3` here.
+
 ```bash
 source ~/pyneat/bin/activate
 pip install -r ${APP_DIR}/src/python/requirements.txt
@@ -125,6 +127,18 @@ Show the lines the run prints, copied from a real run:
 ```
 
 For files, name the output folder and the file name pattern, such as one `<image>_<model>.png` in `output.dir` per input image. For Insight, say what each channel shows.
+
+## Output Metadata
+
+Keep this section only when the example sends metadata that a reader parses. Write the schema in `OUTPUT_METADATA.md` next to this README. The bundle does not ship that file, so link it by its GitHub URL:
+
+[Output Metadata](https://github.com/sima-neat/apps/blob/main/examples/<category>/<example>/OUTPUT_METADATA.md)
+
+## API
+
+Keep this section only when the example serves an API. Write the routes in `API.md` next to this README, and link it the same way:
+
+[API](https://github.com/sima-neat/apps/blob/main/examples/<category>/<example>/API.md)
 
 ## Troubleshooting
 
