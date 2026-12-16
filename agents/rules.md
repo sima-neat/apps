@@ -12,6 +12,13 @@ Place each piece of code by the first question it answers yes to:
    node, build a `Run`, or push to or pull from one? It is part of the Neat flow and goes in
    the entrypoint, `src/python/main.py` and `src/cpp/main.cpp`, even when other examples hold
    the same lines.
+
+   Exception: when `model.id` chooses between models whose orchestration differs, such as how
+   each splits its input, carries state between calls, and decodes its outputs, each model gets
+   one class in `utils/`, named for the model. The class holds everything that model needs: its
+   Neat options, `Model`, graph, run, and its own pre- and postprocessing. Code repeated between
+   the classes is expected. `main` loads the config, picks the class from `model.id`, and runs
+   it. The README's Concept names each class's file.
 2. Would every example need it around a Neat API call? It is a Core gap: write the smallest
    workaround in the example with a one-line comment naming what Core lacks. The review
    reports it as a Core candidate, and the maintainer decides which become Core issues. An
@@ -23,7 +30,7 @@ Place each piece of code by the first question it answers yes to:
 
 | Place | Holds | Examples |
 |---|---|---|
-| Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
+| Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown, or each model's class under the exception to #1 | `main.py`, `main.cpp` |
 | `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the tiny drone tracker's `tracker.*` |
 | `src/host/`, `src/host/utils/` | A second program that runs on the PC a PCIe card is plugged into, built there from source and not packaged, and its own logic | PCIe high-density `main.cpp`, `frame_tracker.h` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
@@ -69,6 +76,9 @@ Place each piece of code by the first question it answers yes to:
   example's model uses those classes. An example keeps no label file of its own: one that
   still has a copy deletes it and names the shared file in its conversion pull request. A
   config names it as `model.labels: support/labels/<file>`, read from the working directory.
+  A language-label file is named for its model, `support/labels/<model>_languages.txt`, and the
+  example's code that runs that model names it, because the model decides which languages it
+  reads.
   A label set with another order or count, such as COCO's 80 classes and its 91 class IDs, is
   its own file. A class ID that names no class has the line `N/A`.
 - Platform tooling owns provisioning, recovery, and setup of the host, network, mounts,
@@ -201,7 +211,7 @@ Place each piece of code by the first question it answers yes to:
   customer information, internal material, agent plans, scratch notes, and build or runtime
   artifacts stay elsewhere.
 
-## Skills and cheat sheet
+## Skills and Core API pages
 
 `skills/sima-application-builder`, `skills/sima-application-optimizer`, and
 `skills/sima-application-containerizer` teach customers' agents the public Neat APIs for any
@@ -212,42 +222,57 @@ container on a DevKit. `skills/sima-run-example` runs an installed example from 
 example needs, such as its input, catalog video, FPS, keys, or `Expected Result`, keeps that
 contract, and a change to the contract updates the skill's references in the same pull
 request. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
-`agents/`, `docs/neat-api-cheat-sheet/`, or other repository files.
+`agents/` or other repository files.
 
-`docs/neat-api-cheat-sheet/` holds one page per Core API, with its options, defaults, and C++
-and Python differences, for contributors' agents. This repository's conventions stay in `agents/`
-and `CONTRIBUTING.md`.
+`skills/sima-application-builder/references/core-api/` holds one page per Core API, with
+its options, defaults, pitfalls, and C++ and Python differences. Customers' agents and this
+repository's agents read the same pages, and
+[references/core-api-pages.md](references/core-api-pages.md) says how a page is written. This
+repository's conventions stay in `agents/` and `CONTRIBUTING.md`.
 
 Every pull request feeds what its work taught back into these files:
 
-- **Check:** before an example uses, sets, or changes a Core API, read its cheat sheet page
+- **Check:** before an example uses, sets, or changes a Core API, read its Core API page
   and compare it with the header and `python/src/module.cpp` at the Core that
   `deps/manifest.json` names as `neat-core`. A wrong or missing option, default, or language
   difference is fixed in the same pull request.
 - **Lesson:** a finding the work established, by reading Core source or by a measurement on a
-  board, goes where it applies:
+  board, goes into the one file that owns it:
 
   | The finding is about | It goes in |
   |---|---|
-  | An API option, default, error, or behavior | Its page in `docs/neat-api-cheat-sheet/`, following `docs/neat-api-cheat-sheet/TEMPLATE.md` |
-  | A node, link, or topology pattern, and when to choose it | `skills/sima-application-builder/references/` |
+  | An API option, default, error, or behavior | Its page in `skills/sima-application-builder/references/core-api/` |
+  | Which model to choose, compare, or download | `skills/sima-application-builder/references/choose-model.md` |
+  | Which input, node, link, or topology to choose | `skills/sima-application-builder/references/choose-topology.md` |
+  | A code pattern that spans several APIs | `skills/sima-application-builder/references/patterns.md` |
+  | Results on Insight, stdout, or a display | `skills/sima-application-builder/references/output.md` |
+  | Building, deploying, running, or checking an application | `skills/sima-application-builder/references/build-and-run.md` |
   | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
   | How to measure a KPI on a DevKit | `skills/sima-application-optimizer/references/measurement.md` |
   | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-application-containerizer/references/` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 
-- **Lift:** a cheat sheet pitfall or behavior that changes how any application should be
-  built or tuned, such as `GraphLinkOptions::queue_depth` adding no buffering, also goes into
-  the matching skill reference, written in full there.
 - **Generalize:** write a lesson brief and to the point, as general as it holds, as a rule
   with its condition: when X, do Y, because Z. Write it by [the language rules](references/writing.md#language). It names the condition, not the example where it
   was found, and holds for any application that meets the condition. A fact that holds only for one example stays in that example's README.
   A fact about one API, such as a `BoxDecodeType` value or an option default, is stated
   exactly, because it holds wherever that API is used.
-- **Correct:** a statement the work proves wrong is fixed in the same pull request, in
-  `skills/` and in the cheat sheet, even when the pull request is about something else.
+- **Correct:** a statement the work proves wrong is fixed in the same pull request, even when
+  the pull request is about something else.
 - **Merge:** extend or generalize an existing statement before adding a new one, so each fact
-  lives in one place within `skills/` and once in the cheat sheet.
+  lives in one place within `skills/`.
+- **Structure:** an agent opens `SKILL.md` first and a reference only when `SKILL.md` sends it
+  there, so `tests/scripts/test_customer_skills.py` holds the builder and the optimizer to
+  this:
+  - `SKILL.md` names every reference, script, and Core API page with the situation that calls
+    for it.
+  - A reference links another reference at one heading, never as a whole file. A Core API
+    page links only `SKILL.md` and other pages.
+  - A skill names another skill's reference in prose with the heading in quotes, such as
+    the builder's `output.md` reference ("Insight"), because no link leaves its skill's
+    folder.
+  - A file over 100 lines opens with a contents list.
+  - No link leaves its skill's folder.
 
 Keep routing in `SKILL.md` and detail in `references/`. `version` in `playbook.yml` stays
 unchanged. The pull request description lists each change under

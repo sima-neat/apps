@@ -19,6 +19,8 @@ Its comments list the other input types and the keys each reads.
 | `input.type: usb` or `mipi` | a camera on the DevKit | the camera, found as `Configure` says |
 | `input` with only `width`, `height`, and `fps` | the MIPI camera the README names, one stream | the camera, found as `Configure` says |
 | `input.type: http` | an MJPEG stream over HTTP | an Insight stream or a camera URL |
+| `input.source` set to a `.wav` file, such as `assets/datasets/speech/sample.wav`, with no `input.type` or `input.type: file` | a recording | the shipped WAV file under `assets/datasets/speech/`; a speech example |
+| `input.type: microphone` | a microphone on the DevKit | an ALSA capture device that `arecord -L` lists, set in `input.source`; `live-speech-transcriber` only |
 | no `input` | nothing to supply, such as a GenAI example | the README's `Configure` section |
 
 An example that takes several input types sets one in the packaged config. Run that type
@@ -35,6 +37,14 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
   exactly.
 - For images, the README names the folder under `assets/datasets/`, and the config's
   `input.source` or `io.input_dir` holds the same folder.
+- For speech, the README names the shipped recording, `assets/datasets/speech/sample.wav`,
+  and the packaged config reads it. Use it unless the user asked for a microphone. Only
+  `live-speech-transcriber` records one: set `input.type: microphone` and `input.source` to
+  a capture device from `arecord -L` on the DevKit, as the README's `Configure` section
+  says. Ask the user to start speaking when the first line appears and to keep speaking;
+  recording starts before the model loads, the first words appear once it has loaded, and
+  the run ends only when stopped.
+  `speech-transcriber` reads only WAV files, so tell the user that and run it on a WAV file.
 
 If the README names no catalog video, choose one as
 [Insight](insight.md#choose-a-catalog-video) says, and tell the user which video you chose and
@@ -73,6 +83,11 @@ in the sky, ask the user for a video or an RTSP URL.
   the file exists and holds the rows the README describes.
 - For Insight output, the video and metadata counters of every channel the run sends to rise,
   as [Insight](insight.md#check-the-output) says.
+- For a speech example, the first line names the model and the source, and the transcript
+  streams onto one line below it. With the shipped WAV, the words `Expected Result` quotes
+  appear, from `severe weather` at the start to `primitive tools` at the end, and the run
+  ends with `transcribed in <seconds> s`. With a microphone, the run prints words as the
+  user speaks and, once you stop it, `stopped after <seconds> s`.
 - No line that `Troubleshooting` lists as an error appears.
 - The run finds something, not only that it sends. Insight counts metadata messages, and an
   example sends one per frame even when it finds nothing, so its counters rise for an empty
