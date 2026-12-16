@@ -65,10 +65,19 @@ class Receiver:
                 sock.setblocking(False)
                 self._selector.register(sock, selectors.EVENT_READ, (kind, channel))
 
-    def receive(self, seconds: float, running: Callable[[], bool] = lambda: True) -> None:
-        """Receive for `seconds`, or until `running` returns False."""
-        end = time.monotonic() + seconds
+    def receive(
+        self, seconds: float, running: Callable[[], bool] = lambda: True, startup: float = 0
+    ) -> None:
+        """Receive until `seconds` after the first metadata, or until `running` returns False.
+
+        The first metadata may take `startup` seconds, because an example loads its models first.
+        """
+        end = time.monotonic() + startup + seconds
+        waiting = True
         while time.monotonic() < end and running():
+            if waiting and any(self.messages):
+                waiting = False
+                end = time.monotonic() + seconds
             for key, _ in self._selector.select(0.5):
                 kind, channel = key.data
                 while True:

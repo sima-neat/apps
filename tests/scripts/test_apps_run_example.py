@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -16,6 +18,7 @@ APPS_ROOT = Path(__file__).resolve().parents[2]
 SKILL_SCRIPTS = Path("agents/skills/apps-run-example/scripts")
 sys.path.insert(0, str(APPS_ROOT / SKILL_SCRIPTS))
 
+import verify
 from count_results import Receiver, summarize
 
 STREAM_CONFIG = """\
@@ -254,6 +257,32 @@ def test_verify_results_fails_when_the_example_finds_nothing(
     assert result.returncode == code, result.stdout + result.stderr
     assert "stream 1: " + ("100%" if code == 0 else "0%") in result.stdout
     assert not _run_config(repo, "streams").with_name("config.count.yaml").exists()
+
+
+def test_verify_results_waits_for_an_example_that_loads_slowly(repo: Path) -> None:
+    main = repo / "prebuilt-apps/examples/detection/streams/src/python/main.py"
+    main.write_text(STREAM_MAIN.replace('print("ready")', "time.sleep(4)"), encoding="utf-8")
+    assert _configure_streams(repo).returncode == 0
+    options = ("--language", "python", "--python", sys.executable, "--seconds", "1")
+    result = _script(repo, "verify.py", "results", "streams", *options)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(("startup", "passed"), [(60, True), (0, False)])
+def test_verify_output_waits_for_an_example_that_loads_slowly(
+    monkeypatch: pytest.MonkeyPatch, startup: float, passed: bool
+) -> None:
+    readings = iter([0, 0, 0, 5])  # The counter rises only between the second two readings.
+    monkeypatch.setattr(
+        verify, "channel_counters", lambda _: {0: {"metadata": {"messages_received": next(readings)}}}
+    )
+    monkeypatch.setattr(verify.run, "running", lambda _: True)
+    config = {
+        "input": {"source": "rtsp://127.0.0.1:8554/src1"},
+        "output": {"video_enabled": False, "insight": {"video_port_base": 9000}},
+    }
+    args = argparse.Namespace(insight="", first_channel=None, seconds=0, startup=startup)
+    assert verify.check_insight(config, {"started": time.time()}, args) is passed
 
 
 def _free_port() -> int:

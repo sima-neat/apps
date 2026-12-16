@@ -41,9 +41,11 @@ and exits 0 only when all pass:
   input image, or a report file, and no empty file.
 - **Insight example:** the example runs, and the video and metadata counters of each channel rise
   between two readings. If Insight runs in the SDK with remapped ports, pass `--first-channel 0`.
+  The readings repeat until 180 seconds after the start, because an example loads its models
+  before it sends. `--startup <seconds>` changes that limit, also for `results`.
 
-`verify.py results <example> [--language cpp|python]` runs the example once more for 40 seconds
-with its output sent to the script instead of Insight. For each stream, it prints how many
+`verify.py results <example> [--language cpp|python]` runs the example once more with its
+output sent to the script instead of Insight, until 40 seconds after the first message. For each stream, it prints how many
 messages hold results, and it fails when fewer than half do. A failure means that the input
 shows nothing the model finds, or that the example is broken. Look at the input before you
 decide. `--min-share 0.1` fits an input that shows its objects only at times. Say so in the

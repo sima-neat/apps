@@ -45,29 +45,40 @@ def channel_counters(insight: str) -> dict[int, dict[str, Any]]:
 
 
 def check_insight(
-    config: dict[str, Any], state: dict[str, Any], insight: str, first: int | None, seconds: float
+    config: dict[str, Any], state: dict[str, Any], args: argparse.Namespace
 ) -> bool:
     if not check(run.running(state), "the example runs"):
         return False
-    output = config["output"]
+    output, first = config["output"], args.first_channel
     if first is None:
         first = output["insight"]["video_port_base"] - 9000
     counters = [("metadata", "messages_received")]
     if output.get("video_enabled", True):
         counters.insert(0, ("rtp", "packets_received"))
 
-    before = channel_counters(insight)
-    time.sleep(seconds)
-    after = channel_counters(insight)
+    channels = range(first, first + max(1, len(sources(config))))
+
+    def read() -> dict[str, int]:
+        stats = channel_counters(args.insight)
+        return {
+            f"channel {channel}: {name}": ((stats.get(channel) or {}).get(group) or {}).get(name, 0)
+            for channel in channels
+            for group, name in counters
+        }
+
+    while True:
+        before = read()
+        time.sleep(args.seconds)
+        after = read()
+        rising = all(after[name] > before[name] for name in before)
+        # An example loads its models before it sends.
+        loading = time.time() < state["started"] + args.startup
+        if rising or not loading or not run.running(state):
+            break
     passed = True
-    for channel in range(first, first + max(1, len(sources(config)))):
-        for group, name in counters:
-            old, new = (
-                ((stats.get(channel) or {}).get(group) or {}).get(name, 0)
-                for stats in (before, after)
-            )
-            passed &= check(new > old, f"channel {channel}: {name} {old} -> {new}")
-    return check(run.running(state), f"the example still runs after {seconds:g} s") and passed
+    for name, old in before.items():
+        passed &= check(after[name] > old, f"{name} {old} -> {after[name]}")
+    return check(run.running(state), "the example still runs") and passed
 
 
 def check_results(example: Example, config: dict[str, Any], args: argparse.Namespace) -> bool:
@@ -86,7 +97,7 @@ def check_results(example: Example, config: dict[str, Any], args: argparse.Names
         path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
         state = run.start(example, args.language, args.python, COUNT_CONFIG)
         try:
-            receiver.receive(args.seconds, lambda: run.running(state))
+            receiver.receive(args.seconds, lambda: run.running(state), args.startup)
         finally:
             stopped = run.stop(state)
     finally:
@@ -116,6 +127,9 @@ def main() -> int:
     results.add_argument("--seconds", type=float, default=40, help="how long to count (40)")
     results.add_argument("--min-share", type=float, default=0.5, help="of messages (0.5)")
     for sub in (output, results):
+        sub.add_argument(
+            "--startup", type=float, default=180, help="how long the first output may take (180)"
+        )
         sub.add_argument("example", help="example folder name")
     args = parser.parse_args()
 
@@ -126,9 +140,7 @@ def main() -> int:
     elif reads_images(config):
         passed = check_files(config, run.read_state(example))
     else:
-        passed = check_insight(
-            config, run.read_state(example), args.insight, args.first_channel, args.seconds
-        )
+        passed = check_insight(config, run.read_state(example), args)
     return 0 if passed else 1
 
 
