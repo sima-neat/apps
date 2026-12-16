@@ -89,11 +89,12 @@ the model like any other. `speech-transcriber` runs this way.
 A GenAI model behind a server the example calls is not downloaded: `scripts/download_models.sh`
 fails on a `source: huggingface` entry. Name the model and its `repo` under `models` in
 `tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
-that needs the model skips, with `skip_unless_e2e_ready`, unless the GenAI server the shipped
-config names answers, and the pull request records its run by hand on a DevKit with the server
-running. A second end-to-end test runs the example with the client set to a closed port and
-asserts what the README promises for a server that is not running, because that needs no
-model.
+that needs the model skips, with `skip_unless_e2e_ready`, unless the model directory the
+shipped config names in `genai.model_dir` exists, and the pull request records its run by hand
+on a DevKit with the model downloaded. The other end-to-end tests run the example with the
+model switched off, as `app.describe: false` does, and assert what the README promises without
+it, because that needs no model. Unit tests of the code that calls the model run it against a
+stand-in with the model's `run()`, so they need no MLA.
 
 ## Where other checks live
 
