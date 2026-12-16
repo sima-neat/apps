@@ -54,7 +54,9 @@ command from the bundle root, as the README does.
 SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install --json apps
 ```
 
-A newer bundle exists when the installed `spec` does not start with it. To learn its Core without
+For an installed `main` or release bundle, a newer one exists when its `spec` does not start with
+`resolved_spec`. A bundle of another branch is not older than `main`: keep it when its Core matches.
+To learn its Core without
 installing it, read `deps/neat-core.json` from the download, and remove the folder after:
 
 ```bash
@@ -141,8 +143,10 @@ dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL 
 ```
 
 Keep `||` and `;` as written: after `&&`, the SSH command does not return. For Python, replace
-`stdbuf -oL -eL <binary>` with `python3 -u <script>`. Before a launcher script such as `run.sh`, use
-neither, because `stdbuf` breaks its pipelines, and set `PYTHONUNBUFFERED=1`.
+`stdbuf -oL -eL <binary>` with `~/pyneat/bin/python3 -u <script>`, because the system Python has no
+PyNeat. If you installed the requirements with `--target`, put `env PYTHONPATH=<folder>` before it.
+Before a launcher script such as `run.sh`, use no `stdbuf`, because it breaks the script's pipelines,
+and put `env PYTHONUNBUFFERED=1` there.
 
 Stop only that process, and check first that the ID still belongs to it. `SIGINT` comes first,
 because a C++ example of a released bundle prints its last lines only then. A Python example started

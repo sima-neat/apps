@@ -25,8 +25,8 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
    names, the run command, and `Expected Result`, as [requirements](references/requirements.md)
    says.
 
-4. **Find Insight**, if the example reads RTSP or sends to Insight, as
-   [Insight](references/insight.md) says. Choose the video, the free source slots, and the first
+4. **Find Insight**, if the example reads RTSP, sends to Insight, or has the user open an Insight
+   page, as [Insight](references/insight.md) says. Choose the video, the free source slots, and the first
    free channel. Start nothing yet.
 
 5. **Show the plan and wait.** Steps 1 to 4 only read. Print:
@@ -51,9 +51,13 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
 7. **Prepare.** From the bundle root, run the README's `Prepare the Model` commands for each model
    the config names, then each other `Prepare` section that makes a file the run reads. Skip what
    exists. Set `SIMA_CLI_CHECK_FOR_UPDATE=0` for each `sima-cli` command, because its update
-   question stops an agent's shell. Then start the input, as
-   [Insight](references/insight.md#start-the-input-stream) says. If the user gave a URL, start no
-   slot.
+   question stops an agent's shell. Then supply the input:
+   - an RTSP stream from Insight, as [Insight](references/insight.md#start-the-input-stream) says
+   - an RTSP URL the user gave: start no slot, and check from the DevKit that it answers, with
+     `ffprobe` if it is there, otherwise by the source line the example prints in step 9
+   - images, a recording, a camera, or a microphone, as
+     [requirements](references/requirements.md#the-input-the-readme-names) and the README's
+     `Configure` section say
 
 8. **Set the config.** Copy it once to `<name>.orig` in its folder. Change only the keys of the
    plan, each on its own line, and keep a space before a comment's `#`. No `<placeholder>` may be
