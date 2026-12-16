@@ -23,6 +23,11 @@ from typing import NamedTuple
 
 import yaml
 
+# The app runs frames in parallel on its own threads, so the OpenBLAS that OpenCV bundles for
+# cv2.gemm uses one thread; its idle workers otherwise spin on every core. OpenBLAS reads this
+# when cv2 is first imported, which the shared RTSP helper below already does.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 # The helpers the examples share live in <apps root>/support/python.
 for apps_root in Path(__file__).resolve().parents:
     if (apps_root / "support" / "python" / "sima_examples").is_dir():
@@ -252,15 +257,12 @@ class MatchStats:
 
 def load_runtime_dependencies() -> None:
     global cv2, np, pyneat
-    # The app runs frames in parallel on its own threads, so OpenCV and the OpenBLAS it bundles
-    # for cv2.gemm each use one thread. Their idle workers otherwise spin at full CPU between
-    # calls and take every core of the board.
-    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     import cv2 as cv2_module
     import numpy as np_module
     import pyneat as pyneat_module
 
     cv2, np, pyneat = cv2_module, np_module, pyneat_module
+    # The app runs frames in parallel on its own threads, so OpenCV uses one thread.
     cv2.setNumThreads(1)
 
 
