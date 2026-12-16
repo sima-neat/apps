@@ -69,8 +69,9 @@ version = core.get("version")
 release = re.fullmatch(r"v([0-9].*)", ref)
 same = origin.get("vulcanRef") == ref and bool(version) and (
     version == release.group(1) if release else version.endswith("." + spec))
-# A wheel name writes "-" and "_" of the Core version as ".".
-same_pyneat = bool(version) and pyneat == re.sub("[-_]", ".", version)
+# PyNeat can spell the "-" of a branch name as "_" or ".".
+spelled = [re.sub("[-_]", ".", text or "") for text in (version, pyneat)]
+same_pyneat = bool(version) and spelled[0] == spelled[1]
 print("{}: core@{}, version {}, PyNeat {}: {}".format(
     place, origin.get("vulcanRef"), version, pyneat,
     "matches" if same and same_pyneat else "DIFFERS"))
