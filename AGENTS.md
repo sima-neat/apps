@@ -11,12 +11,11 @@ config keys, behavior, tests, publication, and where a lesson goes.
 | Tree | Reader | Ships | It holds |
 |---|---|---|---|
 | `CONTRIBUTING.md` | people who add or change an example | never | the example layout, README contract, test registration, and commands |
-| `docs/neat-api-cheat-sheet/` | contributors' agents | never | one page per Core API, with its options, defaults, and C++ and Python differences |
 | `agents/` | agents that maintain this repository | never | the rules, the coding style, repository skills in `agents/skills/`, and references in `agents/references/` |
-| `skills/` | customers' agents | alone, through sima-cli | customer skills for building, tuning, containerizing, and running a Neat application |
+| `skills/` | customers' agents | alone, through sima-cli | customer skills for building, tuning, containerizing, and running a Neat application. The builder's `references/core-api/` holds one page per Core API, with its options, defaults, pitfalls, and C++ and Python differences |
 
-`skills/` stands alone for its reader: it links Core paths and public URLs, never `agents/`,
-`docs/neat-api-cheat-sheet/`, or another file of this repository.
+`skills/` stands alone for its reader: it links Core paths and public URLs, never `agents/` or
+another file of this repository.
 
 ## Skills
 
@@ -47,17 +46,18 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
 | place code, name config keys, register tests, package, or publish | [agents/rules.md](agents/rules.md) |
 | write or check the wording of any text a person or agent reads | [agents/references/writing.md](agents/references/writing.md) |
 | draw or review an example's graph topology | [`apps-draw-topology-image`](agents/skills/apps-draw-topology-image/SKILL.md), for the image the README, the Apps Portal, and pull request descriptions show |
-| use, set, or change a Core API in an example | its page in the [cheat sheet](docs/neat-api-cheat-sheet/README.md), checked as [Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) says |
-| change `skills/` or the cheat sheet, or judge whether a change should | [Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) |
+| use, set, or change a Core API in an example | its [Core API page](skills/sima-application-builder/references/core-api/), checked as [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) says |
+| change `skills/`, or judge whether a change should | [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) |
+| write or change a Core API page | [agents/references/core-api-pages.md](agents/references/core-api-pages.md) |
 | change an example's layout, README, test registration, or build | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | build and run an example from this checkout on a DevKit, such as to verify a pull request | [`apps-run-example`](agents/skills/apps-run-example/SKILL.md) |
 
 ## Keep these files true
 
 Every piece of work, whether or not it ends in a pull request, leaves `AGENTS.md`, `agents/`,
-`skills/`, and `docs/neat-api-cheat-sheet/` true. It corrects each statement that Core source,
-a build, or a measurement on a DevKit proves wrong, and writes each lesson where
-[Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) places it. When a statement
+and `skills/` true. It corrects each statement that Core source, a build, or a measurement on
+a DevKit proves wrong, and writes each lesson where
+[Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) places it. When a statement
 looks wrong and nothing proves it, report it to the user and leave the text.
 
 This repository is public, and `skills/` ships to customers. Write only what a reader outside
@@ -81,15 +81,14 @@ Every review, the automatic one included, follows
    and [agents/rules.md](agents/rules.md), and whether the packaged customer workflow works as
    the README says.
 2. **Rule, skill, and knowledge updates:** the text the change should add or correct in
-   `agents/`, `skills/`, or the cheat sheet, as
-   [Skills and cheat sheet](agents/rules.md#skills-and-cheat-sheet) defines, or
+   `agents/` or `skills/`, as
+   [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) defines, or
    `Rule, skill, and knowledge updates: none` with the reason.
 
 Report each of these as P1, because the next agent acts on the stale text:
 
 - a pull request description without its `Rule, skill, and knowledge updates` section
-- a statement in `AGENTS.md`, `agents/`, `skills/`, or `docs/neat-api-cheat-sheet/` that the
-  change makes wrong
+- a statement in `AGENTS.md`, `agents/`, or `skills/` that the change makes wrong
 - a lesson the change established that no file holds
 
 Report one finding per root cause with the condition, the breakage, and its impact. Report

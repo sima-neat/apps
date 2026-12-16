@@ -9,7 +9,14 @@ A test earns its place by running what the example does for a customer and faili
 breaks. A few tests of the example's own logic and its end-to-end output cover more than many
 checks of flags and messages.
 
-## Steps
+## Review tests
+
+Map each README mode and each piece of example logic to the assertions below. Check the
+reported failures and reruns. If a regression would pass, describe the input, the wrong
+result, and the missing assertion. Mark missing evidence as `not verified`. Stop after
+reporting the findings. Leave the example and tests unchanged.
+
+## Write or trim tests
 
 1. List the behaviors the README promises: what the example outputs, where, how fast, and for
    which inputs. List the example's own logic: code in its entrypoint or `utils/` that turns
@@ -73,11 +80,12 @@ request records an end-to-end run by hand on a DevKit with the scene in view.
 The test harness downloads no LLiMa model: `scripts/download_models.sh` fails on a
 `source: huggingface` entry. Name the model and its `repo` under `models` in
 `tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
-that needs the model skips, with `skip_unless_e2e_ready`, unless the GenAI server the shipped
-config names answers, and the pull request records its run by hand on a DevKit with the server
-running. A second end-to-end test runs the example with the client set to a closed port and
-asserts what the README promises for a server that is not running, because that needs no
-model.
+that needs the model skips, with `skip_unless_e2e_ready`, unless the model directory the
+shipped config names in `genai.model_dir` exists, and the pull request records its run by hand
+on a DevKit with the model downloaded. The other end-to-end tests run the example with the
+model switched off, as `app.describe: false` does, and assert what the README promises without
+it, because that needs no model. Unit tests of the code that calls the model run it against a
+stand-in with the model's `run()`, so they need no MLA.
 
 ## Where other checks live
 

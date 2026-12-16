@@ -31,18 +31,15 @@ output:
     metadata_port_base: 9100    # Insight metadata port.
 
 app:
-  describe: true                # false tracks without descriptions and needs no GenAI server.
+  describe: true                # false tracks without descriptions and loads no VLM.
   max_pending_descriptions: 1   # Descriptions queued or in flight at once. Generation shares
                                 # the MLA with inference, so more than one costs frame rate.
   description_interval_seconds: 1.0   # Shortest gap between descriptions, which paces a busy
                                       # scene.
 
-genai:                          # The GenAI server that describes each track. Start it with
-                                # genai_server.py before this application, as the README says.
-  host: 127.0.0.1               # Machine running the GenAI server.
-  port: 9996                    # Its port. GenAI Studio uses 9997, 9998 and 5000.
-  model: Qwen3-VL-4B-Instruct-Autoround-a16w4   # Name the server serves the model under.
-  model_dir: <llima-model-dir>  # LLiMa model directory, used as written by genai_server.py.
+genai:                          # The vision-language model that describes each track, loaded
+                                # by this application beside the detector.
+  model_dir: <llima-model-dir>  # LLiMa model directory, used as written.
   max_tokens: 24                # Generated tokens per request, which caps the answer's length.
   # What the model is told before every request.
   system_prompt: >-

@@ -1,33 +1,45 @@
 # Tuning
 
+Make one change that addresses the limit the measurement found.
+
 Read an option's default in its installed header before you set it. The
-`sima-application-builder` skill's graph topologies reference shows how these graphs are built
-and gives the high-density example's starting values. Its API surface map ("Python spellings")
-converts the C++ names used here.
+`sima-application-builder` skill's `choose-topology.md` reference shows how these graphs are
+built, and its `patterns.md` reference gives the high-density example's starting values. Its
+`choose-topology.md` reference ("Python spellings") converts the C++ names used here.
+
+**Contents**
+
+- [Latency or throughput](#latency-or-throughput)
+- [Remove copies](#remove-copies)
+- [Resize a full frame without antialiasing](#resize-a-full-frame-without-antialiasing)
+- [Keep metadata small](#keep-metadata-small)
+- [Share the model across streams](#share-the-model-across-streams)
+- [Several runs on one host thread](#several-runs-on-one-host-thread)
+- [Pace GenAI generation against inference](#pace-genai-generation-against-inference)
+- [Queues, buffers, and placement](#queues-buffers-and-placement)
+- [CPU threads in Python](#cpu-threads-in-python)
 
 ## Latency or throughput
 
-For lower latency on live input to a model, use a latest-only control from the builder's graph
-topologies reference ("Keep every frame or the newest"). None raises the model's throughput.
+For lower latency on live input to a model, use a latest-only control from the builder's
+`choose-topology.md` reference ("Keep every frame or the newest"). None raises the model's throughput.
 
 ## Remove copies
 
 - Feed decoder or camera output to the model as NV12 frames with the model's NV12
-  preprocessing, as the builder's model reference ("Construct and configure") sets it up. That
-  moves color conversion and resizing from the CPU to the DSP (EV74). A gray-input model is
-  the exception that reference names.
+  preprocessing, as the builder's `choose-topology.md` reference ("Feed the model") sets it up.
+  That moves color conversion and resizing from the CPU to the DSP (EV74). A gray-input model
+  is the exception that reference names.
 - Send video to Insight with `VideoSenderOptions::Passthrough(codec)` from the encoded stream,
-  which skips decoding and re-encoding for the display path. See
-  [Video to Insight](../../sima-application-builder/references/application-output.md#video-to-insight)
-  for the sender's link.
+  which skips decoding and re-encoding for the display path. See the builder's `output.md`
+  reference ("Video to Insight") for the sender's link.
 - Connect an encoded source to its decoder with a plain `connect`, so Neat runs the source and
   decoder as one pipeline. A `graphs::Branch`, a decoder fed through `nodes::Input`, or a
   realtime link between source and decoder splits them into separate pipelines with a hand-off
   between them.
 - For the copy cost of `RunOptions::output_memory = OutputMemory::Owned`, see the builder's
-  [Output memory](../../sima-application-builder/references/graph-topologies.md#output-memory).
-  For one read per result, see
-  [Read outputs](../../sima-application-builder/references/model.md#read-outputs).
+  `choose-topology.md` reference ("Drive the run"). For one read per result, see the builder's
+  Core API page `core-api/run/tensors.md` ("Reading and writing" and "Pitfalls").
 - A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
   `TensorMemory` its first stage runs on. Keep the default placement, `TensorMemory::DSP`, for a
   model with preprocessing, `MLA` for direct model input, `CPU` for CPU work.
@@ -79,9 +91,15 @@ throughput. Limit outstanding requests. Count running requests as well as queued
 worker can exceed the limit by one.
 
 Pace generation by how often the application needs an answer, not by how fast it can ask. The
-cost of generation varies from run to run, so measure several windows. On a DevKit, a detector
-at 30 results/s on a 30 fps camera fell to 25.1 in one of three 60 s windows while a VLM in a
-second process generated without a pause. With one request for each tracked object, it held 30.
+cost of generation varies from run to run, so measure several windows, and read each window's
+lowest second as well as its average, because one request shows as a dip the average hides. On
+a DevKit, a detector at 30 results/s on a 30 fps camera fell to 25.1 in one of three 60 s
+windows while a VLM in a second process generated without a pause. With one request for each
+tracked object, it held 30. With the VLM in the detector's process, at a 1 GHz MLA clock, one
+request on a camera delivering 29 frames/s took the detector's results, counted where Insight
+receives them, to 20 in the second it ran, against a lowest second of 26 to 27 in the windows
+without generation, and cost 0.3 results/s over its 60 s window (28.8 against 29.0 to 29.2).
+That is one request in one window, so it sizes one dip, not a rate.
 
 ## Queues, buffers, and placement
 
@@ -95,7 +113,7 @@ Change these only after a measurement points at them, one at a time:
 | `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
 | `SimaDecodeOptions::num_buffers`, `input_buffers` | Decoded frames and encoded input buffers each decoder keeps. The high-density example uses `input_buffers = 2` |
-| `SimaDecodeOptions::decoder_tuning`, `memory_opt` | Decoder profile and its lower-memory path. The high-density example uses `throughput-low-latency` with `memory_opt = true`. See [RTSP and decoder options](../../sima-application-builder/references/graph-topologies.md#rtsp-and-decoder-options) for `decoder_tuning` conditions |
+| `SimaDecodeOptions::decoder_tuning`, `memory_opt` | Decoder profile and its lower-memory path. The high-density example uses `throughput-low-latency` with `memory_opt = true`. See the builder's Core API page `core-api/inputs/decode-and-caps.md` ("Pitfalls") for `decoder_tuning` conditions |
 | `Model::Options::processcvu.pre_run_target`, `post_run_target` | Where the model's pre and post stages run: `AUTO`, `DSP`, or `CPU`. Box decoding always runs on the CPU |
 | `RunOptions::startup_preflight` | Whether a build with a first input pushes and pulls it once at startup |
 

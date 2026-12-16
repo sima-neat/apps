@@ -13,6 +13,14 @@ time. The application still runs the DevKit's Neat. The base has to be ARM64, an
 pulls it from its registry. A `RUN` line in the `Dockerfile` executes ARM64 code: an x86 host
 runs it through emulation only, and the DevKit runs it natively, as [operate](operate.md) says.
 
+**Contents**
+
+- [Layout](#layout)
+- [C++](#c)
+- [Python](#python)
+- [The model](#the-model)
+- [Build and push](#build-and-push)
+
 ## Layout
 
 - `WORKDIR` is the folder the config's relative paths start from. A path the application reads

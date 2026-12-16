@@ -201,7 +201,7 @@ Place each piece of code by the first question it answers yes to:
   customer information, internal material, agent plans, scratch notes, and build or runtime
   artifacts stay elsewhere.
 
-## Skills and cheat sheet
+## Skills and Core API pages
 
 `skills/sima-application-builder`, `skills/sima-application-optimizer`, and
 `skills/sima-application-containerizer` teach customers' agents the public Neat APIs for any
@@ -212,42 +212,57 @@ container on a DevKit. `skills/sima-run-example` runs an installed example from 
 example needs, such as its input, catalog video, FPS, keys, or `Expected Result`, keeps that
 contract, and a change to the contract updates the skill's references in the same pull
 request. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
-`agents/`, `docs/neat-api-cheat-sheet/`, or other repository files.
+`agents/` or other repository files.
 
-`docs/neat-api-cheat-sheet/` holds one page per Core API, with its options, defaults, and C++
-and Python differences, for contributors' agents. This repository's conventions stay in `agents/`
-and `CONTRIBUTING.md`.
+`skills/sima-application-builder/references/core-api/` holds one page per Core API, with
+its options, defaults, pitfalls, and C++ and Python differences. Customers' agents and this
+repository's agents read the same pages, and
+[references/core-api-pages.md](references/core-api-pages.md) says how a page is written. This
+repository's conventions stay in `agents/` and `CONTRIBUTING.md`.
 
 Every pull request feeds what its work taught back into these files:
 
-- **Check:** before an example uses, sets, or changes a Core API, read its cheat sheet page
+- **Check:** before an example uses, sets, or changes a Core API, read its Core API page
   and compare it with the header and `python/src/module.cpp` at the Core that
   `deps/manifest.json` names as `neat-core`. A wrong or missing option, default, or language
   difference is fixed in the same pull request.
 - **Lesson:** a finding the work established, by reading Core source or by a measurement on a
-  board, goes where it applies:
+  board, goes into the one file that owns it:
 
   | The finding is about | It goes in |
   |---|---|
-  | An API option, default, error, or behavior | Its page in `docs/neat-api-cheat-sheet/`, following `docs/neat-api-cheat-sheet/TEMPLATE.md` |
-  | A node, link, or topology pattern, and when to choose it | `skills/sima-application-builder/references/` |
+  | An API option, default, error, or behavior | Its page in `skills/sima-application-builder/references/core-api/` |
+  | Which model to choose, compare, or download | `skills/sima-application-builder/references/choose-model.md` |
+  | Which input, node, link, or topology to choose | `skills/sima-application-builder/references/choose-topology.md` |
+  | A code pattern that spans several APIs | `skills/sima-application-builder/references/patterns.md` |
+  | Results on Insight, stdout, or a display | `skills/sima-application-builder/references/output.md` |
+  | Building, deploying, running, or checking an application | `skills/sima-application-builder/references/build-and-run.md` |
   | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
   | How to measure a KPI on a DevKit | `skills/sima-application-optimizer/references/measurement.md` |
   | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-application-containerizer/references/` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 
-- **Lift:** a cheat sheet pitfall or behavior that changes how any application should be
-  built or tuned, such as `GraphLinkOptions::queue_depth` adding no buffering, also goes into
-  the matching skill reference, written in full there.
 - **Generalize:** write a lesson brief and to the point, as general as it holds, as a rule
   with its condition: when X, do Y, because Z. Write it by [the language rules](references/writing.md#language). It names the condition, not the example where it
   was found, and holds for any application that meets the condition. A fact that holds only for one example stays in that example's README.
   A fact about one API, such as a `BoxDecodeType` value or an option default, is stated
   exactly, because it holds wherever that API is used.
-- **Correct:** a statement the work proves wrong is fixed in the same pull request, in
-  `skills/` and in the cheat sheet, even when the pull request is about something else.
+- **Correct:** a statement the work proves wrong is fixed in the same pull request, even when
+  the pull request is about something else.
 - **Merge:** extend or generalize an existing statement before adding a new one, so each fact
-  lives in one place within `skills/` and once in the cheat sheet.
+  lives in one place within `skills/`.
+- **Structure:** an agent opens `SKILL.md` first and a reference only when `SKILL.md` sends it
+  there, so `tests/scripts/test_customer_skills.py` holds the builder and the optimizer to
+  this:
+  - `SKILL.md` names every reference, script, and Core API page with the situation that calls
+    for it.
+  - A reference links another reference at one heading, never as a whole file. A Core API
+    page links only `SKILL.md` and other pages.
+  - A skill names another skill's reference in prose with the heading in quotes, such as
+    the builder's `output.md` reference ("Insight"), because no link leaves its skill's
+    folder.
+  - A file over 100 lines opens with a contents list.
+  - No link leaves its skill's folder.
 
 Keep routing in `SKILL.md` and detail in `references/`. `version` in `playbook.yml` stays
 unchanged. The pull request description lists each change under
