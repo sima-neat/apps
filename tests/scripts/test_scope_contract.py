@@ -1049,6 +1049,38 @@ def test_one_examples_scope_file_selects_only_its_tests():
     assert result.stdout.strip() == r"^(multi\-stream\-tracker\.unit|multi\-stream\-tracker\.requires_rtsp)$"
 
 
+@pytest.mark.parametrize(
+    ("arguments", "cpp", "python"),
+    [
+        (["speech-transcriber"], False, True),  # Python only
+        (["speech-transcriber", "--cpp"], True, False),
+        (["pcie-high-density-multi-stream-object-detector"], True, False),  # C++ only
+        (["multi-stream-tracker"], True, True),
+    ],
+)
+def test_one_example_runs_only_the_languages_it_has(tmp_path, arguments, cpp, python):
+    # The fake interpreter passes every test, and without a build no C++ test runs.
+    interpreter = tmp_path / "python"
+    interpreter.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    interpreter.chmod(0o755)
+    environment = {
+        **os.environ,
+        "PYTHON_TEST_BIN": str(interpreter),
+        "TEST_SCOPE_PYTHON_BIN": sys.executable,
+    }
+    environment.pop("SIMANEAT_APPS_TEST_SCOPE_FILE", None)
+    command = ["bash", str(APPS_ROOT / "tests/test.sh"), "--unit", "--build-dir", str(tmp_path / "no")]
+    result = subprocess.run(
+        [*command, "--example", *arguments],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert ("packaged C++ unit tests" in result.stdout) is cpp, result.stdout + result.stderr
+    assert ("Python UNIT tests" in result.stdout) is python, result.stdout + result.stderr
+
+
 def _package_scope(example_key: str, **fields) -> dict:
     scope = _registry_scope(example_key)
     scope["examples"][example_key]["models"]["demo-model"].update(

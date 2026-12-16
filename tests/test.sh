@@ -170,6 +170,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+LANGUAGE_CHOSEN=$((RUN_CPP | RUN_PYTHON))
+
 # Default: run everything
 if [[ "${RUN_UNIT}" -eq 0 && "${RUN_E2E}" -eq 0 && \
       "${RUN_CPP}" -eq 0 && "${RUN_PYTHON}" -eq 0 && \
@@ -303,6 +305,16 @@ if [[ -n "${EXAMPLE}" ]]; then
     exit 1
   fi
   export SIMANEAT_APPS_TEST_SCOPE_FILE="${example_scopes[0]}"
+  # Without --cpp or --python, an example written in one language runs only that one, so
+  # --strict does not fail on a suite the example cannot have.
+  example_source="${example_scopes[0]%/tests/test-scope.yaml}/src"
+  if [[ "${LANGUAGE_CHOSEN}" -eq 0 ]]; then
+    if [[ -d "${example_source}/python" && ! -d "${example_source}/cpp" ]]; then
+      RUN_CPP=0
+    elif [[ -d "${example_source}/cpp" && ! -d "${example_source}/python" ]]; then
+      RUN_PYTHON=0
+    fi
+  fi
   # The harness self-tests check the shared test helpers, not the example.
   export SIMANEAT_APPS_TEST_RUN_HARNESS="${SIMANEAT_APPS_TEST_RUN_HARNESS:-0}"
 fi
