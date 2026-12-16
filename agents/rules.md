@@ -142,6 +142,9 @@ Place each piece of code by the first question it answers yes to:
   and compares it with the installed one. On a mismatch, stop and report both. Run the install
   command it prints only after the user agrees, because binaries built against one Core can
   fail to load on another Core's `libsima_neat`.
+- After each change, run the tests it can break before you report it done, not the whole suite,
+  which CI runs. `agents/skills/apps-test/SKILL.md` names them for each kind of change. Report a
+  test that could not run, such as for lack of a DevKit, as `not verified`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   A test that needs a PCIe card sets the key `CONTRIBUTING.md` "Test Scope" names. Push runs
