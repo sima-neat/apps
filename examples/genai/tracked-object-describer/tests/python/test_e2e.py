@@ -3,7 +3,8 @@ tracked object reaches it carrying the VLM's description.
 
 One test per README camera mode, plus the description test. None can run in CI, which has no
 camera, so each skips unless what it needs is present. Run them by hand on a DevKit. The
-description test also needs `genai_server.py` already serving the model, and skips without it.
+description test also needs the VLM downloaded and `genai.model_dir` of the shipped config set
+to it, and skips without it.
 
 The camera must see one of the tracked classes for the whole run, `person` or `car` as the
 shipped config sets them, and in focus: the tracker publishes nothing for an object it does
@@ -140,7 +141,7 @@ def test_the_camera_reaches_insight_as_video_and_boxes(
                     "metadata_port_base": metadata_port,
                 }
             },
-            # Video and tracking do not need the VLM, so this test needs no GenAI server.
+            # Video and tracking do not need the VLM, so this test loads none.
             "app": {"describe": False},
         }
     )
@@ -170,31 +171,26 @@ def test_the_camera_reaches_insight_as_video_and_boxes(
         assert len(obj["bbox"]) == 4 and obj["bbox"][2] > 0 and obj["bbox"][3] > 0, obj
 
 
-def _genai_server(config_path: Path) -> tuple[str, int] | None:
-    """The GenAI server the shipped config names when it answers, and None otherwise."""
-    import urllib.error
-    import urllib.request
-
-    vlm = yaml.safe_load(config_path.read_text(encoding="utf-8"))["genai"]
-    host, port = str(vlm["host"]), int(vlm["port"])
-    try:
-        with urllib.request.urlopen(f"http://{host}:{port}/v1/models", timeout=5) as answer:
-            return (host, port) if 200 <= answer.status < 300 else None
-    except (OSError, urllib.error.URLError):
-        return None
+def _vlm_model_dir(config_path: Path) -> str | None:
+    """The LLiMa model directory the shipped config names, as written, when it is a directory,
+    and None while the key still holds its placeholder or names no directory."""
+    model_dir = str(yaml.safe_load(config_path.read_text(encoding="utf-8"))["genai"]["model_dir"])
+    return model_dir if Path(model_dir).is_dir() else None
 
 
 def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless_e2e_ready):
     """#805's description criterion: a track reaches Insight carrying what the VLM said about
-    it. Needs genai_server.py already serving the model genai.model names."""
+    it. Needs the VLM downloaded and genai.model_dir of the shipped config set to it."""
     shipped = EXAMPLE_DIR / "src" / "common" / "config.yaml"
     source = _usb_camera_id()
     input_type = "usb" if source else "mipi"
     skip_unless_e2e_ready(
         source is not None or _mipi_camera_present(), "no USB or MIPI camera attached"
     )
-    server = _genai_server(shipped)
-    skip_unless_e2e_ready(server is not None, "no GenAI server: start genai_server.py first")
+    model_dir = _vlm_model_dir(shipped)
+    skip_unless_e2e_ready(
+        model_dir is not None, "no VLM: set genai.model_dir in the shipped config to the model"
+    )
 
     video_port, metadata_port = _ports()
     config = e2e_config_writer(
@@ -214,7 +210,7 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
     messages, _, output = _run_example(config)
 
     assert f"frames={DESCRIBED_FRAMES}" in output, output
-    assert f"genai=http://{server[0]}:{server[1]}/v1/chat/completions" in output, output
+    assert f"genai={model_dir}" in output, output
     reported = re.search(r"^described=(\d+)$", output, flags=re.M)
     assert reported and int(reported.group(1)) >= 1, output
     assert messages, f"no metadata reached Insight: {output}"
@@ -230,45 +226,3 @@ def test_a_tracked_object_is_described_by_the_vlm(e2e_config_writer, skip_unless
     for label, description in described:
         assert label in labels, label
         assert description.strip(), "a track was published with an empty description"
-
-
-def test_tracks_keep_their_plain_labels_while_no_genai_server_answers(
-    e2e_config_writer, skip_unless_e2e_ready
-):
-    """What the README promises for a server that is not running: the run tracks as before and
-    reports how many description requests failed."""
-    source = _usb_camera_id()
-    input_type = "usb" if source else "mipi"
-    skip_unless_e2e_ready(
-        source is not None or _mipi_camera_present(), "no USB or MIPI camera attached"
-    )
-    with socket.socket() as unused:
-        unused.bind(("127.0.0.1", 0))
-        closed_port = unused.getsockname()[1]
-
-    video_port, metadata_port = _ports()
-    config = e2e_config_writer(
-        {
-            "input": {"type": input_type, "source": source or ""},
-            "inference": {"frames": DESCRIBED_FRAMES},
-            "output": {
-                "insight": {
-                    "host": "127.0.0.1",
-                    "video_port_base": video_port,
-                    "metadata_port_base": metadata_port,
-                }
-            },
-            "app": {"describe": True},
-            "genai": {"host": "127.0.0.1", "port": closed_port},
-        }
-    )
-    messages, _, output = _run_example(config)
-
-    assert f"frames={DESCRIBED_FRAMES}" in output, output
-    assert "described=0" in output, output
-    assert re.search(r"^[1-9]\d* description requests failed$", output, flags=re.M), output
-    payloads = [json.loads(message.payload) for message in messages]
-    tracks = [track for payload in payloads for track in payload["data"]["tracks"]]
-    assert tracks, f"every frame published an empty track list: {output}"
-    labels = set(LABELS.read_text(encoding="utf-8").splitlines())
-    assert all(track["label"] in labels for track in tracks), tracks

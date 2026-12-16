@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from tests.utils.test_scope import load_scope, suite_models
+from tests.utils.test_scope import load_scope, model_destination, suite_models
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 
@@ -147,9 +147,9 @@ def resolve_scoped_model_paths(common_config: Path, models_dir: Path) -> list[Pa
         model = models.get(str(model_id))
         if not isinstance(model, dict):
             continue
-        file_name = str(model.get("file", "") or "").strip()
-        if file_name:
-            paths.append(models_dir / file_name)
+        destination = model_destination(model)
+        if destination:
+            paths.append(models_dir / destination)
     return paths
 
 

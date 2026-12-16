@@ -1,6 +1,6 @@
 ---
 name: apps-review-pr
-description: Review a sima-neat/apps pull request, branch, or working diff for merge readiness. Use for a full review, for an author's self-review before requesting review, for a review of one example's change, and for judging whether a change should update the customer skills or the cheat sheet.
+description: Review a sima-neat/apps pull request, branch, or working diff for merge readiness. Use for a full review, for an author's self-review before requesting review, for a review of one example's change, and for judging whether a change should update the customer skills or their Core API pages.
 ---
 
 # Review an Apps Pull Request
@@ -38,10 +38,11 @@ Use isolated examples for actions that would change external state. Distinguish 
    is done when every claimed behavior maps to code you read, or is reported missing.
 4. Apply Shape and Evidence to each affected area. Report failures and mark missing
    evidence for applicable checks as `not verified`.
-5. Compare the change with the customer skills and the cheat sheet, as `agents/rules.md`
-   "Skills and cheat sheet" defines. Check each Core API the change uses or changes against
-   its page in `docs/neat-api-cheat-sheet/`, each added lesson against "Generalize", and each
-   lesson "Lift" covers for its copy in `skills/`. Name the file and the text to add or change.
+5. Compare the change with the customer skills, as `agents/rules.md` "Skills and Core API
+   pages" defines. Check each Core API the change uses or changes against its page in
+   `skills/sima-application-builder/references/core-api/`, each added lesson against
+   "Generalize", and each changed skill file against "Structure". Name the file and the text
+   to add or change.
 6. Report the two verdicts `AGENTS.md` requires, then the findings.
 
 ## Shape
@@ -57,9 +58,11 @@ Use isolated examples for actions that would change external state. Distinguish 
   the Neat flow, and name the place "Where code goes" gives it. Repeated Neat-flow lines in
   entrypoints are expected.
 - **Code:** the entrypoints, `utils/`, and tests follow `agents/coding-style.md`, and every
-  piece of code sits where `agents/rules.md` "Where code goes" places it. Report each comment
+  piece of code sits where `agents/rules.md` "Where code goes" places it. Report a class per
+  model under the exception to "Where code goes" #1 when the models' orchestration does not
+  really differ. Report each comment
   that restates the code, runs past two lines, or carries evidence that belongs in the pull
-  request or the cheat sheet.
+  request or a Core API page.
 - **Behavior:** the example meets `agents/rules.md` "Behavior": matched languages, Insight for
   real-time visualization, and measured performance changes. For each Core option the
   example sets, check what changes after Core applies defaults and presets. Report settings
