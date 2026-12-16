@@ -83,19 +83,19 @@ def main(argv: list[str] | None = None) -> int:
     blocks = read_audio(source, stop)
     try:
         transcriber = Transcriber(model_path, language, languages)
-    except BaseException:
+        steps = transcriber.transcribe(blocks)
+        try:
+            printed = ""
+            for text in steps:
+                # Print only the words this step adds, so the text streams onto one line.
+                print(text[len(printed) :], end="", flush=True)
+                printed = text
+                if stop.is_set():
+                    break
+        finally:
+            steps.close()  # Closes the run.
+    finally:
         blocks.close()  # Stops recording.
-        raise
-    steps = transcriber.transcribe(blocks)
-    printed = ""
-    for text in steps:
-        # Print only the words this step adds, so the text streams onto one line.
-        print(text[len(printed) :], end="", flush=True)
-        printed = text
-        if stop.is_set():
-            break
-    steps.close()  # Closes the run.
-    blocks.close()  # Stops recording.
     print()
     outcome = "stopped after" if stop.is_set() else "transcribed in"
     print(f"{outcome} {time.monotonic() - start:.1f} s", flush=True)
