@@ -982,7 +982,7 @@ def _write_failing_registry_variant_cli(path: Path, failures: int) -> tuple[Path
     body = cli.read_text(encoding="utf-8").splitlines(keepends=True)
     guard = (
         f'if [[ "$(wc -l < "$NEAT_APPS_TEST_SIMA_CLI_CALLS")" -le {failures} ]]; then\n'
-        "  echo '{\"error\": \"licence rejected\"}'; exit 1\n"
+        '  echo \'{"error": "licence rejected"}\'; exit 1\n'
         "fi\n"
     )
     cli.write_text("".join(body[:2]) + guard + "".join(body[2:]), encoding="utf-8")
