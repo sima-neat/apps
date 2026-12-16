@@ -1,5 +1,17 @@
 # Operate
 
+Deploy the image to the DevKit, run the container, and read its logs, from the SDK shell or on
+the DevKit itself.
+
+**Contents**
+
+- [From the SDK shell](#from-the-sdk-shell)
+- [On the DevKit](#on-the-devkit)
+- [Build and run on the DevKit](#build-and-run-on-the-devkit)
+- [Build in the SDK shell, load on the DevKit](#build-in-the-sdk-shell-load-on-the-devkit)
+- [Version coupling](#version-coupling)
+- [Troubleshooting](#troubleshooting)
+
 ## From the SDK shell
 
 `dk container` runs each command on the DevKit over SSH. `dk` is a shell function of the SDK
