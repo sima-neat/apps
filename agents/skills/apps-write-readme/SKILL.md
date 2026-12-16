@@ -1,6 +1,6 @@
 ---
 name: apps-write-readme
-description: Write, rewrite, or review an example README so a customer can follow it in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
+description: Writes, rewrites, and reviews Neat example READMEs so a customer can follow each in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
 ---
 
 # Write an Example README
@@ -29,14 +29,13 @@ findings. Leave the README unchanged.
    of a real run, the current README, and the contract. List each key the customer edits, each
    input, each command, and each line and file the run produces. The step is done when every
    item on the list has a source in the config, the code, a real run, this repository, or a
-   public SiMa documentation page.
+   public SiMa repository or documentation page.
 2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
    rewrite it, to move it to the section that owns it, to replace it with a link to the file
    that owns the fact, or to delete it, as [Keep](#keep) and [Leave out](#leave-out) say.
-   Rewrite a sentence whose fact is right and whose detail is wrong. A sentence needs a source
-   in the config, the code, a real run, this repository, or a public SiMa documentation page.
-   If it has none, delete it or replace it. The step is done when each sentence has a mark and
-   you can name the reader who would stop without it.
+   Rewrite a sentence whose fact is right and whose detail is wrong. If none of the sources in
+   step 1 supports a sentence, delete or replace it. The step is done when each sentence has a
+   mark and you can name the reader who would stop without it.
 3. **Write the sections.** Start from the [template](../../../examples/TEMPLATE_README.md) and
    write the sections in the contract's order, with the additions in
    [Section notes](#section-notes). The step is done when each section from `Prerequisites` to
@@ -57,21 +56,23 @@ findings. Leave the README unchanged.
 6. **Read it as the customer.** Run each command from the installed package as written. If you
    cannot run it, mark it `not verified` in the pull request, or in the review report when
    there is no pull request. Delete each sentence whose removal changes nothing the customer
-   does. The step is done when every command ran or is marked, and every sentence left has a
-   reader who needs it.
+   does. After the last edit in steps 4 to 6, run `python3 scripts/validate_readmes.py` again.
+   If it reports an error, fix it in the changed README before you run the validator again.
+   The step is done when every command ran or is marked, every sentence left has a reader who
+   needs it, and the validator passes.
 
 ## Keep
 
-- Every value, condition, exception, and failure the customer meets, with its fix.
-- Every key the customer edits, with its value or the place the value comes from.
-- Every `Prepare` section that makes a file or folder the run reads, such as a memory bank or
-  a gallery, with its commands as written, because `sima-run-example` runs each one.
-- The inputs and the `Expected Result` lines that `sima-run-example` reads, as
+- Keep every value, condition, exception, and failure the customer meets, with its fix.
+- Keep every key the customer edits, with its value or the place the value comes from.
+- Keep every `Prepare` section that makes a file or folder the run reads, such as a memory bank
+  or a gallery, with its commands as written, because `sima-run-example` runs each one.
+- Keep the inputs and the `Expected Result` lines that `sima-run-example` reads, as
   [its requirements](../../../skills/sima-run-example/references/requirements.md) say.
-- The first paragraph of `Concept` as the portal summary, which
+- Keep the first paragraph of `Concept` as the portal summary, which
   [`generate_catalog.py`](../../../scripts/generate_catalog.py) reads, as
   [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says.
-- Image paths that start with `../../../portal/assets/examples/`, because
+- Keep the image paths that start with `../../../portal/assets/examples/`, because
   [`package-apps.sh`](../../../scripts/ci/package-apps.sh) rewrites them to the built commit.
 
 ## Leave out
@@ -116,7 +117,9 @@ These notes add to the contract and do not repeat it.
   sentences what the application does with each input. `Concept` owns what the application
   does, and other sections state only the conditions and the output that follow from it.
   Name each part as its topology image names it. A sentence about what Core does, such as
-  whether a link drops frames, needs a source in the code or on the API's cheat sheet page.
+  whether a link drops frames, needs a source on the API's page in
+  `skills/sima-application-builder/references/core-api/`, not in the example's code, as
+  [Core API pages](../../references/core-api-pages.md) says.
 - `Prepare the Model`: use the template's form for each source the models come from, the model
   browser or the Model Zoo, and delete a form that no model uses. For a direct artifact, an
   example's own installer, or a GenAI setup script, write that source's commands in its place.
@@ -151,8 +154,9 @@ These notes add to the contract and do not repeat it.
   shows `not verified`.
 - `Source Files`: list only the example's own packaged files, as the template's bullets name
   them. When the example uses the shared helpers, add one bullet that links to
-  `support/README.md` for them. Keep the template's sentence that the C++ source is an
-  implementation reference, and delete the sentence after it about what the package holds.
+  `support/README.md` for them. When the example has C++ source, keep the template's sentence
+  that the C++ source is an implementation reference. Otherwise delete it. Delete the sentence
+  after it about what the package holds.
 
 ## Examples
 
@@ -179,7 +183,6 @@ These notes add to the contract and do not repeat it.
 
 ## Writing
 
-- Follow the [language rules](../../references/writing.md#language).
 - In the README, write each paragraph and each list item on one line, as the template does.
 - Name each thing as the config, the code, and Insight name it, and keep that name in every
   section.
