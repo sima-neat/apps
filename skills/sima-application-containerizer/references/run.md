@@ -33,13 +33,23 @@ fit, the load fails with `output_storage_unavailable`. Then add
 without `readonly`, for a folder the DevKit user can write, such as one under the DevKit's NVMe
 filesystem. Core then prints `package storage: NVMe`.
 
+On the DevKit, check `docker info --format '{{json .SecurityOptions}}'`. When it lists
+`name=rootless`, keep `--user` and add both options below. With host networking, rootless Docker
+can omit the CPU and platform information under `/sys` and discard mounts below it. Mount
+`/sys` itself read-only. The DevKit user's primary group maps to group 0 inside the container,
+so add that group to open the devices it owns.
+
+```bash
+--mount type=bind,src=/sys,dst=/sys,readonly --group-add 0
+```
+
 ## Each setting and its reason
 
 | Setting | Reason |
 |---|---|
 | `--mount type=bind,src=P,dst=P,readonly` for `/usr`, `/bin`, `/lib`, `/etc/ld.so.cache`, and `/etc/alternatives` | The container runs the DevKit's own Neat, MLA runtime, GStreamer, Python, and system libraries, so the image holds none of them and the application runs the same Neat as a native run. `/bin` and `/lib` are the DevKit's links into `/usr`. `/etc/ld.so.cache` is the dynamic linker's library index. `/etc/alternatives` holds the links that some tools under `/usr/bin` point at. Read-only, so a container cannot change the DevKit's system. |
 | `--device` for `/dev/mla`, `/dev/cvu`, `/dev/dma_heap/linux,cma`, `/dev/dma_heap/simaai,dms`, `/dev/allegroDecodeIP`, and `/dev/allegroIP` | The accelerator, the computer vision unit, their DMA memory heaps, and the video decoder and encoder. `--device` adds the node to the container and allows opening it in the container's device cgroup. A bind mount of a `/dev` path makes the node visible, but the cgroup still denies the open. |
-| `--user <uid>:<gid>` | The DevKit user's group owns the device nodes, so a process in that group opens them, and the files the container writes on a mount belong to that user. No container runs as root. |
+| `--user <uid>:<gid>` | Runs the application as a non-root user. With rootless Docker, the IDs map to different host IDs, so check write permissions on any writable mount. |
 | `--network host` | RTSP sources and Insight are reached through the DevKit's own interfaces, so no port is mapped, and older DevKit kernels have no NAT for Docker's bridge network. |
 | `--tmpfs /tmp:mode=1777` | A scratch image has no writable folder. Neat unpacks the model archive under `/tmp`, and GStreamer writes its cache under `HOME=/tmp`. Mode 1777 lets the non-root user write there. |
 | `--stop-signal SIGINT` | `docker stop` sends the container's stop signal, `SIGTERM` by default, and kills the container 10 seconds later. The application is PID 1 in the container, where a signal it has no handler for is ignored. An application that stops cleanly on Ctrl-C handles `SIGINT`, so `SIGINT` is the stop signal. |

@@ -54,10 +54,11 @@ def app_table() -> dict[str, str]:
     return dict(line.split() for line in _output_of("apps").splitlines())
 
 
-def run_args(user: str) -> list[str]:
+def run_args(user: str, *, rootless: bool = False) -> list[str]:
     """The docker run settings `deploy` starts every container with, for `user` as uid:gid,
     as `parallel-apps.sh run-args` prints them: one option or value per line."""
-    return _output_of("run-args", user).splitlines()
+    mode = ["--rootless"] if rootless else []
+    return _output_of("run-args", user, *mode).splitlines()
 
 
 def _dockerfile() -> str:

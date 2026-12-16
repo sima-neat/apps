@@ -10,6 +10,7 @@ between the container and the native run shows as a failed check, not a blank ch
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -56,16 +57,17 @@ def docker_image(container_image_dir: Path, skip_unless_e2e_ready):
         image_file.is_file(),
         f"{image_file} not found; CI builds it with scripts/ci/build_container_images.sh",
     )
-    returncode, stdout, stderr = run_docker("info")
+    returncode, stdout, stderr = run_docker("info", "--format", "{{json .SecurityOptions}}")
     skip_unless_e2e_ready(
         returncode == 0, f"docker is not usable on this DevKit: {(stderr or stdout).strip()}"
     )
+    rootless = "name=rootless" in json.loads(stdout)
     returncode, stdout, stderr = run_docker("load", "--input", str(image_file))
     assert returncode == 0, f"docker load failed:\n{stderr}"
     loaded = re.search(r"^Loaded image: (\S+)$", stdout, re.M)
     assert loaded, f"docker load named no image:\n{stdout}"
     try:
-        yield loaded.group(1)
+        yield loaded.group(1), rootless
     finally:
         run_docker("rmi", "--force", loaded.group(1))
 
@@ -123,13 +125,14 @@ def test_container_sends_video_and_tracks_for_every_stream(
     )
 
     name = f"{TEST_LABEL}-{CONTAINER}-{os.getpid()}"
+    image, rootless = docker_image
     command = [
         "docker", "run", "--name", name, "--label", TEST_LABEL,
         "--mount", f"type=bind,src={models_dir},dst={workdir}/{IMAGE_MODELS},readonly",
         "--mount", f"type=bind,src={config},dst={workdir}/{entrypoint_config()},readonly",
         # deploy's settings, for this user: the DevKit account whose group owns the devices.
-        *run_args(f"{os.getuid()}:{os.getgid()}"),
-        docker_image,
+        *run_args(f"{os.getuid()}:{os.getgid()}", rootless=rootless),
+        image,
     ]
     try:
         run = run_as_insight(

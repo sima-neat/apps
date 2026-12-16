@@ -151,9 +151,9 @@ def test_label_file_is_in_the_image(name: str) -> None:
         )
 
 
-def run_args_by_option(user: str) -> dict[str, list[str]]:
+def run_args_by_option(user: str, *, rootless: bool = False) -> dict[str, list[str]]:
     """The settings `run-args` prints for a container run as `user`, grouped by option."""
-    lines = run_args(user)
+    lines = run_args(user, rootless=rootless)
     # Every setting is an option and its value on the next line, so a caller can read the
     # output into an array and pass it to docker run as it is.
     assert len(lines) % 2 == 0 and all(option.startswith("--") for option in lines[::2]), lines
@@ -179,6 +179,13 @@ def test_run_args_prints_the_documented_container_settings() -> None:
     assert set(settings) == {
         "--network", "--tmpfs", "--user", "--stop-signal", "--device", "--mount"
     }
+
+
+def test_rootless_keeps_the_user_and_adds_sysfs_and_the_device_group() -> None:
+    expected = run_args_by_option("1000:1000")
+    expected["--mount"].insert(0, "type=bind,src=/sys,dst=/sys,readonly")
+    expected["--group-add"] = ["0"]
+    assert run_args_by_option("1000:1000", rootless=True) == expected
 
 
 @pytest.mark.parametrize("arguments", [[], ["sima"], ["1000"], ["1000:1000", "1001:1001"]])

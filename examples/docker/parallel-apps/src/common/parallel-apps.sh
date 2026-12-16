@@ -6,7 +6,7 @@
 #   parallel-apps.sh deploy [name...]    start the apps on the DevKit, one at a time
 #   parallel-apps.sh stop                stop and remove the apps' containers
 #   parallel-apps.sh apps                print the containers and their examples
-#   parallel-apps.sh run-args <uid>:<gid>
+#   parallel-apps.sh run-args <uid>:<gid> [--rootless]
 #                                        print the docker run settings deploy starts
 #                                        every container with, one per line
 set -euo pipefail
@@ -64,6 +64,12 @@ run_args() {
   # Neat unpacks model packages under /tmp.
   printf '%s\n' --network host --tmpfs /tmp:mode=1777 --user "$user" --stop-signal SIGINT
 
+  if [[ ${2:-} == --rootless ]]; then
+    # Rootless Docker can omit sysfs with host networking. Neat reads the platform there.
+    # The DevKit user's device group maps to group 0 inside the container.
+    printf '%s\n' --mount type=bind,src=/sys,dst=/sys,readonly --group-add 0
+  fi
+
   # The DevKit's installed Neat, system libraries, and tools, shared read-only.
   # /bin and /lib are the DevKit's links into /usr.
   for path in /usr /bin /lib /etc/ld.so.cache /etc/alternatives; do
@@ -78,11 +84,11 @@ run_args() {
 }
 
 print_run_args() {
-  if [[ $# -ne 1 || ! "$1" =~ ^[0-9]+:[0-9]+$ ]]; then
-    echo "usage: $0 run-args <uid>:<gid>" >&2
+  if [[ ! ${1:-} =~ ^[0-9]+:[0-9]+$ || $# -gt 2 || ( $# == 2 && $2 != --rootless ) ]]; then
+    echo "usage: $0 run-args <uid>:<gid> [--rootless]" >&2
     exit 2
   fi
-  run_args "$1"
+  run_args "$@"
 }
 
 # dk and the DevKit address come from the SDK shell's startup file, which
@@ -105,7 +111,12 @@ deploy() {
 
   # The DevKit user owns the accelerator devices through its group.
   user=$(ssh "$devkit" 'echo "$(id -u):$(id -g)"')
-  mapfile -t args < <(run_args "$user")
+  security=$(ssh "$devkit" 'docker info --format "{{json .SecurityOptions}}"')
+  mode=()
+  if [[ $security == *'"name=rootless"'* ]]; then
+    mode=(--rootless)
+  fi
+  mapfile -t args < <(run_args "$user" "${mode[@]}")
 
   # If one app fails to start, remove the ones already started so they do not
   # keep holding the accelerator and codecs.
@@ -143,7 +154,7 @@ case "${1:-}" in
   apps) apps ;;
   run-args) shift; print_run_args "$@" ;;
   *)
-    echo "usage: $0 build | deploy [name...] | stop | apps | run-args <uid>:<gid>" >&2
+    echo "usage: $0 build | deploy [name...] | stop | apps | run-args <uid>:<gid> [--rootless]" >&2
     exit 2
     ;;
 esac
