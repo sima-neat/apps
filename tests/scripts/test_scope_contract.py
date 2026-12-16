@@ -442,6 +442,22 @@ def test_download_models_fails_when_scope_resolution_fails(tmp_path):
     assert "No scoped models are required" not in result.stdout
 
 
+def test_models_command_selects_the_named_model():
+    example = "examples/object-detection/yolo26-object-detector/tests/test-scope.yaml"
+    entry = yaml.safe_load((APPS_ROOT / example).read_text(encoding="utf-8"))
+    key = next(iter(entry["models"]))
+    command = [sys.executable, "tests/utils/test_scope.py", "--scope-file", example, "models"]
+    command += ["--language", "python", "--model"]
+    for model, code in ((key, 0), ("no-such-model", 1)):
+        result = subprocess.run(
+            [*command, model], cwd=APPS_ROOT, capture_output=True, text=True, check=False
+        )
+        assert result.returncode == code, result.stderr
+        rows = [line.split("\t")[0] for line in result.stdout.splitlines()]
+        assert rows == ([key] if code == 0 else [])
+    assert "no-such-model" in result.stderr
+
+
 def test_download_models_preserves_empty_url_model_name(tmp_path):
     _require_modern_bash()
 

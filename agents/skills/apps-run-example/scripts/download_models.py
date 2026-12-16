@@ -1,8 +1,7 @@
 """Download the models an example's run config names, each to the path the config names.
 
-scripts/download_models.sh does the download. It reads the model's source from the example's
-tests/test-scope.yaml and writes every model to one folder, so this script asks it for only the
-missing models and moves each one to its model.path.
+scripts/download_models.sh downloads the models this script names, with the sources in the example's
+tests/test-scope.yaml, into one folder. This script then moves each one to its model.path.
 """
 
 from __future__ import annotations
@@ -13,9 +12,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any
 
-import yaml
 from bundle import BUNDLE, REPO, Example, UsageError, load_yaml, model_paths, run_main
 
 # RF-DETR loads the decoder package that sits next to the backbone package its config names.
@@ -29,18 +26,6 @@ def needed_files(example: Example) -> list[Path]:
     beside = [p.with_name(p.name.replace(BACKBONE, DECODER)) for p in paths if BACKBONE in p.name]
     beside += [p.with_name(SAM3_TEXT_ENCODER) for p in paths if p.name == SAM3]
     return list(dict.fromkeys(paths + beside))
-
-
-def scope_for(example: Example, models: dict[str, Any]) -> dict[str, Any]:
-    """A test scope in which only `example` is enabled, with only `models`."""
-    off = {"unit": {}, "e2e": {}}
-    readmes = (REPO / "examples").glob("*/*/README.md")
-    entries: dict[str, Any] = {str(p.parent.relative_to(REPO / "examples")): off for p in readmes}
-    tests = REPO / "examples" / example.key / "tests"
-    language = "python" if (tests / "python" / "test_e2e.py").is_file() else "cpp"
-    suite = {language: {"enabled": True, "models": list(models)}}
-    entries[example.key] = {"models": models, "unit": {}, "e2e": suite}
-    return {"examples": entries}
 
 
 def main() -> int:
@@ -57,8 +42,8 @@ def main() -> int:
     if not missing:
         return 0
 
-    scope = load_yaml(REPO / "examples" / example.key / "tests" / "test-scope.yaml")
-    models = scope.get("models") or {}
+    scope_file = REPO / "examples" / example.key / "tests" / "test-scope.yaml"
+    models = load_yaml(scope_file).get("models") or {}
     by_file = {model.get("file"): (key, model) for key, model in models.items()}
     unknown = [str(path) for name, path in missing.items() if name not in by_file]
     if unknown:
@@ -78,9 +63,6 @@ def main() -> int:
     models_dir.mkdir(parents=True, exist_ok=True)
     # Next to the target, so the move below is a rename.
     with tempfile.TemporaryDirectory(dir=models_dir, prefix=".download-") as folder:
-        scope_file = Path(folder) / "scope.yaml"
-        models = dict(by_file[name] for name in missing)
-        scope_file.write_text(yaml.safe_dump(scope_for(example, models)), encoding="utf-8")
         environment = {
             **os.environ,
             "MODELS_DIR": folder,
@@ -89,6 +71,8 @@ def main() -> int:
         }
         downloader = str(REPO / "scripts/download_models.sh")
         command = ["bash", downloader, "--scope-file", str(scope_file)]
+        for name in missing:
+            command += ["--model", by_file[name][0]]
         status = subprocess.run(command, env=environment, check=False).returncode
         if status:
             print(f"ERROR: scripts/download_models.sh exited {status}", file=sys.stderr)

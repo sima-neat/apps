@@ -35,22 +35,27 @@ each result means.
    python3 scripts/validate_readmes.py
    ```
 
-4. **Build** with [`apps-build`](../apps-build/SKILL.md) when a C++ test runs. The tests run the
-   binaries in `build/`.
+4. **Build** with the first two steps of [`apps-build`](../apps-build/SKILL.md) when a C++ test
+   runs. The tests run the binaries in `build/`, so do not stage the bundle. When the approved
+   plan already built this source and no C++ code, CMake file, or Core changed since, run only the
+   Core check.
 
 5. **Run the unit tests** on the DevKit, from the repository root. They need no model and no
-   stream. The example's Python packages and `pytest` must be in PyNeat's Python:
+   stream. `pytest` and the example's Python packages must be in PyNeat's Python. The C++ tests
+   need PyYAML from them:
 
    ```bash
    ~/pyneat/bin/pip install pytest -r examples/<category>/<name>/src/python/requirements.txt
-   ./tests/test.sh --example <name> --unit
+   ./tests/test.sh --example <name> --cpp --unit
    ```
+
+   Pass the language of step 2 here and in step 6: `--cpp`, `--python`, or neither for both.
 
 6. **Run the end-to-end tests** on the DevKit with `--strict`, so a missing model or stream fails
    instead of skipping:
 
    ```bash
-   ./tests/test.sh --example <name> --e2e --strict
+   ./tests/test.sh --example <name> --cpp --e2e --strict
    ```
 
    The script downloads the models. An example that reads RTSP needs the stream URLs that

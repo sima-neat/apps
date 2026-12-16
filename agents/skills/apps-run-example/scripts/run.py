@@ -1,4 +1,4 @@
-"""Start, wait for, and stop one example on the DevKit, with the config configure.py wrote."""
+"""Start, watch, and stop one example that runs until it is stopped, with configure.py's config."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from bundle import BUNDLE, RUN_CONFIG, Example, UsageError, run_main
+from bundle import BUNDLE, Example, UsageError, run_main
 
 # bash outlives the program to record its exit code. The trap keeps bash alive when stop
 # signals the whole process group, and the program still gets the signal's default handling.
@@ -19,12 +19,12 @@ WRAPPER = 'trap : TERM INT; "$@"; echo "$?" > "$0"'
 STOP_SECONDS = 20
 
 
-def command_for(example: Example, language: str, python: str, config: str) -> list[str]:
-    config_path = str((example.config_dir / config).relative_to(BUNDLE))
+def command_for(example: Example, language: str, python: str) -> list[str]:
+    config_path = str(example.run_config.relative_to(BUNDLE))
     if language == "cpp":
         binary = example.dir / "src/cpp/pre-built" / example.name
         if not binary.is_file():
-            raise UsageError(f"{binary} is missing. Run apps-build's scripts/build.sh first.")
+            raise UsageError(f"{binary} is missing. Run apps-build's scripts/stage_bundle.sh first.")
         # Without stdbuf, the output stays in the program's buffer until it exits.
         program = ["stdbuf", "-oL", "-eL", f"./{binary.relative_to(BUNDLE)}"]
     else:
@@ -62,18 +62,14 @@ def exit_code(state: dict[str, Any]) -> int | None:
     return int(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
-def start(
-    example: Example, language: str, python: str, config: str = RUN_CONFIG
-) -> dict[str, Any]:
+def start(example: Example, language: str, python: str) -> dict[str, Any]:
     if (example.state_dir / "run.json").is_file() and running(read_state(example)):
         raise UsageError(f"{example.name} already runs. Stop it with: run.py stop {example.name}")
-    if not (example.config_dir / config).is_file():
-        raise UsageError(f"{example.config_dir / config} is missing. Run configure.py first.")
-    command = command_for(example, language, python, config)
+    example.load_run_config()
+    command = command_for(example, language, python)
     example.state_dir.mkdir(parents=True, exist_ok=True)
     log, exit_file = example.state_dir / "run.log", example.state_dir / "exit"
     exit_file.unlink(missing_ok=True)
-    started = time.time()
     with log.open("wb") as output:
         process = subprocess.Popen(
             ["bash", "-c", WRAPPER, str(exit_file), *command],
@@ -86,9 +82,7 @@ def start(
     state = {
         "pid": process.pid,
         "start_ticks": start_ticks(process.pid),
-        "started": started,
         "command": command,
-        "config": config,
         "log": str(log),
         "exit_file": str(exit_file),
     }
@@ -132,7 +126,6 @@ def main() -> int:
     actions = parser.add_subparsers(dest="action", required=True)
     for action, text in (
         ("start", "start the example in the background and check that it stays up"),
-        ("wait", "wait for an example that ends by itself"),
         ("status", "print whether it runs, and the end of its log"),
         ("stop", "stop it as Ctrl-C does, and print the end of its log"),
     ):
@@ -142,8 +135,6 @@ def main() -> int:
             sub.add_argument("--language", choices=("cpp", "python"), default="cpp")
             sub.add_argument("--python", default="~/pyneat/bin/python3", help="interpreter")
             sub.add_argument("--settle", type=float, default=10, help="seconds to watch (10)")
-        if action == "wait":
-            sub.add_argument("--timeout", type=float, default=600, help="seconds (600)")
     args = parser.parse_args()
     example = Example(args.example)
 
@@ -157,10 +148,6 @@ def main() -> int:
         return 0
 
     state = read_state(example)
-    if args.action == "wait" and not wait(state, args.timeout):
-        print_log(state)
-        print(f"ERROR: still running after {args.timeout:g} s")
-        return 1
     if args.action == "stop" and not stop(state):
         print_log(state)
         print(f"ERROR: PID {state['pid']} still runs {STOP_SECONDS} s after SIGTERM")

@@ -1,4 +1,4 @@
-"""Tests for agents/skills/apps-build/scripts, with a fake build.sh and neat."""
+"""Tests for agents/skills/apps-build/scripts, with a fake build.sh, cmake, and neat."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 CHECK = "agents/skills/apps-build/scripts/check_dependencies.sh"
-BUILD = "agents/skills/apps-build/scripts/build.sh"
+STAGE = "agents/skills/apps-build/scripts/stage_bundle.sh"
 
 
 def _executable(path: Path, text: str) -> None:
@@ -57,24 +57,37 @@ def test_core_check_compares_core_and_pyneat(
     assert ("sima-cli neat install" in result.stdout) is (code == 1)
 
 
-def test_build_replaces_an_installed_release_and_keeps_its_models(tmp_path: Path) -> None:
-    (tmp_path / BUILD).parent.mkdir(parents=True)
-    shutil.copy(APPS_ROOT / BUILD, tmp_path / BUILD)
-    _executable(tmp_path / "build.sh", "true")
-    binary = "prebuilt-apps/examples/detection/one/src/cpp/pre-built/one"
-    _executable(tmp_path / "bin/cmake", f"mkdir -p $(dirname {binary}) && touch {binary}")
-    bundle = tmp_path / "prebuilt-apps"
-    for name in ("deps/neat-apps.json", "examples/old/README.md", "models/m.tar.gz"):
-        (bundle / name).parent.mkdir(parents=True)
-        (bundle / name).touch()
+@pytest.mark.parametrize("cmake_code", [0, 1])
+def test_stage_replaces_the_bundle_only_after_a_good_install(
+    tmp_path: Path, cmake_code: int
+) -> None:
+    (tmp_path / STAGE).parent.mkdir(parents=True)
+    shutil.copy(APPS_ROOT / STAGE, tmp_path / STAGE)
+    binary = "examples/detection/one/src/cpp/pre-built/one"
+    _executable(
+        tmp_path / "bin/cmake",
+        f'prefix="${{@: -1}}"; mkdir -p "$(dirname "$prefix/{binary}")"; touch "$prefix/{binary}"\n'
+        f"exit {cmake_code}",
+    )
+    kept = {"models/m.tar.gz", "sandbox/run/one/run.log"}
+    for name in (
+        "build/cmake_install.cmake",
+        "prebuilt-apps/deps/neat-apps.json",
+        "staged-apps/examples/old/README.md",
+        *(f"staged-apps/{name}" for name in kept),
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).touch()
 
     result = subprocess.run(
-        [str(tmp_path / BUILD)],
+        [str(tmp_path / STAGE)],
         env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"},
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == cmake_code, result.stdout + result.stderr
+    bundle = tmp_path / "staged-apps"
     files = {str(path.relative_to(bundle)) for path in bundle.rglob("*") if path.is_file()}
-    assert files == {binary.removeprefix("prebuilt-apps/"), "models/m.tar.gz"}
+    assert files == kept | {"examples/old/README.md" if cmake_code else binary}
+    assert (tmp_path / "prebuilt-apps/deps/neat-apps.json").is_file()

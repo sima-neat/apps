@@ -16,7 +16,7 @@ except ModuleNotFoundError:
     ) from None
 
 REPO = Path(__file__).resolve().parents[4]
-BUNDLE = REPO / "prebuilt-apps"
+BUNDLE = REPO / "staged-apps"
 # configure.py writes it next to the packaged config, because a relative model.path starts at
 # the config file. The packaged config stays as it shipped.
 RUN_CONFIG = "config.run.yaml"
@@ -29,7 +29,7 @@ class UsageError(Exception):
 class Example:
     def __init__(self, name: str) -> None:
         if not (BUNDLE / "examples").is_dir():
-            raise UsageError(f"{BUNDLE} holds no bundle. Run apps-build's scripts/build.sh first.")
+            raise UsageError(f"{BUNDLE} holds no bundle. Run apps-build's scripts/stage_bundle.sh first.")
         found = sorted(path for path in (BUNDLE / "examples").glob(f"*/{name}") if path.is_dir())
         if len(found) != 1:
             names = sorted(path.name for path in (BUNDLE / "examples").glob("*/*") if path.is_dir())
@@ -65,17 +65,6 @@ def model_paths(example: Example, config: dict[str, Any]) -> list[Path]:
             f"{example.run_config} names no model.path. Prepare the model as the README says."
         )
     return [(example.config_dir / path).resolve() for path in paths]
-
-
-def sources(config: dict[str, Any]) -> list[str]:
-    """The entries of input.source. Empty for a camera example without that key."""
-    source = (config.get("input") or {}).get("source") or []
-    return source if isinstance(source, list) else [source]
-
-
-def reads_images(config: dict[str, Any]) -> bool:
-    found = sources(config)
-    return len(found) == 1 and "://" not in found[0] and (BUNDLE / found[0]).is_dir()
 
 
 def run_main(main: Callable[[], int]) -> None:

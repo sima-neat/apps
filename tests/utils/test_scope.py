@@ -438,6 +438,21 @@ def scoped_models(
     return [item for _, item in sorted(result.items())]
 
 
+def selected_models(
+    scope: dict[str, Any], model_ids: list[str]
+) -> list[tuple[str, dict[str, Any]]]:
+    """The named models, whether or not a suite selects them."""
+    models: dict[str, dict[str, Any]] = {}
+    for entry in scope["examples"].values():
+        for model_id, model in (entry.get("models") or {}).items():
+            if models.setdefault(model_id, model) != model and model_id in model_ids:
+                raise ValueError(f"examples define {model_id} differently; name one scope file")
+    unknown = [model_id for model_id in model_ids if model_id not in models]
+    if unknown:
+        raise ValueError(f"no test scope defines the model(s): {', '.join(unknown)}")
+    return [(model_id, models[model_id]) for model_id in dict.fromkeys(model_ids)]
+
+
 def scoped_model_files(
     scope: dict[str, Any], language: str, kind: str
 ) -> list[tuple[str, str]]:
@@ -506,6 +521,9 @@ def main() -> int:
     models.add_argument(
         "--language", choices=sorted(VALID_LANGUAGES), action="append", required=True
     )
+    models.add_argument(
+        "--model", action="append", help="a key under models:, in place of the suites' selection"
+    )
 
     model_files = sub.add_parser("model-files")
     model_files.add_argument("--kind", choices=sorted(VALID_KINDS), default="e2e")
@@ -552,7 +570,16 @@ def main() -> int:
             print(example_key)
         return 0
     if args.command == "models":
-        for model_id, model in scoped_models(scope, args.language, args.kind):
+        try:
+            rows = (
+                selected_models(scope, args.model)
+                if args.model
+                else scoped_models(scope, args.language, args.kind)
+            )
+        except ValueError as error:
+            print(f"[scope] {error}", file=sys.stderr)
+            return 1
+        for model_id, model in rows:
             fields = [model_id, *model_fields(model)]
             print("\t".join(fields))
         return 0
