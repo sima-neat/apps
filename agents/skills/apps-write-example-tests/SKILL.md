@@ -79,8 +79,15 @@ test checks only a clean start and stop, because nobody need speak: it runs when
 
 ## When the example needs a GenAI model
 
-The test harness downloads no LLiMa model: `scripts/download_models.sh` fails on a
-`source: huggingface` entry. Name the model and its `repo` under `models` in
+A GenAI model the example loads itself, such as Whisper through `ASRModel`, comes from the Model
+Registry like any other model. Name it in `tests/test-scope.yaml` with `source: model-registry`,
+its `variant`, and `package: true`, and set `file` to a file inside the package, such as
+`manifest.json` for a LLiMa model folder. `scripts/download_models.sh` stages the whole package
+under `models/<name>/<variant>/`, as the README's unzip command lays it out, so its suites list
+the model like any other. `speech-transcriber` runs this way.
+
+A GenAI model behind a server the example calls is not downloaded: `scripts/download_models.sh`
+fails on a `source: huggingface` entry. Name the model and its `repo` under `models` in
 `tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
 that needs the model skips, with `skip_unless_e2e_ready`, unless the GenAI server the shipped
 config names answers, and the pull request records its run by hand on a DevKit with the server
