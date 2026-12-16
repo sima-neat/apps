@@ -1030,3 +1030,12 @@ def test_pcie_scope_enables_only_the_cpp_e2e_suites_that_need_a_card():
     for language in ("cpp", "python"):
         assert test_scope.enabled_examples(selected, language, "unit") == []
     assert test_scope.enabled_examples(selected, "python", "e2e") == []
+
+
+def test_one_examples_scope_file_selects_only_its_tests():
+    scope_file = APPS_ROOT / "examples/tracking/multi-stream-tracker/tests/test-scope.yaml"
+    command = [sys.executable, str(APPS_ROOT / "tests/utils/test_scope.py")]
+    command += ["--scope-file", str(scope_file), "ctest-regex", "--kind", "unit"]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == r"^(multi\-stream\-tracker\.unit|multi\-stream\-tracker\.requires_rtsp)$"

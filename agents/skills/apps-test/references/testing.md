@@ -49,8 +49,17 @@ test uses. The test's source names them. Start the streams in Insight with the s
 ~/pyneat/bin/python3 agents/skills/apps-run-example/scripts/stream_input.py start --video <catalog asset path> --slots <n>
 ```
 
-Set a `_URL` variable to one URL, and a `_URLS` variable to a comma-separated list. Stop the slots
-after the tests with `stream_input.py stop <slot>...`.
+Set a `_URL` variable to one URL, and a `_URLS` variable to a comma-separated list.
+
+The tests receive the example's output themselves, on the ports Insight uses. If Insight runs on
+the same DevKit, also set free ports in that file:
+
+```bash
+SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT=19000
+SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT=19100
+```
+
+Stop the slots after the tests with `stream_input.py stop <slot>...`.
 
 ## From the Palette SDK
 
