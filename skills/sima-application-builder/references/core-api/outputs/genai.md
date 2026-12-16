@@ -47,7 +47,8 @@ Use `GenAIServer` when other programs, a browser, or another device should call
 the model over HTTP. Core's guide recommends it for most applications.
 
 Use `VisionLanguageModel` or `ASRModel` directly when your own process owns the
-model call, for example a script that answers one question about one image.
+model call, for example a script that answers one question about one image, or
+an application that detects with a `Model` and describes what it found.
 
 Use `genai::graphs::VisionLanguage(...)` or `genai::graphs::SpeechTranscriber(...)`
 when the model is one stage in a larger `Graph`. See the language and graph
@@ -103,7 +104,7 @@ belong to it, so set only the fields for your model kind.
 | Messages | `messages` | `messages` | Empty | Chat history as a list of `ChatMessage`. | Several turns, tool results, or an image on one turn only. |
 | Images | `images` | `images` | Empty | Images for a VLM, attached to the prompt. Not allowed with `messages`. | The question is about a picture. See Language differences for how each language passes images. |
 | Use cached images | `use_cached_images` | `use_cached_images` | `false` | Use the images stored earlier by `VisionLanguageModel::encode()` instead of new ones. | You ask many questions about the same image. Call `encode()` first, or the request fails. |
-| Audio | `audio` | `audio` | Not set | Audio as a `Tensor`: 16 kHz, mono, `Float32`, one dimension. Needs audio metadata. | Audio is already in memory. Any other format fails. |
+| Audio | `audio` | `audio` | Not set | Audio as a `Tensor`: 16 kHz, mono, `Float32`, one dimension, with audio metadata. In Python set `tensor.semantic.audio` to an `AudioSpec` with `sample_rate = 16000`, `channels = 1` and `interleaved = True`. A new `AudioSpec` has `sample_rate` and `channels` at `0`, and the request then fails with `GenerationRequest::audio requires mono PCM`. Whisper transcribes only the first 30 s, see Pitfalls. | Audio is already in memory. Any other format fails. |
 | Audio file | `audio_file` | `audio_file` | Not set | Path of an audio file. Use it or `audio`, not both. | Audio is in a file. |
 | Language | `language` | `language` | `"auto"` | Spoken language of the audio, as a code or name. An empty string also means `auto`. | A short or noisy clip is detected as the wrong language and the text comes out in that language. Set `"en"` when you know it. |
 | ASR task | `asr_task` | `asr_task` | `ASRTask::Transcribe` | `Transcribe` writes the speech in its own language. `Translate` writes English. | You need English text from foreign speech. Non-ASR models ignore it. |
@@ -293,15 +294,28 @@ running.
 
 ## Pitfalls
 
-- **A GenAI model and a Neat `Model` cannot be built in one process.**
-  Whichever is second fails on the MLA handle. With the GenAI model first,
-  building the `Model`'s graph ends the program after
+- **A GenAI model and a Neat `Model` share one process on Neat Core newer than 0.6.2.**
+  On 0.6.2 and older, whichever is second fails on the MLA handle: with the
+  GenAI model first, building the `Model`'s graph ends the program after
   `get_handle:FATAL:cannot respecify argc/argv`, and no `try` block catches
   it. With the `Model` first, loading the GenAI model raises
-  `RuntimeError: Failed to connect MLA-RT`. The two share the MLA across
-  processes, so run the GenAI side behind `GenAIServer` in its own process
-  and call it over HTTP. Core issue
-  [#1564](https://github.com/sima-neat/core/issues/1564).
+  `RuntimeError: Failed to connect MLA-RT`. On those versions run the GenAI
+  side behind `GenAIServer` in its own process and call it over HTTP. Core
+  issue [#1564](https://github.com/sima-neat/core/issues/1564). In one
+  process a frame can wait behind queued generation, so bound how much
+  generation is outstanding, as tracked-object-describer does.
+- **Python that exits while a thread is inside a generation aborts.** A
+  worker thread still inside `run()`, or a `GenerationStream`, when the
+  interpreter shuts down ends the process with `terminate called without an
+  active exception` and exit code 134, after an unhandled exception and after
+  Ctrl-C alike, instead of the exception's or the signal's exit code. The same
+  holds for a thread inside `Model.run()`. Core issue
+  [#1652](https://github.com/sima-neat/core/issues/1652), on 0.6.2 and
+  `develop`. Fix: when generation runs on a worker thread, stop giving it
+  requests and `join()` it with no timeout before `main` returns, then close
+  the run, as the describer's `close()` in `tracked-object-describer` does. A
+  join with a timeout leaves the thread inside the call and reproduces the
+  abort.
 - **`start()` with a busy port throws** `GenAIServer failed to listen on
   <host>:<port>`. The server keeps its models, so pick a free port in a new
   `GenAIServerOptions` or free the port and call `start()` again.
@@ -348,6 +362,26 @@ running.
 - **Cached images with `messages`.** Top-level `images` and `use_cached_images`
   are not allowed with `messages`; Core says to attach images to a
   `ChatMessage`. Fix: set `images` or `use_cached_images` on the message.
+- **Whisper hears only the first 30 s.** A request whose `audio` is longer
+  returns the text of its first 30 s and drops the rest without an error.
+  Fix: send longer audio as clips of at most 30 s, and cut each clip at the
+  quietest 100 ms in its last 5 s, so long audio needs few cuts and a cut falls
+  between words when the speaker pauses. Skip clips without speech: Whisper
+  writes text such as "you" for silence. A request's time grows with the text
+  Whisper writes: on a DevKit, Whisper small took 0.28 s for 2 s of speech and
+  1.6 s for 30 s.
+- **Core has no audio input node.** To transcribe a microphone, run `arecord -D <device>
+  -f S16_LE -r 16000 -c 1 -t raw -` and read its output. `arecord -L` lists the device
+  names, and a `plughw:` device converts the rate and channels. Read the pipe in a thread:
+  it holds about 2 s, and audio is lost while a model loads or decodes. One program records
+  from a device at a time.
+- **Whisper large-v3-turbo does not translate.** It ignores
+  `ASRTask::Translate` and returns the text in the spoken language without an
+  error. Whisper small and medium return English. Fix: use small or medium to
+  translate.
+- **A model directory older than Core fails to load** with `key
+  'log_probe_enabled' not found` from its config. Fix: download the model
+  again.
 - **Speech results have no metrics.** `ASRModel::run()` leaves `metrics` at zero.
   A stream's final sample reports `generated_tokens` as `0`. Use your own timer
   for speech speed.
@@ -366,10 +400,10 @@ running.
 ## Used in
 
 - `neat-genai-studio` in the installed examples (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
-- `tracked-object-describer` in the installed examples (`GenAIServerOptions` with `host` and `port`, then `GenAIServer` with `add_model`, `start`, `stop`, in `src/python/genai_server.py`, Python)
+- `speech-transcriber` in the installed examples (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in clips of at most 30 s, and whose `asr_task` is `Transcribe` or `Translate`; Python)
+- `tracked-object-describer` in the installed examples (`VisionLanguageModel` beside a `Model` in one process, with `run`; `GenerationRequest` with `system_prompt`, `prompt`, `images` and `max_new_tokens`, in `src/python/main.py`; Python)
 
-No shipped example uses C++, `VisionLanguageModel`, `GenAIModel`,
-`GenerationStream`, or the graph fragments.
+No shipped example uses C++, `GenAIModel`, or the graph fragments.
 
 ## Source
 
