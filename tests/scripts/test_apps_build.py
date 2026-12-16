@@ -12,6 +12,7 @@ import pytest
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 CHECK = "agents/skills/apps-build/scripts/check_dependencies.sh"
+BUILD = "agents/skills/apps-build/scripts/build.sh"
 
 
 def _executable(path: Path, text: str) -> None:
@@ -54,3 +55,26 @@ def test_core_check_compares_core_and_pyneat(
     )
     assert result.returncode == code, result.stdout + result.stderr
     assert ("sima-cli neat install" in result.stdout) is (code == 1)
+
+
+def test_build_replaces_an_installed_release_and_keeps_its_models(tmp_path: Path) -> None:
+    (tmp_path / BUILD).parent.mkdir(parents=True)
+    shutil.copy(APPS_ROOT / BUILD, tmp_path / BUILD)
+    _executable(tmp_path / "build.sh", "true")
+    binary = "prebuilt-apps/examples/detection/one/src/cpp/pre-built/one"
+    _executable(tmp_path / "bin/cmake", f"mkdir -p $(dirname {binary}) && touch {binary}")
+    bundle = tmp_path / "prebuilt-apps"
+    for name in ("deps/neat-apps.json", "examples/old/README.md", "models/m.tar.gz"):
+        (bundle / name).parent.mkdir(parents=True)
+        (bundle / name).touch()
+
+    result = subprocess.run(
+        [str(tmp_path / BUILD)],
+        env={**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    files = {str(path.relative_to(bundle)) for path in bundle.rglob("*") if path.is_file()}
+    assert files == {binary.removeprefix("prebuilt-apps/"), "models/m.tar.gz"}

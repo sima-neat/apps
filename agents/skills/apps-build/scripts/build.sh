@@ -30,8 +30,9 @@ done
 cd "${ROOT_DIR}"
 BUILD_DIR=build ./build.sh "${ARGS[@]+"${ARGS[@]}"}"
 
-# cmake --install never deletes, so a file the checkout no longer has would stay.
-rm -rf "${BUNDLE}/assets" "${BUNDLE}/examples" "${BUNDLE}/scripts" "${BUNDLE}/support"
+# cmake --install never deletes, so a file the checkout no longer has would stay. deps/ names the
+# release and the Core of a bundle sima-cli installed here before, which this build replaces.
+rm -rf "${BUNDLE}/deps" "${BUNDLE}/assets" "${BUNDLE}/examples" "${BUNDLE}/scripts" "${BUNDLE}/support"
 cmake --install build --component runtime --prefix "${BUNDLE}" >/dev/null
 
 COUNT="$(find "${BUNDLE}/examples" -path '*/src/cpp/pre-built/*' -type f | wc -l)"

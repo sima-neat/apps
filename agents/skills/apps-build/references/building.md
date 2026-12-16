@@ -55,7 +55,8 @@ without `sudo`, the run stops here. Report the two versions, or use a DevKit tha
 `build.sh` runs `./build.sh`, which configures CMake and builds every example, and then
 `cmake --install build --component runtime --prefix prebuilt-apps`. The first build takes the
 longest, and later builds compile only what changed. The bundle has the layout
-`CONTRIBUTING.md` "Installed Layout" lists, without `deps/`, which only packaging writes.
+`CONTRIBUTING.md` "Installed Layout" lists, without `deps/`, which only packaging writes. If `sima-cli` installed a bundle there before, the
+script deletes its `deps/`, because it names another build.
 
 Run `build.sh` again after any change to a file the bundle ships, also Python code, a README,
 or `config.yaml`, because the bundle holds copies.
