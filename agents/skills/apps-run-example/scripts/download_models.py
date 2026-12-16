@@ -64,6 +64,12 @@ def main() -> int:
             + "\n  ".join(unknown)
             + "\nDownload it with the command in the README's Prepare the Model section."
         )
+    packages = [name for name in missing if by_file[name][1].get("package")]
+    if packages:
+        raise UsageError(
+            f"{', '.join(packages)} belongs to a model package that is a whole folder, which this "
+            "script does not download. Run the command in the README's Prepare the Model section."
+        )
 
     models_dir = BUNDLE / "models"
     models_dir.mkdir(parents=True, exist_ok=True)

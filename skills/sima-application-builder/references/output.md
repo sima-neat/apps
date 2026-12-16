@@ -188,7 +188,9 @@ Python), or launch through `stdbuf -oL` for C++ or `PYTHONUNBUFFERED=1` for Pyth
 redirects stdout once it starts GStreamer, so a line still in the buffer at exit can be lost
 while the exit code stays 0. Flushing narrows the exit race but does not close it, so a test
 reading the last lines can still miss them. [Run](core-api/run/run.md#pitfalls) gives the
-cause.
+cause. The redirect forwards whole lines, so text printed without a newline, such as a
+transcript streamed onto one line, appears only when the line ends. Print such text to a copy
+of stdout taken before the first run: in Python, `sys.stdout = open(os.dup(1), "w", buffering=1)`.
 
 ## A video file
 

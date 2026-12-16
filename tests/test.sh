@@ -127,6 +127,7 @@ Environment:
   SIMANEAT_APPS_TEST_REQUIRE_E2E    Backward-compatible strict e2e env flag
   SIMANEAT_APPS_TEST_SCOPE_FILE     Test scope source (default: examples)
   NEAT_APPS_SKIP_MODEL_DOWNLOAD     Skip e2e model download (1=yes, default: 0)
+  NEAT_APPS_SKIP_PYTHON_REQUIREMENTS Skip pip install of each e2e example's requirements.txt (1=yes, default: 0)
   SIMANEAT_APPS_TEST_MODEL_VARIANTS  Also run each e2e suite with the model variants its
                                     test-scope.yaml lists (1=yes, default: 0; nightly sets it)
 EOF
@@ -441,7 +442,9 @@ preflight_e2e_env() {
 
   local model_count=0
   if [[ -d "${models_dir}" ]]; then
-    model_count="$(find "${models_dir}" -maxdepth 1 -type f -name '*.tar.gz' | wc -l | tr -d ' ')"
+    # Flat model files, and whole packages under <name>/<variant>/: an encoder tar.gz
+    # beside its runtime files, or a LLiMa folder with its manifest.
+    model_count="$(find "${models_dir}" -maxdepth 3 -type f \( -name '*.tar.gz' -o -name 'manifest.json' \) | wc -l | tr -d ' ')"
   fi
 
   echo ""
@@ -449,7 +452,7 @@ preflight_e2e_env() {
   echo "  $(printf '%.0s-' {1..50})"
   echo "  Strict mode                 : ${strict}"
   echo "  Test config file            : $(format_env_value "${CONFIG_FILE}")"
-  echo "  SIMANEAT_APPS_TEST_MODELS_DIR  : $(format_env_status "${models_dir_raw}") -> ${models_dir} (${model_count} model tar.gz files)"
+  echo "  SIMANEAT_APPS_TEST_MODELS_DIR  : $(format_env_status "${models_dir_raw}") -> ${models_dir} (${model_count} model files or packages)"
   echo "  SIMANEAT_APPS_TEST_INPUT_DIR   : $(format_env_status "${input_dir_raw}") -> ${input_dir}"
   echo "  SIMANEAT_APPS_TEST_SCOPE_FILE  : $(format_env_status "${scope_file_raw}") -> ${scope_file}"
   echo "  SIMANEAT_APPS_TEST_OUTPUT_DIR  : $(format_env_status "${output_dir_raw}") -> ${output_dir}"
@@ -858,6 +861,26 @@ fi
 # ---------------------------------------------------------------------------
 # Python tests via pytest
 # ---------------------------------------------------------------------------
+install_e2e_python_requirements() {
+  # Each e2e example's src/python/requirements.txt names what its main.py imports beyond
+  # pyneat, such as onnxruntime for a CPU decoder, so the run gets them the way the README
+  # installs them. A failed install only warns: the tests that need the package fail on it.
+  if [[ "${NEAT_APPS_SKIP_PYTHON_REQUIREMENTS:-0}" == "1" ]]; then
+    echo "  Skipping example requirements because NEAT_APPS_SKIP_PYTHON_REQUIREMENTS=1."
+    return 0
+  fi
+  local test_file requirements
+  for test_file in "$@"; do
+    requirements="$(dirname "$(dirname "$(dirname "${test_file}")")")/src/python/requirements.txt"
+    [[ -f "${requirements}" ]] || continue
+    echo "  [PIP] ${requirements#${ROOT_DIR}/}"
+    if ! "${PYTHON_TEST_BIN}" -m pip install --quiet --disable-pip-version-check \
+        -r "${requirements}"; then
+      echo "  [WARN] pip install -r ${requirements#${ROOT_DIR}/} failed; its e2e run may miss a dependency."
+    fi
+  done
+}
+
 run_pytest() {
   local marker="$1"
   local marker_upper
@@ -889,6 +912,10 @@ run_pytest() {
       OVERALL_RC=1
     fi
     return 0
+  fi
+
+  if [[ "${marker}" == "e2e" ]]; then
+    install_e2e_python_requirements "${python_test_files[@]}"
   fi
 
   local test_file

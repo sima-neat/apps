@@ -68,17 +68,26 @@ the example's own logic maps to a unit test, and every test was seen failing.
 3. Fix the example, rerun the same test, and confirm it passes. The pull request records both
    results in `Validation`.
 
-## When the example reads a camera
+## When the example reads a camera or a microphone
 
 A camera example's end-to-end test needs a known scene to check result entries, such as a
 person in view, whom every COCO model labels `person`. CI has no camera, so the example's
 `tests/test-scope.yaml` sets `enabled: false` with that reason for both languages, and the pull
-request records an end-to-end run by hand on a DevKit with the scene in view.
+request records an end-to-end run by hand on a DevKit with the scene in view. A microphone
+test checks only a clean start and stop, because nobody need speak: it runs when
+`SIMANEAT_TEST_MICROPHONE` names a device, and the pull request records a run with speech.
 
 ## When the example needs a GenAI model
 
-The test harness downloads no LLiMa model: `scripts/download_models.sh` fails on a
-`source: huggingface` entry. Name the model and its `repo` under `models` in
+A GenAI model the example loads itself, such as Whisper through `ASRModel`, comes from the Model
+Registry like any other model. Name it in `tests/test-scope.yaml` with `source: model-registry`,
+its `variant`, and `package: true`, and set `file` to a file inside the package, such as
+`manifest.json` for a LLiMa model folder. `scripts/download_models.sh` stages the whole package
+under `models/<name>/<variant>/`, as the README's unzip command lays it out, so its suites list
+the model like any other. `speech-transcriber` runs this way.
+
+A GenAI model behind a server the example calls is not downloaded: `scripts/download_models.sh`
+fails on a `source: huggingface` entry. Name the model and its `repo` under `models` in
 `tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
 that needs the model skips, with `skip_unless_e2e_ready`, unless the model directory the
 shipped config names in `genai.model_dir` exists, and the pull request records its run by hand

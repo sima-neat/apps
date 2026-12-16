@@ -26,7 +26,8 @@ Do not add legacy root-level paths such as `main.py`, `main.cpp`, `common/`,
 Prefer both C++ and Python for standard runtime examples. Python-only examples
 are appropriate for GenAI UI, benchmarking, orchestration, and tooling.
 
-Keep the Neat Library flow visible in each entrypoint. Readers should be able to
+Keep the Neat Library flow visible in each entrypoint, or in each model's class where an
+example picks between models with different orchestration. Readers should be able to
 identify setup, model loading, preprocessing, inference, postprocessing, and
 teardown without following opaque wrappers.
 
@@ -192,6 +193,14 @@ models:
     spec: latest
     variant: w8a8
     file: model_name_w8a8_mpk.tar.gz
+  packaged_model_id:     # a package staged whole under models/<name>/<variant>/
+    source: model-registry
+    name: packaged_model_name
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: packaged_model_name_w8a16_mpk.tar.gz   # the file inside it the tests check
   other_model_id:        # a model only the Model Zoo has
     source: modelzoo
     name: other_model_name

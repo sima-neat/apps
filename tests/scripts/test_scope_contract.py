@@ -91,12 +91,16 @@ def _require_modern_bash() -> None:
 
 
 def _write_registry_scope_query(
-    path: Path, rows: list[tuple[str, str]], ref: str = "main", variant: str = ""
+    path: Path,
+    rows: list[tuple[str, str]],
+    ref: str = "main",
+    variant: str = "",
+    package: str = "",
 ) -> Path:
     query = path / "fake_scope_python"
     output = "".join(
         f"{model_id}\\tmodel-registry\\tdemo-models\\t\\t{file_name}\\t\\t\\t{ref}\\tlatest"
-        f"\\t{variant}\\n"
+        f"\\t{variant}\\t{package}\\n"
         for model_id, file_name in rows
     )
     query.write_text(
@@ -404,6 +408,7 @@ def test_models_command_exports_model_registry_ref_and_spec(monkeypatch, capsys)
         "",
         "main",
         "latest",
+        "",
         "",
     ]
 
@@ -976,7 +981,9 @@ def _write_failing_registry_variant_cli(path: Path, failures: int) -> tuple[Path
     cli, calls = _write_registry_variant_cli(path, ["demo_w8a8_mpk.tar.gz"])
     body = cli.read_text(encoding="utf-8").splitlines(keepends=True)
     guard = (
-        f'if [[ "$(wc -l < "$NEAT_APPS_TEST_SIMA_CLI_CALLS")" -le {failures} ]]; then exit 1; fi\n'
+        f'if [[ "$(wc -l < "$NEAT_APPS_TEST_SIMA_CLI_CALLS")" -le {failures} ]]; then\n'
+        '  echo \'{"error": "licence rejected"}\'; exit 1\n'
+        "fi\n"
     )
     cli.write_text("".join(body[:2]) + guard + "".join(body[2:]), encoding="utf-8")
     return cli, calls
@@ -1013,6 +1020,7 @@ def test_download_models_stops_after_four_registry_attempts(tmp_path):
 
     assert result.returncode != 0
     assert "[error] failed to download model" in result.stderr
+    assert "licence rejected" in result.stderr
     assert len(calls.read_text(encoding="utf-8").splitlines()) == 4
 
 
@@ -1039,3 +1047,204 @@ def test_one_examples_scope_file_selects_only_its_tests():
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == r"^(multi\-stream\-tracker\.unit|multi\-stream\-tracker\.requires_rtsp)$"
+
+
+def _package_scope(example_key: str, **fields) -> dict:
+    scope = _registry_scope(example_key)
+    scope["examples"][example_key]["models"]["demo-model"].update(
+        {"variant": "w8a16", "package": True, **fields}
+    )
+    return scope
+
+
+def test_validate_scope_accepts_a_whole_package_with_a_variant(tmp_path):
+    example_key = _write_example(tmp_path)
+    _write_cpp_tests(tmp_path, example_key)
+
+    assert validate_scope(_package_scope(example_key), tmp_path) == []
+
+
+def test_validate_scope_requires_a_variant_for_a_whole_package(tmp_path):
+    example_key = _write_example(tmp_path)
+    _write_cpp_tests(tmp_path, example_key)
+    scope = _package_scope(example_key)
+    del scope["examples"][example_key]["models"]["demo-model"]["variant"]
+
+    assert (
+        f"{example_key}: model-registry model demo-model with package: true needs variant, "
+        "because a whole package is one build variant"
+    ) in validate_scope(scope, tmp_path)
+
+
+def test_validate_scope_rejects_a_non_boolean_package(tmp_path):
+    example_key = _write_example(tmp_path)
+    _write_cpp_tests(tmp_path, example_key)
+
+    assert (
+        f"{example_key}: model-registry model demo-model package must be boolean"
+    ) in validate_scope(_package_scope(example_key, package="yes"), tmp_path)
+
+
+def test_a_whole_package_lands_under_its_name_and_variant():
+    example_key = "classification/demo-example"
+    scope = _package_scope(example_key)
+    model = scope["examples"][example_key]["models"]["demo-model"]
+
+    assert test_scope.model_destination(model) == "demo-models/w8a16/demo-model.tar.gz"
+    assert scoped_model_files(scope, "cpp", "e2e") == [
+        (example_key, "demo-models/w8a16/demo-model.tar.gz")
+    ]
+    # The TSV row the downloader reads carries the flag as the word true.
+    assert test_scope.model_fields(model)[-1] == "true"
+
+
+def test_validate_scope_allows_two_packages_that_share_a_file_name(tmp_path):
+    # Two LLiMa folders each hold a manifest.json; their destinations differ by name.
+    example_key = _write_example(tmp_path)
+    _write_cpp_tests(tmp_path, example_key)
+    scope = _package_scope(example_key, file="manifest.json")
+    entry = scope["examples"][example_key]
+    entry["models"]["other-model"] = dict(entry["models"]["demo-model"], name="other-models")
+    entry["e2e"]["cpp"]["models"].append("other-model")
+
+    assert validate_scope(scope, tmp_path) == []
+
+
+def _write_package_zip(path: Path, encoder: str) -> Path:
+    package = path / "demo-models_w8a16_default.zip"
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr(encoder, b"mpk")
+        archive.writestr("model/runtime_config.json", "{}")
+        archive.writestr("model/predictor_cpu_int8.onnx", b"onnx")
+        archive.writestr("licenses/LICENSE", "CC BY 4.0")
+    return package
+
+
+def _write_package_cli(path: Path, package: Path) -> tuple[Path, Path]:
+    cli, calls = _write_registry_variant_cli(path, [])
+    cli.write_text(
+        cli.read_text(encoding="utf-8") + f'cp "{package}" "$output/$model_id/$variant/"\n',
+        encoding="utf-8",
+    )
+    return cli, calls
+
+
+def test_download_models_stages_a_whole_package_as_the_readme_unzips_it(tmp_path):
+    _require_modern_bash()
+    encoder = "demo-models_w8a16_mpk.tar.gz"
+    query = _write_registry_scope_query(
+        tmp_path, [("demo", encoder)], variant="w8a16", package="true"
+    )
+    cli, calls = _write_package_cli(tmp_path, _write_package_zip(tmp_path, encoder))
+    models_dir = tmp_path / "models"
+
+    result = _run_registry_download(models_dir, query, cli, calls)
+
+    assert result.returncode == 0, result.stderr
+    staged = models_dir / "demo-models" / "w8a16"
+    assert (staged / encoder).read_bytes() == b"mpk"
+    assert (staged / "model" / "runtime_config.json").is_file()
+    assert (staged / "model" / "predictor_cpu_int8.onnx").is_file()
+    assert (staged / "licenses" / "LICENSE").is_file()
+    assert not (models_dir / encoder).exists()
+    assert list(models_dir.rglob("*.tmp.*")) == []
+
+    repeated = _run_registry_download(models_dir, query, cli, calls)
+
+    assert repeated.returncode == 0, repeated.stderr
+    assert "[skip] demo already exists" in repeated.stdout
+    assert len(calls.read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_download_models_stages_a_folder_package_the_cli_reports(tmp_path):
+    # A LLiMa model such as Whisper comes as a folder named for its display name; the
+    # CLI's JSON report names it, and the folder lands under <name>/<variant>/ as it is.
+    _require_modern_bash()
+    query = _write_registry_scope_query(
+        tmp_path, [("demo", "manifest.json")], variant="w8a16", package="true"
+    )
+    cli, calls = _write_registry_variant_cli(tmp_path, [])
+    cli.write_text(
+        cli.read_text(encoding="utf-8")
+        + 'mkdir -p "$output/Demo Model/elf_files"\n'
+        + 'echo "{}" > "$output/Demo Model/manifest.json"\n'
+        + 'touch "$output/Demo Model/elf_files/encoder.elf"\n'
+        + 'printf \'{"path": "%s/Demo Model", "format": "directory"}\\n\' "$output"\n',
+        encoding="utf-8",
+    )
+    models_dir = tmp_path / "models"
+
+    result = _run_registry_download(models_dir, query, cli, calls)
+
+    assert result.returncode == 0, result.stderr
+    staged = models_dir / "demo-models" / "w8a16"
+    assert (staged / "manifest.json").is_file()
+    assert (staged / "elf_files" / "encoder.elf").is_file()
+    assert not (models_dir / "Demo Model").exists()
+
+
+def test_download_models_rejects_a_package_without_the_expected_file(tmp_path):
+    _require_modern_bash()
+    expected = "demo-models_w8a16_mpk.tar.gz"
+    query = _write_registry_scope_query(
+        tmp_path, [("demo", expected)], variant="w8a16", package="true"
+    )
+    cli, calls = _write_package_cli(tmp_path, _write_package_zip(tmp_path, "other_mpk.tar.gz"))
+    models_dir = tmp_path / "models"
+
+    result = _run_registry_download(models_dir, query, cli, calls)
+
+    assert result.returncode != 0
+    assert f"expected {expected} in the package" in result.stderr
+    assert f"demo: requested file {expected} was not downloaded" in result.stderr
+    assert not (models_dir / "demo-models" / "w8a16").exists()
+    assert list(models_dir.rglob("*.tmp.*")) == []
+
+
+def test_download_models_rejects_a_package_with_an_unsafe_member(tmp_path):
+    _require_modern_bash()
+    encoder = "demo-models_w8a16_mpk.tar.gz"
+    query = _write_registry_scope_query(
+        tmp_path, [("demo", encoder)], variant="w8a16", package="true"
+    )
+    package = tmp_path / "demo-models_w8a16_default.zip"
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr(encoder, b"mpk")
+        archive.writestr("../escaped.txt", "outside")
+    cli, calls = _write_package_cli(tmp_path, package)
+    models_dir = tmp_path / "models"
+
+    result = _run_registry_download(models_dir, query, cli, calls)
+
+    assert result.returncode != 0
+    assert "unsafe member ../escaped.txt" in result.stderr
+    assert not (models_dir / "escaped.txt").exists()
+    assert not (models_dir / "demo-models" / "w8a16").exists()
+
+
+def test_download_models_stops_when_the_registry_refuses_the_model(tmp_path):
+    # sima-cli 2.1.24 answers a CC-BY-4.0 package with a policy refusal; retrying cannot help.
+    _require_modern_bash()
+    query = _write_registry_scope_query(
+        tmp_path, [("demo", "demo-models_w8a16_mpk.tar.gz")], variant="w8a16", package="true"
+    )
+    cli, calls = _write_registry_variant_cli(tmp_path, [])
+    cli.write_text(
+        cli.read_text(encoding="utf-8")
+        + "echo '{\"error\": {\"code\": \"registry_error\", \"message\": "
+        + "\"Model demo-models is not downloadable: The Model Browser download policy "
+        + "does not list CC-BY-4.0 as downloadable.\"}}'\n"
+        + "exit 1\n",
+        encoding="utf-8",
+    )
+    models_dir = tmp_path / "models"
+
+    result = _run_registry_download(
+        models_dir, query, cli, calls, {"SIMANEAT_APPS_MODEL_DOWNLOAD_RETRY_WAIT": "0"}
+    )
+
+    assert result.returncode != 0
+    assert "does not list CC-BY-4.0 as downloadable" in result.stderr
+    assert "[error] the registry refuses demo-models/w8a16@main with this sima-cli" in result.stderr
+    assert len(calls.read_text(encoding="utf-8").splitlines()) == 1
+    assert not (models_dir / "demo-models").exists()

@@ -180,6 +180,18 @@ def test_download_puts_the_model_at_its_path(repo: Path) -> None:
     assert (repo / "calls").read_text(encoding="utf-8") == "detector\n"
 
 
+def test_download_stops_before_a_model_that_is_a_whole_folder(repo: Path) -> None:
+    tests = repo / "examples/detection/streams/tests"
+    tests.mkdir(parents=True)
+    models = {"detector": {"file": "detector_mpk.tar.gz", "package": True}}
+    (tests / "test-scope.yaml").write_text(yaml.safe_dump({"models": models}), encoding="utf-8")
+    assert _configure_streams(repo).returncode == 0
+
+    result = _script(repo, "download_models.py", "streams")
+    assert result.returncode != 0
+    assert "Prepare the Model" in result.stderr
+
+
 def _start(repo: Path, example: str, settle: str = "1") -> subprocess.CompletedProcess[str]:
     options = ("--language", "python", "--python", sys.executable, "--settle", settle)
     return _script(repo, "run.py", "start", example, *options)
