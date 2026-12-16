@@ -1,0 +1,281 @@
+"""Tests for agents/skills/apps-run-example/scripts, on a small bundle with a fake example."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+APPS_ROOT = Path(__file__).resolve().parents[2]
+SKILL_SCRIPTS = Path("agents/skills/apps-run-example/scripts")
+sys.path.insert(0, str(APPS_ROOT / SKILL_SCRIPTS))
+
+from count_results import Receiver, summarize
+
+STREAM_CONFIG = """\
+model:
+  path: ../../../../../models/detector/w8a8/detector_mpk.tar.gz  # comment
+input:
+  source:
+    - rtsp://<rtsp-source-ip>:<port>/<stream-name>
+    - rtsp://<rtsp-source-ip>:<port>/<stream-name>
+  fps: 0
+inference:
+  min_score: 0.5
+output:
+  insight:
+    host: <insight-host-ip>
+    video_port_base: 9000
+    metadata_port_base: 9100
+"""
+IMAGE_CONFIG = """\
+model:
+  path: ../../../../../models/detector_mpk.tar.gz
+input:
+  source: assets/datasets/coco
+output:
+  dir: sandbox/images
+"""
+# Sends one message per stream and frame, with results unless min_score is above 0.9.
+STREAM_MAIN = """\
+import json, signal, socket, sys, time, yaml
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+config = yaml.safe_load(open(sys.argv[2]))
+found = [{"label": "car"}] if config["inference"]["min_score"] <= 0.9 else []
+insight = config["output"]["insight"]
+sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+print("ready")
+while True:
+    for stream in range(len(config["input"]["source"])):
+        message = {"type": "object-detection", "data": {"objects": found}}
+        port = insight["metadata_port_base"] + stream
+        sender.sendto(json.dumps(message).encode(), (insight["host"], port))
+    time.sleep(0.02)
+"""
+IMAGE_MAIN = """\
+import sys, yaml
+from pathlib import Path
+config = yaml.safe_load(open(sys.argv[2]))
+out = Path(config["output"]["dir"])
+out.mkdir(parents=True, exist_ok=True)
+for image in sorted(Path(config["input"]["source"]).iterdir()):
+    (out / (image.stem + "_out.png")).write_bytes(b"image")
+"""
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    """A checkout with the skill's scripts and a staged bundle of two examples."""
+    ignore = shutil.ignore_patterns("__pycache__")
+    shutil.copytree(APPS_ROOT / SKILL_SCRIPTS, tmp_path / SKILL_SCRIPTS, ignore=ignore)
+    for name, config, main in (
+        ("streams", STREAM_CONFIG, STREAM_MAIN),
+        ("images", IMAGE_CONFIG, IMAGE_MAIN),
+    ):
+        source = tmp_path / "prebuilt-apps/examples/detection" / name / "src"
+        (source / "common").mkdir(parents=True)
+        (source / "python").mkdir()
+        (source / "common/config.yaml").write_text(config, encoding="utf-8")
+        (source / "python/main.py").write_text(main, encoding="utf-8")
+    images = tmp_path / "prebuilt-apps/assets/datasets/coco"
+    images.mkdir(parents=True)
+    for name in ("a.jpg", "b.jpg"):
+        (images / name).write_bytes(b"image")
+    return tmp_path
+
+
+def _script(repo: Path, name: str, *args: str) -> subprocess.CompletedProcess[str]:
+    command = [sys.executable, str(repo / SKILL_SCRIPTS / name), *args]
+    return subprocess.run(command, capture_output=True, text=True, timeout=60, check=False)
+
+
+def _configure_streams(repo: Path, *extra: str) -> subprocess.CompletedProcess[str]:
+    settings = ["input.source=rtsp://127.0.0.1:8554/src1", "output.insight.host=127.0.0.1", *extra]
+    return _script(repo, "configure.py", "streams", *(f"--set={item}" for item in settings))
+
+
+def _run_config(repo: Path, example: str) -> Path:
+    return repo / f"prebuilt-apps/examples/detection/{example}/src/common/config.run.yaml"
+
+
+def test_configure_fills_each_stream_and_keeps_the_packaged_config(repo: Path) -> None:
+    result = _configure_streams(repo, "inference.min_score=1")
+    assert result.returncode == 0, result.stderr
+    config = yaml.safe_load(_run_config(repo, "streams").read_text(encoding="utf-8"))
+    assert config["input"]["source"] == ["rtsp://127.0.0.1:8554/src1"] * 2
+    assert config["inference"]["min_score"] == 1.0
+    packaged = _run_config(repo, "streams").with_name("config.yaml")
+    assert packaged.read_text(encoding="utf-8") == STREAM_CONFIG
+
+
+@pytest.mark.parametrize(
+    ("setting", "error"),
+    [
+        ("input.fsp=30", "has no key input.fsp"),
+        ("input.fps=fast", "input.fps takes a value like 0"),
+        ("output.insight=x", "holds other keys"),
+        ("input.source=[1, 2]", "takes one string, or a list"),
+    ],
+)
+def test_configure_rejects_a_wrong_key_or_type(repo: Path, setting: str, error: str) -> None:
+    result = _configure_streams(repo, setting)
+    assert result.returncode == 2
+    assert error in result.stderr
+
+
+def test_configure_names_each_placeholder_and_removes_the_old_run_config(repo: Path) -> None:
+    assert _configure_streams(repo).returncode == 0
+    result = _script(repo, "configure.py", "streams", "--set", "input.fps=30")
+    assert result.returncode == 2
+    assert "input.source = " in result.stderr and "output.insight.host = " in result.stderr
+    assert not _run_config(repo, "streams").exists()
+
+
+def test_download_puts_the_model_at_its_path(repo: Path) -> None:
+    for script in ("tests/utils/test_scope.py", "scripts/download_models.sh", "deps/manifest.json"):
+        (repo / script).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(APPS_ROOT / script, repo / script)
+    tests = repo / "examples/detection/streams/tests"
+    (tests / "python").mkdir(parents=True)
+    (tests / "python/test_e2e.py").touch()
+    (tests.parent / "README.md").touch()
+    registry = {"source": "model-registry", "ref": "main", "spec": "latest", "variant": "w8a8"}
+    models = {
+        name: {**registry, "name": name, "file": f"{name}_mpk.tar.gz"}
+        for name in ("detector", "unused")
+    }
+    (tests / "test-scope.yaml").write_text(yaml.safe_dump({"models": models}), encoding="utf-8")
+    sima_cli = repo / "sima-cli"
+    sima_cli.write_text(
+        '#!/usr/bin/env bash\n# sima-cli models download --id <id> --variant <v> ... --output <dir>\n'
+        'echo "$4" >> "$(dirname "$0")/calls"\n'
+        'while [[ "$1" != --output ]]; do shift; done\n'
+        'mkdir -p "$2/detector/w8a8" && echo model > "$2/detector/w8a8/detector_mpk.tar.gz"\n',
+        encoding="utf-8",
+    )
+    sima_cli.chmod(0o755)
+    assert _configure_streams(repo).returncode == 0
+
+    command = [sys.executable, str(repo / SKILL_SCRIPTS / "download_models.py"), "streams"]
+    for expected in ("downloaded ", "present "):
+        result = subprocess.run(
+            command,
+            env={"PATH": "/usr/bin:/bin", "SIMA_CLI_BIN": str(sima_cli)},
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert expected in result.stdout
+    models_dir = repo / "prebuilt-apps/models"
+    assert (models_dir / "detector/w8a8/detector_mpk.tar.gz").read_text() == "model\n"
+    assert [path.name for path in models_dir.iterdir()] == ["detector"]
+    assert (repo / "calls").read_text(encoding="utf-8") == "detector\n"
+
+
+def _start(repo: Path, example: str, settle: str = "1") -> subprocess.CompletedProcess[str]:
+    options = ("--language", "python", "--python", sys.executable, "--settle", settle)
+    return _script(repo, "run.py", "start", example, *options)
+
+
+def test_run_stops_a_continuous_example_with_its_exit_code(repo: Path) -> None:
+    assert _configure_streams(repo).returncode == 0
+    started = _start(repo, "streams")
+    try:
+        assert started.returncode == 0, started.stdout + started.stderr
+        assert "ready" in started.stdout and "running, PID" in started.stdout
+        second = _start(repo, "streams")
+        assert second.returncode == 2 and "already runs" in second.stderr
+    finally:
+        stopped = _script(repo, "run.py", "stop", "streams")
+    assert stopped.returncode == 0 and "exit code 0" in stopped.stdout
+
+
+def test_run_reports_an_example_that_fails_at_start(repo: Path) -> None:
+    main = repo / "prebuilt-apps/examples/detection/images/src/python/main.py"
+    main.write_text("raise SystemExit(3)\n", encoding="utf-8")
+    assert _script(repo, "configure.py", "images").returncode == 0
+    result = _start(repo, "images", "10")
+    assert result.returncode == 1 and "exit code 3" in result.stdout
+
+
+def test_verify_counts_only_the_files_of_the_last_run(repo: Path) -> None:
+    assert _script(repo, "configure.py", "images").returncode == 0
+    assert _start(repo, "images", "10").returncode == 0
+    assert _script(repo, "verify.py", "output", "images").returncode == 0
+
+    # The second run writes nothing, and the files of the first one are still there.
+    main = repo / "prebuilt-apps/examples/detection/images/src/python/main.py"
+    main.write_text("", encoding="utf-8")
+    assert _start(repo, "images", "10").returncode == 0
+    result = _script(repo, "verify.py", "output", "images")
+    assert result.returncode == 1 and "0 images" in result.stdout
+
+
+@pytest.mark.parametrize(("min_score", "code"), [("0.5", 0), ("0.95", 1)])
+def test_verify_results_fails_when_the_example_finds_nothing(
+    repo: Path, min_score: str, code: int
+) -> None:
+    assert _configure_streams(repo, f"inference.min_score={min_score}").returncode == 0
+    options = ("--language", "python", "--python", sys.executable, "--seconds", "2")
+    result = _script(repo, "verify.py", "results", "streams", *options)
+    assert result.returncode == code, result.stdout + result.stderr
+    assert "stream 1: " + ("100%" if code == 0 else "0%") in result.stdout
+    assert not _run_config(repo, "streams").with_name("config.count.yaml").exists()
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def _chunks(text: bytes, number: int, size: int) -> list[bytes]:
+    parts = [text[i : i + size] for i in range(0, len(text), size)]
+    head = b"N\x01" + number.to_bytes(8, "big")
+    return [head + bytes([i, len(parts)]) + part for i, part in enumerate(parts)]
+
+
+def _summary(datagrams: list[bytes]) -> tuple[float, list[str]]:
+    video, metadata = _free_port(), _free_port()
+    receiver = Receiver(video, metadata, 1)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+            for datagram in datagrams:
+                sender.sendto(datagram, ("127.0.0.1", metadata))
+        receiver.receive(1)
+    finally:
+        receiver.close()
+    return summarize(receiver.messages[0])
+
+
+def test_counts_objects_and_empty_messages() -> None:
+    filled = {"type": "object-detection", "data": {"objects": [{"label": "car"}, {"label": "bus"}]}}
+    empty = {"type": "object-detection", "data": {"objects": []}}
+    share, lines = _summary([json.dumps(message).encode() for message in (filled, empty)])
+    assert share == 0.5
+    assert lines[0] == "type=object-detection messages=2 with_results=1 average=1.00"
+    assert "'car': 1" in lines[1]
+
+
+def test_joins_split_pose_messages_and_reads_payload() -> None:
+    poses = [{"id": "pose_1", "keypoints": [{"name": "nose", "x": 1}] * 40}]
+    flat = json.dumps({"type": "pose-estimation", "data": {"poses": poses}}).encode()
+    nested = json.dumps(
+        {"type": "aux", "data": {"id": "world", "payload": {"poses": poses}}}
+    ).encode()
+    share, lines = _summary(_chunks(flat, 1, 500) + _chunks(nested, 2, 500))
+    assert share == 1
+    assert "type=pose-estimation messages=1 with_results=1 average=1.00" in lines
+    assert "type=aux messages=1 with_results=1 average=1.00" in lines
+
+
+def test_reports_a_channel_without_metadata() -> None:
+    assert _summary([]) == (0.0, ["no metadata"])

@@ -241,13 +241,16 @@ def downloadable_models(entry: dict[str, Any], language: str) -> list[str]:
     return models
 
 
-def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
+def validate_scope(
+    scope: dict[str, Any], apps_root: Path, complete: bool = True
+) -> list[str]:
+    """`complete` requires an entry for every example. One example's own file holds only its own."""
     errors: list[str] = []
     scoped_examples = set(scope["examples"])
     actual_examples = example_paths(apps_root)
     registry_destinations: dict[str, tuple[tuple[str, str, str], str]] = {}
 
-    for missing in sorted(actual_examples - scoped_examples):
+    for missing in sorted(actual_examples - scoped_examples) if complete else ():
         errors.append(f"missing scope entry for examples/{missing}")
     for extra in sorted(scoped_examples - actual_examples):
         errors.append(f"scope references missing example: examples/{extra}")
@@ -489,7 +492,8 @@ def main() -> int:
 
     args = parser.parse_args()
     scope = load_scope(args.scope_file, APPS_ROOT)
-    errors = validate_scope(scope, APPS_ROOT)
+    complete = args.scope_file.name != SCOPE_FILE_NAME
+    errors = validate_scope(scope, APPS_ROOT, complete)
     if errors:
         for error in errors:
             print(f"[scope] {error}", file=sys.stderr)
