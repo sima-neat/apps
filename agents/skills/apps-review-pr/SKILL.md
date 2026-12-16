@@ -58,7 +58,9 @@ Use isolated examples for actions that would change external state. Distinguish 
   the Neat flow, and name the place "Where code goes" gives it. Repeated Neat-flow lines in
   entrypoints are expected.
 - **Code:** the entrypoints, `utils/`, and tests follow `agents/coding-style.md`, and every
-  piece of code sits where `agents/rules.md` "Where code goes" places it. Report each comment
+  piece of code sits where `agents/rules.md` "Where code goes" places it. Report a class per
+  model under the exception to "Where code goes" #1 when the models' orchestration does not
+  really differ. Report each comment
   that restates the code, runs past two lines, or carries evidence that belongs in the pull
   request or a Core API page.
 - **Behavior:** the example meets `agents/rules.md` "Behavior": matched languages, Insight for
