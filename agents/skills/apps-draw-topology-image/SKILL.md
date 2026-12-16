@@ -1,6 +1,6 @@
 ---
 name: apps-draw-topology-image
-description: Draw or update the graph topology image that an example's README, the Apps Portal, and pull request descriptions show. Use when adding or converting an example, when the parts or links its main connects change, and when reviewing a pull request that changes either.
+description: Review, draw, or update the graph topology image that an example's README, the Apps Portal, and pull request descriptions show. Use when adding or converting an example, when the parts or links its main connects change, and when reviewing a pull request that changes either.
 ---
 
 # Draw an Example's Topology Image
@@ -9,13 +9,20 @@ An example's README shows its graph topology as one image in `Concept`, the Apps
 the same image on the example's page, and a pull request description embeds it. The image
 shows how a frame moves through the example and which Neat APIs move it.
 
-The spec, `topology.json`, is the source of truth for the graph. An agent writes it from the
+The renderer reads the graph from `topology.json`. An agent writes it from the
 parts and links `main.py` and `main.cpp` connect, as [Parts](#parts) and [Words](#words) say.
 The script `scripts/render_topology.py` draws the SVG from the spec. The script decides every
 position, size, color, and font, so the same spec always gives the same image, and every
 example's image has the same style.
 
-## Steps
+## Review an image
+
+Compare the spec and image for each input mode with the entrypoints, config, and README.
+Run `python3 scripts/render_topology.py --check <spec>` for each spec. A matching SVG
+proves that the renderer reproduced the spec. Check the actual links against the code too.
+Report discrepancies and stop. Leave the spec, SVG, README, and Git index unchanged.
+
+## Draw or update an image
 
 1. Read the example's `main.py`, `main.cpp`, and `src/common/config.yaml`, and list the parts
    and links they connect, as [Parts](#parts) says. When the example already has a
@@ -43,7 +50,7 @@ example's image has the same style.
    `image_dir`), write `topology.json` for the default mode and `topology-<mode>.json` for each
    alternate mode, set `"mode"` on every spec for the portal's mode tabs, and reference every
    rendered SVG in `Concept`.
-7. Commit `topology.json` and `topology.svg` together.
+7. When committing, include `topology.json` and `topology.svg` together.
    `python3 scripts/render_topology.py --check <spec>` fails when the SVG does not match its
    spec.
 
@@ -54,7 +61,8 @@ example, and fails a `Concept` that draws a text flowgraph.
 
 ## Parts
 
-- **Neat API** (`kind: neat`): one box per Neat part the entrypoint creates or connects, named
+- **Neat API** (`kind: neat`): one box per Neat part the entrypoint, or a model's class under the
+  exception to `agents/rules.md` "Where code goes" #1, creates or connects, named
   as the API names it: the input (`RtspEncodedInput`, `ImageInput`, `UsbCameraInput`,
   `PCIeSrc`), `SimaDecode`, `Model`, `Output`, `Branch`, `Combine`, `VideoSender`, and
   `MetadataSender`. Fold the nodes inside a Neat group into the group's box. A Neat helper
@@ -72,7 +80,8 @@ example, and fails a `Concept` that draws a text flowgraph.
   per stream: `"count": "N"`.
 - **Builds:** one outline per call that starts a graph or a model, around the boxes it starts:
   `graph.build()` around the graph's parts, `model.build()` around a `Model` the application
-  pushes into and pulls from, and `model.run()` around a `Model` it runs one call at a time.
+  pushes into and pulls from, `model.run()` around a `Model` it runs one call at a time, and
+  `model.stream()` around an `ASRModel` whose text it streams.
   Name the call this way whatever the variable is called. A `Model` added to a graph with
   `model.graph()` sits inside `graph.build()`, and so does a node the application writes and
   adds to the graph, such as a custom result sink. A `MetadataSender` the code creates on its
@@ -129,8 +138,9 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
 }
 ```
 
-- `title` is the question the graph answers: "How does a frame move through `<example>`?", or
-  "How does an image move through `<example>`?" for an example that reads image files.
+- `title` is the question the graph answers: "How does a frame move through `<example>`?",
+  "How does an image move through `<example>`?" for an example that reads image files, or
+  "How does audio move through `<example>`?" for one that reads audio.
 - `mode` is optional on a single-graph example and required on every spec of an example with
   multiple topology files (`topology.json` plus `topology-<mode>.json`): a short tab label for
   the Apps Portal, such as `"RTSP"`, `"USB MJPEG"`, `"USB YUYV"`, or `"Image folder"`.

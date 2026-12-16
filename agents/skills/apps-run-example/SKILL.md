@@ -1,81 +1,100 @@
 ---
 name: apps-run-example
-description: Build a sima-neat/apps example from this source checkout and run it on a Modalix DevKit. Use when a contributor asks to run, try, or check an example from a branch, a pull request, or local changes, such as to verify a pull request before review. It shows one plan and waits for the user's yes, then builds the C++ examples, installs the bundle the checkout would ship into prebuilt-apps/, runs the example the way its README says, and prints the Insight link or the output folder. A customer's installed bundle belongs to sima-run-example.
+description: Run a sima-neat/apps example from this checkout on a Modalix DevKit and verify its results. Use when a contributor asks to run, try, demo, or check an example from a branch, a pull request, or local changes, to rerun it with another input, model, or setting, and as the final check after changing an example. An installed customer bundle belongs to sima-run-example.
 ---
 
 # Run an Example from Source
 
-Build what this checkout ships, then run the example from that bundle the way a customer
-would, so the run checks the README, the config, and the package together. This skill covers
-the source part: the checkout, the Core, the build, and the bundle. Reading the README,
-finding Insight, the models, the input, the config, the run, and its check follow the
-customer skill [`sima-run-example`](../../../skills/sima-run-example/SKILL.md) and its
-references, with the bundle this skill installs as the bundle root. Read
-[source](references/source.md) before the first step.
+Run the example from the bundle `apps-build` stages, so the run checks the code, the config, and
+the package together. Each step is one script. The scripts stop with an error that names the
+cause. Report that error. Do not replace a script with commands of your own, and do not change
+the example to make it run.
+
+The scripts run on the DevKit, from the repository root, with PyNeat's Python:
+
+```bash
+S=agents/skills/apps-run-example/scripts
+PY=~/pyneat/bin/python3
+```
+
+The example's Python packages, which include the PyYAML the scripts need, must be installed in
+that Python, as [running](references/running.md#python-packages) shows.
+
+From the Palette SDK, send each command through `dk shell`, as
+[running](references/running.md#from-the-palette-sdk) shows.
 
 ## Steps
 
-1. **Choose the source and the example.** Use the current checkout, unless the user names a
-   branch or a pull request. Then fetch and check it out as
-   [source](references/source.md#the-checkout) says. Never discard a local change to do it:
-   if the working tree has one, ask the user. Choose the example as `sima-run-example` step 1
-   says, from `examples/*/*` of the checkout. Done when one example folder is chosen and
-   `git rev-parse --short HEAD` and `git status --short` are written down.
+1. **Read the example.** Read its `README.md` and `src/common/config.yaml`. Note the input, the
+   keys `Configure` names, each `Prepare` section, and `Expected Result`. Use the language the
+   user asked for. Otherwise choose C++ when the example has `src/cpp/main.cpp`, and Python when
+   it has only `src/python/main.py`.
 
-2. **Find the environment.** Find where the agent runs as the customer skill's
-   [environment](../../../skills/sima-run-example/references/environment.md#where-the-agent-runs)
-   says, and where the build runs as [source](references/source.md#where-the-build-runs)
-   says. Done when the DevKit answers and the folder the DevKit runs the bundle from is known.
+2. **Show the plan and wait.** Print the example, the commit and local changes, the models to
+   download, the input, the keys to set, and the commands. Continue after the user agrees. Skip
+   the wait when the user already approved this run, such as in the plan of
+   `apps-add-or-convert-example`.
 
-3. **Check the Core.** Write down the Core the checkout builds against and the Core the
-   DevKit runs, as [source](references/source.md#the-core) says. Install nothing yet. Done
-   when both are known and they match, or the mismatch is noted for the plan.
+3. **Build** with [`apps-build`](../apps-build/SKILL.md), unless the bundle already holds the
+   current source.
 
-4. **Read the requirements and find Insight.** Follow `sima-run-example` steps 3 and 4 with
-   the example's README and config in the checkout. The bundle installs them unchanged. Done
-   as those steps say.
+4. **Start the input.** For RTSP, stream the video the README names from Insight. For images,
+   the bundle already holds the folder. See
+   [configuration](references/configuration.md#the-input).
 
-5. **Show the plan and wait for the user.** Print the plan of `sima-run-example` step 5. Put
-   these first:
-   - the source: the branch or pull request, the commit, and any local change it includes
-   - the Core the checkout wants and the Core the DevKit runs, and what the user must decide
-     when they differ
-   - the build command, where it runs, and the bundle folder it installs to
+   ```bash
+   $PY $S/stream_input.py start --video <catalog asset path> --fps <fps>
+   ```
 
-   Stop until the user answers. Done when the user agreed.
+5. **Configure.** Set every key that holds a `<placeholder>`:
 
-6. **Build and install the bundle.** Build and install as
-   [source](references/source.md#build-and-install) says. When the build fails, print the
-   first error and stop: a broken build is a result for the user, not a step to work around.
-   Done when the example's executable is in `prebuilt-apps/` under
-   `examples/<category>/<example>/src/cpp/pre-built/`, and its Python entrypoint, when it has
-   one, under `src/python/`.
+   ```bash
+   $PY $S/configure.py <example> --set input.source=<rtsp url> --set output.insight.host=<host>
+   ```
 
-7. **Run and check.** From the bundle root, follow `sima-run-example` steps 6 to 10,
-   without its bundle install or update, because step 6 here made the bundle:
-   prepare the models and files, get the input, set the config, run, and check. The bundle
-   root is `prebuilt-apps/`, so README commands run there unchanged. For Python, set up the
-   environment as [source](references/source.md#python) says. Run C++ unless the user asked
-   for Python or both. Done as those steps say.
+6. **Download the models** the config names. See [models](references/models.md).
 
-8. **Show the result.** Print what `sima-run-example` step 11 prints, and first the source
-   and the commit that ran, and whether the working tree held local changes. Then print one
-   line in the form `apps-write-pr-description` wants under Validation: the claim, the
-   venue, such as `Modalix DevKit, firmware <version>, Core <version>, C++`, and the result.
-   Name a Core mismatch the user accepted in that line.
+   ```bash
+   $PY $S/download_models.py <example>
+   ```
 
-## Rules
+7. **Run.** See [running](references/running.md).
 
-- Ask the user as `sima-run-example` "Rules" says, and also before checking out another
-  branch over local changes, and before installing a Core.
-- Never commit, push, or change a file the checkout tracks. The run changes only
-  `prebuilt-apps/`, which git ignores, and the files outside the checkout the steps name.
-- Never change the example to make it run. Report what fails, with the command and its
-  output, because the run checks the checkout as it is.
+   ```bash
+   $PY $S/run.py start <example> --language cpp
+   ```
 
-## Related work
+   For an example that ends by itself, then run `$PY $S/run.py wait <example>`.
 
-- Writing or converting the example belongs to `apps-add-or-convert-example`.
-- Its tests belong to `apps-write-example-tests`, and `CONTRIBUTING.md` "Run one example's
-  tests" runs them.
-- The pull request description belongs to `apps-write-pr-description`.
+8. **Verify.** Check the output first. For an example that sends to Insight, stop it and count
+   its results too, because it sends a message for a frame in which it found nothing:
+
+   ```bash
+   $PY $S/verify.py output <example>
+   $PY $S/run.py stop <example>
+   $PY $S/verify.py results <example> --language cpp
+   ```
+
+   Compare the log with `Expected Result`. See [running](references/running.md#verify).
+
+9. **Report.** Print the commit and local changes, the Core, the language, each check with its
+   numbers, and what was not verified. Start the example again if the user wants to watch it,
+   and print the Insight link. Otherwise stop the slots you started with
+   `$PY $S/stream_input.py stop <slot>`.
+
+## Rerun with a change
+
+| Change | Repeat |
+|---|---|
+| input or another key | steps 4 and 5, then 7 and 8. `configure.py` starts from the packaged config, so pass every `--set` again |
+| model | steps 5 to 8 |
+| code, README, or packaged config | steps 3 and 5 to 8 |
+
+Stop the example before you start it again.
+
+## Examples these scripts do not run
+
+Follow the README for `neat-genai-studio`, which has its own launcher,
+`pcie-high-density-multi-stream-object-detector`, which also runs a host program,
+`parallel-apps`, which runs containers, and `speech-transcriber` and `live-speech-transcriber`,
+whose models are whole folders and whose result is text in the log.

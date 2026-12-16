@@ -6,9 +6,15 @@ run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepar
 `Prepare the Input` may follow `Prepare the Model`, and `Expected Result` and
 `Troubleshooting` may follow `Run`.
 
+- [The input kind](#the-input-kind)
+- [The input the README names](#the-input-the-readme-names)
+- [The keys to set](#the-keys-to-set)
+- [Check the run](#check-the-run)
+- [Count the results](#count-the-results)
+
 ## The input kind
 
-Read `input`, or `io` when there is no `input`, in the config that step 3 of the skill chose.
+Read `input`, or `io` when there is no `input`, in the config the run reads.
 Its comments list the other input types and the keys each reads.
 
 | The config has | The input kind is | The input comes from |
@@ -19,6 +25,8 @@ Its comments list the other input types and the keys each reads.
 | `input.type: usb` or `mipi` | a camera on the DevKit | the camera, found as `Configure` says |
 | `input` with only `width`, `height`, and `fps` | the MIPI camera the README names, one stream | the camera, found as `Configure` says |
 | `input.type: http` | an MJPEG stream over HTTP | an Insight stream or a camera URL |
+| `input.source` set to a `.wav` file, such as `assets/datasets/speech/sample.wav`, with no `input.type` or `input.type: file` | a recording | the shipped WAV file under `assets/datasets/speech/`; a speech example |
+| `input.type: microphone` | a microphone on the DevKit | an ALSA capture device that `arecord -L` lists, set in `input.source`; `live-speech-transcriber` only |
 | no `input` | nothing to supply, such as a GenAI example | the README's `Configure` section |
 
 An example that takes several input types sets one in the packaged config. Run that type
@@ -35,6 +43,14 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
   exactly.
 - For images, the README names the folder under `assets/datasets/`, and the config's
   `input.source` or `io.input_dir` holds the same folder.
+- For speech, the README names the shipped recording, `assets/datasets/speech/sample.wav`,
+  and the packaged config reads it. Use it unless the user asked for a microphone. Only
+  `live-speech-transcriber` records one: set `input.type: microphone` and `input.source` to
+  a capture device from `arecord -L` on the DevKit, as the README's `Configure` section
+  says. Ask the user to start speaking when the first line appears and to keep speaking;
+  recording starts before the model loads, the first words appear once it has loaded, and
+  the run ends only when stopped.
+  `speech-transcriber` reads only WAV files, so tell the user that and run it on a WAV file.
 
 If the README names no catalog video, choose one as
 [Insight](insight.md#choose-a-catalog-video) says, and tell the user which video you chose and
@@ -73,35 +89,33 @@ in the sky, ask the user for a video or an RTSP URL.
   the file exists and holds the rows the README describes.
 - For Insight output, the video and metadata counters of every channel the run sends to rise,
   as [Insight](insight.md#check-the-output) says.
+- For a speech example, the first line names the model and the source, and the transcript
+  streams onto one line below it. With the shipped WAV, the words `Expected Result` quotes
+  appear, from `severe weather` at the start to `primitive tools` at the end, and the run
+  ends with `transcribed in <seconds> s`. With a microphone, the run prints words as the
+  user speaks and, once you stop it, `stopped after <seconds> s`.
 - No line that `Troubleshooting` lists as an error appears.
-- The run finds something, not only that it sends. Insight counts metadata messages, and an
-  example sends one per frame even when it finds nothing, so its counters rise for an empty
-  result. Read the result counts the example prints, such as `poses=` or `(<n> detections)`.
-  Some examples print them only after a config key such as `runtime.profile` is `true`. When it
-  prints them only at exit, stop it after the Insight check, read them, and start it again for
-  the user. When it prints none, [count them](#count-the-results). A count near zero on most
-  frames fails the check: name the input and the count, because the input shows nothing the
-  model finds, such as people too small for a pose estimator, or the example is broken.
+- The run finds something. An example sends one metadata message per frame even when it finds
+  nothing, so Insight's counters rise for an empty result too. Read the result counts the example
+  prints, such as `poses=` or `(<n> detections)`, after you stop it if it prints them only then.
+  When it prints none, [count the results](#count-the-results). Near zero on most frames fails the
+  check: the input shows nothing the model finds, or the example is broken.
 
-For a run that keeps running, check its log after 10 seconds, and again after the first
-counters rise. A run that exits early fails the check, even with exit code 0. Check the lines
-`Expected Result` shows at exit only after you stop the run.
+For a run that keeps running, check its log after 10 seconds, and again after the first counters
+rise. A run that exits early fails the check, even with exit code 0.
 
 ## Count the results
 
-For an example that sends metadata to Insight and prints no result counts, run it once more for
-a short time with the metadata sent to `scripts/count_results.py` of this skill instead of
-Insight. Copy the script to `/tmp` on the DevKit, and stop the first run before this one. Copy
-the config the run used to `count.yaml` in the same folder, because a model path can be
-relative to the config file. In the copy, set the Insight host to `127.0.0.1`, the video port
-to `19000`, and the metadata port to `19100`. From the bundle root on the DevKit:
+Run the example once more with its output sent to this skill's `scripts/count_results.py` instead
+of Insight. Stop the first run, and copy the script to `/tmp` on the DevKit. Copy the run's config
+to `count.yaml` in the same folder, and in the copy set the Insight host to `127.0.0.1`, the video
+port to `19000`, and the metadata port to `19100`. On the DevKit:
 
 ```bash
-python3 /tmp/count_results.py --video-port 19000 --metadata-port 19100 --channels <streams> --seconds 40 & C=$!
-sleep 1; timeout -s INT -k 10 35 <run command> --config <config folder>/count.yaml > /tmp/<example>-count.log 2>&1; wait $C
+python3 /tmp/count_results.py --video-port 19000 --metadata-port 19100 --channels <streams>
 ```
 
-It prints, for each channel, the messages received, how many hold results, the average per
-message, and the labels. With many streams it can miss messages, so read the rate from
-Insight's counters and only the results from here. Then remove `count.yaml`, and start the
-example again with its own config for the user.
+Start it in the background with a log, then start the example with `count.yaml` the same way. The
+script counts for 40 seconds after the first message, prints how many messages of each channel hold
+results, and ends. Then stop the example, remove `count.yaml`, and start the example again with its
+own config for the user.

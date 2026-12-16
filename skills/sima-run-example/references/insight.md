@@ -6,6 +6,15 @@ reaches it, and build the link the user opens. Insight serves an HTTPS API on it
 `curl -k`. `INSIGHT` below is the API base URL the agent can reach, such as
 `https://127.0.0.1:9900`.
 
+**Contents**
+
+- [Find Insight](#find-insight)
+- [Ports the DevKit uses](#ports-the-devkit-uses)
+- [Choose a catalog video](#choose-a-catalog-video)
+- [Start the input stream](#start-the-input-stream)
+- [Check the output](#check-the-output)
+- [The link to open](#the-link-to-open)
+
 ## Find Insight
 
 Check these places in order, and use the first Insight that answers
@@ -150,7 +159,7 @@ for different videos.
    `8554`. Replace it when it differs.
 
 The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
-5 once per slot. Keep the list of slots you started, because step 11 of the skill prints how
+5 once per slot. Keep the list of slots you started, because the report prints how
 to stop them:
 
 ```bash

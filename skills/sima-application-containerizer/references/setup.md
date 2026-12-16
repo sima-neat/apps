@@ -32,7 +32,8 @@ prints the address it chose. Setup exports two addresses in every SDK shell:
   and `ssh-keyscan -H <devkit-ip> >> ~/.ssh/known_hosts` so that `dk` accepts the DevKit's key
   at the new address.
   Each new shell needs the exports again, and so does each command an agent runs in a shell of
-  its own.
+  its own. There, export after `source ~/.devkit-sync.rc`, because that file sets both
+  variables back to the addresses of the last pairing.
 - Ask the user before you rerun setup, because it changes their SDK and their DevKit: it removes
   and recreates the SDK container, and it installs the SDK's own Core on the DevKit. A DevKit
   that ran a newer or pinned Core loses it, and a binary built against that Core then fails with

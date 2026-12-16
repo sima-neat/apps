@@ -1,0 +1,34 @@
+# Whisper is a LLiMa model folder. The CLI delivers it as a folder, which is staged whole under
+# models/<name>/w8a16/; its manifest.json is the file the tests check for.
+models:
+  whisper_small:
+    source: model-registry
+    name: whisper_small
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: manifest.json
+  whisper_large_v3_turbo:
+    source: model-registry
+    name: whisper_large_v3_turbo
+    ref: main
+    spec: latest
+    variant: w8a16
+    package: true
+    file: manifest.json
+unit:
+  python: true
+  cpp: false
+e2e:
+  python:
+    enabled: true
+    requires_rtsp: false
+    models:
+    - whisper_small
+    variants:
+    - whisper_large_v3_turbo
+  cpp:
+    enabled: false
+    reason: Python only; the example has no C++ implementation.
+    models: []

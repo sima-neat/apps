@@ -208,3 +208,16 @@ def test_a_placeholder_in_a_comment_is_not_a_value(tmp_path):
     )
     assert config.string("model.path") == "m.tar.gz"
     assert config.string("app.rule") == "a<b and C<D>"
+
+
+def test_a_quoted_yaml_keyword_reads_as_the_string(tmp_path):
+    # Norwegian's language code is `no`, which YAML reads as false unless quoted; the speech
+    # examples quote `inference.language` for this reason.
+    config = config_file(tmp_path, 'inference:\n  language: "no"\n')
+    assert config.string("inference.language") == "no"
+
+
+def test_a_bare_yaml_keyword_is_rejected_as_a_bool(tmp_path):
+    config = config_file(tmp_path, "inference:\n  language: no\n")
+    with pytest.raises(ValueError, match="^inference.language must be a string, got 'False'$"):
+        config.string("inference.language")

@@ -157,10 +157,14 @@ def test_every_neat_part_appears_in_the_example_code(spec: Path) -> None:
     A multi-process Python example without src/*/main.py, such as neat-genai-studio, is checked
     against its Python files under src/. An example with no main of its own, such as
     docker/parallel-apps, draws how it deploys other examples, and its Neat parts must be in the
-    files under src/common that do it.
+    files under src/common that do it. A main.py that picks a model's class from model.id holds no
+    Neat flow and no `import pyneat`, so its Neat parts must be in the classes in utils/.
     """
     example = APPS_ROOT / "examples" / spec.parent.parent.name / spec.parent.name
     sources = list((example / "src").glob("*/main.py")) + list((example / "src").glob("*/main.cpp"))
+    main_py = example / "src" / "python" / "main.py"
+    if main_py in sources and "import pyneat" not in main_py.read_text(encoding="utf-8"):
+        sources += sorted((main_py.parent / "utils").glob("*.py"))
     if not sources:
         sources = sorted(p for p in (example / "src").rglob("*.py") if p.is_file())
     if not sources:
