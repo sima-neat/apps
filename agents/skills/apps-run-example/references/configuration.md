@@ -24,8 +24,8 @@ others. `examples/config-keys.yaml` says what each key means.
 
 ## The input
 
-**RTSP.** Set `input.source` to the slot's RTSP URL and `input.codec` to its codec, where Insight's
-`hevc` is `h265`. [Insight](insight.md#stream-a-video) shows how to start the slot. One slot serves
+**RTSP.** Set `input.source` to the slot's RTSP URL and `input.codec` to its codec.
+[Insight](insight.md#stream-a-video) shows how to start the slot. One slot serves
 every stream when the README says that a URL may repeat. If the user
 gives an RTSP URL, set it and start no slot.
 

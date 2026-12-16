@@ -77,7 +77,9 @@ curl -k -sS "$INSIGHT/api/media-catalog"
 
 4. Read `/api/mediasrc` again. The slot's `state` must be `playing`. `urls.rtsp` is the RTSP URL,
    with the host you called. Replace that host and the port as the table above says. `codec` is
-   the value for `input.codec`, where `hevc` is `h265`.
+   the value for `input.codec`. The catalog spells `h265` as `hevc`.
+
+For HTTP MJPEG, assign an MJPEG video with `"transport": "http"`, and read `urls.http_mjpeg`.
 
 When the run is over, stop and clear only the slots you started:
 

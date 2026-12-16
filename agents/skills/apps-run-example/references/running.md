@@ -62,8 +62,8 @@ Judge the run by the README's `Expected Result`:
 
 Rising counters prove only that the output arrives. An example sends a message for a frame in
 which it found nothing. Read the counts the example prints, and decide from `Expected Result`
-what they should be. Zero can be right, such as zero defects on good parts. Zero objects on a video full of them means
-that the example is broken.
+what they should be. Zero can be right, such as zero defects on good parts. Zero objects on a
+video full of them means that the example is broken.
 
 When the example prints no counts, report that the run confirmed only the delivery. Ask the user
 to look at the Insight link, and run the example's end-to-end tests with

@@ -69,7 +69,9 @@ source ~/.devkit-sync.rc && dk shell "cd <checkout on the DevKit> && ./tests/tes
 
 `test.sh` ends with `All requested tests passed.` or `Some tests failed.`, and writes logs to
 `sandbox-test/`. Look for skips too, because without `--strict` a skipped test does not fail the
-run.
+run. A C++ test that passes can still skip one of its cases, such as a USB camera, also with
+`--strict`. `ctest --test-dir build -R '^<example>\.' -V`, with the variables above, prints each
+`[SKIP]`.
 
 | Message | Cause |
 |---|---|
