@@ -17,6 +17,9 @@ S=agents/skills/apps-run-example/scripts
 PY=~/pyneat/bin/python3
 ```
 
+The example's Python packages, which include the PyYAML the scripts need, must be installed in
+that Python, as [running](references/running.md#python-packages) shows.
+
 From the Palette SDK, send each command through `dk shell`, as
 [running](references/running.md#from-the-palette-sdk) shows.
 

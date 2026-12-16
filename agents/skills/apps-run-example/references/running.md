@@ -12,10 +12,12 @@
 The example runs from `prebuilt-apps/`, as the README's commands do. Its log is
 `prebuilt-apps/sandbox/run/<example>/run.log`. Only one run of an example can be active.
 
-For Python, install the example's packages once:
+## Python packages
+
+Install the example's packages once. The scripts need PyYAML from them, also for a C++ run:
 
 ```bash
-~/pyneat/bin/pip install -r prebuilt-apps/examples/<category>/<example>/src/python/requirements.txt
+~/pyneat/bin/pip install -r examples/<category>/<example>/src/python/requirements.txt
 ```
 
 If the install fails with `Permission denied`, report it, because the user does not own

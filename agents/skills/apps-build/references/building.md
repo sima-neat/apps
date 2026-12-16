@@ -15,7 +15,8 @@ From another computer, work on the DevKit over `ssh`. Clone the branch there, or
 working tree with its uncommitted changes:
 
 ```bash
-git ls-files -z --cached --others --exclude-standard | rsync -a --from0 --files-from=- ./ sima@<devkit>:apps-src/
+git ls-files -z --cached --others --exclude-standard | tar --null -T - -czf - \
+  | ssh sima@<devkit> 'mkdir -p apps-src && tar -xzf - -C apps-src'
 ```
 
 The copy has no `.git`, so pass `--branch` to `check_dependencies.sh`. A file you delete from
@@ -66,4 +67,5 @@ or `config.yaml`, because the bundle holds copies.
 | `Palette SDK version <x> is not compatible` | The SDK is older than the Core needs. Update the SDK. |
 | a compile error in a Neat header or API | The installed Core is not the one the checkout needs. Run `check_dependencies.sh`. |
 | the old Core's version or path after an install | CMake kept it in its cache. Run `build.sh --clean`. |
+| `The kernel execution failed` with `runtime-field: firmware` in a run | The Core in use may not match the firmware on the DevKit, which only a Core install updates. Run `check_dependencies.sh` and install the Core it names. |
 | `libsima_neat.so.<N>: cannot open shared object file` in a run | The DevKit has another Core than the build used. |

@@ -39,9 +39,10 @@ each result means.
    binaries in `build/`.
 
 5. **Run the unit tests** on the DevKit, from the repository root. They need no model and no
-   stream:
+   stream. The example's Python packages and `pytest` must be in PyNeat's Python:
 
    ```bash
+   ~/pyneat/bin/pip install pytest -r examples/<category>/<name>/src/python/requirements.txt
    ./tests/test.sh --example <name> --unit
    ```
 

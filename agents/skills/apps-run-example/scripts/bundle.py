@@ -11,7 +11,8 @@ try:
     import yaml
 except ModuleNotFoundError:
     raise SystemExit(
-        f"ERROR: {sys.executable} has no PyYAML. Run this script with ~/pyneat/bin/python3."
+        f"ERROR: {sys.executable} has no PyYAML. Run this script with ~/pyneat/bin/python3, after "
+        "you installed the example's src/python/requirements.txt into it."
     ) from None
 
 REPO = Path(__file__).resolve().parents[4]
