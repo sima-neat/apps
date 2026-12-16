@@ -26,10 +26,18 @@ runs on the DevKit itself with plain `docker`: the build, without a push or a re
 run, as [operate](references/operate.md) says. With an SDK shell but no registry the DevKit
 can reach, the SDK builds the image to a file that the DevKit loads, as operate says too.
 
+In the SDK, `~/.devkit-sync.rc` defines `dk`, which is a shell function, and sets the registry
+addresses and the DevKit's address. Only interactive shells load that file. In an agent's
+shell, start each command that uses `dk` or one of these addresses with
+`source ~/.devkit-sync.rc &&`. If the file exists, this is an SDK shell paired with a DevKit,
+even when `dk` or `docker` is not found or an address is empty. If the file is missing, no
+DevKit is paired.
+
 ## Steps
 
 1. **Check the registry, Docker, and the Core.** Read [setup](references/setup.md). In the SDK
-   shell, `echo "$SIMA_CONTAINER_REGISTRY $SIMA_DEVKIT_CONTAINER_REGISTRY $DEVKIT_SYNC_DEVKIT_IP"`
+   shell,
+   `source ~/.devkit-sync.rc && echo "$SIMA_CONTAINER_REGISTRY $SIMA_DEVKIT_CONTAINER_REGISTRY $DEVKIT_SYNC_DEVKIT_IP"`
    prints the address the SDK pushes to, the address the DevKit pulls from, and the DevKit's
    address. They have to name the DevKit as it is reachable now and the host as the DevKit
    reaches it. If either address changed since setup, move the shell for one session first, as

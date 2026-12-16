@@ -376,7 +376,13 @@ def e2e_model_path(request, models_dir, skip_unless_e2e_ready) -> Path:
     return model_path
 
 
-def _model_id(model_path: Path) -> str:
+def _model_id(model_path: Path, models_dir: Path | None = None) -> str:
+    """The name a generated test gets: a flat model file's stem, or a whole package's name,
+    which is the first folder of its `<name>/<variant>/<file>` path under the models dir."""
+    if models_dir is not None and model_path.is_relative_to(models_dir):
+        parts = model_path.relative_to(models_dir).parts
+        if len(parts) > 1:
+            return parts[0]
     name = model_path.name
     return name[: -len(".tar.gz")] if name.endswith(".tar.gz") else model_path.stem
 
@@ -395,14 +401,15 @@ def pytest_generate_tests(metafunc) -> None:
     common_config = common_config_path_for_test(test_file)
     if not common_config.is_file():
         return
-    model_paths = resolve_configured_model_paths(common_config, _models_dir_from_env())
+    models_dir = _models_dir_from_env()
+    model_paths = resolve_configured_model_paths(common_config, models_dir)
     if len(model_paths) < 2:
         return
     metafunc.parametrize(
         "e2e_model_path",
         model_paths,
         indirect=True,
-        ids=[_model_id(path) for path in model_paths],
+        ids=[_model_id(path, models_dir) for path in model_paths],
     )
 
 

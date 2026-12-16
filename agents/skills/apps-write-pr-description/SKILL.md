@@ -1,6 +1,6 @@
 ---
 name: apps-write-pr-description
-description: Write or update a sima-neat/apps pull request description. Use when opening a pull request, and after pushing commits that change what an existing description says.
+description: Draft or update a sima-neat/apps pull request description. Use when opening a pull request, and after pushing commits that change what an existing description says.
 ---
 
 # Write a Pull Request Description
@@ -9,24 +9,34 @@ Write it executive-first: a reviewer who reads only the Summary and Risk section
 was done and what could break. Everything below them is evidence for those two sections. Write
 it as [Writing](#writing) says, so the reviewer finds each point without reading the rest.
 
-## Steps
+## Draft the description
+
+For a draft, use existing evidence and return the Markdown. Mark missing evidence as
+`not verified`. Leave the code and pull request unchanged. When another workflow asks for
+the text, return it there for publication.
 
 1. Read the linked issue, every commit, and the full diff. List each changed example and each
    changed shared file (`support/`, `build.sh`, CI, `skills/`, `agents/`).
 2. Write the sections below in order. Leave a section out only where this skill says so.
-3. For each changed example, embed its topology image from the pushed commit, as
-   [Rules](#rules) "Topology image" says. Examples that share the same change form one group.
-4. For each changed example or group, capture one screenshot of its result: the Insight view
-   for a live example, or the annotated output image for an offline one. Run it from the installed
-   package or the branch build on a Modalix DevKit. GitHub's CLI cannot upload images, so save
-   each image outside the repository, put `<!-- screenshot: <example> -->` where it goes, and
-   ask the author to drag the file into that spot.
+3. For graph changes, follow [Topology image](#rules). If the branch is still local,
+   mark the image pending until the commit is available on GitHub.
+4. Group examples that share the same change. Include one result screenshot per example
+   or group: the Insight view for a live example or the annotated output image for an offline
+   one. Use the installed package or the branch build on a Modalix DevKit. For a draft, put
+   `<!-- screenshot: <example> -->` where the image belongs. Before publication, capture
+   missing images as part of the authorized validation and save them outside the repository.
+   Ask the author to drag each image into place because GitHub's CLI cannot upload it.
 5. Check every claim against the source or a command you ran. Remove what you cannot check, or
    mark it `not verified`.
-6. Before you ask for review, review the full diff against the base branch with
-   `agents/skills/apps-review-pr/SKILL.md`, fix the findings that apply, and record the result
-   under Review outcome.
-7. Publish with `gh pr edit <number> --body-file <file>`, then read the published body back.
+6. Before requesting review, check the full diff against the base branch with
+   `agents/skills/apps-review-pr/SKILL.md`. Return findings to the author for correction
+   and record the verified outcome under Review outcome.
+
+## Update an existing pull request
+
+Only when the user requests publication, verify the target pull request and its current
+head. Refresh any stale claims. Publish with `gh pr edit <number> --body-file <file>`,
+then read the published body back and compare it with the intended text.
 
 The step is done when a reviewer who reads only the description could explain what changed
 and why, and every test and number in it traces to a file or a run.
@@ -76,8 +86,8 @@ and why, and every test and number in it traces to a file or a run.
 
 ## Rule, skill, and knowledge updates
 
-<The rule, skill, and cheat sheet files changed and the lesson each teaches, as
-`agents/rules.md` "Skills and cheat sheet" defines, or
+<The rule and skill files changed and the lesson each teaches, as
+`agents/rules.md` "Skills and Core API pages" defines, or
 `Rule, skill, and knowledge updates: none` with the reason.>
 
 Refs #<issue>, #<issue>
@@ -98,13 +108,13 @@ Refs #<issue>, #<issue>
   approval, because every example builds and runs against these versions.
 - **What Changed** adds only what the Summary leaves out. It names the user-visible effect first and the mechanism only when a reviewer
   needs it to judge correctness. Give before and after for a renamed key, argument, or output.
-- **Topology image:** one per changed example, the `topology.svg` that
+- **Topology image:** one per changed graph, the `topology.svg` that
   `agents/skills/apps-draw-topology-image` renders, embedded from the pushed commit:
   `![<example> graph topology](https://raw.githubusercontent.com/sima-neat/apps/<commit>/portal/assets/examples/<category>/<example>/topology.svg)`.
   Use the full commit SHA, so a later push does not change the description. When the change
   alters the graph, embed the base commit's image first as "Before", and name each part or
   link the change adds, changes, or removes in the note lines under the images. A pull
-  request that changes no example's graph has no image.
+  request that changes no example's graph has no topology image.
   When several examples get the same change to the same part, they form a group. Show one
   image for it under `### <example name> and <N> more`, and list the others below it. A
   group member whose graph differs in a way the reviewer must judge gets its own image.
