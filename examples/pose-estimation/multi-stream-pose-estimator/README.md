@@ -14,9 +14,15 @@
 
 ## Concept
 
-Estimates 17-point COCO poses in multiple RTSP streams with YOLO26 Pose and sends synchronized video and pose metadata to Insight.
+Estimates 17-point COCO poses in up to four RTSP streams with one shared YOLO26 Pose model, and sends each stream's video and poses to Insight.
 
-Every stream feeds one shared pose model. Each decoded branch is admitted through a real-time, keep-latest link, so an overloaded stream drops frames instead of building a backlog.
+![multi-stream-pose-estimator graph topology](../../../portal/assets/examples/pose-estimation/multi-stream-pose-estimator/topology.svg)
+
+Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
+The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.
+The link to the video sender sends every encoded frame, so each pose message has its frame in Insight.
+A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
+The application pulls each frame's poses, and each pose message carries the frame's timestamp, so Insight draws the skeletons on the frame they came from.
 
 ## Preview
 
@@ -51,7 +57,7 @@ sima-cli models download --id yolo26m_pose --variant w8a8
 unzip -o models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_default.zip -d models/yolo26m_pose/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz`, next to the ZIP file. Set `model.path` in the config to that `.tar.gz` file, not to the ZIP file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz`, next to the ZIP file. The packaged config's `model.path` already names that `.tar.gz` file.
 
 | ID | Variants | Role |
 | --- | --- | --- |
@@ -61,31 +67,30 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l_pose` | `w8a8`, `w8a16`, `w16a16` | Supported |
 | `yolo26x_pose` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use another model, replace `yolo26m_pose` and `w8a8` in both commands and in `model.path`. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+To use another model, replace `yolo26m_pose` and `w8a8` in both commands and in `model.path`, which names the `.tar.gz` file, not the ZIP file. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
 
 ## Prepare Insight
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos directly from the Insight catalog or through Insight's YouTube support.
+[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the poses. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
+Use a host and port that the target can reach, not `localhost`.
 
-In the Insight Web UI, start the required streams and copy their RTSP URLs into `streams`. Use the host and UDP port ranges reported by `neat` for the output settings. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the resolved source and its dimensions on startup.
-
-Insight renders the skeleton from the published `pose-estimation` metadata and hides any joint at or below `0.3` confidence. Published metadata always carries all 17 keypoints; `output.min_keypoint_visibility` only controls saved debug overlays.
+Insight draws each skeleton and hides a joint at or below `0.3` confidence. Every pose message carries all 17 keypoints.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `model.path`, add each RTSP URL under `streams`, and set the Insight host and starting video and metadata ports. Set `input.codec` to match the streams.
+Open `${APP_DIR}/src/common/config.yaml` and set:
 
-The checked-in inference and keypoint thresholds are ready for a first run. Lower them only if poses or joints you expect are missing.
+- `input.source`: one to four RTSP URLs, one per line. Stream `i` goes to Insight channel `i`.
+- `input.codec`: `h264` or `h265`, for every stream.
+- `output.insight.host`, and the Insight ports of stream 0, `output.insight.video_port_base` and `output.insight.metadata_port_base`. Stream `i` uses each port plus `i`.
+
+Leave `input.width`, `input.height`, and `input.fps` at 0 to read them from each stream.
+Every stream needs the same frame size, because the streams share one model.
+Keep `inference.frames` at `0` to run until you stop the application.
+Lower `inference.min_score` only if people you expect are missing.
+Keep `inference.max_detections` at 50 or below, because 50 poses fill one metadata message.
 
 ## Run
-
-Validate the config without opening streams:
-
-```bash
-./${APP_DIR}/src/cpp/pre-built/multi-stream-pose-estimator \
-  --config ${APP_DIR}/src/common/config.yaml \
-  --validate-config-only
-```
 
 ### C++
 
@@ -105,7 +110,7 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Output Metadata
 
-Each stream publishes `pose-estimation` metadata. Every pose carries the person box, the person score, and 17 named COCO keypoints:
+Each stream publishes `pose-estimation` metadata. Every pose carries the person box as `[x, y, width, height]`, the person score, and the 17 COCO keypoints by name:
 
 ```json
 {
@@ -127,39 +132,45 @@ Each stream publishes `pose-estimation` metadata. Every pose carries the person 
 }
 ```
 
-Keypoint coordinates are in source-frame pixels, matching the box.
+Keypoint coordinates are in source-frame pixels, like the box. A pose has no `id`, because the application does not follow a person across frames.
 
 ## Expected Result
 
-Each stream reports its own progress while the run is in flight, once
-`runtime.warmup_frames` has passed:
+The application prints the streams on startup, and each stream's frames and poses when it stops:
 
 ```text
-[profile stream=0] frames=100 output_fps=27.2924 avg_detection_pull_ms=1.94374 avg_metadata_send_ms=0.197574 avg_poses=0.01
+streams=4 insight=<insight-host-ip> video_ports=9000+ metadata_ports=9100+
+stream 0: frames=<frames> poses=<poses>
+stream 1: frames=<frames> poses=<poses>
+stream 2: frames=<frames> poses=<poses>
+stream 3: frames=<frames> poses=<poses>
 ```
 
-Every configured stream should appear. The two implementations format these numbers differently: Python prints the full
-float, the C++ binary prints at the default stream precision of six significant
-digits. Compare the magnitudes rather than the digits.
+The packaged config runs until Ctrl-C, and the `frames=` lines print when you stop it.
+For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
+`poses=` counts the poses of all the stream's frames, and stays low on footage with few or distant people.
+A full network buffer drops pose messages, and a stream's line then counts them, such as `stream 0: 3 metadata messages dropped`.
 
-`avg_poses` is the mean number of poses per processed frame. It is low on footage
-where people are distant or sparse, so a small value is not itself a problem. A
-stream that never reports frames at all is the signal worth investigating.
+Insight shows each stream on its own channel, with a box and a skeleton on every person.
 
 ## Troubleshooting
 
-- Replace all placeholder stream URLs and the Insight host before running.
-- The application supports up to four active streams.
-- Set either inflight limit to `-1` to use the Core default.
-- Verify host and UDP port ranges if Insight receives no output.
-- If skeletons look sparse, lower `output.min_keypoint_visibility`; occluded joints are reported with low visibility by design.
-- Use `output.debug_dir`, `output.save_every`, and profiling output for diagnosis.
+- `[ERR] failed to probe RTSP frame size: <url>; set input.width and input.height` or `[ERR] failed to probe RTSP frame rate: <url>; set input.fps`: the board cannot read that value.
+  The stream is unreachable from the board, or it does not report the value.
+  Verify the URL from the board. For a reachable stream, set the keys the message names.
+- `[ERR] every input.source stream needs the same frame size, because the streams share one model: ...`: the streams differ in size.
+  Use streams of one size, or run one application per size.
+- `[ERR] poses output closed unexpectedly: <reason>`: the run stopped, for example because a stream ended or dropped.
+  The reason names the cause. Verify the streams from the board and run again.
+- `[ERR] <config> is missing <key>` or `[ERR] <key> must be <type>`: the config lacks a key or has a value of the wrong type. Compare it with the packaged config.
+- Skeletons miss joints: occluded joints come with low confidence, and Insight hides those at or below `0.3`.
+- No video or poses on a channel: verify `output.insight.host` and the ports of that stream.
 
 ## Source Files
 
 - C++ reference source: `src/cpp/main.cpp`
 - Python source: `src/python/main.py`
-- Shared runtime files: `src/common/`
+- Shared config: `src/common/config.yaml`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
 

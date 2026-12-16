@@ -8,17 +8,17 @@ class ReceivedMetadataTracker:
         self,
         stream_count: int,
         warmup_per_stream: int,
-        target_frames: int,
+        window_s: float,
         initial_progress_timeout_s: float,
         stream_progress_timeout_s: float,
         start: float,
     ) -> None:
-        if stream_count <= 0 or target_frames <= 0:
-            raise ValueError("metadata tracker requires streams and a frame target")
+        if stream_count <= 0 or window_s <= 0:
+            raise ValueError("metadata tracker requires streams and a measurement window")
         if initial_progress_timeout_s <= 0 or stream_progress_timeout_s <= 0:
             raise ValueError("metadata tracker timeouts must be positive")
         self._warmup_per_stream = warmup_per_stream
-        self._target_frames = target_frames
+        self._window_s = window_s
         self._initial_progress_timeout_s = initial_progress_timeout_s
         self._stream_progress_timeout_s = stream_progress_timeout_s
         self._seen = [set() for _ in range(stream_count)]
@@ -53,7 +53,7 @@ class ReceivedMetadataTracker:
 
         self.measured_frames[stream_index] += 1
         self.total_measured += 1
-        if self.total_measured == self._target_frames:
+        if now - self._measurement_start >= self._window_s:
             self.complete = True
             self._measurement_end = now
         return self.complete

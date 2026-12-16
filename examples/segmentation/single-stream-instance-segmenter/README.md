@@ -6,7 +6,7 @@
 | --- | --- |
 | Category | segmentation |
 | Difficulty | Intermediate |
-| Tags | segmentation, yolo26, yolov8, instance-segmentation, rtsp, insight |
+| Tags | segmentation, yolo26, instance-segmentation, rtsp, insight |
 | Languages | C++, Python |
 | Status | stable |
 | Binary Name | single-stream-instance-segmenter |
@@ -14,13 +14,13 @@
 
 ## Concept
 
-Segments objects in one RTSP or MJPEG stream with a YOLO26 or YOLOv8 model and sends synchronized H.264 video and mask metadata to Insight.
+Segment the objects in one H.264, H.265, or MJPEG RTSP stream with a YOLO26 segmentation model and view each instance's outline in Insight.
 
-The decoded frame branches inside a single graph to the segmenter and to the H.264 sender. Both outputs therefore carry timestamps from the same frame, which is what lets Insight draw each mask on the frame it came from. Setting `output.save_dir` adds a third branch that returns the decoded frame to the application so it can write annotated JPEGs.
+![single-stream-instance-segmenter graph topology](../../../portal/assets/examples/segmentation/single-stream-instance-segmenter/topology.svg)
 
-`model.family` selects the model family. It is configuration, never inferred from the package file name, because the two families reach their results differently. YOLO26 packages decode on the MLA and hand the application finished instances. YOLOv8 packages emit raw detection heads that the application decodes on the host: distribution-focal-loss boxes, per-class probabilities, and prototype masks. Both paths produce the same class IDs, confidence scores, boxes, and instance masks, so configuration, overlays, metadata, and saved frames behave the same whichever family runs.
-
-Metadata is sent as `type: "segmentation"` with one `data.segments[]` entry per instance. Masks arrive on a grid one quarter of the model input per dimension, covering the letterboxed model input rather than the detection box, so each mask is mapped back through that scale and padding, upscaled to the detection rectangle, and only then thresholded. The silhouette is sent as `mask_format: "polygon"` in frame pixels: a polygon keeps the crisp contour the mask has at frame resolution, while run-length encoding would ship a mask crop only a few pixels across and leave Insight to stretch it. Each frame stays inside a 32 KB payload budget; over it, the lowest-confidence segments are dropped and counted in the run summary.
+- `RtspEncodedInput` feeds both `VideoSender`, which sends the encoded stream to Insight as received, and `SimaDecode`. The plain link sends every frame, so each result has its frame in Insight.
+- A 4-frame queue keeps the newest decoded frames and drops the oldest when the model falls behind. The model letterboxes each NV12 frame onto its 640x640 input and decodes the instances on the device: boxes in frame pixels and a 160x160 mask grid each.
+- The application pulls `segments`, maps each mask back through the letterbox to its box, and traces the outline as a polygon in frame pixels. A frame's segments stay within 32 KB of metadata; over it, the lowest-confidence segments are left out and counted at the end.
 
 ## Preview
 
@@ -28,8 +28,8 @@ Metadata is sent as `type: "segmentation"` with one `data.segments[]` entry per 
 
 ## Prerequisites
 
-- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- An RTSP H.264, RTSP H.265, RTSP MJPEG, or HTTP MJPEG source, or a USB (UVC) MJPEG camera plugged into the DevKit, and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
+- [`sima-cli` 2.1.20 or newer](https://developer.sima.ai/software/tools/sima-cli/), the first release that downloads from the model browser by default, on the Modalix DevKit, or in a Neat SDK container paired with it.
+- An H.264, H.265, or MJPEG RTSP source and an [Insight](https://developer.sima.ai/software/tools/insight/) endpoint reachable from the target.
 
 ## Install Apps
 
@@ -47,8 +47,6 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-### YOLO26 (`model.family: yolo26`)
-
 The [model browser](https://developer.sima.ai/models/) has the YOLO26 segmentation models in five sizes, from n (nano) to x (extra large). The default is `yolo26m_seg` with the `w16a16` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
 
 ```bash
@@ -56,7 +54,7 @@ sima-cli models download --id yolo26m_seg --variant w16a16
 unzip -o models/yolo26m_seg/w16a16/yolo26m_seg_w16a16_default.zip -d models/yolo26m_seg/w16a16
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m_seg/w16a16/yolo26m_seg_w16a16_mpk.tar.gz`, next to the ZIP file. Set `model.path` in the config to that `.tar.gz` file, not to the ZIP file and `model.family` to `yolo26`.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m_seg/w16a16/yolo26m_seg_w16a16_mpk.tar.gz`, next to the ZIP file. The packaged config already names that file, so with the default model no config change is needed. For another model, set `model.path` to its `.tar.gz` file, not to the ZIP file.
 
 | ID | Variants | Role |
 | --- | --- | --- |
@@ -66,50 +64,23 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l_seg` | `w8a16`, `w16a16` | Supported |
 | `yolo26x_seg` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use another model, replace `yolo26m_seg` and `w16a16` in both commands and in `model.path`. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+To use another model, replace `yolo26m_seg` and `w16a16` in both commands and in `model.path`, which starts at the config file: `../../../../../models/<id>/<variant>/<id>_<variant>_mpk.tar.gz`. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
 
-### YOLOv8 (`model.family: yolov8`)
+## Prepare an RTSP Source
 
-The YOLOv8 segmentation models are not in the model browser. Download them from the Model Zoo release below, which can differ from the installed platform version. Replace `<model-file>` with a file from the table.
-
-| Model file | Role |
-| --- | --- |
-| `yolo_v8n_seg_mpk.tar.gz` | Default for this family |
-| `yolo_v8s_seg_mpk.tar.gz` | Supported |
-| `yolo_v8m_seg_mpk.tar.gz` | Supported |
-| `yolo_v8l_seg_mpk.tar.gz` | Supported |
-
-```bash
-export MODELZOO_VERSION="3.0.0"
-mkdir -p models
-cd models
-sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/<model-file>"
-cd ..
-```
-
-Set `model.path` to the downloaded package and `model.family` to `yolov8`. Every model listed above was compiled for a 640x640 input, which is what `model.input_size` expects.
-
-## Prepare Insight
-
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render segmentation metadata. Install videos directly from the Insight catalog or through Insight's YouTube support.
-
-In the Insight Web UI, start the required stream and copy its source URL. Use RTSP for H.264 or H.265; for MJPEG, Insight supports both RTSP and HTTP URLs. For RTSP, set `source.rtsp.codec` to `h264`, `h265`, or `mjpeg`. Decoded frames are encoded as H.264 for Insight output. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the resolved source and its dimensions on startup.
+1. In Insight, open **Media Sources** and import a video from the catalog or your own file.
+2. Assign the video under **Streaming Sources** and start the source.
+3. Copy its RTSP URL into `input.source` and set `input.codec` to match the video. Use a host and published port reachable from the target, not `localhost`.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `model.family`, `model.path`, `source.type` and the matching `source.rtsp`, `source.http`, or `source.usb` section (only that section is read), and the Insight host and video and metadata ports.
+Edit `${APP_DIR}/src/common/config.yaml`:
 
-The source, inference thresholds, and output settings are shared by both families, so switching model family changes only the `model` section. The source supports RTSP H.264, H.265, and MJPEG, plus HTTP MJPEG. Set `output.save_dir` only if you also want sampled annotated images.
-
-To use a USB camera, set `source.type: usb`, `source.usb.camera` to its stable ID, and `source.usb.width`, `source.usb.height`, and `source.usb.fps` to an MJPEG mode the camera lists. List the connected camera IDs and modes on the DevKit:
-
-```bash
-source ~/pyneat/bin/activate
-python3 -c "import pyneat; print(pyneat.usb_camera_ids())"
-v4l2-ctl --list-devices && v4l2-ctl -d /dev/video<N> --list-formats-ext
-```
-
-The camera's own JPEG goes to Insight unchanged as RTP/JPEG, with no re-encoding, so view it with an Insight version that shows JPEG channels. The same JPEG is decoded on the hardware decoder only for the model, in the camera's own sampling: most webcams send 4:2:2 MJPEG, which decodes to NV16, and the model reads it directly. RTP/JPEG carries sizes up to 2040 pixels per side in multiples of 8, so 4K modes are rejected at startup. A 1080p webcam's MJPEG is about 66-90 Mbit/s on the network.
+- Set `input.source` to the RTSP URL, and `input.codec` to `h264`, `h265`, or `mjpeg`.
+- Leave `input.width`, `input.height`, and `input.fps` at 0 to read the frame size and rate from the stream, so a stream of another size needs no config change.
+- Set `output.insight.host`, `video_port_base`, and `metadata_port_base` to the values Insight reports.
+- Lower `inference.min_score` for a smaller model that finds few objects.
+- Keep `inference.frames: 0` to run until Ctrl-C, or set a result count.
 
 ## Run
 
@@ -131,50 +102,30 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Startup prints the resolved source, model family, stream geometry, and Insight ports, for example:
+Insight shows the live stream with one outline and label per detected instance. This application writes nothing to disk; it prints a startup line and a closing line, the same from C++ and Python:
 
 ```text
-source=rtsp://192.0.2.10:8554/stream type=rtsp codec=h264 model=yolo26 stream=1920x1080@30 insight=192.0.2.20 video=9000 metadata=9100 channel=0
+YOLO26 segmentation h264: rtsp://<host>:<port>/<stream> (1280x720@30) -> Insight <insight-host-ip> video=9000 metadata=9100
+sent 200 results to Insight, 0 segments over the metadata budget
 ```
 
-Insight then shows the live stream with one colored mask and label per detected instance.
-
-The application prints a count when the frame limit is reached:
-
-```text
-processed=200 dropped_segments=0 saved=0 unpaired=0 video_sender=<insight-host>:9000
-```
-
-The packaged config ships `inference.frames: 0`, which runs continuously. The
-closing line prints only when a finite limit is reached, and interrupting the
-run with Ctrl-C skips it. For a bounded check that ends by itself, set a
-positive limit first:
-
-```yaml
-inference:
-  frames: 200
-```
-
-Left at `0`, the live Insight stream is the success signal instead.
-`dropped_segments` counts segments the pipeline discarded and should stay at or
-near `0`. To confirm masks without watching Insight, set `output.save_dir` to a
-directory and `output.save_every` to a non-zero interval; the application then
-writes annotated frames there as it runs, and `saved` counts them.
+The startup line names the codec, frame size, and frame rate the application runs with. The closing line counts the results sent to Insight and the segments the 32 KB budget left out, which should stay at or near 0, and prints after Ctrl-C too. When the nonblocking metadata sender dropped messages because the socket buffer was full, a further line counts them.
 
 ## Troubleshooting
 
-- Verify `model.path` and the source URL if startup fails.
-- Verify that `model.family` matches the downloaded package if decoding fails or reports unexpected head shapes.
-- Verify stream reachability if the first frame times out.
-- For a USB camera, an unknown ID or an unsupported mode fails at startup with the connected IDs or the camera's MJPEG modes; close other programs that hold the camera.
-- Verify the Insight host and UDP ports if no output arrives.
-- Set `output.save_dir` and `output.save_every` to save sampled frames.
+- `ModelPack: invalid_archive: archive path does not exist` means `model.path` resolved from the config file to a missing file. Download the model as above, or point `model.path` at the `.tar.gz` file.
+- `input.codec: unknown value '<codec>' (expected h264, h265, mjpeg)` means `input.codec` names a codec this example does not decode.
+- `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
+- `failed to probe RTSP frame size: <url>` or `failed to probe RTSP frame rate: <url>` appears when a value left at 0 cannot be read: the source is unreachable from the board, or it does not report that value. Verify the URL from the board itself. For a reachable source, set the value the message names.
+- No outlines in Insight while the video plays: check `output.insight.metadata_port_base`, and lower `inference.min_score` if the closing line shows results but Insight draws none.
 
 ## Source Files
 
 - C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
-- Shared config and labels: `src/common/`
+- Python implementation: `src/python/main.py`
+- Shared configuration: `src/common/config.yaml`
+- Class labels: `support/labels/coco80.txt` in `prebuilt-apps/`, shared with the other examples that score the same classes
+- Helpers shared with other examples, with no Neat API calls, among them the segment outlines in `segmentation_egress`: `support/python/sima_examples/` in `prebuilt-apps/`, and their C++ reference source in `support/cpp/sima_examples/`
 
 The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
 

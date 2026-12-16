@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="469.6" height="712" viewBox="0 0 469.6 712" role="img" aria-label="How does an image move through depth-estimator?">
+<title>How does an image move through depth-estimator?</title>
+<rect x="0.5" y="0.5" width="468.6" height="711" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does an image move through depth-estimator?</text>
+<rect x="14" y="320" width="226.1" height="88" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M127 146 L127 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M127 210 L122.5 202 L131.6 202 Z" fill="#5f6972"/>
+<path d="M127 270 L127 326" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M127 334 L122.5 326 L131.6 326 Z" fill="#5f6972"/>
+<path d="M127 394 L127 450" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M127 458 L122.5 450 L131.6 450 Z" fill="#5f6972"/>
+<path d="M127 518 L127 574" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M127 582 L122.5 574 L131.6 574 Z" fill="#5f6972"/>
+<rect x="133.1" y="169.8" width="74.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="170.4" y="182.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">image file</text>
+<rect x="133.1" y="293.8" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="187.6" y="306.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, BGR image</text>
+<rect x="133.1" y="417.8" width="219.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="242.6" y="430.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, depth and confidence maps</text>
+<rect x="133.1" y="541.8" width="171" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="218.6" y="554.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">image, depth, confidence</text>
+<rect x="26" y="312" width="87.2" height="16" fill="#ffffff"/>
+<text x="69.6" y="324" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.run()</text>
+<rect x="28" y="86" width="198.1" height="60" rx="8" fill="#D26728"/>
+<text x="127" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Image files</text>
+<rect x="28" y="210" width="198.1" height="60" rx="8" fill="#D1CEE6"/>
+<text x="127" y="245.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Read the image</text>
+<rect x="28" y="334" width="198.1" height="60" rx="8" fill="#A4CC2D"/>
+<text x="127" y="361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="127" y="377.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">Depth Anything 3 Small</text>
+<rect x="28" y="458" width="198.1" height="60" rx="8" fill="#D1CEE6"/>
+<text x="127" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Draw three panels</text>
+<rect x="28" y="582" width="198.1" height="60" rx="8" fill="#D26728"/>
+<text x="127" y="617.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">PNG files</text>
+<line x1="28" y1="658" x2="441.6" y2="658" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="69.2" y="673" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="93.2" y="682" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="170" y="673" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="194" y="682" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="323.6" y="673" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="347.6" y="682" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>

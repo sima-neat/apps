@@ -1,0 +1,331 @@
+// RetinaFace decode on the host, as Neat has no BoxDecodeType for it (Core gap): priors, boxes,
+// landmarks, NMS, and the way back to the image. src/python/utils/retinaface.py mirrors it.
+#pragma once
+
+#include "neat.h"
+#include "sima_examples/letterbox.h"
+#include "sima_examples/nms.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <numeric>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace retinaface {
+
+// The priors assume a 640x640 input: feature maps of 80, 40, and 20 cells.
+constexpr int kInferW = 640;
+constexpr int kInferH = 640;
+
+// RetinaFace MobileNet-0.25 prior settings.
+constexpr std::array<std::array<int, 2>, 3> kMinSizes = {{{16, 32}, {64, 128}, {256, 512}}};
+constexpr std::array<int, 3> kSteps = {8, 16, 32};
+constexpr std::array<float, 2> kVariance = {0.1f, 0.2f};
+
+// The highest-scoring candidates that go into NMS.
+constexpr int kTopK = 5000;
+
+struct Detection {
+  float x1 = 0;
+  float y1 = 0;
+  float x2 = 0;
+  float y2 = 0;
+  float score = 0;
+  std::optional<std::array<float, 10>> landmarks;
+};
+
+struct Prior {
+  float cx, cy, sx, sy;
+};
+
+// A face in normalized model coordinates, before it is scaled to the image.
+struct Candidate {
+  float x1, y1, x2, y2, score;
+  std::optional<std::array<float, 10>> landm;
+};
+
+inline std::vector<Prior> make_priors(int image_h, int image_w) {
+  std::vector<Prior> priors;
+  priors.reserve(16800);
+  for (size_t k = 0; k < kSteps.size(); ++k) {
+    const int step = kSteps[k];
+    const int fh = static_cast<int>(std::ceil(static_cast<float>(image_h) / step));
+    const int fw = static_cast<int>(std::ceil(static_cast<float>(image_w) / step));
+    // Match RetinaFaceSpy.py: iterate H-major then W-major.
+    for (int i = 0; i < fh; ++i) {
+      for (int j = 0; j < fw; ++j) {
+        for (int ms : kMinSizes[k]) {
+          const float s_kx = static_cast<float>(ms) / static_cast<float>(image_w);
+          const float s_ky = static_cast<float>(ms) / static_cast<float>(image_h);
+          const float cx = (static_cast<float>(j) + 0.5f) * static_cast<float>(step) /
+                           static_cast<float>(image_w);
+          const float cy = (static_cast<float>(i) + 0.5f) * static_cast<float>(step) /
+                           static_cast<float>(image_h);
+          priors.push_back(Prior{cx, cy, s_kx, s_ky});
+        }
+      }
+    }
+  }
+  return priors;
+}
+
+// The face probability of one prior from its background and face logits.
+inline float face_probability(float bg, float fg) {
+  const float m = std::max(bg, fg);
+  const float e0 = std::exp(bg - m);
+  const float e1 = std::exp(fg - m);
+  return e1 / (e0 + e1);
+}
+
+// The box x1, y1, x2, y2 that one prior's four offsets dx, dy, dw, dh describe.
+inline std::array<float, 4> decode_box(const Prior& p, const float* loc) {
+  const float cx = p.cx + loc[0] * kVariance[0] * p.sx;
+  const float cy = p.cy + loc[1] * kVariance[0] * p.sy;
+  const float w = p.sx * std::exp(loc[2] * kVariance[1]);
+  const float h = p.sy * std::exp(loc[3] * kVariance[1]);
+  return {cx - w / 2.0f, cy - h / 2.0f, cx + w / 2.0f, cy + h / 2.0f};
+}
+
+// The five landmarks, as x, y pairs, that one prior's ten offsets describe.
+inline std::array<float, 10> decode_landmarks(const Prior& p, const float* landm) {
+  std::array<float, 10> lm{};
+  for (int j = 0; j < 10; j += 2) {
+    const float lx = landm[static_cast<size_t>(j)];
+    const float ly = landm[static_cast<size_t>(j + 1)];
+    lm[static_cast<size_t>(j)] = p.cx + lx * kVariance[0] * p.sx;
+    lm[static_cast<size_t>(j + 1)] = p.cy + ly * kVariance[0] * p.sy;
+  }
+  return lm;
+}
+
+// The indices NMS keeps, best first, of the `top_k` best faces, up to `max_detections` (0 or
+// below: no limit). Normalized boxes suffice, as the letterbox scales x and y alike.
+inline std::vector<size_t> kept_faces(const std::vector<Candidate>& cands, float nms_iou,
+                                      int top_k, int max_detections) {
+  std::vector<size_t> order(cands.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::stable_sort(order.begin(), order.end(),
+                   [&](size_t a, size_t b) { return cands[a].score > cands[b].score; });
+  if (top_k > 0 && static_cast<size_t>(top_k) < order.size()) {
+    order.resize(static_cast<size_t>(top_k));
+  }
+  if (order.empty()) {
+    return order;
+  }
+  std::vector<sima_examples::Box> boxes;
+  std::vector<float> scores;
+  boxes.reserve(order.size());
+  scores.reserve(order.size());
+  for (const size_t i : order) {
+    boxes.push_back({cands[i].x1, cands[i].y1, cands[i].x2, cands[i].y2});
+    scores.push_back(cands[i].score);
+  }
+  const int limit = max_detections > 0 ? max_detections : static_cast<int>(order.size());
+  std::vector<size_t> kept;
+  for (const size_t k : sima_examples::keep_after_nms(boxes, scores, nms_iou, limit)) {
+    kept.push_back(order[k]);
+  }
+  return kept;
+}
+
+// A face normalized to the model input, in image pixels. `fit` is where Neat's letterbox placed
+// the image in the input.
+inline Detection to_frame(const Candidate& c, const sima_examples::Letterbox& fit) {
+  const auto x = [&](float v) {
+    return (v * static_cast<float>(kInferW) - static_cast<float>(fit.pad_left)) / fit.scale_x;
+  };
+  const auto y = [&](float v) {
+    return (v * static_cast<float>(kInferH) - static_cast<float>(fit.pad_top)) / fit.scale_y;
+  };
+  Detection d;
+  d.score = c.score;
+  d.x1 = x(c.x1);
+  d.y1 = y(c.y1);
+  d.x2 = x(c.x2);
+  d.y2 = y(c.y2);
+  if (c.landm.has_value()) {
+    std::array<float, 10> lm = *c.landm;
+    for (size_t j = 0; j < lm.size(); j += 2) {
+      lm[j] = x(lm[j]);
+      lm[j + 1] = y(lm[j + 1]);
+    }
+    d.landmarks = lm;
+  }
+  return d;
+}
+
+inline std::vector<float> tensor_to_f32(const simaai::neat::Tensor& t) {
+  if (t.dtype != simaai::neat::TensorDType::Float32)
+    throw std::runtime_error("expected Float32 tensor");
+  const std::vector<uint8_t> raw = t.copy_dense_bytes_tight();
+  if (raw.size() % sizeof(float) != 0)
+    throw std::runtime_error("tensor raw byte size is not float-aligned");
+  std::vector<float> out(raw.size() / sizeof(float));
+  std::memcpy(out.data(), raw.data(), raw.size());
+  return out;
+}
+
+struct TensorDims4 {
+  int64_t batch = 0;
+  int64_t d1 = 0;
+  int64_t d2 = 0;
+  int64_t d3 = 0;
+};
+
+inline TensorDims4 get_tensor_dims_4d_batch1(const simaai::neat::Tensor& t,
+                                             const char* tensor_name) {
+  if (t.shape.size() != 4) {
+    throw std::runtime_error(std::string(tensor_name) + ": expected rank-4 tensor");
+  }
+  TensorDims4 dims;
+  dims.batch = t.shape[0];
+  dims.d1 = t.shape[1];
+  dims.d2 = t.shape[2];
+  dims.d3 = t.shape[3];
+  if (dims.batch != 1) {
+    throw std::runtime_error(std::string(tensor_name) + ": expected batch size 1");
+  }
+  if (dims.d1 <= 0 || dims.d2 <= 0 || dims.d3 <= 0) {
+    throw std::runtime_error(std::string(tensor_name) + ": invalid tensor shape");
+  }
+  return dims;
+}
+
+inline std::vector<float> transpose_0312_drop_batch(const std::vector<float>& in,
+                                                    const TensorDims4& dims,
+                                                    const char* tensor_name) {
+  const size_t elems =
+      static_cast<size_t>(dims.d1) * static_cast<size_t>(dims.d2) * static_cast<size_t>(dims.d3);
+  if (in.size() != elems) {
+    throw std::runtime_error(std::string(tensor_name) + ": unexpected raw tensor size");
+  }
+  std::vector<float> out(elems);
+  for (int64_t a = 0; a < dims.d3; ++a) {
+    for (int64_t b = 0; b < dims.d1; ++b) {
+      for (int64_t c = 0; c < dims.d2; ++c) {
+        const size_t src =
+            (static_cast<size_t>(b) * static_cast<size_t>(dims.d2) + static_cast<size_t>(c)) *
+                static_cast<size_t>(dims.d3) +
+            static_cast<size_t>(a);
+        const size_t dst =
+            (static_cast<size_t>(a) * static_cast<size_t>(dims.d1) + static_cast<size_t>(b)) *
+                static_cast<size_t>(dims.d2) +
+            static_cast<size_t>(c);
+        out[dst] = in[src];
+      }
+    }
+  }
+  return out;
+}
+
+inline std::vector<float> reshape_rows_grouped(const std::vector<float>& transposed,
+                                               int64_t channels, int group_size,
+                                               const char* tensor_name) {
+  if (channels <= 0 || channels % group_size != 0) {
+    throw std::runtime_error(std::string(tensor_name) + ": channels not divisible by group size");
+  }
+  if (transposed.size() % static_cast<size_t>(channels) != 0) {
+    throw std::runtime_error(std::string(tensor_name) + ": transposed size is not channel-aligned");
+  }
+
+  const size_t cells = transposed.size() / static_cast<size_t>(channels);
+  std::vector<float> rows;
+  rows.reserve((transposed.size() / static_cast<size_t>(group_size)) *
+               static_cast<size_t>(group_size));
+
+  for (size_t cell = 0; cell < cells; ++cell) {
+    const size_t base = cell * static_cast<size_t>(channels);
+    for (int64_t off = 0; off < channels; off += group_size) {
+      for (int g = 0; g < group_size; ++g) {
+        rows.push_back(transposed[base + static_cast<size_t>(off) + static_cast<size_t>(g)]);
+      }
+    }
+  }
+  return rows;
+}
+
+inline void append_rows_python_style(const simaai::neat::Tensor& tensor, int group_size,
+                                     const char* tensor_name, std::vector<float>& out_rows) {
+  const TensorDims4 dims = get_tensor_dims_4d_batch1(tensor, tensor_name);
+  const std::vector<float> raw = tensor_to_f32(tensor);
+  const std::vector<float> transposed = transpose_0312_drop_batch(raw, dims, tensor_name);
+  const std::vector<float> rows =
+      reshape_rows_grouped(transposed, dims.d2, group_size, tensor_name);
+  out_rows.insert(out_rows.end(), rows.begin(), rows.end());
+}
+
+inline void decode_outputs(const std::vector<simaai::neat::Tensor>& tensors,
+                           std::vector<Detection>& out, const sima_examples::Letterbox& fit,
+                           float min_score, float nms_iou, int max_detections) {
+  if (tensors.size() != 9) {
+    throw std::runtime_error("expected exactly 9 tensors for RetinaFace (got " +
+                             std::to_string(tensors.size()) + ")");
+  }
+
+  // Tensors arrive as [N,H,C,W] in the order land2..0, box2..0, cls2..0; each is transposed to
+  // [N,W,H,C], anchors are grouped in C, and the levels are joined as 80, 40, 20 before decode.
+  std::vector<float> land_rows; // flattened rows of 10
+  std::vector<float> box_rows;  // flattened rows of 4
+  std::vector<float> cls_rows;  // flattened rows of 2 (logits)
+
+  append_rows_python_style(tensors[2], /*group_size=*/10, "land0", land_rows);
+  append_rows_python_style(tensors[1], /*group_size=*/10, "land1", land_rows);
+  append_rows_python_style(tensors[0], /*group_size=*/10, "land2", land_rows);
+
+  append_rows_python_style(tensors[5], /*group_size=*/4, "box0", box_rows);
+  append_rows_python_style(tensors[4], /*group_size=*/4, "box1", box_rows);
+  append_rows_python_style(tensors[3], /*group_size=*/4, "box2", box_rows);
+
+  append_rows_python_style(tensors[8], /*group_size=*/2, "cls0", cls_rows);
+  append_rows_python_style(tensors[7], /*group_size=*/2, "cls1", cls_rows);
+  append_rows_python_style(tensors[6], /*group_size=*/2, "cls2", cls_rows);
+
+  const std::vector<Prior> priors = make_priors(kInferH, kInferW);
+  if (priors.size() != 16800) {
+    throw std::runtime_error("unexpected priors count: " + std::to_string(priors.size()));
+  }
+  const size_t num_rows = priors.size();
+  if (box_rows.size() != num_rows * 4) {
+    throw std::runtime_error("box rows size mismatch vs priors");
+  }
+  if (cls_rows.size() != num_rows * 2) {
+    throw std::runtime_error("class rows size mismatch vs priors");
+  }
+  if (land_rows.size() != num_rows * 10) {
+    throw std::runtime_error("landmark rows size mismatch vs priors");
+  }
+
+  std::vector<Candidate> cands;
+  cands.reserve(2048);
+  for (size_t i = 0; i < num_rows; ++i) {
+    const float prob = face_probability(cls_rows[i * 2 + 0], cls_rows[i * 2 + 1]);
+    if (!(prob > min_score)) {
+      continue;
+    }
+
+    const Prior& p = priors[i];
+    const std::array<float, 4> box = decode_box(p, &box_rows[i * 4]);
+
+    Candidate cand;
+    cand.x1 = box[0];
+    cand.y1 = box[1];
+    cand.x2 = box[2];
+    cand.y2 = box[3];
+    cand.score = prob;
+    cand.landm = decode_landmarks(p, &land_rows[i * 10]);
+    cands.push_back(cand);
+  }
+
+  out.clear();
+  for (const size_t i : kept_faces(cands, nms_iou, kTopK, max_detections)) {
+    out.push_back(to_frame(cands[i], fit));
+  }
+}
+
+} // namespace retinaface

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 # OpenCV is imported inside the functions that decode, not here. A suite that
 # cannot run e2e locally still imports this module during collection, and its
@@ -41,15 +41,13 @@ def supported_image_files(input_dir: Path) -> list[Path]:
     )
 
 
-def saved_image_files(output_dir: Path, *, exclude: Iterable[str] = ("config.yaml",)) -> list[Path]:
-    """Every file an e2e run saved, newest-last, excluding config artifacts."""
-    skip = set(exclude)
-    files = [
+def saved_image_files(output_dir: Path) -> list[Path]:
+    """Every image an e2e run saved, sorted by path, leaving out its config and reports."""
+    return [
         path
         for path in sorted(output_dir.rglob("*"))
-        if path.is_file() and path.name not in skip
+        if path.is_file() and path.suffix.lower() in _IMAGE_SUFFIXES
     ]
-    return files
 
 
 def assert_frames_decode(paths: Sequence[Path], *, min_side: int = 16) -> list["cv2.typing.MatLike"]:

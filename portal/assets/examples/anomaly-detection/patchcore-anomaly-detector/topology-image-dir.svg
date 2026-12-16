@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="849.8" height="864" viewBox="0 0 849.8 864" role="img" aria-label="How does an image move through patchcore-anomaly-detector?">
+<title>How does an image move through patchcore-anomaly-detector?</title>
+<rect x="0.5" y="0.5" width="848.8" height="863" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does an image move through patchcore-anomaly-detector?</text>
+<text x="28" y="78.5" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">Drawn for input.type image_dir</text>
+<rect x="14" y="348" width="347" height="88" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M187.5 174 L187.5 230" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 238 L183 230 L192 230 Z" fill="#5f6972"/>
+<path d="M187.5 298 L187.5 354" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 362 L183 354 L192 354 Z" fill="#5f6972"/>
+<path d="M187.5 422 L187.5 478" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 486 L183 478 L192 478 Z" fill="#5f6972"/>
+<path d="M502.8 516 L355 516" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M347 516 L355 511.5 L355 520.5 Z" fill="#5f6972"/>
+<path d="M187.5 546 L187.5 602" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 610 L183 602 L192 602 Z" fill="#5f6972"/>
+<path d="M187.5 670 L187.5 726" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 734 L183 726 L192 726 Z" fill="#5f6972"/>
+<rect x="193.5" y="197.8" width="74.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="230.9" y="210.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">image file</text>
+<rect x="193.5" y="321.8" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="248.1" y="334.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, RGB image</text>
+<rect x="193.5" y="445.8" width="143.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="265.2" y="458.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, patch features</text>
+<rect x="360" y="493.5" width="129.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="424.9" y="506" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">known-good patches</text>
+<rect x="193.5" y="569.8" width="109.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="248.1" y="582.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">defect polygons</text>
+<rect x="193.5" y="693.8" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="244.6" y="706.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">outlined image</text>
+<rect x="26" y="340" width="87.2" height="16" fill="#ffffff"/>
+<text x="69.6" y="352" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">model.run()</text>
+<rect x="28" y="114" width="319" height="60" rx="8" fill="#D26728"/>
+<text x="187.5" y="149.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Image files</text>
+<rect x="28" y="238" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="273.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Resize the image to RGB</text>
+<rect x="28" y="362" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="389.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="187.5" y="405.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">PatchCore</text>
+<rect x="28" y="486" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="521.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Score patches against the bank</text>
+<rect x="502.8" y="486" width="319" height="60" rx="8" fill="#D26728"/>
+<text x="662.2" y="521.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Memory bank files</text>
+<rect x="28" y="610" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="645.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Draw defect outlines</text>
+<rect x="28" y="734" width="319" height="60" rx="8" fill="#D26728"/>
+<text x="187.5" y="769.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Annotated images</text>
+<line x1="28" y1="810" x2="821.8" y2="810" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="259.3" y="825" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="283.3" y="834" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="360.1" y="825" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="384.1" y="834" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="513.7" y="825" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="537.7" y="834" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>
