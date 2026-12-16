@@ -1,0 +1,41 @@
+{
+  "title": "How does a point cloud move through pointpillars-lidar-detector?",
+  "nodes": [
+    {"id": "folder", "label": "Point-cloud folder", "kind": "external", "row": 0, "col": 0},
+    {"id": "read", "label": "Read the points", "kind": "app", "row": 1, "col": 0},
+    {"id": "vox_in", "label": "Input", "kind": "neat", "row": 2, "col": 0},
+    {"id": "voxelize", "label": "SimaVoxelize", "kind": "neat", "row": 3, "col": 0},
+    {"id": "vox_out", "label": "Output", "kind": "neat", "row": 4, "col": 0},
+    {"id": "copy", "label": "Copy pillars to device memory", "kind": "app", "row": 5, "col": 0},
+    {"id": "pfn_in", "label": "Input", "kind": "neat", "row": 6, "col": 0},
+    {"id": "pfn", "label": "Model", "kind": "neat", "detail": "PointPillars pillar network", "row": 7, "col": 0},
+    {"id": "pfn_out", "label": "Output", "kind": "neat", "row": 8, "col": 0},
+    {"id": "scatter", "label": "Scatter features to the canvas", "kind": "app", "row": 9, "col": 0},
+    {"id": "bb_in", "label": "Input", "kind": "neat", "row": 10, "col": 0},
+    {"id": "backbone", "label": "Model", "kind": "neat", "detail": "PointPillars backbone", "row": 11, "col": 0},
+    {"id": "bb_out", "label": "Output", "kind": "neat", "row": 12, "col": 0},
+    {"id": "decode", "label": "Boxes from the heads", "kind": "app", "row": 13, "col": 0},
+    {"id": "files", "label": "JSON and PNG files", "kind": "external", "row": 14, "col": 0}
+  ],
+  "edges": [
+    {"from": "folder", "to": "read", "label": ".bin files"},
+    {"from": "read", "to": "vox_in", "label": "push, points"},
+    {"from": "vox_in", "to": "voxelize", "label": "points"},
+    {"from": "voxelize", "to": "vox_out", "label": "pillars, cells"},
+    {"from": "vox_out", "to": "copy", "label": "pull, pillars, cells"},
+    {"from": "copy", "to": "pfn_in", "label": "push, pillars"},
+    {"from": "pfn_in", "to": "pfn", "label": "pillars"},
+    {"from": "pfn", "to": "pfn_out", "label": "features"},
+    {"from": "pfn_out", "to": "scatter", "label": "pull, features"},
+    {"from": "scatter", "to": "bb_in", "label": "push, canvas"},
+    {"from": "bb_in", "to": "backbone", "label": "canvas"},
+    {"from": "backbone", "to": "bb_out", "label": "head tensors"},
+    {"from": "bb_out", "to": "decode", "label": "pull, head tensors"},
+    {"from": "decode", "to": "files", "label": "3D boxes"}
+  ],
+  "builds": [
+    {"call": "graph.build()", "nodes": ["vox_in", "voxelize", "vox_out"]},
+    {"call": "graph.build()", "nodes": ["pfn_in", "pfn", "pfn_out"]},
+    {"call": "graph.build()", "nodes": ["bb_in", "backbone", "bb_out"]}
+  ]
+}

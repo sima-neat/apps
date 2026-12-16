@@ -324,6 +324,10 @@ These calls ask a loaded model about itself. All of them except
   requested target CPU (source=processcvu_pre). Supported
   target(s): DSP. Use AUTO or a supported target.` Neat's image preprocessing
   runs only on the DSP.
+- **An `mla_only` output keeps the MLA's channel padding.** On a DevKit with
+  Neat Core 0.6.2, the PointPillars backbone's BF16 heads of 18, 42 and 12
+  channels came back with 24, 48 and 16 channels in `shape`. Fix: read only
+  the model's own channels, and step from cell to cell by `strides_bytes`.
 - **`defer_output_cache_sync = false` is rejected.** It threw `ValueError:
   processmla.defer_output_invalidate=false is retired (including
   advanced_execution.defer_output_cache_sync=false)`. Leave it unset.
@@ -344,6 +348,9 @@ These calls ask a loaded model about itself. All of them except
   `pcb-defect-detector` in the installed examples,
   `multi-stream-blazepose3d` in the installed examples
   (one BlazePose runner for every camera, and one YOLO26 runner per input frame size)
+- `Model` inside a `Graph` with `inference_terminal.mla_only` and BF16 tensors in and out:
+  `pointpillars-lidar-detector` in the installed examples (two packages, with a CPU step
+  between them)
 - `Model` inside a `Graph`: most streaming examples; see [routes.md](routes.md).
 
 ## Source

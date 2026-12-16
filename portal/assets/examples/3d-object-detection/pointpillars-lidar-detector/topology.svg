@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="619.2" height="1952" viewBox="0 0 619.2 1952" role="img" aria-label="How does a point cloud move through pointpillars-lidar-detector?">
+<title>How does a point cloud move through pointpillars-lidar-detector?</title>
+<rect x="0.5" y="0.5" width="618.2" height="1951" rx="12" fill="#ffffff" stroke="#dfe3e6"/>
+<text x="28" y="44" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="500" fill="#0b1220">How does a point cloud move through pointpillars-lidar-detector?</text>
+<rect x="14" y="320" width="347" height="336" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="14" y="816" width="347" height="336" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<rect x="14" y="1312" width="347" height="336" rx="15" fill="none" stroke="#5998DD" stroke-width="4" stroke-dasharray="8 5"/>
+<path d="M187.5 146 L187.5 202" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 210 L183 202 L192 202 Z" fill="#5f6972"/>
+<path d="M187.5 270 L187.5 326" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 334 L183 326 L192 326 Z" fill="#5f6972"/>
+<path d="M187.5 394 L187.5 450" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 458 L183 450 L192 450 Z" fill="#5f6972"/>
+<path d="M187.5 518 L187.5 574" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 582 L183 574 L192 574 Z" fill="#5f6972"/>
+<path d="M187.5 642 L187.5 698" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 706 L183 698 L192 698 Z" fill="#5f6972"/>
+<path d="M187.5 766 L187.5 822" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 830 L183 822 L192 822 Z" fill="#5f6972"/>
+<path d="M187.5 890 L187.5 946" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 954 L183 946 L192 946 Z" fill="#5f6972"/>
+<path d="M187.5 1014 L187.5 1070" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 1078 L183 1070 L192 1070 Z" fill="#5f6972"/>
+<path d="M187.5 1138 L187.5 1194" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 1202 L183 1194 L192 1194 Z" fill="#5f6972"/>
+<path d="M187.5 1262 L187.5 1318" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 1326 L183 1318 L192 1318 Z" fill="#5f6972"/>
+<path d="M187.5 1386 L187.5 1442" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 1450 L183 1442 L192 1442 Z" fill="#5f6972"/>
+<path d="M187.5 1510 L187.5 1566" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 1574 L183 1566 L192 1566 Z" fill="#5f6972"/>
+<path d="M187.5 1634 L187.5 1690" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 1698 L183 1690 L192 1690 Z" fill="#5f6972"/>
+<path d="M187.5 1758 L187.5 1814" fill="none" stroke="#5f6972" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M187.5 1822 L183 1814 L192 1814 Z" fill="#5f6972"/>
+<rect x="193.5" y="169.8" width="74.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="230.9" y="182.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">.bin files</text>
+<rect x="193.5" y="293.8" width="88.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="237.8" y="306.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, points</text>
+<rect x="193.5" y="417.8" width="47.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="217.1" y="430.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">points</text>
+<rect x="193.5" y="541.8" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="244.6" y="554.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pillars, cells</text>
+<rect x="193.5" y="665.8" width="143.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="265.2" y="678.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, pillars, cells</text>
+<rect x="193.5" y="789.8" width="95.4" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="241.2" y="802.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, pillars</text>
+<rect x="193.5" y="913.8" width="54.1" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="220.6" y="926.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pillars</text>
+<rect x="193.5" y="1037.8" width="61" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="224" y="1050.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">features</text>
+<rect x="193.5" y="1161.8" width="102.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="244.6" y="1174.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, features</text>
+<rect x="193.5" y="1285.8" width="88.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="237.8" y="1298.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">push, canvas</text>
+<rect x="193.5" y="1409.8" width="47.2" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="217.1" y="1422.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">canvas</text>
+<rect x="193.5" y="1533.8" width="88.5" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="237.8" y="1546.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">head tensors</text>
+<rect x="193.5" y="1657.8" width="129.8" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="258.4" y="1670.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">pull, head tensors</text>
+<rect x="193.5" y="1781.8" width="61" height="16.5" fill="#ffffff" opacity="0.9"/>
+<text x="224" y="1794.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#5f6972">3D boxes</text>
+<rect x="26" y="312" width="101.6" height="16" fill="#ffffff"/>
+<text x="76.8" y="324" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
+<rect x="26" y="808" width="101.6" height="16" fill="#ffffff"/>
+<text x="76.8" y="820" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
+<rect x="26" y="1304" width="101.6" height="16" fill="#ffffff"/>
+<text x="76.8" y="1316" text-anchor="middle" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#5998DD">graph.build()</text>
+<rect x="28" y="86" width="319" height="60" rx="8" fill="#D26728"/>
+<text x="187.5" y="121.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Point-cloud folder</text>
+<rect x="28" y="210" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="245.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Read the points</text>
+<rect x="28" y="334" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="369.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Input</text>
+<rect x="28" y="458" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">SimaVoxelize</text>
+<rect x="28" y="582" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="617.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Output</text>
+<rect x="28" y="706" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="741.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Copy pillars to device memory</text>
+<rect x="28" y="830" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="865.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Input</text>
+<rect x="28" y="954" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="981.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="187.5" y="997.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">PointPillars pillar network</text>
+<rect x="28" y="1078" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="1113.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Output</text>
+<rect x="28" y="1202" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="1237.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Scatter features to the canvas</text>
+<rect x="28" y="1326" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="1361.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Input</text>
+<rect x="28" y="1450" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="1477.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
+<text x="187.5" y="1493.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">PointPillars backbone</text>
+<rect x="28" y="1574" width="319" height="60" rx="8" fill="#A4CC2D"/>
+<text x="187.5" y="1609.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Output</text>
+<rect x="28" y="1698" width="319" height="60" rx="8" fill="#D1CEE6"/>
+<text x="187.5" y="1733.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Boxes from the heads</text>
+<rect x="28" y="1822" width="319" height="60" rx="8" fill="#D26728"/>
+<text x="187.5" y="1857.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">JSON and PNG files</text>
+<line x1="28" y1="1898" x2="591.2" y2="1898" stroke="#dfe3e6" stroke-width="1"/>
+<rect x="144" y="1913" width="16" height="10" rx="3" fill="#A4CC2D"/>
+<text x="168" y="1922" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Neat API</text>
+<rect x="244.8" y="1913" width="16" height="10" rx="3" fill="#D1CEE6"/>
+<text x="268.8" y="1922" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">Application code</text>
+<rect x="398.4" y="1913" width="16" height="10" rx="3" fill="#D26728"/>
+<text x="422.4" y="1922" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5f6972">External</text>
+</svg>

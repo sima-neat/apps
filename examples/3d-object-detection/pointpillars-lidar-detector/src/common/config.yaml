@@ -1,0 +1,19 @@
+# Find cars, pedestrians, and cyclists in every LiDAR point cloud in a folder with PointPillars,
+# and save each frame's 3D boxes as JSON and a bird's-eye-view PNG.
+model:                          # One entry per stage; a relative path starts at this file.
+  - id: pfn                     # Pillar feature network, run on the pillars of each frame.
+    path: ../../../../../models/pointpillars/w16a16/pointpillars_pfn_w16a16_mpk.tar.gz
+  - id: backbone                # Backbone and detection head, run on the bird's-eye-view canvas.
+    path: ../../../../../models/pointpillars/w16a16/pointpillars_backbone_w16a16_mpk.tar.gz
+    labels: support/labels/kitti3.txt  # Class names in the head's anchor order.
+
+input:
+  source: <point-cloud-folder>  # Folder of KITTI .bin files: float32 x, y, z, intensity.
+
+inference:
+  min_score: 0.30               # Lowest score a box needs.
+  nms_iou: 0.01                 # Bird's-eye-view overlap at which the weaker box is dropped.
+  max_detections: 500           # Boxes kept per frame, best first.
+
+output:
+  dir: sandbox/pointpillars-lidar-detector  # One .json and one .png per point cloud.

@@ -1,0 +1,12 @@
+models: {}
+unit:
+  python: false
+  cpp: true
+e2e:
+  python:
+    enabled: false
+    reason: The example is C++ only.
+  cpp:
+    enabled: false
+    reason: No PointPillars package and no point-cloud sample can be published until the KITTI license allows it, so the pull request records a run by hand with SIMANEAT_APPS_TEST_POINT_CLOUD_DIR.
+    requires_rtsp: false
