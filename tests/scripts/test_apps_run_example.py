@@ -192,6 +192,19 @@ def test_download_stops_before_a_model_that_is_a_whole_folder(repo: Path) -> Non
     assert "Prepare the Model" in result.stderr
 
 
+def test_download_needs_the_text_encoder_next_to_efficientsam3(repo: Path) -> None:
+    tests = repo / "examples/detection/streams/tests"
+    tests.mkdir(parents=True)
+    models = {"efficientsam3": {"file": "efficientsam3_mpk.tar.gz"}}
+    (tests / "test-scope.yaml").write_text(yaml.safe_dump({"models": models}), encoding="utf-8")
+    path = "model.path=../../../../../models/efficientsam3_mpk.tar.gz"
+    assert _configure_streams(repo, path).returncode == 0
+
+    result = _script(repo, "download_models.py", "streams")
+    assert result.returncode != 0
+    assert "models/efficientsam3_text_encoder_mpk.tar.gz" in result.stderr
+
+
 def _start(repo: Path, example: str, settle: str = "1") -> subprocess.CompletedProcess[str]:
     options = ("--language", "python", "--python", sys.executable, "--settle", settle)
     return _script(repo, "run.py", "start", example, *options)
@@ -287,6 +300,13 @@ def test_joins_split_pose_messages_and_reads_payload() -> None:
     assert share == 1
     assert "type=pose-estimation messages=1 with_results=1 average=1.00" in lines
     assert "type=aux messages=1 with_results=1 average=1.00" in lines
+
+
+def test_a_pose_without_keypoints_is_no_result() -> None:
+    empty = {"type": "pose-estimation", "data": {"poses": [{"keypoints": []}]}}
+    filled = {"type": "pose-estimation", "data": {"poses": [{"keypoints": [{"x": 1, "y": 2}]}]}}
+    share, _ = _summary([json.dumps(message).encode() for message in (empty, filled)])
+    assert share == 0.5
 
 
 def test_reports_a_channel_without_metadata() -> None:

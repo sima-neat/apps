@@ -34,7 +34,11 @@ class Assembler:
 
 
 def results_of(message: dict) -> list[dict]:
-    """Return the result list of a message: objects, poses, or another list of records."""
+    """Return the result list of a message: objects, poses, or another list of records.
+
+    A pose without keypoints is no result: superpoint-feature-extractor sends one for a frame in
+    which it found no feature points.
+    """
     data = message.get("data")
     if isinstance(data, dict) and isinstance(data.get("payload"), dict):
         data = data["payload"]
@@ -42,7 +46,7 @@ def results_of(message: dict) -> list[dict]:
         return []
     for value in data.values():
         if isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
-            return value
+            return [item for item in value if item.get("keypoints") != []]
     return []
 
 

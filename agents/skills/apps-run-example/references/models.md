@@ -6,7 +6,8 @@ downloads each missing package to that path, under `prebuilt-apps/models/`. It p
 
 The source of each package is the entry of the example's `tests/test-scope.yaml` whose `file`
 has the same file name. `scripts/download_models.sh` downloads it with `sima-cli`. For an RF-DETR
-backbone, the script also gets the decoder package that must sit next to it.
+backbone, the script also gets the decoder package that must sit next to it, and for
+EfficientSAM3 the text encoder package.
 
 ## Use another model
 

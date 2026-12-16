@@ -20,12 +20,15 @@ from bundle import BUNDLE, REPO, Example, UsageError, load_yaml, model_paths, ru
 
 # RF-DETR loads the decoder package that sits next to the backbone package its config names.
 BACKBONE, DECODER = "_backbone_mpk.tar.gz", "_decoder_mpk.tar.gz"
+# EfficientSAM3 loads its text encoder from the folder of the package its config names.
+SAM3, SAM3_TEXT_ENCODER = "efficientsam3_mpk.tar.gz", "efficientsam3_text_encoder_mpk.tar.gz"
 
 
 def needed_files(example: Example) -> list[Path]:
     paths = model_paths(example, example.load_run_config())
-    decoders = [p.with_name(p.name.replace(BACKBONE, DECODER)) for p in paths if BACKBONE in p.name]
-    return list(dict.fromkeys(paths + decoders))
+    beside = [p.with_name(p.name.replace(BACKBONE, DECODER)) for p in paths if BACKBONE in p.name]
+    beside += [p.with_name(SAM3_TEXT_ENCODER) for p in paths if p.name == SAM3]
+    return list(dict.fromkeys(paths + beside))
 
 
 def scope_for(example: Example, models: dict[str, Any]) -> dict[str, Any]:

@@ -26,8 +26,9 @@ From the Palette SDK, send each command through `dk shell`, as
 ## Steps
 
 1. **Read the example.** Read its `README.md` and `src/common/config.yaml`. Note the input, the
-   keys `Configure` names, each `Prepare` section, and `Expected Result`. Choose C++ unless the
-   user asked for Python or both.
+   keys `Configure` names, each `Prepare` section, and `Expected Result`. Use the language the
+   user asked for. Otherwise choose C++ when the example has `src/cpp/main.cpp`, and Python when
+   it has only `src/python/main.py`.
 
 2. **Show the plan and wait.** Print the example, the commit and local changes, the models to
    download, the input, the keys to set, and the commands. Continue after the user agrees. Skip
