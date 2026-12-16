@@ -1211,3 +1211,31 @@ def test_download_models_rejects_a_package_with_an_unsafe_member(tmp_path):
     assert "unsafe member ../escaped.txt" in result.stderr
     assert not (models_dir / "escaped.txt").exists()
     assert not (models_dir / "demo-models" / "w8a16").exists()
+
+
+def test_download_models_stops_when_the_registry_refuses_the_model(tmp_path):
+    # sima-cli 2.1.24 answers a CC-BY-4.0 package with a policy refusal; retrying cannot help.
+    _require_modern_bash()
+    query = _write_registry_scope_query(
+        tmp_path, [("demo", "demo-models_w8a16_mpk.tar.gz")], variant="w8a16", package="true"
+    )
+    cli, calls = _write_registry_variant_cli(tmp_path, [])
+    cli.write_text(
+        cli.read_text(encoding="utf-8")
+        + "echo '{\"error\": {\"code\": \"registry_error\", \"message\": "
+        + "\"Model demo-models is not downloadable: The Model Browser download policy "
+        + "does not list CC-BY-4.0 as downloadable.\"}}'\n"
+        + "exit 1\n",
+        encoding="utf-8",
+    )
+    models_dir = tmp_path / "models"
+
+    result = _run_registry_download(
+        models_dir, query, cli, calls, {"SIMANEAT_APPS_MODEL_DOWNLOAD_RETRY_WAIT": "0"}
+    )
+
+    assert result.returncode != 0
+    assert "does not list CC-BY-4.0 as downloadable" in result.stderr
+    assert "[error] the registry refuses demo-models/w8a16@main with this sima-cli" in result.stderr
+    assert len(calls.read_text(encoding="utf-8").splitlines()) == 1
+    assert not (models_dir / "demo-models").exists()

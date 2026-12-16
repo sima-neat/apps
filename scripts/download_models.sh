@@ -431,6 +431,16 @@ download_model_registry_variant() {
     until "$SIMA_CLI_BIN" models download "${environment_args[@]}" \
             --id "$registry_name" --variant "$variant" --branch "$registry_ref" \
             --output "$tmpdir" --json > "${tmpdir}/download.json"; do
+        # The report carries the registry's reason, such as a download policy that does
+        # not list the model's licence; no retry changes that answer.
+        if [[ -s "${tmpdir}/download.json" ]]; then
+            cat "${tmpdir}/download.json" >&2
+        fi
+        if grep -q "not downloadable" "${tmpdir}/download.json" 2>/dev/null; then
+            rm -rf "$tmpdir"
+            echo "[error] the registry refuses $registry_name/$variant@$registry_ref with this sima-cli" >&2
+            return 1
+        fi
         if [[ "$attempt" -ge 4 ]]; then
             # The CLI reports why on stdout, which the report file holds.
             cat "${tmpdir}/download.json" >&2 || true

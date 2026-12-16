@@ -5,7 +5,9 @@ tests/test-scope.yaml names the packages, and scripts/download_models.sh stages 
 models folder as the README unzips it, `<name>/w8a16/`. A pull request run uses Parakeet; a run
 with SIMANEAT_APPS_TEST_MODEL_VARIANTS=1 adds the Nemotron and Fluid Speech Pro packages, and the
 transcription test runs once per package. Run them through tests/test.sh, which also installs
-onnxruntime and tokenizers from the example's requirements.txt.
+onnxruntime and tokenizers from the example's requirements.txt. The scope keeps the suite off in
+CI until the DevKit runners carry sima-cli 2.1.25, the first release whose download policy
+accepts these packages.
 """
 
 from __future__ import annotations

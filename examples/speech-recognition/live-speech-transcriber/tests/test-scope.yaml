@@ -46,7 +46,11 @@ unit:
   cpp: false
 e2e:
   python:
-    enabled: true
+    enabled: false
+    reason: The DevKit runners ship sima-cli 2.1.24, whose download policy refuses these
+      CC-BY-4.0 and OpenMDW-1.1 packages; 2.1.25 downloads them. Set enabled to true once
+      the runner bundle carries 2.1.25. The suite passes under tests/test.sh --strict on a
+      DevKit with 2.1.25.
     requires_rtsp: false
     models:
     - parakeet_tdt_0_6b_v3
