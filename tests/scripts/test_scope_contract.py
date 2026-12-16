@@ -981,7 +981,9 @@ def _write_failing_registry_variant_cli(path: Path, failures: int) -> tuple[Path
     cli, calls = _write_registry_variant_cli(path, ["demo_w8a8_mpk.tar.gz"])
     body = cli.read_text(encoding="utf-8").splitlines(keepends=True)
     guard = (
-        f'if [[ "$(wc -l < "$NEAT_APPS_TEST_SIMA_CLI_CALLS")" -le {failures} ]]; then exit 1; fi\n'
+        f'if [[ "$(wc -l < "$NEAT_APPS_TEST_SIMA_CLI_CALLS")" -le {failures} ]]; then\n'
+        "  echo '{\"error\": \"licence rejected\"}'; exit 1\n"
+        "fi\n"
     )
     cli.write_text("".join(body[:2]) + guard + "".join(body[2:]), encoding="utf-8")
     return cli, calls
@@ -1018,6 +1020,7 @@ def test_download_models_stops_after_four_registry_attempts(tmp_path):
 
     assert result.returncode != 0
     assert "[error] failed to download model" in result.stderr
+    assert "licence rejected" in result.stderr
     assert len(calls.read_text(encoding="utf-8").splitlines()) == 4
 
 

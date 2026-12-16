@@ -432,6 +432,8 @@ download_model_registry_variant() {
             --id "$registry_name" --variant "$variant" --branch "$registry_ref" \
             --output "$tmpdir" --json > "${tmpdir}/download.json"; do
         if [[ "$attempt" -ge 4 ]]; then
+            # The CLI reports why on stdout, which the report file holds.
+            cat "${tmpdir}/download.json" >&2 || true
             rm -rf "$tmpdir"
             echo "[error] failed to download model $registry_name/$variant@$registry_ref" >&2
             return 1
