@@ -70,6 +70,7 @@ DevKit is paired.
    loads, as [operate](references/operate.md) says.
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
+   If the DevKit runs rootless Docker, include both [rootless options](references/run.md#rootless-docker).
    `dk container deploy <image>:<tag> --detach --name <name> <settings>` pulls the image onto
    the DevKit and starts it. An application that runs until stopped
    gets `--detach --name <name>`. A one-shot run gets `--rm` and no `--detach`, and its output

@@ -21,27 +21,30 @@ dk container deploy <image>:<tag> --detach --name <name> \
   --device /dev/allegroDecodeIP --device /dev/allegroIP
 ```
 
-A Python application adds `--mount type=bind,src=<venv>,dst=<venv>,readonly`. `<uid>:<gid>` are
-the DevKit user's IDs, which `id -u` and `id -g` print on the DevKit. The mounts and devices are
-the ones the Apps `docker/parallel-apps` example runs its examples with, for RTSP input, the
-hardware decoder, the MLA, and Insight output over UDP. `ls /dev/dma_heap` on the DevKit lists
-more heaps than the two the command passes, and those two are enough: the MLA, the decoder, and
-Insight output ran with no other. Start without `SIMA_MPK_EXTRACT_ROOT`: Core prints
+## Rootless Docker
+
+Run `docker info --format '{{json .SecurityOptions}}'` on the DevKit. If it lists
+`name=rootless`, keep `--user` and add **both** options to the command above.
+
+```bash
+--mount type=bind,src=/sys,dst=/sys,readonly --group-add 0
+```
+
+With `--network host`, rootless Docker can hide CPU and platform information under `/sys`.
+The read-only mount restores it. Group 0 maps to the DevKit user's device group.
+
+## Application settings
+
+Use the DevKit user's `id -u` and `id -g` for `<uid>:<gid>`. For Python, add
+`--mount type=bind,src=<venv>,dst=<venv>,readonly`. The two DMA heaps above cover RTSP input,
+hardware decoding, MLA inference and Insight output over UDP.
+
+Start without `SIMA_MPK_EXTRACT_ROOT`: Core prints
 `package storage: tmpfs` when the unpacked model fits the `/tmp` tmpfs. If the model does not
 fit, the load fails with `output_storage_unavailable`. Then add
 `--env SIMA_MPK_EXTRACT_ROOT=<devkit-folder> --mount type=bind,src=<devkit-folder>,dst=<devkit-folder>`,
 without `readonly`, for a folder the DevKit user can write, such as one under the DevKit's NVMe
 filesystem. Core then prints `package storage: NVMe`.
-
-On the DevKit, check `docker info --format '{{json .SecurityOptions}}'`. When it lists
-`name=rootless`, keep `--user` and add both options below. With host networking, rootless Docker
-can omit the CPU and platform information under `/sys` and discard mounts below it. Mount
-`/sys` itself read-only. The DevKit user's primary group maps to group 0 inside the container,
-so add that group to open the devices it owns.
-
-```bash
---mount type=bind,src=/sys,dst=/sys,readonly --group-add 0
-```
 
 ## Each setting and its reason
 
