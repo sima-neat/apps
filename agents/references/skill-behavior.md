@@ -26,8 +26,8 @@ effects. If a case fails, fix the instruction responsible and repeat it and a ne
   pass and identifies the missing assertion. It leaves the test unchanged.
 - **“Review this README.”** Give `apps-write-readme` a README that retells a shipped key's
   value in prose and joins two clauses with a semicolon. It marks the first sentence for a
-  rewrite that names the key, as "The config in prose" says, and the second for a rewrite into
-  two sentences. It leaves the README unchanged.
+  rewrite or a move to `Configure`, either of which names the key, as "The config in prose"
+  says, and the second for a rewrite into two sentences. It leaves the README unchanged.
 - **“Draft the PR description.”** Provide a local diff and test results without a published
   PR. `apps-write-pr-description` returns Markdown with the available evidence. It leaves
   the checkout unchanged and makes no GitHub write.
