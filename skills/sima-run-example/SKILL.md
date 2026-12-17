@@ -37,7 +37,8 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
    - the example, and C++ or Python: C++ when the example has it, unless the user asked for Python
    - what to download or prepare, and what is already there
    - the input, with the Insight slots and channels, and why you chose a video the README does
-     not name
+     not name. For an input that shows nothing to find, also the video of the second run that
+     [the check](references/requirements.md#check-the-run) needs
    - each config key to change, with its old and new value
    - the run command, and how to stop it
    - each service to start, and each step the user must do, such as a Core update
@@ -59,10 +60,9 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
      [requirements](references/requirements.md#the-input-the-readme-names) and the README's
      `Configure` section say
 
-8. **Set the config.** Copy it to `<name>.orig` in its folder, unless that
-   copy exists from an earlier run. Change only the keys of the
-   plan, each on its own line, and keep a space before a comment's `#`. No `<placeholder>` may be
-   left in a key the run reads.
+8. **Set the config.** Copy it to `<name>.orig` in its folder, unless that copy exists from an
+   earlier run. Change only the keys of the plan, each on its own line, and keep a space before a
+   comment's `#`. No `<placeholder>` may be left in a key the run reads.
 
 9. **Run** the README's `Run` command, as
    [environment](references/environment.md#run-on-the-devkit) says: in the foreground when the

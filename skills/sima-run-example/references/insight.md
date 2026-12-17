@@ -133,7 +133,7 @@ for different videos.
 3. **Choose a source slot per stream.** Read the slots again now, not only when you made the
    plan, because another program may have taken one since. If a slot or channel of the plan
    is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
-   slots with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
+   slots, numbered from 1, with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
    its own slot with no `file` and the `stopped` state, even when the streams play the same
    file. If the README or the config says that one URL may repeat in every `input.source`
    entry, such as a high-density example with 20 or more streams, start one slot and put its

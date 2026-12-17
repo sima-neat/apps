@@ -18,8 +18,8 @@ Its comments list the other input types and the keys each reads.
 
 A released bundle can spell the same keys in an older way, such as `source.type`,
 `source.rtsp.url`, and `source.rtsp.codec` for `input.type`, `input.source`, and `input.codec`, or
-`output.insight.video_port` for `video_port_base`. Set the keys its config has, and read `source`
-as `input` here.
+`output.insight.video_port` and `metadata_port` for `video_port_base` and `metadata_port_base`. Set
+the keys its config has, and read `source` as `input` here.
 
 | The config has | The input kind is | The input comes from |
 |---|---|---|
