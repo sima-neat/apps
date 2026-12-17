@@ -56,25 +56,29 @@ The validator requires these sections in order:
 6. `Prepare the Model`
 7. `Configure`
 8. `Run`
-9. `Source Files`
-10. `Development From Source`
+9. `Expected Result`
 
 Each section is one step the customer takes, in that order, and every command
-runs as written from `prebuilt-apps/`. Optional sections go in these places:
+runs as written from `prebuilt-apps/`. A `Prepare the Input` section goes after
+`Prepare the Model` only when the run reads an input that must be prepared first,
+such as an RTSP stream from the Insight catalog. When the example only sends its
+output to Insight, `Prerequisites` names Insight in one line, and `Configure` names
+its host and ports.
 
-- a `Prepare <input>` section, such as `Prepare Insight`, after `Prepare the Model`.
-  When it runs a Python command that needs the example's dependencies, it runs
-  `pip install -r ${APP_DIR}/src/python/requirements.txt` once, before that command,
-  and `Run` does not repeat it.
-- `Expected Result`, `Output Metadata`, `API`, `Troubleshooting`, and `Performance`
-  after `Run`. `Output Metadata` and `API` each link, by its
-  `https://github.com/sima-neat/apps/blob/main/examples/<category>/<example>/` URL,
-  to `OUTPUT_METADATA.md` or `API.md` next to the README.
+When a section runs a Python command that needs the example's dependencies, such
+as a calibration in a `Prepare` section, it runs
+`pip install -r ${APP_DIR}/src/python/requirements.txt` once, before that command,
+and no later section repeats it.
+
+An existing README keeps its other sections until it is rewritten. A new or
+rewritten README adds none.
 
 Keep each section minimal and precise. `Concept` starts with the one- or
 two-sentence portal summary, then shows the graph topology as an image,
 `topology.svg`: the Neat APIs the entrypoint connects, the application code between
-them, and what is outside the application, such as Insight.
+them, and what is outside the application, such as Insight. Below the image,
+`Concept` explains a Neat API choice the reader can reuse and what it saves, such as
+one RTSP connection per camera that feeds both the detector and Insight.
 `agents/skills/apps-draw-topology-image` says what the image shows and draws it from
 its spec, `topology.json`, which is the source of the graph. `Concept` draws no text
 flowgraph beside the image. The image and its spec live in
@@ -85,20 +89,21 @@ alternate input modes), because `scripts/generate_catalog.py` populates `topolog
 `topology_path`. `scripts/validate_readmes.py` requires the spec, the image, and its
 `Concept` link for every example and mode variant, and fails a `Concept` that draws a text flowgraph. `Configure` names only the keys the
 customer edits, one bullet each, with the value or where it comes from. Explain
-behavior in `Concept`, and list error messages with their fixes in
-`Troubleshooting`.
+behavior in `Concept`. When a common mistake stops the run, put its condition and
+fix beside the step where it happens.
 
 The `sima-run-example` customer skill runs an example from its README alone, so
 the README states every input the run needs:
 
-- An RTSP example names, in `Prepare Insight`, the Insight catalog asset it was
+- An RTSP example names, in `Prepare the Input`, the Insight catalog asset it was
   made for by its `path` in `/api/media-catalog`, such as
   `parking_garage_cars/1080p30/1080p30_h264.mp4`, and the FPS to stream it at.
   When no catalog video fits, it says so and says what video to use.
 - An image example names its folder under `assets/datasets/`, and the config's
   `input.source` holds the same folder.
-- `Expected Result` shows the lines the run prints, and for files, the folder
-  and the file name pattern, so an agent can check the run.
+- `Expected Result` says in one to three sentences what success looks like: what
+  appears on each Insight channel, or which files to check, by folder and file name
+  pattern. It shows no startup log.
 
 The installed workflow must:
 
@@ -107,13 +112,8 @@ The installed workflow must:
 - run subsequent commands from `prebuilt-apps/`, or from the fetched folder
 - use `src/cpp/pre-built/<binary>` for C++
 - use packaged `src/python/` entrypoints or supported wrappers for Python
+- for a Python-only example, show no C++ commands and no compile step
 - keep clone, CMake, build, and test commands out of the primary workflow
-
-The installed package holds only `README.md`, `run.sh`, `setup.sh`, and `src/` of
-each example, without CMake files and tests. List only packaged files
-under `Source Files`, and describe C++ source as implementation reference.
-Link `Development From Source` back to this guide instead of copying build and
-test instructions into every example.
 
 ## Model Documentation
 
