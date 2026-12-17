@@ -4,7 +4,7 @@
  * and saves each frame's 3D boxes as JSON and a bird's-eye-view PNG.
  * SimaVoxelize groups the points into pillars on the CPU, the pillar feature network encodes
  * them on the MLA, the application scatters the features onto the bird's-eye-view canvas, the
- * backbone runs on the MLA, and the application decodes the boxes.
+ * backbone runs on the MLA, and the application decodes the boxes and removes overlaps.
  *
  * Usage: pointpillars-lidar-detector [--config <path>]
  */
@@ -75,25 +75,32 @@ std::vector<fs::path> point_cloud_paths(const fs::path& folder) {
   return paths;
 }
 
-// A KITTI .bin file: float32 x, y, z, and intensity per point.
-std::vector<float> read_points(const fs::path& path) {
+// Reads a KITTI .bin file, float32 x, y, z, and intensity per point, straight into points, and
+// returns its point count. SimaVoxelize calls the fourth channel the sweep time offset and passes
+// it on to the features unchanged, so the intensity reaches the channel PointPillars learned it in.
+std::size_t read_points(const fs::path& path, neat::Tensor& points, neat::Tensor& point_count) {
   constexpr std::size_t point_bytes = 4 * sizeof(float);
   const std::uintmax_t bytes = fs::file_size(path);
   if (bytes == 0 || bytes % point_bytes != 0) {
     throw std::runtime_error(path.string() + ": " + std::to_string(bytes) +
                              " bytes is not a whole number of float32 x, y, z, intensity points");
   }
-  if (bytes / point_bytes > static_cast<std::uintmax_t>(kPointCapacity)) {
-    throw std::runtime_error(path.string() + ": " + std::to_string(bytes / point_bytes) +
+  const std::size_t count = static_cast<std::size_t>(bytes / point_bytes);
+  if (count > static_cast<std::size_t>(kPointCapacity)) {
+    throw std::runtime_error(path.string() + ": " + std::to_string(count) +
                              " points, more than the " + std::to_string(kPointCapacity) +
                              " one frame may hold");
   }
-  std::vector<float> points(static_cast<std::size_t>(bytes / sizeof(float)));
-  std::ifstream file(path, std::ios::binary);
-  if (!file.read(reinterpret_cast<char*>(points.data()), static_cast<std::streamsize>(bytes))) {
-    throw std::runtime_error("cannot read " + path.string());
+  {
+    const neat::Mapping data = points.map_write();
+    std::ifstream file(path, std::ios::binary);
+    if (!file.read(static_cast<char*>(data.data), static_cast<std::streamsize>(bytes))) {
+      throw std::runtime_error("cannot read " + path.string());
+    }
   }
-  return points;
+  const neat::Mapping count_data = point_count.map_write();
+  *static_cast<int32_t*>(count_data.data) = static_cast<int32_t>(count);
+  return count;
 }
 
 // The pillars the pillar feature network was compiled for, decorated as BF16.
@@ -116,16 +123,11 @@ neat::Graph voxelize_graph() {
   neat::Graph graph("voxelize");
   graph.add(neat::nodes::Input(input));
   graph.add(neat::nodes::SimaVoxelize(voxelize_options()));
-  graph.add(neat::nodes::Output());
+  // In DSP memory, the pillar feature network's Input takes the pillars without a copy.
+  neat::OutputOptions output;
+  output.placement = neat::OutputPlacement::DSP;
+  graph.add(neat::nodes::Output(output));
   return graph;
-}
-
-// Only the package's MLA stage, which takes and returns BF16 tensors, so the application skips
-// the package's FP32 casts.
-neat::Model::Options mla_only_options() {
-  neat::Model::Options options;
-  options.inference_terminal.mla_only = true;
-  return options;
 }
 
 neat::Graph model_graph(neat::Model& model) {
@@ -157,50 +159,49 @@ neat::Tensor bf16_tensor(const std::vector<int64_t>& shape) {
   return tensor;
 }
 
-void write_points(const std::vector<float>& cloud, neat::Tensor& points,
-                  neat::Tensor& point_count) {
-  const neat::Mapping point_data = points.map_write();
-  std::memcpy(point_data.data, cloud.data(), cloud.size() * sizeof(float));
-  const neat::Mapping count_data = point_count.map_write();
-  *static_cast<int32_t*>(count_data.data) = static_cast<int32_t>(cloud.size() / 4);
-}
-
 int pillar_count(const neat::Tensor& count) {
   const neat::Mapping data = count.map_read();
   return *static_cast<const int32_t*>(data.data);
 }
 
-// Core gap: a device Input refuses the CPU tensors that SimaVoxelize returns on the CPU, so the
-// rows of this frame's pillars are copied into the pillar feature network's input tensor. Rows
-// that only the previous frame filled are cleared.
-void copy_pillars(const neat::Tensor& decorated, int pillars, int previous_pillars,
-                  neat::Tensor& pfn_input) {
-  constexpr std::size_t row_bytes =
-      static_cast<std::size_t>(pp::kMaxPointsPerPillar) * pp::kPointFeatures * sizeof(uint16_t);
-  const neat::Mapping source = decorated.map_read();
-  const neat::Mapping target = pfn_input.map_write();
-  auto* rows = static_cast<uint8_t*>(target.data);
-  std::memcpy(rows, source.data, static_cast<std::size_t>(pillars) * row_bytes);
-  if (previous_pillars > pillars) {
-    std::memset(rows + static_cast<std::size_t>(pillars) * row_bytes, 0,
-                static_cast<std::size_t>(previous_pillars - pillars) * row_bytes);
-  }
+// Writes each pillar's 64 features to its cell of the canvas, and clears the previous frame's.
+void scatter_features(const neat::Tensor& features, const neat::Tensor& coordinates, int pillars,
+                      std::vector<int32_t>& cells, neat::Tensor& canvas) {
+  const neat::Mapping feature_data = features.map_read();
+  const neat::Mapping coordinate_data = coordinates.map_read();
+  const neat::Mapping canvas_data = canvas.map_write();
+  pp::scatter(static_cast<const uint8_t*>(feature_data.data),
+              static_cast<std::size_t>(features.strides_bytes[1]),
+              static_cast<const int32_t*>(coordinate_data.data), pillars, cells,
+              static_cast<uint16_t*>(canvas_data.data));
 }
 
-// The backbone output with this many channels, as the MLA pads them: class scores 18 to 24,
-// boxes 42 to 48, and directions 12 to 16.
-const neat::Tensor& head(const neat::TensorList& heads, int padded_channels) {
-  for (const neat::Tensor& tensor : heads) {
-    if (tensor.shape.size() == 4 && tensor.shape[3] == padded_channels) {
-      return tensor;
-    }
+// One head output read in place: a 248 x 216 grid of cells with no padding between rows, each
+// holding at least the head's channels. The tensor's own stride steps from cell to cell.
+pp::HeadView head_view(const neat::Tensor& head, const neat::Mapping& data, int channels) {
+  if (head.shape.size() != 4 || head.shape[1] != pp::kHeadRows || head.shape[2] != pp::kHeadCols ||
+      head.shape[3] < channels || head.strides_bytes.size() != 4 ||
+      head.strides_bytes[1] != pp::kHeadCols * head.strides_bytes[2]) {
+    throw std::runtime_error("a backbone output is " + head.debug_string() + ", not a head of " +
+                             std::to_string(channels) + " channels");
   }
-  throw std::runtime_error("the backbone package has no output with " +
-                           std::to_string(padded_channels) + " channels");
-}
-
-pp::HeadView head_view(const neat::Tensor& head, const neat::Mapping& data) {
   return {static_cast<const uint8_t*>(data.data), static_cast<std::size_t>(head.strides_bytes[2])};
+}
+
+// The boxes of the backbone's class, box, and direction heads, after rotated NMS.
+std::vector<pp::Box> detect_boxes(const neat::TensorList& heads, float min_logit, float nms_iou,
+                                  int max_detections) {
+  if (heads.size() != 3) {
+    throw std::runtime_error("the backbone package returns " + std::to_string(heads.size()) +
+                             " outputs, not the class, box, and direction heads");
+  }
+  const neat::Mapping cls = heads[0].map_read();
+  const neat::Mapping box = heads[1].map_read();
+  const neat::Mapping dir = heads[2].map_read();
+  return pp::nms(pp::decode_boxes(head_view(heads[0], cls, pp::kClassChannels),
+                                  head_view(heads[1], box, pp::kBoxChannels),
+                                  head_view(heads[2], dir, pp::kDirectionChannels), min_logit),
+                 nms_iou, max_detections);
 }
 
 nlohmann::json detections_json(const std::string& frame, std::size_t points, int pillars,
@@ -241,61 +242,63 @@ int run_app(const fs::path& config_path) {
   }
   const auto& pfn_entry = sima_examples::lookup("model.id", "pfn", models);
   const auto& backbone_entry = sima_examples::lookup("model.id", "backbone", models);
-  const std::vector<std::string> labels =
-      sima_examples::load_labels(backbone_entry.string("labels"));
-  const pp::ScoreThreshold threshold =
-      pp::score_threshold(static_cast<float>(config.number("inference.min_score")));
+  const std::string labels_path = backbone_entry.string("labels");
+  const std::vector<std::string> labels = sima_examples::load_labels(labels_path);
+  if (labels.size() != static_cast<std::size_t>(pp::kNumClasses)) {
+    throw std::runtime_error(labels_path + " has " + std::to_string(labels.size()) +
+                             " class names, not the backbone's " + std::to_string(pp::kNumClasses));
+  }
+  const auto min_score = static_cast<float>(config.number("inference.min_score"));
   const auto nms_iou = static_cast<float>(config.number("inference.nms_iou"));
   const int max_detections = config.integer("inference.max_detections");
+  if (!(min_score > 0.0F && min_score < 1.0F)) {
+    throw std::runtime_error("inference.min_score must be above 0 and below 1");
+  }
+  if (!(nms_iou >= 0.0F && nms_iou <= 1.0F)) {
+    throw std::runtime_error("inference.nms_iou must be from 0 to 1");
+  }
+  if (max_detections < 1) {
+    throw std::runtime_error("inference.max_detections must be at least 1");
+  }
+  const float min_logit = pp::min_logit(min_score);
   const std::vector<fs::path> frames = point_cloud_paths(config.string("input.source"));
   const fs::path output_dir = config.string("output.dir");
   fs::create_directories(output_dir);
 
-  neat::Model pfn((config_dir / pfn_entry.string("path")).string(), mla_only_options());
-  neat::Model backbone((config_dir / backbone_entry.string("path")).string(), mla_only_options());
+  neat::Model pfn((config_dir / pfn_entry.string("path")).string());
+  neat::Model backbone((config_dir / backbone_entry.string("path")).string());
 
   neat::Tensor points = neat::Tensor::from_vector(
       std::vector<float>(static_cast<std::size_t>(kPointCapacity) * 4), {kPointCapacity, 4});
   neat::Tensor point_count = neat::Tensor::from_vector(std::vector<int32_t>{0}, {1});
-  neat::Tensor pfn_input =
-      bf16_tensor({1, pp::kMaxPillars, pp::kMaxPointsPerPillar, pp::kPointFeatures});
   neat::Tensor canvas = bf16_tensor({1, pp::kGridRows, pp::kGridCols, pp::kPillarFeatures});
   neat::Run voxelize_run =
       voxelize_graph().build(neat::TensorList{points, point_count}, run_options());
-  neat::Run pfn_run = model_graph(pfn).build(neat::TensorList{pfn_input}, run_options());
+  // The pillar feature network takes SimaVoxelize's pillars as they come, so its run is built
+  // from them: here, the pillars of no points.
+  neat::Run pfn_run = model_graph(pfn).build(
+      neat::TensorList{voxelize_run.run(neat::TensorList{points, point_count})[0]}, run_options());
   neat::Run backbone_run = model_graph(backbone).build(neat::TensorList{canvas}, run_options());
 
   std::atomic<bool>& stop = sima_examples::stop_on_signals();
-  int previous_pillars = 0;
   std::vector<int32_t> canvas_cells;
   double total_ms = 0.0;
   std::size_t processed = 0;
   for (std::size_t index = 0; index < frames.size() && !stop; ++index) {
     const fs::path& frame_path = frames[index];
-    const std::vector<float> cloud = read_points(frame_path);
+    const std::size_t cloud_points = read_points(frame_path, points, point_count);
 
     const auto start = Clock::now();
-    write_points(cloud, points, point_count);
     const neat::TensorList voxels = voxelize_run.run(neat::TensorList{points, point_count});
     const int pillars = pillar_count(voxels[2]);
-    copy_pillars(voxels[0], pillars, previous_pillars, pfn_input);
-    previous_pillars = pillars;
     const double voxelize_ms = ms_since(start);
 
     auto step = Clock::now();
-    const neat::TensorList features = pfn_run.run(neat::TensorList{pfn_input});
+    const neat::TensorList features = pfn_run.run(neat::TensorList{voxels[0]});
     const double pfn_ms = ms_since(step);
 
     step = Clock::now();
-    {
-      const neat::Mapping feature_data = features[0].map_read();
-      const neat::Mapping coordinates = voxels[1].map_read();
-      const neat::Mapping canvas_data = canvas.map_write();
-      pp::scatter(static_cast<const uint8_t*>(feature_data.data),
-                  static_cast<std::size_t>(features[0].strides_bytes[1]),
-                  static_cast<const int32_t*>(coordinates.data), pillars, canvas_cells,
-                  static_cast<uint16_t*>(canvas_data.data));
-    }
+    scatter_features(features[0], voxels[1], pillars, canvas_cells, canvas);
     const double scatter_ms = ms_since(step);
 
     step = Clock::now();
@@ -303,18 +306,7 @@ int run_app(const fs::path& config_path) {
     const double backbone_ms = ms_since(step);
 
     step = Clock::now();
-    std::vector<pp::Box> boxes;
-    {
-      const neat::Tensor& cls = head(heads, 24);
-      const neat::Tensor& box = head(heads, 48);
-      const neat::Tensor& dir = head(heads, 16);
-      const neat::Mapping cls_data = cls.map_read();
-      const neat::Mapping box_data = box.map_read();
-      const neat::Mapping dir_data = dir.map_read();
-      boxes = pp::nms(pp::decode_boxes(head_view(cls, cls_data), head_view(box, box_data),
-                                       head_view(dir, dir_data), threshold),
-                      nms_iou, max_detections);
-    }
+    const std::vector<pp::Box> boxes = detect_boxes(heads, min_logit, nms_iou, max_detections);
     const double decode_ms = ms_since(step);
     const double frame_ms = ms_since(start);
     total_ms += frame_ms;
@@ -322,11 +314,15 @@ int run_app(const fs::path& config_path) {
 
     const std::string frame = frame_path.stem().string();
     write_json(output_dir / (frame + ".json"),
-               detections_json(frame, cloud.size() / 4, pillars, boxes, labels));
+               detections_json(frame, cloud_points, pillars, boxes, labels));
     const fs::path image_path = output_dir / (frame + ".png");
     const std::string title = "frame " + frame + "  boxes " + std::to_string(boxes.size());
-    if (!cv::imwrite(image_path.string(), pp::bev_image(cloud, boxes, labels, title))) {
-      throw std::runtime_error("failed to write: " + image_path.string());
+    {
+      const neat::Mapping cloud = points.map_read();
+      if (!cv::imwrite(image_path.string(), pp::bev_image(static_cast<const float*>(cloud.data),
+                                                          cloud_points, boxes, labels, title))) {
+        throw std::runtime_error("failed to write: " + image_path.string());
+      }
     }
 
     char timing[160];

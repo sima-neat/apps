@@ -23,8 +23,9 @@ inline cv::Point2f bev_pixel(float x, float y) {
 }
 
 // points holds x, y, z, intensity per point, as a KITTI .bin file does.
-inline cv::Mat bev_image(const std::vector<float>& points, const std::vector<Box>& boxes,
-                         const std::vector<std::string>& labels, const std::string& title) {
+inline cv::Mat bev_image(const float* points, std::size_t point_count,
+                         const std::vector<Box>& boxes, const std::vector<std::string>& labels,
+                         const std::string& title) {
   static const std::array<cv::Scalar, 3> class_colors = {
       cv::Scalar(60, 200, 255), cv::Scalar(80, 80, 255), cv::Scalar(255, 160, 60)};
   const int width = static_cast<int>(std::lround((kRange[4] - kRange[1]) / kMetresPerPixel));
@@ -47,7 +48,7 @@ inline cv::Mat bev_image(const std::vector<float>& points, const std::vector<Box
     cv::applyColorMap(ramp, colors, cv::COLORMAP_VIRIDIS);
     return colors;
   }();
-  for (std::size_t i = 0; i + 3 < points.size(); i += 4) {
+  for (std::size_t i = 0; i < point_count * 4; i += 4) {
     const cv::Point2f p = bev_pixel(points[i], points[i + 1]);
     if (p.x < 0 || p.y < 0 || p.x >= static_cast<float>(width) ||
         p.y >= static_cast<float>(height)) {

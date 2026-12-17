@@ -8,7 +8,7 @@ model:                          # One entry per stage; a relative path starts at
     labels: support/labels/kitti3.txt  # Class names in the head's anchor order.
 
 input:
-  source: <point-cloud-folder>  # Folder of KITTI .bin files: float32 x, y, z, intensity.
+  source: point-clouds          # Folder of KITTI .bin files: float32 x, y, z, intensity.
 
 inference:
   min_score: 0.30               # Lowest score a box needs.

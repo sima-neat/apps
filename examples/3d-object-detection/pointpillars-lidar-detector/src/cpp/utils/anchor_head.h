@@ -21,6 +21,11 @@ constexpr int kHeadCols = 216;
 constexpr int kNumClasses = 3;
 constexpr int kNumRotations = 2;
 constexpr int kAnchorsPerCell = kNumClasses * kNumRotations;
+// Channels of the three head outputs, in the package's output order: class logits, the 7 box
+// deltas, and the 2 direction logits of each anchor.
+constexpr int kClassChannels = kAnchorsPerCell * kNumClasses;
+constexpr int kBoxChannels = kAnchorsPerCell * 7;
+constexpr int kDirectionChannels = kAnchorsPerCell * 2;
 // Candidates that go into NMS, best first.
 constexpr int kPreNmsMax = 4096;
 
@@ -48,7 +53,7 @@ inline float from_bf16(uint16_t bits) {
 }
 
 // One BF16 head output [248, 216, C]: channel c of cell (row * 216 + column) is the uint16 at
-// data + cell * cell_stride bytes, + c. The MLA pads C, so cell_stride is the tensor's own.
+// data + cell * cell_stride bytes, + c. The output may pad C, so cell_stride is the tensor's own.
 struct HeadView {
   const uint8_t* data;
   std::size_t cell_stride;
@@ -57,50 +62,29 @@ struct HeadView {
   }
 };
 
-// BF16 bits as a key that sorts as their values do, NaN aside.
-inline uint16_t order_key(uint16_t bits) {
-  return (bits & 0x8000u) != 0 ? static_cast<uint16_t>(~bits)
-                               : static_cast<uint16_t>(bits | 0x8000u);
+// The class logit a box needs to reach min_score, as the score is the logit's sigmoid.
+inline float min_logit(float min_score) {
+  return static_cast<float>(std::log(static_cast<double>(min_score) / (1.0 - min_score)));
 }
 
-// min_score as the class logit it needs, and the smallest order_key() of a BF16 logit at least
-// that large, so a cell whose 18 logits all have smaller keys is skipped without converting them.
-struct ScoreThreshold {
-  float logit;
-  uint32_t key;
-};
-
-inline ScoreThreshold score_threshold(float min_score) {
-  const auto logit =
-      static_cast<float>(std::log(static_cast<double>(min_score) / (1.0 - min_score)));
-  uint32_t key = 0x10000;
-  for (uint32_t bits = 0; bits <= 0xFFFF; ++bits) {
-    const float value = from_bf16(static_cast<uint16_t>(bits));
-    if (!std::isnan(value) && value >= logit) {
-      key = std::min<uint32_t>(key, order_key(static_cast<uint16_t>(bits)));
-    }
-  }
-  return {logit, key};
-}
-
-// The boxes of the anchors whose best class reaches the threshold, best first, at most
+// The boxes of the anchors whose best class logit reaches min_logit, best first, at most
 // kPreNmsMax. Each box is the anchor moved by the box head and turned by the direction head.
 inline std::vector<Box> decode_boxes(const HeadView& cls, const HeadView& box, const HeadView& dir,
-                                     ScoreThreshold threshold) {
+                                     float min_logit) {
   struct Candidate {
     int anchor;
     int label;
     float logit;
   };
   std::vector<Candidate> candidates;
-  constexpr int logits_per_cell = kAnchorsPerCell * kNumClasses;
   for (int cell = 0; cell < kHeadRows * kHeadCols; ++cell) {
     const uint16_t* logits = cls.cell(static_cast<std::size_t>(cell));
-    uint16_t top_key = 0;
-    for (int k = 0; k < logits_per_cell; ++k) {
-      top_key = std::max(top_key, order_key(logits[k]));
+    // Most cells hold no object: one pass over their logits skips them.
+    float top = from_bf16(logits[0]);
+    for (int k = 1; k < kClassChannels; ++k) {
+      top = std::max(top, from_bf16(logits[k]));
     }
-    if (top_key < threshold.key) {
+    if (top < min_logit) {
       continue;
     }
     for (int a = 0; a < kAnchorsPerCell; ++a) {
@@ -113,7 +97,7 @@ inline std::vector<Box> decode_boxes(const HeadView& cls, const HeadView& box, c
           label = k;
         }
       }
-      if (best >= threshold.logit) {
+      if (best >= min_logit) {
         candidates.push_back({cell * kAnchorsPerCell + a, label, best});
       }
     }

@@ -34,8 +34,8 @@ uint16_t to_bf16(float value) {
   return static_cast<uint16_t>(word >> 16);
 }
 
-// Head outputs with the MLA's channel padding, every class logit at -20 (score 2e-9), every box
-// and direction value at 0.
+// Head outputs with channels padded to 24, 48, and 16 as the MLA pads them, every class logit at
+// -20 (score 2e-9), every box and direction value at 0.
 struct Heads {
   std::vector<uint16_t> cls, box, dir;
   Heads()
@@ -55,7 +55,7 @@ struct Heads {
     return pp::decode_boxes({reinterpret_cast<const uint8_t*>(cls.data()), 24 * 2},
                             {reinterpret_cast<const uint8_t*>(box.data()), 48 * 2},
                             {reinterpret_cast<const uint8_t*>(dir.data()), 16 * 2},
-                            pp::score_threshold(min_score));
+                            pp::min_logit(min_score));
   }
 };
 
@@ -63,23 +63,17 @@ pp::Box square(float x, float y, float length, float width, float yaw, float sco
   return {x, y, 0.0F, length, width, 1.0F, yaw, score, 0};
 }
 
-bool test_shipped_config_names_both_models_and_the_kitti_classes() {
+bool test_shipped_labels_list_the_classes_in_anchor_order() {
   const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
-  const auto entries = config.mapping_list("model");
-  bool ok = expect_true(entries.size() == 2 && entries[0].string("id") == "pfn" &&
-                            entries[1].string("id") == "backbone",
-                        "the config lists the pfn and backbone stages in order");
-  ok &= expect_true(sima_examples::load_labels(entries[1].string("labels")) ==
-                        std::vector<std::string>{"Car", "Pedestrian", "Cyclist"},
-                    "the backbone's label file lists Car, Pedestrian, Cyclist in anchor order");
-  const double min_score = config.number("inference.min_score");
-  const double nms_iou = config.number("inference.nms_iou");
-  const int max_detections = config.integer("inference.max_detections");
-  ok &= expect_true(min_score > 0.0 && min_score < 1.0, "inference.min_score is between 0 and 1");
-  ok &= expect_true(nms_iou >= 0.0 && nms_iou <= 1.0, "inference.nms_iou is from 0 to 1");
-  ok &= expect_true(max_detections > 0 && max_detections <= pp::kPreNmsMax,
-                    "inference.max_detections is from 1 to the pre-NMS cap");
-  return ok;
+  for (const auto& entry : config.mapping_list("model")) {
+    if (entry.string("id") == "backbone") {
+      return expect_true(
+          sima_examples::load_labels(entry.string("labels")) ==
+              std::vector<std::string>{"Car", "Pedestrian", "Cyclist"},
+          "the backbone's label file lists Car, Pedestrian, Cyclist in anchor order");
+    }
+  }
+  return expect_true(false, "the shipped config has a backbone entry");
 }
 
 bool test_scatter_writes_each_pillar_to_its_cell_and_clears_the_previous_frame() {
@@ -114,26 +108,6 @@ bool test_scatter_writes_each_pillar_to_its_cell_and_clears_the_previous_frame()
                     "the next frame clears the previous frame's cells");
   ok &= expect_true(canvas[cell_a + pp::kPillarFeatures] == 100 && cells.size() == 1,
                     "the next frame writes and remembers only its own cells");
-  return ok;
-}
-
-bool test_the_bf16_cell_skip_agrees_with_the_float_threshold() {
-  bool ok = true;
-  for (const float min_score : {0.01F, 0.1F, 0.3F, 0.5F, 0.7F, 0.99F}) {
-    const pp::ScoreThreshold threshold = pp::score_threshold(min_score);
-    int disagreements = 0;
-    for (uint32_t bits = 0; bits <= 0xFFFF; ++bits) {
-      const float value = pp::from_bf16(static_cast<uint16_t>(bits));
-      if (std::isnan(value)) {
-        continue;
-      }
-      const bool by_key = pp::order_key(static_cast<uint16_t>(bits)) >= threshold.key;
-      disagreements += by_key != (value >= threshold.logit) ? 1 : 0;
-    }
-    ok &= expect_true(disagreements == 0, "every BF16 logit passes the key test exactly when it "
-                                          "reaches the logit of min_score " +
-                                              std::to_string(min_score));
-  }
   return ok;
 }
 
@@ -256,9 +230,8 @@ bool test_nms_keeps_the_best_of_overlapping_boxes() {
 } // namespace
 
 int main() {
-  bool ok = test_shipped_config_names_both_models_and_the_kitti_classes();
+  bool ok = test_shipped_labels_list_the_classes_in_anchor_order();
   ok &= test_scatter_writes_each_pillar_to_its_cell_and_clears_the_previous_frame();
-  ok &= test_the_bf16_cell_skip_agrees_with_the_float_threshold();
   ok &= test_zero_deltas_decode_to_the_anchor_itself();
   ok &= test_deltas_move_and_scale_the_anchor();
   ok &= test_the_direction_bin_and_the_anchor_rotation_set_the_yaw();

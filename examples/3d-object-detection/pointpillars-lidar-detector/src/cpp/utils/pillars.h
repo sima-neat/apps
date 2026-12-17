@@ -1,6 +1,8 @@
 // The PointPillars grid the two model packages were compiled for, and the scatter of the pillar
-// features onto the backbone's canvas, which runs on the CPU because Core has no BF16 scatter
-// for this route yet (Core gap).
+// features onto the backbone's canvas on the CPU. Core gap: SimaPillarScatter documents BF16
+// features, but on Neat Core 0.6.2 it fails at Graph::build on the pillar feature network's
+// output with "SimaPillarScatter ingress requires typed single-plane tensors; detessellate
+// image/tile inputs first".
 #pragma once
 
 #include <array>

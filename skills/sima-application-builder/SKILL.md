@@ -254,6 +254,7 @@ lacks `OutputPlacement`, the RTSP input options `reconnect_interval_sec` and
 | [core-api/inputs/decode-and-caps.md](references/core-api/inputs/decode-and-caps.md) | You decode video with `SimaDecode`, or fix a frame format with `CapsRaw` or a video transform |
 | [core-api/inputs/pcie.md](references/core-api/inputs/pcie.md) | A PC sends the streams to a Modalix PCIe Card: `PCIeSrc` |
 | [core-api/inputs/color-convert.md](references/core-api/inputs/color-convert.md) | You convert raw frames to another pixel format or to the encoder's layout |
+| [core-api/inputs/voxelize.md](references/core-api/inputs/voxelize.md) | The input is a LiDAR point cloud that a PointPillars model reads as pillars: `SimaVoxelize` |
 | [core-api/outputs/output-node.md](references/core-api/outputs/output-node.md) | You end a result with `nodes::Output`, set `OutputOptions`, or place an output in DSP memory |
 | [core-api/outputs/video-sender.md](references/core-api/outputs/video-sender.md) | You send video to Insight with `Passthrough` or `FromRaw` |
 | [core-api/outputs/metadata-sender.md](references/core-api/outputs/metadata-sender.md) | You send boxes, tracks, masks, or poses to Insight |
