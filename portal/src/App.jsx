@@ -511,7 +511,8 @@ function DetailPage({ catalog }) {
       {id: "execution", title: "Run", sections: content.filter(({slug}) => run.has(slug))},
       {id: "use-your-own-model", title: "Use Your Own Model", sections: content.filter(({slug}) => slug === "use-your-own-model")},
       {id: "reference", title: "Reference", sections: content.filter(({slug}) => (
-        !["metadata", "concept", "preview", "use-your-own-model"].includes(slug) && !isSetup(slug) && !run.has(slug)
+        !["metadata", "concept", "preview", "use-your-own-model"].includes(slug)
+          && !isSetup(slug) && !run.has(slug)
       ))},
     ].filter((group) => group.sections.length);
   }, [example]);

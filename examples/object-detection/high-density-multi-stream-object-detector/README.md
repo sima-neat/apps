@@ -76,7 +76,7 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 - no B-frames
 - a short, regular IDR interval
 
-In the Insight Web UI, install such a video from the catalog, start it at the profile's FPS from the table in Concept, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. Use a host and port that the DevKit can reach, not `localhost`.
+In the Insight Web UI, install such a video from the catalog, start it at 30 or 29.97 FPS for `config.yaml`, 20 FPS for `config-30x720p20fps.yaml`, or 10 FPS for `config-60x720p10fps.yaml`, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. Use a host and port that the DevKit can reach, not `localhost`.
 
 The application starts all streams together, so start every stream before you run it. If channels do not start, check that every stream was reachable before the start, and restart the application after you restart a stream.
 
@@ -140,4 +140,4 @@ Stop the application with `Ctrl-C`. If boxes come and go while the video plays, 
 
 ## Expected Result
 
-Insight channels 0 to N−1 show each stream's video with its detection boxes, with channel `i` for entry `i` of `input.source`. A frame with no object shows no box, and the application writes no file.
+Insight shows one channel per `input.source` entry, channel `i` for entry `i`, with that stream's video and its detection boxes. A frame with no object shows no box, and the application writes no file.

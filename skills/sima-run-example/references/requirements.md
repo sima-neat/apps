@@ -81,7 +81,8 @@ in the sky, ask the user for a video or an RTSP URL.
 `Expected Result` says what success looks like: what each Insight channel shows, or which
 files the run writes. Check that result. A line the run prints with its result, such as a
 count of detections, can confirm it, but a startup log that the README shows is not the check.
-An older README can show lines from a run. They help you read the log, but they are not the check:
+An older README can show lines from a run. They help you read the log, but they are not the
+check. Check each of these:
 
 - For a folder of images, `output.dir` or `io.output_dir` holds the files `Expected Result`
   names. When it promises one file per input image, count both folders and check the file
@@ -102,10 +103,9 @@ Some examples need their own check:
 
 - A speech example prints its result, the transcript. The first line names the model and the
   source, and the transcript streams onto one line below it. With the shipped WAV, the words
-  that `Expected Result` quotes appear, such as `severe weather` at the start and
-  `primitive tools` at the end, and the run ends with `transcribed in <seconds> s`. With a
-  microphone, the run prints words as the user speaks and, once you stop it,
-  `stopped after <seconds> s`.
+  that `Expected Result` quotes appear, from the first to the last, and the run ends with
+  `transcribed in <seconds> s`. With a microphone, the run prints words as the user speaks
+  and, once you stop it, `stopped after <seconds> s`.
 - `neat-genai-studio` has no output to count. Check what its `Expected Result` names that a
   command can reach, such as the backend's health endpoint, and report the chat in Insight's
   GenAI tab as not verified.
