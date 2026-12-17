@@ -5,6 +5,7 @@ Insight streams the input video and shows the example's output:
 - [Addresses and ports](#addresses-and-ports)
 - [Stream a video](#stream-a-video)
 - [Check that the output arrives](#check-that-the-output-arrives)
+- [Read the metadata](#read-the-metadata)
 - [Show it to the user](#show-it-to-the-user)
 
 These calls use its HTTPS API,
@@ -107,6 +108,31 @@ Take the entries of `channels` whose `channel` the example sends to:
 The counters add up over Insight's lifetime, so a high value alone proves nothing. An example
 loads its models before it sends, which can take a minute or more. If a counter does not rise,
 check that the example still runs, and read again.
+
+## Read the metadata
+
+Insight counts the metadata messages and does not return their content. When the example prints no
+counts, receive the messages in Insight's place in a short second run:
+
+1. Stop the example. Call `configure.py` again with the same options, and set
+   `output.insight.host` to `127.0.0.1`, `output.insight.video_port_base` to `19000`, and
+   `output.insight.metadata_port_base` to `19100`, or other free ports.
+2. On the DevKit, receive UDP on the metadata port of each stream, with a short Python script that
+   ends by itself, for about 20 seconds after the first message. Start it before the example,
+   because the example loads its models first.
+3. Start the example, and stop it when the script ends. Remove the script. If the user wants to
+   watch, configure the example for Insight again and start it.
+
+Each message is JSON. `type` names the kind, and `data` holds a list of results, such as
+`objects`, `tracks`, `poses`, or `segments`, or the same list inside `data.payload`. An empty
+list means that the frame gave no result, and so does a pose with empty `keypoints`. An entry can
+have a `label`, a `confidence`, and a `bbox` of `[x, y, width, height]` in pixels of the video.
+
+A large message arrives in several datagrams that start with the bytes `N` and `0x01`. Bytes 2 to 9
+are the message number, byte 10 the index of the part, byte 11 the number of parts, and the JSON
+text follows from byte 12. Join the parts of one message number in index order.
+
+Report per stream how many messages held results, out of how many, and the labels.
 
 ## Show it to the user
 
