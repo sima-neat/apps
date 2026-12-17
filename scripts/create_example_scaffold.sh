@@ -291,6 +291,8 @@ Open \`\${APP_DIR}/src/common/config.yaml\` and name only the values users must 
 
 Do not copy the packaged configuration into this README. Use a focused snippet only for an override or generated configuration that the package does not already provide.
 
+When a common mistake stops the run at a step, write the condition and its fix in that step, such as here for a key that is easy to set wrong. The README has no separate troubleshooting section.
+
 ## Run
 
 ### C++
@@ -307,17 +309,9 @@ pip install -r \${APP_DIR}/src/python/requirements.txt
 python3 \${APP_DIR}/src/python/main.py
 \`\`\`
 
-## Source Files
+## Expected Result
 
-- C++ reference source: \`src/cpp/main.cpp\`
-- Python source: \`src/python/main.py\`
-- Shared runtime files: \`src/common/\`
-
-The packaged C++ source is an implementation reference. Run the executable under \`src/cpp/pre-built/\`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+In one to three sentences, say what success looks like: what appears on each Insight channel, or which files to check, by folder and file name pattern. Show no startup log.
 EOF_MD
 }
 
