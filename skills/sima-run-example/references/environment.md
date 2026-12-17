@@ -124,8 +124,8 @@ dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL 
 ```
 
 `stdbuf -oL -eL` writes each line to the log when the program prints it. Without it, a C++
-example's output to a file stays in its buffer until the program exits, so the startup lines
-that `Expected Result` shows are missing while it runs. Keep the printed process ID (PID).
+example's output to a file stays in its buffer until the program exits, so an error it prints
+is missing from the log while it runs. Keep the printed process ID (PID).
 
 Stop only that process, never by name with `pkill -f`, which can stop another program. Check
 that the PID still runs the example, then send it `SIGTERM`, which every example that runs until
@@ -140,7 +140,7 @@ A command that sends nothing means that the process has already exited, or that 
 belongs to another program.
 
 If it still runs after about 10 seconds, read its log before you send `SIGKILL` to that PID.
-An example that promises lines at exit, such as `processed=`, prints them then, so read the
+An example that prints a summary at exit, such as `processed=`, prints it then, so read the
 log after it exits. Core forwards a program's output through its own thread, and a line still
 in that thread at exit can be lost. A missing line at exit fails no check when the Insight
 counters rose while it ran.

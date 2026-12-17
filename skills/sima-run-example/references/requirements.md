@@ -2,9 +2,9 @@
 
 How to read what an example needs from its README and `config.yaml`, and how to check its
 run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepare the Model`,
-`Configure`, and `Run`, in that order. A section such as `Prepare Insight` or
-`Prepare the Input` may follow `Prepare the Model`, and `Expected Result` and
-`Troubleshooting` may follow `Run`.
+`Configure`, `Run`, and `Expected Result`, in that order. A `Prepare the Input` section may
+follow `Prepare the Model`. An older README can have other sections, such as
+`Prepare Insight` for the input, `Prepare the Gallery`, or `Troubleshooting`. Read them too.
 
 ## The input kind
 
@@ -71,25 +71,35 @@ in the sky, ask the user for a video or an RTSP URL.
 
 ## Check the run
 
-`Expected Result` lists the lines the run prints and the files it writes. Check each one:
+`Expected Result` says what success looks like: what each Insight channel shows, or which
+files the run writes. Check that result, not the lines the run prints. An older README can
+show lines from a run. They help you read the log, but they are not the check:
 
-- Each line the README shows appears in the output, with the README's values or values of the
-  same kind. A `processed=` or `Done:` count is above zero. For a run you stop, a line that
-  the README shows at exit can be missing, as
-  [environment](environment.md#run-on-the-devkit) says.
 - For a folder of images, `output.dir` or `io.output_dir` holds the files `Expected Result`
   names. When it promises one file per input image, count both folders and check the file
   name pattern. When it names one file for the whole run, such as a CSV report, check that
   the file exists and holds the rows the README describes.
 - For Insight output, the video and metadata counters of every channel the run sends to rise,
   as [Insight](insight.md#check-the-output) says.
-- For a speech example, the first line names the model and the source, and the transcript
-  streams onto one line below it. With the shipped WAV, the words `Expected Result` quotes
-  appear, from `severe weather` at the start to `primitive tools` at the end, and the run
-  ends with `transcribed in <seconds> s`. With a microphone, the run prints words as the
-  user speaks and, once you stop it, `stopped after <seconds> s`.
-- No line that `Troubleshooting` lists as an error appears.
+- A run that ends by itself exits with code 0. A run that keeps running still runs when you
+  check it after 10 seconds, and again after the first counters rise. A run that keeps running
+  and exits early fails the check, even with exit code 0.
 
-For a run that keeps running, check its log after 10 seconds, and again after the first
-counters rise. A run that exits early fails the check, even with exit code 0. Check the lines
-`Expected Result` shows at exit only after you stop the run.
+When a check fails, read the run's log for the error or warning it printed. Find the fix the
+README gives for it beside the step where it happens, or in an older README's
+`Troubleshooting`, apply it, and run again. When the README names no fix, report the failing
+check with its output.
+
+Some examples need their own check:
+
+- A speech example prints its result, the transcript. The first line names the model and the
+  source, and the transcript streams onto one line below it. With the shipped WAV, the words
+  that `Expected Result` quotes appear, such as `severe weather` at the start and
+  `primitive tools` at the end, and the run ends with `transcribed in <seconds> s`. With a
+  microphone, the run prints words as the user speaks and, once you stop it,
+  `stopped after <seconds> s`.
+- `neat-genai-studio` has no output to count. Check what its `Expected Result` names that a
+  command can reach, such as the backend's health endpoint, and report the chat in Insight's
+  GenAI tab as not verified.
+- A PCIe example and `parallel-apps` are not run by these steps, as the skill says. The user
+  checks their result as the README says.

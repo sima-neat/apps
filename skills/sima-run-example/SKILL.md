@@ -34,8 +34,9 @@ with them instead:
    answers, and the bundle's Core matches the DevKit's, or the mismatch is noted for the plan.
 
 3. **Read the requirements.** Read the example's `README.md` from `Prerequisites` to
-   `Troubleshooting`. Then choose the config the README's `Run` command reads: the packaged
-   `src/common/config.yaml`, unless the user named another config or profile that the README
+   `Expected Result`, and any section an older README has after it. Then choose the config
+   the README's `Run` command reads: the packaged `src/common/config.yaml`, unless the user
+   named another config or profile that the README
    lists, or the README says its setup writes another file that the run then reads, such as
    `config.local.yaml`. For such a file, read the config the setup writes it from until it
    exists. Read the chosen config with its comments, and use it in every later step: the
@@ -48,7 +49,8 @@ with them instead:
      [requirements](references/requirements.md#the-input-kind) reads it from the config
    - the input the README names for it, such as a catalog video, its FPS, or an image folder
    - each key the `Configure` section names, and the value it needs
-   - the run command, and the lines and files `Expected Result` promises
+   - the run command, and what `Expected Result` says to check: the Insight channels or the
+     files
 
    Done when the config is chosen and every item has a value or a named source that the next
    steps supply.
@@ -87,7 +89,8 @@ with them instead:
    root for each model the config names: `model.path`, every `path` of a `model:` list, and
    any other model file or directory the README prepares. Then run every other `Prepare`
    section that makes a file or folder the run reads, such as a memory bank or a face gallery,
-   in the README's order. Step 7 does the input sections, such as `Prepare Insight`. Skip a
+   in the README's order. Step 7 does the input sections, such as `Prepare the Input` or, in
+   an older README, `Prepare Insight`. Skip a
    command whose file or folder already exists. Run each command with
    `SIMA_CLI_CHECK_FOR_UPDATE=0` set, because `sima-cli` otherwise asks whether to update,
    finds no answer in the agent's shell, and stops. Done when every file or folder the README's
@@ -124,19 +127,22 @@ with them instead:
    until stopped in the background with its output in a log file, and keep it running for the
    user. Done when the process started and printed its first line.
 
-10. **Check the run.** Compare what the run printed and wrote with `Expected Result`, as
+10. **Check the run.** Check the result that `Expected Result` describes, as
    [requirements](references/requirements.md#check-the-run) says. For Insight output, read
    the ingest statistics twice, a few seconds apart, as
-   [Insight](references/insight.md#check-the-output) says. If a check fails, read
-   `Troubleshooting`, fix the cause, and run again. Done when every promised line, file, or
-   rising counter is seen, or the failing check is named with its output.
+   [Insight](references/insight.md#check-the-output) says. If a check fails, find the fix the
+   README gives beside the step where the failure happens, or in an older README's
+   `Troubleshooting`, apply it, and run again. Done when every promised file or rising counter
+   is seen, or the failing check is named with its output.
 
 11. **Show the result.** Print the example name, the command that ran, and the checks that
-    passed. Print the Insight viewer link for Insight output, the Insight page the README
-    names, such as its GenAI tab, for an example the user drives from Insight, or the absolute
-    path of the output folder and its file count for files. For a run that keeps running, print its process
-    ID and how to stop it, the Insight slots you started and how to stop them, and how to
-    restore the config the run used from its `.orig` copy, such as
+    passed. For Insight output, print the viewer link, and report the visual check as not
+    verified, because the counters show that output arrives, not what it shows. Print the
+    Insight page the README names, such as its GenAI tab, for an example the user drives from
+    Insight, or the absolute path of the output folder and its file count for files. For a run
+    that keeps running, print its process ID and how to stop it, the Insight slots you started
+    and how to stop them, and how to restore the config the run used from its `.orig` copy,
+    such as
     `cp config-30x720p20fps.yaml.orig config-30x720p20fps.yaml`, in its folder.
 
 ## Rules
