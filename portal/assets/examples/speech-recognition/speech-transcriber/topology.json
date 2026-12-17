@@ -1,0 +1,19 @@
+{
+  "title": "How does audio move through speech-transcriber?",
+  "nodes": [
+    {"id": "source", "label": "WAV file", "kind": "external", "row": 0, "col": 0},
+    {"id": "clips", "label": "Cut clips at quiet moments", "kind": "app", "row": 1, "col": 0},
+    {"id": "model", "label": "ASRModel", "kind": "neat", "row": 2, "col": 0},
+    {"id": "words", "label": "Join the text pieces", "kind": "app", "row": 3, "col": 0},
+    {"id": "terminal", "label": "Terminal", "kind": "external", "row": 4, "col": 0}
+  ],
+  "edges": [
+    {"from": "source", "to": "clips", "label": "16 kHz audio"},
+    {"from": "clips", "to": "model", "label": "push, clips of up to 30 s"},
+    {"from": "model", "to": "words", "label": "pull, text pieces"},
+    {"from": "words", "to": "terminal", "label": "new words"}
+  ],
+  "builds": [
+    {"call": "model.stream()", "nodes": ["model"]}
+  ]
+}

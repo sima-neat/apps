@@ -3,9 +3,9 @@
 ## From the SDK shell
 
 `dk container` runs each command on the DevKit over SSH. `dk` is a shell function of the SDK
-shell, not a program, so `timeout`, `xargs`, `env`, and `sudo` cannot call it: a `dk` command
-stands alone on its line. To read a log for a fixed time, run `timeout 30 docker logs -f <name>`
-on the DevKit.
+shell, not a program, so `timeout`, `xargs`, `env`, and `sudo` cannot call it. In an agent's
+shell, `source ~/.devkit-sync.rc &&` comes before each `dk` command. To read a log for a fixed
+time, run `timeout 30 docker logs -f <name>` on the DevKit.
 
 | Command | Does |
 |---|---|

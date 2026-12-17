@@ -4,17 +4,20 @@ The camera's frames feed the model and, through a `Branch`, the host. Each frame
 one ByteTrack tracker per class under `tracking`, so Insight receives the video and one tracking
 message per frame, carrying only those classes and only the tracks their class's
 `min_confirmed_hits` has confirmed. A first sighting, and any class the config does not track,
-therefore reach Insight as nothing. Each confirmed track is described once by a GenAI server,
-and the description follows its label.
+therefore reach Insight as nothing. Each confirmed track is described once by a vision-language
+model this process holds beside the detector, and the description follows its label.
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import sys
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pyneat
 
 # The helpers the examples share live in <apps root>/support/python.
@@ -43,6 +46,15 @@ USB_DECODE_TYPE = pyneat.SimaDecodeType.MJPEG
 PULL_TIMEOUT_MS = 100
 # The joined output: one frame paired with the detections found in it.
 OUTPUT_NAME = "tracked"
+
+
+@dataclass(frozen=True)
+class GenerationSettings:
+    """What each request asks the VLM: both prompts and the token cap."""
+
+    system_prompt: str
+    user_prompt: str
+    max_new_tokens: int
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -217,23 +229,50 @@ def decode_boxes(bbox: pyneat.Tensor, stream: RtspStreamInfo, max_detections: in
     return result.boxes
 
 
-def configured_describer(config: Config) -> describer.TrackDescriber | None:
-    """The describer the config asks for, or None where app.describe is false: without a
-    GenAI server the application still tracks, and every track keeps its plain label."""
-    if not config.boolean("app.describe"):
-        return None
-    return describer.TrackDescriber(
-        describer.DescriberOptions(
-            host=config.string("genai.host"),
-            port=config.integer("genai.port"),
-            model=config.string("genai.model"),
-            system_prompt=config.string("genai.system_prompt"),
-            user_prompt=config.string("genai.user_prompt"),
-            max_tokens=config.integer("genai.max_tokens"),
-            max_pending_descriptions=config.integer("app.max_pending_descriptions"),
-            description_interval_seconds=config.number("app.description_interval_seconds"),
-        )
+def describer_options(config: Config) -> describer.DescriberOptions:
+    """How many descriptions may be outstanding, and how far apart they are asked for."""
+    return describer.DescriberOptions(
+        max_pending_descriptions=config.integer("app.max_pending_descriptions"),
+        description_interval_seconds=config.number("app.description_interval_seconds"),
     )
+
+
+def generation_settings(config: Config) -> GenerationSettings:
+    return GenerationSettings(
+        system_prompt=config.string("genai.system_prompt"),
+        user_prompt=config.string("genai.user_prompt"),
+        max_new_tokens=config.integer("genai.max_tokens"),
+    )
+
+
+def vision_language_model(config: Config) -> pyneat.VisionLanguageModel:
+    """The VLM that describes each track, loaded onto the MLA beside the detector's Model."""
+    model_dir = Path(config.string("genai.model_dir"))
+    if not model_dir.is_dir():
+        raise ValueError(f"genai.model_dir is not a directory: {model_dir}")
+    return pyneat.VisionLanguageModel(model_dir)
+
+
+def generation_request(crop: np.ndarray, settings: GenerationSettings) -> pyneat.GenerationRequest:
+    """One request: both prompts, the crop as the prompt's image, and the token cap."""
+    request = pyneat.GenerationRequest()
+    request.system_prompt = settings.system_prompt
+    request.prompt = settings.user_prompt
+    # pyneat reads a list of HxWx3 uint8 arrays as RGB images.
+    request.images = [crop]
+    request.max_new_tokens = settings.max_new_tokens
+    return request
+
+
+def describe_crop(
+    model: pyneat.VisionLanguageModel, settings: GenerationSettings, crop: np.ndarray
+) -> str:
+    """The model's answer about one crop, on the describer's worker thread. pyneat raises
+    RuntimeError when generation fails."""
+    text = model.run(generation_request(crop, settings)).text.strip()
+    if not text:
+        raise ValueError("the model returned no description")
+    return text
 
 
 def describe_new_tracks(
@@ -346,14 +385,19 @@ def main(argv: list[str] | None = None) -> int:
     graph.connect(decoded, joined)
     graph.connect(detections, joined)
 
-    track_describer = configured_describer(config)
+    track_describer = None
+    if config.boolean("app.describe"):
+        describe = functools.partial(
+            describe_crop, vision_language_model(config), generation_settings(config)
+        )
+        track_describer = describer.TrackDescriber(describe, describer_options(config))
     metadata_sender = pyneat.MetadataSender(metadata_options(config))
     stop = stop_on_signals()
     run = graph.build(run_options())
     host = config.string("output.insight.host")
     # A MIPI camera reads no source, so the banner names one only where the config sets it.
     source = f"source={config.string('input.source')} " if input_type == "usb" else ""
-    genai = track_describer.url if track_describer is not None else "off"
+    genai = config.string("genai.model_dir") if track_describer is not None else "off"
     print(
         f"{source}type={input_type} "
         f"stream={stream.width}x{stream.height}@{stream.fps} "
@@ -377,15 +421,21 @@ def main(argv: list[str] | None = None) -> int:
             stop,
         )
     finally:
-        run.close()
+        # The description in flight finishes first, so no generation is on the MLA while the
+        # run closes.
         if track_describer is not None:
             track_describer.close()
+        run.close()
 
     print(f"frames={processed}", flush=True)
     if track_describer is not None:
         print(f"described={track_describer.described}", flush=True)
         if track_describer.failures:
-            print(f"{track_describer.failures} description requests failed", flush=True)
+            print(
+                f"{track_describer.failures} description requests failed; "
+                f"last: {track_describer.last_failure}",
+                flush=True,
+            )
     if metadata_sender.stats().send_failures:
         print(f"{metadata_sender.stats().send_failures} metadata messages dropped", flush=True)
     return 0

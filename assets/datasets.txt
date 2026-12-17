@@ -64,3 +64,4 @@ assets/datasets/pcb/pcb_02_open_circuit.jpg
 assets/datasets/pcb/pcb_03_spur.jpg
 assets/datasets/pcb/pcb_04_spurious_copper.jpg
 assets/datasets/pcb/pcb_05_spurious_copper_rotated.jpg
+assets/datasets/speech/sample.wav
