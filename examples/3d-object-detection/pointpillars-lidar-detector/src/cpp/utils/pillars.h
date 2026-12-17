@@ -1,8 +1,5 @@
-// The PointPillars grid the two model packages were compiled for, and the scatter of the pillar
-// features onto the backbone's canvas on the CPU. Core gap: SimaPillarScatter documents BF16
-// features, but on Neat Core 0.6.2 it fails at Graph::build on the pillar feature network's
-// output with "SimaPillarScatter ingress requires typed single-plane tensors; detessellate
-// image/tile inputs first".
+// The PointPillars grid and the CPU scatter of the pillar features onto the backbone's canvas.
+// Core gap: SimaPillarScatter rejects the pillar feature network's MLA-tiled BF16 output.
 #pragma once
 
 #include <array>
@@ -22,7 +19,6 @@ constexpr int kGridCols = 432;
 // The pillar feature network takes at most this many pillars of this many points.
 constexpr int kMaxPillars = 12000;
 constexpr int kMaxPointsPerPillar = 32;
-constexpr int kPointFeatures = 10;
 constexpr int kPillarFeatures = 64;
 
 // Copies the BF16 features of pillar i, which start at features + i * feature_stride bytes, into

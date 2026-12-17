@@ -25,7 +25,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -76,8 +75,7 @@ std::vector<fs::path> point_cloud_paths(const fs::path& folder) {
 }
 
 // Reads a KITTI .bin file, float32 x, y, z, and intensity per point, straight into points, and
-// returns its point count. SimaVoxelize calls the fourth channel the sweep time offset and passes
-// it on to the features unchanged, so the intensity reaches the channel PointPillars learned it in.
+// returns its point count. SimaVoxelize passes intensity on as its fourth channel.
 std::size_t read_points(const fs::path& path, neat::Tensor& points, neat::Tensor& point_count) {
   constexpr std::size_t point_bytes = 4 * sizeof(float);
   const std::uintmax_t bytes = fs::file_size(path);
@@ -318,8 +316,8 @@ int run_app(const fs::path& config_path) {
                   "%.1f, decode %.1f)",
                   frame_ms, voxelize_ms, pfn_ms, scatter_ms, backbone_ms, decode_ms);
     std::cout << "[" << index + 1 << "/" << frames.size() << "] " << frame_path.filename().string()
-              << ": " << boxes.size() << " boxes, " << pillars << " pillars, " << timing
-              << std::endl;
+              << ": " << boxes.size() << (boxes.size() == 1 ? " box, " : " boxes, ") << pillars
+              << " pillars, " << timing << std::endl;
   }
   voxelize_run.close();
   pfn_run.close();

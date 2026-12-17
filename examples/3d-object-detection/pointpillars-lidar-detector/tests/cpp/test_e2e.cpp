@@ -6,7 +6,7 @@
 // The reference is the original FP32 model in PyTorch: OpenPCDet
 // 233f849829b6ac19afb8af8837a0246890908755, tools/cfgs/kitti_models/pointpillar.yaml, with
 // OpenPCDet's pointpillar_7728.pth checkpoint, on the same .bin files, decoded as OpenPCDet does
-// with score 0.1 and NMS 0.01. The PR that added this test used data/000000.bin to 000009.bin of
+// with score 0.1 and NMS 0.01. The reference was made on data/000000.bin to 000009.bin of
 // NVIDIA-AI-IOT/CUDA-PointPillars ce7e2bd694c90207435c8751d61cdb38d48a9f4c, which are already
 // cropped to the camera's view. The KITTI license keeps the frames and the reference out of this
 // repository. The packages are found under SIMANEAT_APPS_TEST_MODELS_DIR (default models/) at the

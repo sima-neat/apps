@@ -11,7 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <iostream>
-#include <limits>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -66,16 +66,17 @@ pp::Box square(float x, float y, float length, float width, float yaw, float sco
 bool test_shipped_config_is_one_the_application_supports() {
   const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
   bool ok = true;
-  bool has_backbone = false;
+  std::set<std::string> ids;
   for (const auto& entry : config.mapping_list("model")) {
+    ids.insert(entry.string("id"));
     if (entry.string("id") == "backbone") {
-      has_backbone = true;
       ok &= expect_true(sima_examples::load_labels(entry.string("labels")) ==
                             std::vector<std::string>{"Car", "Pedestrian", "Cyclist"},
                         "the backbone's label file lists its 3 classes in anchor order");
     }
   }
-  ok &= expect_true(has_backbone, "the shipped config has a backbone entry");
+  ok &= expect_true(ids == std::set<std::string>{"pfn", "backbone"},
+                    "the shipped config has the pfn and backbone entries the application looks up");
   const double min_score = config.number("inference.min_score");
   const double nms_iou = config.number("inference.nms_iou");
   const int max_detections = config.integer("inference.max_detections");

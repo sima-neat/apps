@@ -1,6 +1,5 @@
-// PointPillars' anchor head decoded on the CPU, as Neat has no BoxDecodeType for it (Core gap):
-// the anchors, box and direction decode, and rotated bird's-eye-view NMS of OpenPCDet's KITTI
-// pointpillar.yaml.
+// PointPillars' anchor head decoded on the CPU, with rotated bird's-eye-view NMS, as OpenPCDet's
+// KITTI pointpillar.yaml does. Core gap: Neat's SimaCenterHeadDecode decodes center heads only.
 #pragma once
 
 #include "pillars.h"

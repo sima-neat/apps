@@ -22,17 +22,18 @@ Finds cars, pedestrians, and cyclists in LiDAR point clouds with PointPillars, a
 - The application reads each `.bin` file into the input tensor and runs the `SimaVoxelize` graph on it. `SimaVoxelize` groups the points into at most 12,000 pillars of at most 32 points each. It adds the offsets PointPillars needs to each point. It drops points outside x 0 to 69.12 m, y -39.68 to 39.68 m, and z -3 to 1 m.
 - The voxelize graph's `Output` places the pillars in DSP memory, so the pillar feature network's `Input` takes them with no copy. Both models take and return BF16 tensors.
 - The application scatters each pillar's 64 features to the pillar's cell of a 496 x 432 canvas (in `src/cpp/utils/pillars.h`). It clears only the cells of the previous frame, not the whole 27 MB canvas.
-- Neat has no box decoder for PointPillars, so the application decodes the backbone's three heads on the CPU (in `src/cpp/utils/anchor_head.h`). It keeps anchors that reach `inference.min_score`, moves and turns each one by its box and direction heads, and removes overlapping boxes in the bird's-eye view.
+- Neat's `SimaCenterHeadDecode` decodes center heads, and PointPillars has an anchor head. The application therefore decodes the backbone's three heads on the CPU (in `src/cpp/utils/anchor_head.h`). It keeps anchors that reach `inference.min_score`, moves and turns each one by its box and direction heads, and removes overlapping boxes in the bird's-eye view.
 - For each point cloud, the application writes `<frame>.json` with the boxes and `<frame>.png` with the bird's-eye view (`src/cpp/utils/bev_image.h`) to `output.dir`.
 
 ## Preview
 
 ![PointPillars LiDAR detector preview](../../../portal/assets/examples/3d-object-detection/pointpillars-lidar-detector/image.png)
 
-The preview is the application's image of a synthetic street scan. The model finds no box in it, because the scan is not KITTI data. The KITTI license keeps real KITTI scans and images made from them out of this repository.
+The preview is the application's image of a synthetic street scan with five cars, in which it finds four. The KITTI license keeps real KITTI scans and images made from them out of this repository.
 
 ## Prerequisites
 
+- Neat Core newer than 0.6.2, which `sima-cli neat install apps` offers. The example uses `OutputPlacement`, which 0.6.2 lacks.
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - The two PointPillars model packages, as [Prepare the Model](#prepare-the-model) says.
 - LiDAR point clouds as KITTI `.bin` files, as [Prepare the Point Clouds](#prepare-the-point-clouds) says.
@@ -65,7 +66,7 @@ The example needs PointPillars as OpenPCDet's `tools/cfgs/kitti_models/pointpill
 | `pointpillars_pfn_w16a16_mpk.tar.gz` | `pillars` `[1, 10, 12000, 32]` | `pillar_features` `[1, 64, 12000, 1]` |
 | `pointpillars_backbone_w16a16_mpk.tar.gz` | `bev` `[1, 64, 496, 432]` | `cls` `[1, 18, 248, 216]`, `box` `[1, 42, 248, 216]`, `dir` `[1, 12, 248, 216]` |
 
-The ONNX graphs are NCHW, and the compiled packages take and return NHWC tensors. Compile each graph with the Model Compiler with BF16 weights and activations (`w16a16`), which needs no calibration. The packages then take and return BF16 tensors at the MLA.
+The ONNX graphs are NCHW, and the compiled packages take and return NHWC tensors. Compile each graph with the Model Compiler with BF16 weights and activations (`w16a16`), which needs no calibration. The packages then take and return BF16 tensors at the MLA. The application reads only `w16a16` packages, because it writes and reads BF16 tensors. A `w8a8` build takes INT8 pillars.
 
 If you have the packages on another machine, copy them to the DevKit first, for example with `scp pointpillars_*_w16a16_mpk.tar.gz <user>@<devkit-ip>:<path>/`. Then copy them into `models/pointpillars/w16a16/` under `prebuilt-apps/`. In the commands below, `<path>` is the folder on the DevKit that holds them:
 
@@ -114,14 +115,14 @@ Open `${APP_DIR}/src/common/config.yaml`. The packaged values work as they are. 
 The application prints one line per point cloud. Each line gives the boxes, the pillars, and the time from points to boxes in each step. At the end it prints the mean time. On 10 cropped KITTI scans, renamed `scan_0.bin` to `scan_9.bin`, it prints:
 
 ```text
-[1/10] scan_0.bin: 1 boxes, 3384 pillars, points to boxes 42.6 ms (voxelize 9.4, pfn 4.0, scatter 3.8, backbone 17.5, decode 7.9)
-[2/10] scan_1.bin: 3 boxes, 6815 pillars, points to boxes 41.4 ms (voxelize 9.4, pfn 3.1, scatter 3.9, backbone 17.0, decode 7.9)
+[1/10] scan_0.bin: 1 box, 3384 pillars, points to boxes 42.3 ms (voxelize 9.8, pfn 3.5, scatter 3.8, backbone 17.2, decode 8.0)
+[2/10] scan_1.bin: 3 boxes, 6815 pillars, points to boxes 43.2 ms (voxelize 10.8, pfn 3.2, scatter 4.1, backbone 17.0, decode 8.1)
 ...
-[10/10] scan_9.bin: 2 boxes, 7312 pillars, points to boxes 37.1 ms (voxelize 5.2, pfn 3.1, scatter 4.0, backbone 16.8, decode 7.9)
-Done: 10 point clouds, mean points to boxes 41.0 ms
+[10/10] scan_9.bin: 2 boxes, 7312 pillars, points to boxes 39.9 ms (voxelize 5.8, pfn 3.6, scatter 4.3, backbone 17.8, decode 8.4)
+Done: 10 point clouds, mean points to boxes 42.6 ms
 ```
 
-The first frames after the start are slower, as [Performance](#performance) says. `output.dir` then holds `<frame>.json` and `<frame>.png` for each `<frame>.bin`. Each JSON file lists the boxes, best first:
+These times are slower than the ones in [Performance](#performance), because every frame of a 10-scan run is in the warm-up that Performance describes. `output.dir` then holds `<frame>.json` and `<frame>.png` for each `<frame>.bin`. Each JSON file lists the boxes, best first:
 
 ```json
 {
@@ -174,9 +175,9 @@ Measured on a Modalix DevKit with the MLA at 1 GHz and no other workload, over 3
 | Decode and NMS | 4.5 ms |
 | Points to boxes | 30.9 ms (p95 31.5 ms) |
 
-The mean includes the first 20 or so frames, which take up to 42 ms. Without them the mean is 30.6 ms. Writing the JSON and PNG files is not part of these times.
+The mean includes a warm-up. In each run, the first 11 frames take 35 to 43 ms, because voxelize and decode run up to twice as long. From the 12th frame on, every step settles at the times above, and the mean without the first 20 frames is 30.6 ms. The CPU clock stays at 1.4 GHz throughout, and the cause of the warm-up is not known. Writing the JSON and PNG files is not part of these times.
 
-The detections match the original FP32 model's. On 10 KITTI scans, 38 of the original model's 39 boxes at 0.30 or more are found. Each has the same class, a centre within 5 cm, and a size and yaw within 0.05. The one missed car scores 0.3010 in the original model and just under 0.30 here, because BF16 moves scores by up to 0.02.
+The detections match the original FP32 model's. On 10 KITTI scans, 38 of the original model's 39 boxes at 0.30 or more are found. Each has the same class, a centre within 5 cm, a size within 0.05 m, and a yaw within 0.05 rad. The one missed car scores 0.3010 in the original model and just under 0.30 here, because BF16 moves scores by up to 0.02.
 
 ## Troubleshooting
 
@@ -199,4 +200,4 @@ The packaged C++ source is an implementation reference. Run the executable under
 
 ## Development From Source
 
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md). In the Neat SDK container, `./build.sh` at the repository root builds this example with the others.
+To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md). In a Neat SDK container with Neat Core newer than 0.6.2, `./build.sh` at the repository root builds this example with the others.

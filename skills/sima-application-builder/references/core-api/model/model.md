@@ -326,7 +326,7 @@ These calls ask a loaded model about itself. All of them except
   runs only on the DSP.
 - **A BF16 MLA output can keep the MLA's channel padding.** Its last axis
   then holds more channels than the model's layer. On a DevKit with Neat Core
-  0.6.2 and Core develop, a backbone whose heads have 18, 42 and 12 BF16
+  0.6.2 and newer, a backbone whose heads have 18, 42 and 12 BF16
   channels returned 24, 48 and 16. Fix: take the outputs in the package's
   order, read only the layer's channels, and step from cell to cell by
   `strides_bytes`.
