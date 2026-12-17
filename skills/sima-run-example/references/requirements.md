@@ -72,8 +72,9 @@ in the sky, ask the user for a video or an RTSP URL.
 ## Check the run
 
 `Expected Result` says what success looks like: what each Insight channel shows, or which
-files the run writes. Check that result, not the lines the run prints. An older README can
-show lines from a run. They help you read the log, but they are not the check:
+files the run writes. Check that result. A line the run prints with its result, such as a
+count of detections, can confirm it, but a startup log that the README shows is not the check.
+An older README can show lines from a run. They help you read the log, but they are not the check:
 
 - For a folder of images, `output.dir` or `io.output_dir` holds the files `Expected Result`
   names. When it promises one file per input image, count both folders and check the file
