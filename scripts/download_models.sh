@@ -9,6 +9,8 @@
 #   ./scripts/download_models.sh
 #   ./scripts/download_models.sh --language python --language cpp
 #   ./scripts/download_models.sh --scope-file examples --kind e2e
+#   ./scripts/download_models.sh --scope-file examples/<category>/<example>/tests/test-scope.yaml \
+#     --model yolo26m-w8a8
 #   ./scripts/download_models.sh resnet_50
 
 set -euo pipefail
@@ -20,6 +22,7 @@ SIMA_CLI_BIN="${SIMA_CLI_BIN:-}"
 SCOPE_FILE="${ROOT}/examples"
 KIND="e2e"
 LANGUAGES=()
+SELECTED_MODELS=()
 POSITIONAL_MODELS=()
 SCOPE_PYTHON="${TEST_SCOPE_PYTHON_BIN:-${PYTHON_TEST_BIN:-python3}}"
 VERSION_PYTHON="${PYTHON_TEST_BIN:-python3}"
@@ -73,6 +76,8 @@ Options:
   --scope-file <path>   Test scope source file or directory (default: examples)
   --kind <kind>         Scope kind to resolve (default: e2e)
   --language <lang>     Scope language to include; repeatable (python, cpp)
+  --model <key>         Download this key of the scope's models, whether or not a test
+                        selects it; repeatable
   NEAT_APPS_MODELZOO_VERSION can override the Model Zoo version.
   -h, --help            Show help
 EOF
@@ -128,6 +133,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --language)
             LANGUAGES+=("$2")
+            shift 2
+            ;;
+        --model)
+            SELECTED_MODELS+=("$2")
             shift 2
             ;;
         -h|--help)
@@ -595,6 +604,10 @@ download_scoped_models() {
     local lang
     for lang in "${LANGUAGES[@]}"; do
         args+=(--language "$lang")
+    done
+    local model
+    for model in "${SELECTED_MODELS[@]+"${SELECTED_MODELS[@]}"}"; do
+        args+=(--model "$model")
     done
 
     local scope_output

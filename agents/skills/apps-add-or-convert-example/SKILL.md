@@ -56,11 +56,20 @@ finish the independent checks and record what remains unverified.
 
 ## Verify the result
 
-1. Build in the Palette SDK, run the unit and end-to-end tests in both languages on a Modalix
-   DevKit with the commands in `CONTRIBUTING.md` "Run one example's tests", install the
-   branch package with `sima-cli neat install apps@<branch>`, and follow the installed
-   README. Record each result in the pull request. Mark missing evidence `not verified`.
-2. Review the full diff against the pull request's target branch in a fresh session or
+Put steps 1 to 4 in the plan you show the user, with the DevKit, the models, and the input
+they need. Once the user approves the plan, carry them out without asking again.
+
+1. Build with `agents/skills/apps-build/SKILL.md`.
+2. Run the unit and end-to-end tests the change affects, in each language the example has, with
+   `agents/skills/apps-test/SKILL.md`.
+3. Run the staged example as its README says and verify its results, in each language, with
+   `agents/skills/apps-run-example/SKILL.md`.
+4. If a check fails, find the cause, fix the code or the test, and run the affected checks
+   again. If a check is blocked, continue with the others.
+5. When CI has published the branch package, install it with
+   `sima-cli neat install apps@<branch>` and follow the installed README. Record the result of
+   each check in the pull request, and mark missing evidence `not verified`.
+6. Review the full diff against the pull request's target branch in a fresh session or
    subagent that has not seen the implementation. Give it the issue, the target branch, and
    the path `agents/skills/apps-review-pr/SKILL.md`, and tell it to follow that file. Fix
    each applicable finding and rerun the checks it affects.

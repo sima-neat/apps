@@ -50,6 +50,9 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
 | change `skills/`, or judge whether a change should | [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) |
 | write or change a Core API page | [agents/references/core-api-pages.md](agents/references/core-api-pages.md) |
 | change an example's layout, README, test registration, or build | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| build this checkout, or check which Core it needs | [`apps-build`](agents/skills/apps-build/SKILL.md) |
+| run an example from this checkout on a DevKit, such as to verify a pull request | [`apps-run-example`](agents/skills/apps-run-example/SKILL.md) |
+| have changed code, tests, configs, or docs, and need the tests that cover the change | [`apps-test`](agents/skills/apps-test/SKILL.md) |
 
 ## Keep these files true
 

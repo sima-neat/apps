@@ -12,6 +12,7 @@ RUN_E2E=0
 RUN_CPP=0
 RUN_PYTHON=0
 RUN_ALL=0
+EXAMPLE=""
 
 CONFIG_ENV_VARS=(
   APPS_ROOT
@@ -87,6 +88,7 @@ Options:
   --cpp               Run C++ tests (unit + e2e)
   --python            Run Python tests (unit + e2e)
   --all               Run everything
+  --example <name>    Run only the tests of examples/<category>/<name>
   --config <file>     Load local test configuration file
   --strict            Fail if selected e2e prerequisites are missing or skipped
   --build-dir <dir>   Build directory (default: build)
@@ -138,6 +140,14 @@ while [[ $# -gt 0 ]]; do
     --cpp) RUN_CPP=1; shift ;;
     --python) RUN_PYTHON=1; shift ;;
     --all) RUN_ALL=1; shift ;;
+    --example)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        echo "--example requires an example name" >&2
+        exit 1
+      fi
+      EXAMPLE="$2"
+      shift 2
+      ;;
     --config)
       if [[ $# -lt 2 ]]; then
         echo "--config requires a file path" >&2
@@ -159,6 +169,8 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown argument: $1" >&2; usage; exit 1 ;;
   esac
 done
+
+LANGUAGE_CHOSEN=$((RUN_CPP | RUN_PYTHON))
 
 # Default: run everything
 if [[ "${RUN_UNIT}" -eq 0 && "${RUN_E2E}" -eq 0 && \
@@ -284,6 +296,27 @@ fi
 if [[ -n "${CONFIG_FILE}" ]]; then
   CONFIG_FILE="$(resolve_config_file "${CONFIG_FILE}")"
   load_config_file "${CONFIG_FILE}"
+fi
+
+if [[ -n "${EXAMPLE}" ]]; then
+  example_scopes=("${APPS_ROOT}"/examples/*/"${EXAMPLE}"/tests/test-scope.yaml)
+  if [[ "${#example_scopes[@]}" -ne 1 || ! -f "${example_scopes[0]}" ]]; then
+    echo "No example named ${EXAMPLE} under ${APPS_ROOT}/examples." >&2
+    exit 1
+  fi
+  export SIMANEAT_APPS_TEST_SCOPE_FILE="${example_scopes[0]}"
+  # Without --cpp or --python, an example written in one language runs only that one, so
+  # --strict does not fail on a suite the example cannot have.
+  example_source="${example_scopes[0]%/tests/test-scope.yaml}/src"
+  if [[ "${LANGUAGE_CHOSEN}" -eq 0 ]]; then
+    if [[ -d "${example_source}/python" && ! -d "${example_source}/cpp" ]]; then
+      RUN_CPP=0
+    elif [[ -d "${example_source}/cpp" && ! -d "${example_source}/python" ]]; then
+      RUN_PYTHON=0
+    fi
+  fi
+  # The harness self-tests check the shared test helpers, not the example.
+  export SIMANEAT_APPS_TEST_RUN_HARNESS="${SIMANEAT_APPS_TEST_RUN_HARNESS:-0}"
 fi
 
 resolve_test_runtime_env
@@ -821,7 +854,7 @@ run_ctest() {
     OVERALL_RC=1
   fi
   if [[ "${STRICT_MODE}" == "1" && "${label}" == "e2e" ]]; then
-    if rg -q '\*\*\*Skipped|Not Run' "${log_file}"; then
+    if grep -Eq '\*\*\*Skipped|Not Run' "${log_file}"; then
       echo "  [FAIL] Strict mode is enabled but C++ e2e tests were skipped."
       OVERALL_RC=1
     fi
