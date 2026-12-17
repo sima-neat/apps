@@ -377,7 +377,9 @@ shared under `/workspace`.
 
 ## Run Individual Tests
 
-Use native runners when you need one specific test.
+`./tests/test.sh --example <name>` runs the tests of one example. Use native runners when you
+need one specific test. They set no models or streams, so an end-to-end test skips until you
+set its variables, and CTest counts a skipped test as passed.
 
 ### C++ (CTest)
 
