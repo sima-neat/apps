@@ -19,7 +19,9 @@ APPS_ROOT = Path(__file__).resolve().parents[2]
 VALID_SOURCES = {"modelzoo", "url", "huggingface", "model-registry"}
 VALID_LANGUAGES = {"python", "cpp"}
 VALID_KINDS = {"unit", "e2e"}
-MODEL_FIELDS = ("source", "name", "url", "file", "repo", "path", "ref", "spec", "variant")
+MODEL_FIELDS = (
+    "source", "name", "url", "file", "repo", "path", "ref", "spec", "variant", "package"
+)
 SCOPE_FILE_NAME = "test-scope.yaml"
 SCOPE_FILE_SUBPATH = Path("tests") / SCOPE_FILE_NAME
 MODEL_VARIANTS_ENV = "SIMANEAT_APPS_TEST_MODEL_VARIANTS"
@@ -285,6 +287,16 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
                         f"{example_key}: model-registry model {model_id} with a variant "
                         "downloads the latest artifact; set spec: latest"
                     )
+                package = model.get("package", False)
+                if not isinstance(package, bool):
+                    errors.append(
+                        f"{example_key}: model-registry model {model_id} package must be boolean"
+                    )
+                elif package and not variant:
+                    errors.append(
+                        f"{example_key}: model-registry model {model_id} with package: true "
+                        "needs variant, because a whole package is one build variant"
+                    )
                 file_name = str(model.get("file", "") or "")
                 if file_name and (
                     file_name in {".", ".."}
@@ -359,19 +371,19 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
                 errors.append(f"{example_key}: {exc}")
         for model_id in sorted(selected_registry_models):
             model = models[model_id]
-            file_name = str(model.get("file", "") or "")
-            if not file_name:
+            destination = model_destination(model)
+            if not destination:
                 continue
             identity = tuple(
                 str(model.get(field, "") or "")
                 for field in ("name", "ref", "spec", "variant")
             )
             owner = f"{example_key}: model {model_id}"
-            previous = registry_destinations.setdefault(file_name, (identity, owner))
+            previous = registry_destinations.setdefault(destination, (identity, owner))
             if previous[0] != identity:
                 errors.append(
                     f"{owner} conflicts with {previous[1]}: model-registry file "
-                    f"{file_name!r} maps to different name/ref/spec"
+                    f"{destination!r} maps to different name/ref/spec"
                 )
     return errors
 
@@ -435,14 +447,25 @@ def scoped_model_files(
             continue
         models = entry.get("models", {})
         for model_id in suite_models(entry, language):
-            file_name = model_field(models[model_id], "file")
-            if file_name:
-                result.append((example_key, file_name))
+            destination = model_destination(models[model_id])
+            if destination:
+                result.append((example_key, destination))
     return result
 
 
 def model_field(model: dict[str, Any], key: str) -> str:
+    if key == "package":
+        return "true" if model.get("package") is True else ""
     return str(model.get(key, "") or "").replace("\t", " ")
+
+
+def model_destination(model: dict[str, Any]) -> str:
+    """Where the downloader puts the model under the models directory: `file`, or for a
+    whole package `<name>/<variant>/<file>`, as the README's unzip command lays it out."""
+    file_name = model_field(model, "file")
+    if not file_name or not model_field(model, "package"):
+        return file_name
+    return f"{model_field(model, 'name')}/{model_field(model, 'variant')}/{file_name}"
 
 
 def model_fields(model: dict[str, Any]) -> tuple[str, ...]:

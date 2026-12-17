@@ -54,3 +54,4 @@ assets/datasets/scenes/000000541055.jpg
 assets/datasets/scenes/000000564133.jpg
 assets/datasets/scenes/000000566758.jpg
 assets/datasets/scenes/000000570756.jpg
+assets/datasets/speech/sample.wav

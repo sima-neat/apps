@@ -1,8 +1,8 @@
-# Image sources
+# Dataset sources
 
-Every image under `assets/datasets/` ships to customers in the Apps bundle. This file records
+Every image and recording under `assets/datasets/` ships to customers in the Apps bundle. This file records
 where each one came from and the license it is used under. Add a row here in the same pull
-request that adds an image, and use only images whose license allows any use, commercial
+request that adds a file, and use only files whose license allows any use, commercial
 included, such as CC BY or CC0.
 
 ## `scenes/`
@@ -73,3 +73,11 @@ Neither page states a license.
 Synthetic images generated for `patchcore-anomaly-detector`: a grey dotted surface, with drawn
 scratches in `images/scratch_*.png`. They are part of this repository and licensed under its
 [Apache License 2.0](../../LICENSE).
+
+## `speech/`
+
+English speech for the speech recognition examples.
+
+| File | Author | Source | License |
+| --- | --- | --- | --- |
+| `sample.wav` | FLEURS authors (Google) | [FLEURS](https://huggingface.co/datasets/google/fleurs), English (en_us) test split | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), four recordings joined with 0.5 s of silence between them, each scaled to a peak of half full scale and converted to 16-bit PCM |

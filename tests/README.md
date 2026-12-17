@@ -81,7 +81,18 @@ repository branch (`ref`) and the catalog spec (`spec`), and is installed with
 downloads only that build variant's latest artifact with `sima-cli models download
 --id <name> --variant <variant> --branch <ref>`; such a model must use
 `spec: latest`. Either way, `file` is the flat filename the E2E tests read from
-the models directory.
+the models directory. A variant model with `package: true` is staged whole instead,
+under `<name>/<variant>/` in the models directory, as the README's `unzip` command
+lays it out: a packaged model's ZIP is unpacked there, with the encoder tar.gz beside
+its `model/` folder of runtime files, and a LLiMa model's folder is moved there as the
+CLI delivers it. Then `file` is the file inside the package the tests check for, such as
+the encoder tar.gz or `manifest.json`, and the E2E tests read `<name>/<variant>/<file>`.
+Whole packages are downloaded on every run; the CI model cache holds flat files only.
+
+Before the Python e2e tests, `tests/test.sh` runs `pip install -r` on each enabled
+example's `src/python/requirements.txt` with the test interpreter, so an example that
+imports more than pyneat, such as onnxruntime for a CPU decoder, gets it the way the
+README installs it. Set `NEAT_APPS_SKIP_PYTHON_REQUIREMENTS=1` to skip this step.
 
 The README `Model` row remains customer-facing metadata. Test selection and
 test model downloads are controlled by `examples/*/*/tests/test-scope.yaml`, so large
@@ -412,6 +423,7 @@ python3 -m pytest \
 - `SIMANEAT_TEST_HTTP_MJPEG_URL` (single HTTP MJPEG stream URL)
 - `SIMANEAT_TEST_HTTP_MJPEG_URLS` (comma-separated HTTP MJPEG URLs)
 - `SIMANEAT_TEST_USB_CAMERA` (USB camera ID from `usb_camera_ids()`; runs the single-stream `usb_camera` and `usb_camera_yuyv` e2e cases on a DevKit with a camera that lists MJPEG 1280x720 and YUYV 640x480 at 30 fps; unset, the C++ cases skip and the Python cases are not collected, with a warning, so `--strict` passes)
+- `SIMANEAT_TEST_MICROPHONE` (ALSA capture device from `arecord -L`; runs the live-speech-transcriber microphone e2e on a DevKit with a microphone; unset, the case skips)
 - `SIMANEAT_APPS_TEST_TIMEOUT_MS` (default: `180000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS` (high-density receiver warmup progress timeout, default: `90000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_STREAM_PROGRESS_TIMEOUT_MS` (high-density receiver measurement progress timeout, default: `30000`)

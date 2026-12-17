@@ -57,7 +57,7 @@ def test_image_sets_have_expected_images():
     assert _image_names("pcb") == PCB_IMAGES
 
 
-def test_datasets_hold_only_named_image_sets():
+def test_datasets_hold_only_named_sets():
     assert sorted(path.name for path in DATASETS.iterdir()) == [
         "SOURCES.md",
         "faces",
@@ -65,14 +65,15 @@ def test_datasets_hold_only_named_image_sets():
         "patchcore",
         "pcb",
         "scenes",
+        "speech",
     ]
 
 
-def test_sources_name_every_shipped_image():
+def test_sources_name_every_shipped_file():
     sources = (DATASETS / "SOURCES.md").read_text(encoding="utf-8")
     named = set(re.findall(r"^\| `([^`]+)` \|", sources, re.MULTILINE))
 
-    assert SCENE_IMAGES | FACE_IMAGES | {"goldfish.jpg"} <= named
+    assert SCENE_IMAGES | FACE_IMAGES | {"goldfish.jpg", "sample.wav"} <= named
     for image_set in ("pcb", "patchcore"):
         assert f"## `{image_set}/`" in sources
 
