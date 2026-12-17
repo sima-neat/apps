@@ -30,6 +30,9 @@ def write_readme(
     install_section: str = "Install Apps",
     topology_svg: bool = True,
     topology_spec: bool = True,
+    expected_result: str | None = "Insight channel 0 shows the image with its class label.",
+    prepare_sections: str = "",
+    trailing_sections: str = "",
 ) -> Path:
     if concept is None:
         concept = (
@@ -40,6 +43,9 @@ def write_readme(
     readme.parent.mkdir(parents=True)
     configure_section = (
         f"## Configure\n{configure}\n\n" if configure is not None else ""
+    )
+    expected_section = (
+        f"## Expected Result\n{expected_result}\n\n" if expected_result is not None else ""
     )
     readme.write_text(
         f"""# Sample
@@ -70,15 +76,10 @@ def write_readme(
 ## Prepare the Model
 Download the sample model.
 
-{configure_section}## Run
+{prepare_sections}{configure_section}## Run
 {run}
 
-## Source Files
-- C++ source: `src/cpp/main.cpp`
-
-## Development From Source
-See [CONTRIBUTING.md](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
-""",
+{expected_section}{trailing_sections}""",
         encoding="utf-8",
     )
     preview = (
@@ -119,6 +120,8 @@ VALID_RUN = """```bash
 ./${APP_DIR}/src/cpp/pre-built/sample
 python3 ${APP_DIR}/src/python/main.py
 ```"""
+
+PREPARE_THE_INPUT = "## Prepare the Input\nStart the catalog video in Insight.\n\n"
 
 
 def test_installed_readme_contract_accepts_packaged_commands(tmp_path: Path) -> None:
@@ -183,6 +186,72 @@ def test_readme_contract_requires_configure(tmp_path: Path) -> None:
     )
 
     assert "Missing required section: ## Configure" in validate_readme(readme)
+
+
+def test_readme_contract_requires_expected_result(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        expected_result=None,
+    )
+
+    assert "Missing required section: ## Expected Result" in validate_readme(readme)
+
+
+def test_readme_contract_no_longer_requires_source_files(tmp_path: Path) -> None:
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
+
+    assert "## Source Files" not in readme.read_text(encoding="utf-8")
+    assert "## Development From Source" not in readme.read_text(encoding="utf-8")
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_accepts_sections_an_existing_readme_keeps(tmp_path: Path) -> None:
+    trailing = "".join(
+        f"## {name}\nKept until the README is rewritten.\n\n"
+        for name in (
+            "Troubleshooting",
+            "Output Metadata",
+            "API",
+            "Performance",
+            "Container Settings",
+            "Use Your Own Model",
+            "Source Files",
+            "Development From Source",
+        )
+    )
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        prepare_sections="## Prepare Insight\nStart the catalog video.\n\n",
+        trailing_sections=trailing,
+    )
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_accepts_prepare_the_input_before_configure(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        prepare_sections=PREPARE_THE_INPUT,
+    )
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_rejects_prepare_the_input_after_configure(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        trailing_sections=PREPARE_THE_INPUT,
+    )
+
+    assert any("out of order" in error for error in validate_readme(readme))
 
 
 def test_installed_readme_contract_requires_latest_install(tmp_path: Path) -> None:
