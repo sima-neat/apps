@@ -288,16 +288,27 @@ generation, and affected CI workflows.
 
 ### Run one example's tests
 
-To test one example, name it. CMake registers its C++ tests as `<example>.unit` and
-`<example>.e2e` or `<example>.metadata_json_e2e`. Build in the Palette SDK first, then run
-both commands on the DevKit from the repository root:
+To test one example, name it. Build in the Palette SDK first, then run the tests on the
+DevKit from the repository root:
 
 ```bash
-ctest --test-dir build -R '^<example>\.' --output-on-failure
-python3 -m pytest -c tests/pytest.ini examples/<category>/<example>/tests/python
+./tests/test.sh --example <example> --unit
+./tests/test.sh --example <example> --e2e --strict
 ```
 
-Add `-L unit` and `-m unit` to run only the unit tests.
+Add `--cpp` or `--python` to test one language. `--strict` fails when a model or a stream is
+missing, and without it that test skips.
+
+To debug one test, use the native runners. CMake registers the C++ tests as `<example>.unit`
+and `<example>.e2e` or `<example>.metadata_json_e2e`:
+
+```bash
+ctest --test-dir build -R '^<example>\.unit$' --output-on-failure
+python3 -m pytest -c tests/pytest.ini examples/<category>/<example>/tests/python/test_unit.py::<test>
+```
+
+`agents/skills/apps-test/references/testing.md` says which variables an end-to-end test needs
+when you run it this way, and which tests each kind of change needs.
 
 ## Installed Layout
 
