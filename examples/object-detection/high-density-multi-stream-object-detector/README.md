@@ -71,7 +71,7 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 [Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. Use a video with:
 
 - 1280×720 frames
-- H.264
+- H.264, or H.265 when `input.codec` is `h265`
 - a constant frame rate
 - no B-frames
 - a short, regular IDR interval
@@ -90,7 +90,7 @@ ffprobe -v error \
   <rtsp-url>
 ```
 
-The result must report `h264`, `1280x720`, the profile's FPS, and `has_b_frames=0`.
+The result must report the codec that `input.codec` names, `1280x720`, the profile's FPS, and `has_b_frames=0`.
 
 ## Configure
 
