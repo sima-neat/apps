@@ -6,6 +6,13 @@ run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepar
 follow `Prepare the Model`. An older README can have other sections, such as
 `Prepare Insight` for the input, `Prepare the Gallery`, or `Troubleshooting`. Read them too.
 
+**Contents**
+
+- [The input kind](#the-input-kind)
+- [The input the README names](#the-input-the-readme-names)
+- [The keys to set](#the-keys-to-set)
+- [Check the run](#check-the-run)
+
 ## The input kind
 
 Read `input`, or `io` when there is no `input`, in the config that step 3 of the skill chose.
