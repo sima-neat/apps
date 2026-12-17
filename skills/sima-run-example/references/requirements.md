@@ -16,6 +16,11 @@ run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepar
 Read `input`, or `io` when there is no `input`, in the config the run reads.
 Its comments list the other input types and the keys each reads.
 
+A released bundle can spell the same keys in an older way, such as `source.type`,
+`source.rtsp.url`, and `source.rtsp.codec` for `input.type`, `input.source`, and `input.codec`, or
+`output.insight.video_port` for `video_port_base`. Set the keys its config has, and read `source`
+as `input` here.
+
 | The config has | The input kind is | The input comes from |
 |---|---|---|
 | `input.type: rtsp`, or an `rtsp://` URL in `input.source` | RTSP streams, one per `input.source` entry | a catalog video that Insight streams |
@@ -26,7 +31,7 @@ Its comments list the other input types and the keys each reads.
 | `input.type: http` | an MJPEG stream over HTTP | an Insight stream or a camera URL |
 | `input.source` set to a `.wav` file, such as `assets/datasets/speech/sample.wav`, with no `input.type` or `input.type: file` | a recording | the shipped WAV file under `assets/datasets/speech/`; a speech example |
 | `input.type: microphone` | a microphone on the DevKit | an ALSA capture device that `arecord -L` lists, set in `input.source`; `live-speech-transcriber` only |
-| no `input` | nothing to supply, such as a GenAI example | the README's `Configure` section |
+| no `input`, `io`, or `source` | nothing to supply, such as a GenAI example | the README's `Configure` section |
 
 An example that takes several input types sets one in the packaged config. Run that type
 unless the user asked for another. An `input.source` list with several entries asks for one
@@ -58,7 +63,8 @@ in the sky, ask the user for a video or an RTSP URL.
 
 ## The keys to set
 
-`Configure` names each key the user edits, one bullet each. Set those keys and no others:
+`Configure` names each key the user edits. Set those keys, and others only when the user asked or
+[the check](#check-the-run) needs them, such as a frame limit or a folder for saved frames:
 
 - An RTSP `input.source` gets the URL the user gave, unchanged, or else the URL of the
   Insight stream, as the DevKit reaches it. When
@@ -101,8 +107,9 @@ in the sky, ask the user for a video or an RTSP URL.
   [read its metadata](insight.md#read-the-metadata). Then compare:
   - An input that shows what the example detects gives results on most frames. Almost none means
     that the example or its config is broken.
-  - An input without it gives none, and that run passes. An anomaly detector on good parts reports
-    no defect, as its README says.
+  - An input without it gives none, or a few wrong ones, and that run passes. An anomaly detector on
+    good parts reports no defect, as its README says. A broken example finds nothing either, so also
+    run it once on an input that shows what it detects, and report both runs.
 
   If you could not read the results, report that only the delivery is confirmed.
 

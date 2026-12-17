@@ -59,7 +59,8 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
      [requirements](references/requirements.md#the-input-the-readme-names) and the README's
      `Configure` section say
 
-8. **Set the config.** Copy it once to `<name>.orig` in its folder. Change only the keys of the
+8. **Set the config.** Copy it to `<name>.orig` in its folder, unless that
+   copy exists from an earlier run. Change only the keys of the
    plan, each on its own line, and keep a space before a comment's `#`. No `<placeholder>` may be
    left in a key the run reads.
 

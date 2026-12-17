@@ -167,6 +167,9 @@ to stop them:
 curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/stop"
 ```
 
+A stopped slot keeps its file. If nobody will use it again, empty it: assign it once more with
+`"file": ""`.
+
 ## Check the output
 
 Read `curl -k -s "${INSIGHT}/api/ingest/stats"` twice, 3 to 5 seconds apart, while the example
@@ -186,10 +189,10 @@ them in Insight's place in a short second run:
 
 1. Stop the run. Copy its config to `check.yaml` in the same folder. In the copy, set
    `output.insight.host` to `127.0.0.1`, and the video and metadata ports to free ones, such as
-   `19000` and `19100`.
+   `19000` and `19100`. If the run saves frames, give the copy another folder.
 2. On the DevKit, receive UDP on the metadata port of each stream, with a short Python script that
-   ends by itself, for about 20 seconds after the first message. Start it before the example,
-   because the example loads its models first.
+   ends by itself, for about 20 seconds after the first message, or for the whole video when you
+   expect no results. Start it before the example, because the example loads its models first.
 3. Run the example with `check.yaml`, and stop it when the script ends. Remove `check.yaml` and the
    script. If the user wants to watch, start the example again with its own config.
 

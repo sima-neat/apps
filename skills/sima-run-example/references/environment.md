@@ -64,6 +64,9 @@ T=$(mktemp -d) && cd "$T" && SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install a
   && tar -xzOf neat-apps-*.tar.gz --wildcards '*deps/neat-core.json'
 ```
 
+When no bundle is installed, read the example's `README.md` and config for the plan from the same
+download.
+
 ## Check the Core
 
 `deps/neat-core.json` names the Core a bundle needs, as `ref` and `spec`. Compare it with
