@@ -35,12 +35,15 @@ each result means.
    python3 scripts/validate_readmes.py
    ```
 
-4. **Build** with the first two steps of [`apps-build`](../apps-build/SKILL.md) when a C++ test
-   runs. The tests run the binaries in `build/`, so do not stage the bundle. When the approved
-   plan already built this source and no C++ code, CMake file, or Core changed since, run only the
-   Core check.
+4. **Check the Core** before any test runs on the DevKit, also when only Python tests run, with the
+   first step of [`apps-build`](../apps-build/SKILL.md). If a Core or PyNeat differs, stop as that
+   step says, because the results would not be those of this branch.
 
-5. **Run the unit tests** on the DevKit, from the repository root. They need no model and no
+5. **Build** with the second step of `apps-build` when a C++ test runs. The tests run the binaries
+   in `build/`, so do not stage the bundle. Skip the build when the approved plan already built
+   this source and no C++ code, CMake file, or Core changed since.
+
+6. **Run the unit tests** on the DevKit, from the repository root. They need no model and no
    stream. `pytest` and the example's Python packages must be in PyNeat's Python. The C++ tests
    need PyYAML from them:
 
@@ -49,9 +52,9 @@ each result means.
    ./tests/test.sh --example <name> --cpp --unit
    ```
 
-   Pass the language of step 2 here and in step 6: `--cpp`, `--python`, or neither for both.
+   Pass the language of step 2 here and in step 7: `--cpp`, `--python`, or neither for both.
 
-6. **Run the end-to-end tests** on the DevKit with `--strict`, so a missing model or stream fails
+7. **Run the end-to-end tests** on the DevKit with `--strict`, so a missing model or stream fails
    instead of skipping:
 
    ```bash
@@ -61,7 +64,7 @@ each result means.
    The script downloads the models. An example that reads RTSP needs the stream URLs that
    [testing](references/testing.md#streams) describes.
 
-7. **Report** each command, its result, and each test that was skipped or not run, as
+8. **Report** each command, its result, and each test that was skipped or not run, as
    `not verified` with the reason.
 
 If a test fails, find the cause. Fix the code when the behavior is wrong, and the test when its
