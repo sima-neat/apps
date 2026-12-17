@@ -40,14 +40,10 @@ Run `./tests/test.sh --example <name> --e2e` once before, because it downloads t
 
 ## Streams
 
-An example whose `test-scope.yaml` does not set `requires_rtsp: false` reads live streams. Copy
-`tests/configs/.env.example` to `tests/configs/.env.local` and set the variables of the codecs the
-test uses. The test's source names them. Start the streams in Insight with the script of
-`apps-run-example`, which prints the URLs:
-
-```bash
-~/pyneat/bin/python3 agents/skills/apps-run-example/scripts/stream_input.py start --video <catalog asset path> --slots <n>
-```
+An example whose `test-scope.yaml` does not set `requires_rtsp: false` reads live streams. If
+`tests/configs/.env.local` does not exist, copy `tests/configs/.env.example` to it. Set the
+variables of the codecs the test uses. The test's source names them. Start the streams as
+[Insight](../../apps-run-example/references/insight.md#stream-a-video) shows, and read their URLs.
 
 Set a `_URL` variable to one URL, and a `_URLS` variable to a comma-separated list.
 
@@ -59,26 +55,28 @@ SIMANEAT_APPS_TEST_INSIGHT_VIDEO_PORT=19000
 SIMANEAT_APPS_TEST_INSIGHT_METADATA_PORT=19100
 ```
 
-Stop the slots after the tests with `stream_input.py stop <slot>...`.
+Stop the slots you started after the tests.
 
 ## From the Palette SDK
 
 The tests import PyNeat and run ARM binaries, so they run on the DevKit:
 
 ```bash
-source ~/.devkit-sync.rc && dk shell "cd <checkout on the DevKit> && ./tests/test.sh --example <name> --unit"
+source ~/.devkit-sync.rc && dk shell "cd <checkout on the DevKit> && ./tests/test.sh --example <name> <--cpp or --python> --unit"
 ```
 
 ## Read the result
 
 `test.sh` ends with `All requested tests passed.` or `Some tests failed.`, and writes logs to
 `sandbox-test/`. Look for skips too, because without `--strict` a skipped test does not fail the
-run.
+run. A C++ test that passes can still skip one of its cases, such as a USB camera, also with
+`--strict`. `ctest --test-dir build -R '^<example>\.' -V`, with the variables above, prints each
+`[SKIP]`.
 
 | Message | Cause |
 |---|---|
 | `No module named 'pyneat'` | The tests run outside the DevKit, or with another Python. |
 | `pytest is not available` | The output prints the command that installs it. |
-| `No tests were found` | The build has no test of that name. Run `apps-build`, then check the name with `ctest -N`. |
+| `No tests were found` | The run still passes, but it tested nothing. The build has no test of that name. Run `apps-build`, then check the name with `ctest -N`. |
 | `[FAIL] strict mode requires codec stream config.` | No stream URL is set. |
 | `libsima_neat.so.<N>: cannot open shared object file` | The DevKit has another Core than the build used. Run `apps-build`'s Core check. |

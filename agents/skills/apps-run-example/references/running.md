@@ -1,16 +1,31 @@
 # Running
 
-## Start, wait, and stop
+Every example runs from `staged-apps/`, as the README's commands do from `prebuilt-apps/`.
+
+## An example that ends by itself
+
+Run the README's command with `config.run.yaml` in place of `config.yaml`, and keep its log:
+
+```bash
+(
+  cd staged-apps && mkdir -p sandbox/run && touch sandbox/run/<example>.start && set -o pipefail
+  APP_DIR=examples/<category>/<example>
+  ./$APP_DIR/src/cpp/pre-built/<example> --config $APP_DIR/src/common/config.run.yaml 2>&1 | tee sandbox/run/<example>.log
+  echo "exit code $?"
+)
+```
+
+For Python, the command starts with `~/pyneat/bin/python3 -u $APP_DIR/src/python/main.py`.
+
+## An example that runs until it is stopped
 
 | Command | What it does |
 |---|---|
 | `run.py start <example> [--language cpp\|python]` | Starts the example in the background with `config.run.yaml`, watches it for 10 seconds, and prints its log. It fails when the example ended with an error. |
-| `run.py wait <example> [--timeout <seconds>]` | Waits for an example that ends by itself, and prints its exit code. |
 | `run.py status <example>` | Prints whether the example runs, and the end of its log. |
 | `run.py stop <example>` | Sends `SIGTERM`, which an example handles as Ctrl-C, and prints its exit code. |
 
-The example runs from `prebuilt-apps/`, as the README's commands do. Its log is
-`prebuilt-apps/sandbox/run/<example>/run.log`. Only one run of an example can be active.
+The log is `staged-apps/sandbox/run/<example>/run.log`. Only one run of an example can be active.
 
 ## Python packages
 
@@ -32,29 +47,27 @@ If the install fails with `Permission denied`, report it, because the user does 
 source ~/.devkit-sync.rc && dk shell "cd <checkout on the DevKit> && ~/pyneat/bin/python3 agents/skills/apps-run-example/scripts/run.py start <example>"
 ```
 
-## Verify
+## Check the output
 
-`verify.py output <example>` checks the last run. It prints one `PASS` or `FAIL` line per check
-and exits 0 only when all pass:
+Judge the run by the README's `Expected Result`:
 
-- **Image example:** the run ended with exit code 0, and `output.dir` holds one new image per
-  input image, or a report file, and no empty file.
-- **Insight example:** the example runs, and the video and metadata counters of each channel rise
-  between two readings. If Insight runs in the SDK with remapped ports, pass `--first-channel 0`.
-  The readings repeat until 180 seconds after the start, because an example loads its models
-  before it sends. `--startup <seconds>` changes that limit, also for `results`.
+- Each line it shows appears in the log, with values of the same kind, and no error from
+  `Troubleshooting` does. An example can print some lines only when it stops.
+- **Files:** the run ended with exit code 0. The output folder holds the files `Expected Result`
+  names, each written by this run and not empty. When it promises one file per image, count the
+  input images and the files. Files of an earlier run stay in the folder, so count only
+  those of `find <folder> -type f -newer sandbox/run/<example>.start`.
+- **Insight:** the counters of every channel rise, as
+  [Insight](insight.md#check-that-the-output-arrives) shows.
 
-`verify.py results <example> [--language cpp|python]` runs the example once more with its
-output sent to the script instead of Insight, until 40 seconds after the first message. For each stream, it prints how many
-messages hold results, and it fails when fewer than half do. A failure means that the input
-shows nothing the model finds, or that the example is broken. Look at the input before you
-decide. `--min-share 0.1` fits an input that shows its objects only at times. Say so in the
-report.
+Rising counters prove only that the output arrives. An example sends a message for a frame in
+which it found nothing. Read the counts the example prints, and decide from `Expected Result`
+what they should be. Zero can be right, such as zero defects on good parts. Zero objects on a
+video full of them means that the example is broken.
 
-For an image example, read the counts in the log. `0 detections` on every image is a failure.
-
-The scripts do not compare the log with the README. Check that each line `Expected Result` shows
-appears with values of the same kind, and that no error from `Troubleshooting` does.
+When the example prints no counts, report that the run confirmed only the delivery. Ask the user
+to look at the Insight link, and run the example's end-to-end tests with
+[`apps-test`](../../apps-test/SKILL.md), which check the results.
 
 ## Failures
 
@@ -62,5 +75,5 @@ appears with values of the same kind, and that no error from `Troubleshooting` d
 |---|---|
 | `libsima_neat.so.<N>: cannot open shared object file` | The build used another Core. Run `apps-build`'s Core check. |
 | the run ends while it opens the stream | The RTSP URL does not answer from the DevKit, or `input.codec` differs from the stream. |
-| the video counter does not rise | `output.insight.host` or the port is wrong as the DevKit sees it. |
+| a counter does not rise in Insight | The example still loads its models, or `output.insight.host` or a port is wrong as the DevKit sees it. |
 | the example still runs after `stop` | Report it with the log. An example that ignores `SIGTERM` has a bug. |

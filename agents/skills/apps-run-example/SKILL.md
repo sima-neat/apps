@@ -6,9 +6,8 @@ description: Run a sima-neat/apps example from this checkout on a Modalix DevKit
 # Run an Example from Source
 
 Run the example from the bundle `apps-build` stages, so the run checks the code, the config, and
-the package together. Each step is one script. The scripts stop with an error that names the
-cause. Report that error. Do not replace a script with commands of your own, and do not change
-the example to make it run.
+the package together. The scripts do the steps that must work the same way every time, and stop
+with an error that names the cause. Report that error. Do not change the example to make it run.
 
 The scripts run on the DevKit, from the repository root, with PyNeat's Python:
 
@@ -35,18 +34,16 @@ From the Palette SDK, send each command through `dk shell`, as
    the wait when the user already approved this run, such as in the plan of
    `apps-add-or-convert-example`.
 
-3. **Build** with [`apps-build`](../apps-build/SKILL.md), unless the bundle already holds the
-   current source.
+3. **Build and stage** with [`apps-build`](../apps-build/SKILL.md). When you staged
+   this source earlier and nothing changed since, run only its Core check.
 
-4. **Start the input.** For RTSP, stream the video the README names from Insight. For images,
-   the bundle already holds the folder. See
-   [configuration](references/configuration.md#the-input).
+4. **Start the input.** For RTSP, stream the video the README names from a free Insight slot, as
+   [Insight](references/insight.md#stream-a-video) shows. For images, the bundle already holds the
+   folder.
 
-   ```bash
-   $PY $S/stream_input.py start --video <catalog asset path> --fps <fps>
-   ```
-
-5. **Configure.** Set every key that holds a `<placeholder>`:
+5. **Configure.** Set every key that holds a `<placeholder>`. Call the script also when you set no
+   key, because the later steps read the config it writes. See
+   [configuration](references/configuration.md).
 
    ```bash
    $PY $S/configure.py <example> --set input.source=<rtsp url> --set output.insight.host=<host>
@@ -58,29 +55,25 @@ From the Palette SDK, send each command through `dk shell`, as
    $PY $S/download_models.py <example>
    ```
 
-7. **Run.** See [running](references/running.md).
+7. **Run.** For an example that ends by itself, use the README's command with `config.run.yaml`.
+   For one that runs until it is stopped, start it in the background:
 
    ```bash
    $PY $S/run.py start <example> --language cpp
    ```
 
-   For an example that ends by itself, then run `$PY $S/run.py wait <example>`.
+   [Running](references/running.md) shows both.
 
-8. **Verify.** Check the output first. For an example that sends to Insight, stop it and count
-   its results too, because it sends a message for a frame in which it found nothing:
-
-   ```bash
-   $PY $S/verify.py output <example>
-   $PY $S/run.py stop <example>
-   $PY $S/verify.py results <example> --language cpp
-   ```
-
-   Compare the log with `Expected Result`. See [running](references/running.md#verify).
+8. **Check the output** of this run, without starting it again. Compare the log with
+   `Expected Result`, and check the files it wrote or the channels it sends to, as
+   [running](references/running.md#check-the-output) says.
 
 9. **Report.** Print the commit and local changes, the Core, the language, each check with its
-   numbers, and what was not verified. Start the example again if the user wants to watch it,
-   and print the Insight link. Otherwise stop the slots you started with
-   `$PY $S/stream_input.py stop <slot>`.
+   numbers, and what was not verified.
+
+   If the example still runs, print the Insight link, and wait until the user has looked. Then
+   stop it with `$PY $S/run.py stop <example>`, check its last lines, and stop the slots you
+   started.
 
 ## Rerun with a change
 

@@ -50,16 +50,29 @@ three values of `neat --json` in each place:
 The install needs `sudo`, so the user types the password in their own terminal. On a DevKit
 without `sudo`, the run stops here. Report the two versions, or use a DevKit that has the Core.
 
-## The bundle
+## The build and the bundle
 
-`build.sh` runs `./build.sh`, which configures CMake and builds every example, and then
-`cmake --install build --component runtime --prefix prebuilt-apps`. The first build takes the
-longest, and later builds compile only what changed. The bundle has the layout
-`CONTRIBUTING.md` "Installed Layout" lists, without `deps/`, which only packaging writes. If `sima-cli` installed a bundle there before, the
-script deletes its `deps/`, because it names another build.
+The normal flow stops at the first step that fails:
 
-Run `build.sh` again after any change to a file the bundle ships, also Python code, a README,
-or `config.yaml`, because the bundle holds copies.
+```bash
+agents/skills/apps-build/scripts/check_dependencies.sh &&
+  ./build.sh --build-dir build &&
+  agents/skills/apps-build/scripts/stage_bundle.sh
+```
+
+`./build.sh` owns every build option, and `./build.sh --help` lists them. The first build takes the
+longest, and later builds compile only what changed. Leave out `--all`, which also installs Core
+and packages a release.
+
+`stage_bundle.sh` installs the runtime files of `build/` into a fresh folder, checks that it holds
+C++ executables, and then replaces the same folders in `staged-apps/`. When the install fails, the
+last staged bundle stays. Downloaded models in `staged-apps/models/` and run outputs in
+`staged-apps/sandbox/` stay, also after a clean build. The script never writes to `prebuilt-apps/`,
+where `sima-cli` installs a released bundle.
+
+The staged bundle has the layout `CONTRIBUTING.md` "Installed Layout" lists, without `deps/`, which
+only packaging writes. It holds copies, so stage again after any change to a file the bundle ships,
+also Python code, a README, or `config.yaml`. Build first when C++ code changed.
 
 ## Failures
 
@@ -67,6 +80,6 @@ or `config.yaml`, because the bundle holds copies.
 |---|---|
 | `Palette SDK version <x> is not compatible` | The SDK is older than the Core needs. Update the SDK. |
 | a compile error in a Neat header or API | The installed Core is not the one the checkout needs. Run `check_dependencies.sh`. |
-| the old Core's version or path after an install | CMake kept it in its cache. Run `build.sh --clean`. |
+| the old Core's version or path after an install | CMake kept it in its cache. Add `--clean` to `./build.sh`. |
 | `The kernel execution failed` with `runtime-field: firmware` in a run | The Core in use may not match the firmware on the DevKit, which only a Core install updates. Run `check_dependencies.sh` and install the Core it names. |
 | `libsima_neat.so.<N>: cannot open shared object file` in a run | The DevKit has another Core than the build used. |
