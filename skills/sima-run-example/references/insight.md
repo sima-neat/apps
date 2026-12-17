@@ -13,6 +13,7 @@ reaches it, and build the link the user opens. Insight serves an HTTPS API on it
 - [Choose a catalog video](#choose-a-catalog-video)
 - [Start the input stream](#start-the-input-stream)
 - [Check the output](#check-the-output)
+- [Read the metadata](#read-the-metadata)
 - [The link to open](#the-link-to-open)
 
 ## Find Insight
@@ -177,6 +178,31 @@ so judge each one by its rise between the two readings. For each channel the exa
 - `metadata.messages_received` rises, for an example that sends metadata.
 - For H.264, `media.seen_sps` and `media.seen_pps` are true. For H.265, `media.seen_vps` is
   true too.
+
+## Read the metadata
+
+Insight counts the metadata messages and does not return their content. To see the results, receive
+them in Insight's place in a short second run:
+
+1. Stop the run. Copy its config to `check.yaml` in the same folder. In the copy, set
+   `output.insight.host` to `127.0.0.1`, and the video and metadata ports to free ones, such as
+   `19000` and `19100`.
+2. On the DevKit, receive UDP on the metadata port of each stream, with a short Python script that
+   ends by itself, for about 20 seconds after the first message. Start it before the example,
+   because the example loads its models first.
+3. Run the example with `check.yaml`, and stop it when the script ends. Remove `check.yaml` and the
+   script. If the user wants to watch, start the example again with its own config.
+
+Each message is JSON. `type` names the kind, and `data` holds a list of results, such as
+`objects`, `tracks`, `poses`, or `segments`, or the same list inside `data.payload`. An empty
+list means that the frame gave no result, and so does a pose with empty `keypoints`. An entry can
+have a `label`, a `confidence`, and a `bbox` of `[x, y, width, height]` in pixels of the video.
+
+A large message arrives in several datagrams that start with the bytes `N` and `0x01`. Bytes 2 to 9
+are the message number, byte 10 the index of the part, byte 11 the number of parts, and the JSON
+text follows from byte 12. Join the parts of one message number in index order.
+
+Report per stream how many messages held results, out of how many, and the labels.
 
 ## The link to open
 

@@ -10,7 +10,6 @@ run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepar
 - [The input the README names](#the-input-the-readme-names)
 - [The keys to set](#the-keys-to-set)
 - [Check the run](#check-the-run)
-- [Count the results](#count-the-results)
 
 ## The input kind
 
@@ -95,27 +94,17 @@ in the sky, ask the user for a video or an RTSP URL.
   ends with `transcribed in <seconds> s`. With a microphone, the run prints words as the
   user speaks and, once you stop it, `stopped after <seconds> s`.
 - No line that `Troubleshooting` lists as an error appears.
-- The run finds something. An example sends one metadata message per frame even when it finds
-  nothing, so Insight's counters rise for an empty result too. Read the result counts the example
-  prints, such as `poses=` or `(<n> detections)`, after you stop it if it prints them only then.
-  When it prints none, [count the results](#count-the-results). Near zero on most frames fails the
-  check: the input shows nothing the model finds, or the example is broken.
+- The results fit the input. An example sends one metadata message per frame even when it finds
+  nothing, so rising counters prove delivery, not results. Read the results the example prints,
+  such as `poses=` or `(<n> detections)`, after you stop it if it prints them only then, or the
+  frames it saves when the README names a key for that. When it gives neither,
+  [read its metadata](insight.md#read-the-metadata). Then compare:
+  - An input that shows what the example detects gives results on most frames. Almost none means
+    that the example or its config is broken.
+  - An input without it gives none, and that run passes. An anomaly detector on good parts reports
+    no defect, as its README says.
+
+  If you could not read the results, report that only the delivery is confirmed.
 
 For a run that keeps running, check its log after 10 seconds, and again after the first counters
 rise. A run that exits early fails the check, even with exit code 0.
-
-## Count the results
-
-Run the example once more with its output sent to this skill's `scripts/count_results.py` instead
-of Insight. Stop the first run, and copy the script to `/tmp` on the DevKit. Copy the run's config
-to `count.yaml` in the same folder, and in the copy set the Insight host to `127.0.0.1`, the video
-port to `19000`, and the metadata port to `19100`. On the DevKit:
-
-```bash
-python3 /tmp/count_results.py --video-port 19000 --metadata-port 19100 --channels <streams>
-```
-
-Start it in the background with a log, then start the example with `count.yaml` the same way. The
-script counts for 40 seconds after the first message, prints how many messages of each channel hold
-results, and ends. Then stop the example, remove `count.yaml`, and start the example again with its
-own config for the user.
