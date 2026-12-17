@@ -69,8 +69,8 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
 
 10. **Check the results**, as [requirements](references/requirements.md#check-the-run) says. A
     running process and rising counters are not enough: the results must fit what the input shows.
-    If a check fails, read `Troubleshooting`, fix the cause, and run again, or report the check with its
-    output.
+    If a check fails, read `Troubleshooting`, fix the cause, and run again, or report the check with
+    its output.
 
 11. **Report.** Print the example, the command, each check with its numbers, and what you could not
     check. Print the Insight link, or the output folder and its file count. For a run that goes on,
