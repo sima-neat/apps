@@ -72,6 +72,10 @@ Place each piece of code by the first question it answers yes to:
   folder list.
   The script refuses an example whose files other than `README.md` name another example as
   `<category>/<name>`, because that example needs the whole bundle.
+- `assets/datasets/` holds image sets named by what their images show, and the e2e tests read
+  the same sets. A pull request that adds an image adds its row to
+  `assets/datasets/SOURCES.md`, with a license that allows any use, commercial included, such
+  as CC BY or CC0. `tests/scripts/test_asset_layout_contract.py` checks the sets and the rows.
 - Every label file lives in `support/labels/`, named for its class set, even when only one
   example's model uses those classes. An example keeps no label file of its own: one that
   still has a copy deletes it and names the shared file in its conversion pull request. A

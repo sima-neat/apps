@@ -70,7 +70,7 @@ config names the 280 x 504 package. Neat cannot load the ZIP itself.
 Open `${APP_DIR}/src/common/config.yaml`. It reads the 280 x 504 package from `models/`. Set:
 
 - `model.path`: the package, relative to the config file. For the 378 x 504 package, write `378x504` for `280x504` in both places of the path. The 378 x 504 input keeps more of the height of a 4:3 image, and the 280 x 504 input suits 16:9 images.
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/coco` folder holds 21 images.
+- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
 - `output.dir`: the folder for the depth PNGs. Keep it apart from `input.source`.
 
 ## Run
@@ -99,13 +99,13 @@ from the model, which is expected. The application then prints one line per
 image and a final count:
 
 ```text
-[1/21] 000000081061.jpg -> 000000081061.png
+[1/16] 000000064084.jpg -> 000000064084.png
 ...
-Done: 21 images -> sandbox/depth-estimator
+Done: 16 images -> sandbox/depth-estimator
 ```
 
-`output.dir` then holds one PNG per input image, 21 for the packaged
-`assets/datasets/coco` folder. Each is three panels side by side, each the size
+`output.dir` then holds one PNG per input image, 16 for the packaged
+`assets/datasets/scenes` folder. Each is three panels side by side, each the size
 of the model input: 1512 x 280 pixels with the 280 x 504 package, 1512 x 378 with
 the 378 x 504 package. The panels are the center of the image that the model
 saw, its depth with nearer points brighter, and the model's confidence with

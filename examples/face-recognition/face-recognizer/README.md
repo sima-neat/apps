@@ -85,12 +85,12 @@ people/
 
 Each photo should show only that person, because the application takes the best face of each photo. Photos in `.jpg`, `.jpeg`, `.png`, or `.bmp` work. The application embeds every photo at start and keeps the gallery in memory. To add or remove a person, change the folders and start the application again.
 
-To try the example with the bundled images, make a gallery of two people from the COCO images:
+To try the example with the bundled images, make a gallery of two people from the images in `assets/datasets/faces/`:
 
 ```bash
 mkdir -p people/PersonA people/PersonB
-cp assets/datasets/coco/000000493864.jpg people/PersonA/
-cp assets/datasets/coco/000000116439.jpg people/PersonB/
+cp assets/datasets/faces/000000389812.jpg people/PersonA/
+cp assets/datasets/faces/000000172877.jpg people/PersonB/
 ```
 
 The stream must show the people of the gallery. To make a test stream of these two people from a clone of the Apps repository, use [`make-face-stream.sh`](https://github.com/sima-neat/apps/blob/main/examples/face-recognition/face-recognizer/tests/make-face-stream.sh). It needs FFmpeg with libx264.

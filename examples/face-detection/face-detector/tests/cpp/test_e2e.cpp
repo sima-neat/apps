@@ -28,13 +28,13 @@ int main(int argc, char** argv) {
     return skip_or_fail("RetinaFace model (.tar.gz) not found under SIMANEAT_APPS_TEST_MODELS_DIR");
   }
 
-  // Follow the shared e2e convention: default to assets/datasets-test/coco.
+  // Default to the packaged faces, so the test finds faces to detect.
   const char* input_dir_raw = env_or_null("SIMANEAT_APPS_TEST_INPUT_DIR");
-  const std::string input_dir = input_dir_raw ? input_dir_raw : "assets/datasets-test/coco";
+  const std::string input_dir = input_dir_raw ? input_dir_raw : "assets/datasets/faces";
 
   if (!fs::exists(input_dir) || fs::is_empty(input_dir)) {
     env_or_skip("SIMANEAT_APPS_TEST_INPUT_DIR",
-                "directory containing test images (defaults to assets/datasets-test/coco)");
+                "directory containing test images (defaults to assets/datasets/faces)");
     return kSkipCode;
   }
 

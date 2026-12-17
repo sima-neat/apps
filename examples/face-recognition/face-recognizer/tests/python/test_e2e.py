@@ -29,9 +29,9 @@ from tests.utils.metadata_json_listener import MetadataJsonListener
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 APPS_ROOT = EXAMPLE_DIR.parents[2]
-COCO = APPS_ROOT / "assets" / "datasets" / "coco"
+FACES = APPS_ROOT / "assets" / "datasets" / "faces"
 # The gallery: each person's photo, which the face stream also shows.
-PEOPLE = {"PersonA": "000000493864.jpg", "PersonB": "000000116439.jpg"}
+PEOPLE = {"PersonA": "000000389812.jpg", "PersonB": "000000172877.jpg"}
 LABELS = {*PEOPLE, "unknown"}
 FACES_URL = "SIMANEAT_TEST_RTSP_FACES_URL"
 # The face stream is 20 s long, so 600 results cover every scene at least once, while the server
@@ -126,7 +126,7 @@ def test_stream_reaches_insight_with_names(
     gallery_dir = tmp_output_dir / "gallery"
     for name, photo in PEOPLE.items():
         (gallery_dir / name).mkdir(parents=True)
-        shutil.copy(COCO / photo, gallery_dir / name / photo)
+        shutil.copy(FACES / photo, gallery_dir / name / photo)
     config_dir = tmp_output_dir.parent
     # The app runs from the Apps root, so only a path joined to the config file finds a model.
     detector, embedding = (

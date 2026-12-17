@@ -39,7 +39,8 @@ def assert_each_board_reports_its_defect(fixtures: list[Path], stdout: str) -> N
     """Each fixture is named after the defect it contains, so that board's own
     result must report it. Checking per image rather than the run's totals
     catches class outputs swapped or misattributed between boards."""
-    named = {path.name: path.stem.split("_", 2)[2] for path in fixtures
+    # pcb_<n>_<class>[_rotated]: a rotated board still shows the defect it is named for.
+    named = {path.name: path.stem.split("_", 2)[2].removesuffix("_rotated") for path in fixtures
              if path.stem.count("_") >= 2}
     # Without this the loop below asserts nothing and the test passes vacuously.
     # A fixture renamed to fewer than two underscores would otherwise drop out.
@@ -66,7 +67,7 @@ class TestE2E:
     ):
         # PCB defects are not present in the shared COCO fixtures, so this
         # example uses its own test images instead of test_images_dir.
-        input_dir = apps_root / "assets" / "datasets-test" / "pcb"
+        input_dir = apps_root / "assets" / "datasets" / "pcb"
         skip_unless_e2e_ready(
             input_dir.is_dir() and any(input_dir.iterdir()),
             f"PCB test images are missing or empty: {input_dir}",
@@ -173,7 +174,7 @@ class TestE2E:
         """
         import cv2
 
-        source_dir = apps_root / "assets" / "datasets-test" / "pcb"
+        source_dir = apps_root / "assets" / "datasets" / "pcb"
         skip_unless_e2e_ready(
             source_dir.is_dir() and any(source_dir.iterdir()),
             f"PCB test images are missing or empty: {source_dir}",
@@ -273,7 +274,7 @@ class TestE2E:
         reports anything, so drive it with a file that passes the extension
         filter but decodes to nothing.
         """
-        source_dir = apps_root / "assets" / "datasets-test" / "pcb"
+        source_dir = apps_root / "assets" / "datasets" / "pcb"
         skip_unless_e2e_ready(
             source_dir.is_dir() and any(source_dir.iterdir()),
             f"PCB test images are missing or empty: {source_dir}",
@@ -315,7 +316,7 @@ class TestE2E:
         report none, while Core's default threshold of 0 would report every box. 1.0 itself fails
         at build: the BoxDecode kernel takes a threshold in [0, 1). This is also the
         no-detection case."""
-        input_dir = apps_root / "assets" / "datasets-test" / "pcb"
+        input_dir = apps_root / "assets" / "datasets" / "pcb"
         skip_unless_e2e_ready(
             input_dir.is_dir() and any(input_dir.iterdir()),
             f"PCB test images are missing or empty: {input_dir}",

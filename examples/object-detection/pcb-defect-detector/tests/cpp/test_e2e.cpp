@@ -81,7 +81,13 @@ std::string board_defect_problem(const fs::path& fixture_dir, const std::string&
       continue;
     }
     ++named;
-    const std::string defect = stem.substr(second + 1);
+    // pcb_<n>_<class>[_rotated]: a rotated board still shows the defect it is named for.
+    std::string defect = stem.substr(second + 1);
+    const std::string rotated = "_rotated";
+    if (defect.size() > rotated.size() &&
+        defect.compare(defect.size() - rotated.size(), rotated.size(), rotated) == 0) {
+      defect.resize(defect.size() - rotated.size());
+    }
     // "[i/N] <image> [-> <output>] (<n> defects) {class: n, ...}"
     const std::size_t at = stdout_text.find("] " + name + " ");
     if (at == std::string::npos) {
@@ -138,7 +144,7 @@ int main(int argc, char** argv) {
 
   // PCB defects are not present in the shared COCO fixtures, so this example
   // uses its own test images instead of SIMANEAT_APPS_TEST_INPUT_DIR.
-  const std::string input_dir = "assets/datasets-test/pcb";
+  const std::string input_dir = "assets/datasets/pcb";
   if (!fs::is_directory(input_dir) || fs::is_empty(input_dir)) {
     return skip_or_fail("PCB test images are missing or empty: " + input_dir);
   }

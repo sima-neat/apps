@@ -408,9 +408,9 @@ python3 -m pytest \
 
 - `SIMANEAT_APPS_TEST_MODELS_DIR` (default: `${APPS_ROOT}/models`)
 - `SIMANEAT_APPS_TEST_SCOPE_FILE` (default: `${APPS_ROOT}/examples`)
-- `SIMANEAT_APPS_TEST_INPUT_DIR` (default: `${APPS_ROOT}/assets/datasets-test/coco`)
+- `SIMANEAT_APPS_TEST_INPUT_DIR` (default: `${APPS_ROOT}/assets/datasets/scenes`)
 - `SIMANEAT_APPS_TEST_OUTPUT_DIR` (default: `${APPS_ROOT}/sandbox-test`)
-- `SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE` (default: `${APPS_ROOT}/assets/datasets-test/imagenet/goldfish.jpeg`)
+- `SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE` (default: `${APPS_ROOT}/assets/datasets/goldfish/goldfish.jpg`)
 - `SIMANEAT_APPS_TEST_KEEP_OUTPUT` (`1` keeps e2e output dirs, default: `1`)
 - `SIMANEAT_APPS_TEST_WRITE_SUMMARY_LOGS` (`1` writes summary logs, default: `1`)
 - `SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS` (`1` writes per-example command/stdout/stderr logs, default: `1`)
@@ -457,7 +457,7 @@ MJPEG URLs.
 
 The face-recognizer e2e test needs a stream that shows the people of its gallery.
 `examples/face-recognition/face-recognizer/tests/make-face-stream.sh <apps root> <out.mp4>`
-builds it with FFmpeg from three COCO images in `assets/datasets/coco/`. The result is 20 s of
+builds it with FFmpeg from three images in `assets/datasets/faces/`. The result is 20 s of
 1280x720 H.264 at 30 fps, with no B-frames and a keyframe every second. The repository holds no
 video. Serve the file on an RTSP server, such as Insight's, and set `SIMANEAT_TEST_RTSP_FACES_URL`
 to its URL. The face case builds its gallery from two of the same images. It proves the pipeline,

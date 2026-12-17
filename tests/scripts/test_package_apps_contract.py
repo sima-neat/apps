@@ -83,14 +83,9 @@ def _fake_repo(root: Path, extra_cmake: str = "") -> None:
     _write(demo / "tests/python/test_demo.py")
     _write(demo / "tests/python/.env.local")
     _write(demo / "tests/cpp/test_demo.cpp", MAIN)
-    _write(root / "assets/datasets/coco/sample.jpg")
-    _write(root / "assets/datasets-test/coco/test.jpg")
-    _write(
-        root / "assets/datasets.txt",
-        "assets/datasets/coco/sample.jpg\nassets/datasets-test/coco/test.jpg\n",
-    )
-    _write(root / "assets/datasets/coco/private.jpg")
-    _write(root / "assets/datasets-test/coco/private.jpg")
+    _write(root / "assets/datasets/scenes/sample.jpg")
+    _write(root / "assets/datasets.txt", "assets/datasets/scenes/sample.jpg\n")
+    _write(root / "assets/datasets/scenes/private.jpg")
 
 
 def _build(root: Path) -> None:
@@ -194,7 +189,7 @@ def test_datasets_list_matches_tracked_samples():
     for rel in listed:
         assert (APPS_ROOT / rel).is_file(), f"missing listed sample: {rel}"
     tracked = subprocess.run(
-        ["git", "-C", str(APPS_ROOT), "ls-files", "assets/datasets", "assets/datasets-test"],
+        ["git", "-C", str(APPS_ROOT), "ls-files", "assets/datasets"],
         check=False,
         capture_output=True,
         text=True,
@@ -227,7 +222,7 @@ def test_package_apps_ships_runtime_and_test_layout(packaged):
         "prebuilt-apps/support/labels/coco80.txt",
         "prebuilt-apps/support/python/sima_examples/helpers.py",
         "prebuilt-apps/support/cpp/sima_examples/include/helpers.h",
-        "prebuilt-apps/assets/datasets/coco/sample.jpg",
+        "prebuilt-apps/assets/datasets/scenes/sample.jpg",
     ):
         assert member in runtime, member
     assert runtime[f"{demo}/src/cpp/pre-built/demo"][1] & stat.S_IXUSR
@@ -238,7 +233,6 @@ def test_package_apps_ships_runtime_and_test_layout(packaged):
         f"{demo}/tests/python/test_demo.py",
         "prebuilt-apps/support/cpp/CMakeLists.txt",
         "prebuilt-apps/support/cpp/sima_examples/testing/fixture.h",
-        "prebuilt-apps/assets/datasets-test/coco/test.jpg",
     ):
         assert member not in runtime, member
     assert not [name for name in runtime if name.endswith(("_unit_test", "_e2e_test"))]
@@ -251,7 +245,7 @@ def test_package_apps_ships_runtime_and_test_layout(packaged):
         "neat-apps-tests/examples/conftest.py",
         "neat-apps-tests/deps/manifest.json",
         "neat-apps-tests/scripts/download_models.sh",
-        "neat-apps-tests/assets/datasets-test/coco/test.jpg",
+        "neat-apps-tests/assets/datasets/scenes/sample.jpg",
     ):
         assert member in tests, member
     assert not [name for name in tests if name.endswith("/.env.local")]
