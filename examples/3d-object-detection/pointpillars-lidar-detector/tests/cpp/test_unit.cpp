@@ -63,17 +63,28 @@ pp::Box square(float x, float y, float length, float width, float yaw, float sco
   return {x, y, 0.0F, length, width, 1.0F, yaw, score, 0};
 }
 
-bool test_shipped_labels_list_the_classes_in_anchor_order() {
+bool test_shipped_config_is_one_the_application_supports() {
   const auto config = sima_examples::testing::shipped_config(kCommonDir / "config.yaml");
+  bool ok = true;
+  bool has_backbone = false;
   for (const auto& entry : config.mapping_list("model")) {
     if (entry.string("id") == "backbone") {
-      return expect_true(
-          sima_examples::load_labels(entry.string("labels")) ==
-              std::vector<std::string>{"Car", "Pedestrian", "Cyclist"},
-          "the backbone's label file lists Car, Pedestrian, Cyclist in anchor order");
+      has_backbone = true;
+      ok &= expect_true(sima_examples::load_labels(entry.string("labels")) ==
+                            std::vector<std::string>{"Car", "Pedestrian", "Cyclist"},
+                        "the backbone's label file lists its 3 classes in anchor order");
     }
   }
-  return expect_true(false, "the shipped config has a backbone entry");
+  ok &= expect_true(has_backbone, "the shipped config has a backbone entry");
+  const double min_score = config.number("inference.min_score");
+  const double nms_iou = config.number("inference.nms_iou");
+  const int max_detections = config.integer("inference.max_detections");
+  ok &=
+      expect_true(min_score > 0.0 && min_score < 1.0, "inference.min_score is above 0 and below 1");
+  ok &= expect_true(nms_iou >= 0.0 && nms_iou <= 1.0, "inference.nms_iou is from 0 to 1");
+  ok &= expect_true(max_detections >= 1 && max_detections <= pp::kPreNmsMax,
+                    "inference.max_detections is from 1 to the decode's candidate limit");
+  return ok;
 }
 
 bool test_scatter_writes_each_pillar_to_its_cell_and_clears_the_previous_frame() {
@@ -230,7 +241,7 @@ bool test_nms_keeps_the_best_of_overlapping_boxes() {
 } // namespace
 
 int main() {
-  bool ok = test_shipped_labels_list_the_classes_in_anchor_order();
+  bool ok = test_shipped_config_is_one_the_application_supports();
   ok &= test_scatter_writes_each_pillar_to_its_cell_and_clears_the_previous_frame();
   ok &= test_zero_deltas_decode_to_the_anchor_itself();
   ok &= test_deltas_move_and_scale_the_anchor();

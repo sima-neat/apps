@@ -184,7 +184,6 @@ The detections match the original FP32 model's. On 10 KITTI scans, 38 of the ori
 - `no .bin files in <folder>`: the folder holds no `.bin` file.
 - `<file>: <bytes> bytes is not a whole number of float32 x, y, z, intensity points`: the file is not a KITTI `.bin` file, or it is cut short.
 - `<file>: <count> points, more than the 262144 one frame may hold`: crop the scan, as [Prepare the Point Clouds](#prepare-the-point-clouds) says.
-- `<labels file> has <n> class names, not the backbone's 3`: `labels` names a file other than `support/labels/kitti3.txt`.
 - `a backbone output is <tensor>, not a head of <n> channels`: the backbone package is not the one [Prepare the Model](#prepare-the-model) describes.
 - `the backbone package returns <n> outputs, not the class, box, and direction heads`: the same cause.
 - If every frame reports 12,000 pillars and finds few boxes, the scans are not cropped to the camera's field of view.

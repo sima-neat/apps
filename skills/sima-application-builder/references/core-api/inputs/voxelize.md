@@ -12,7 +12,7 @@ It takes one sample of two tensors, in order: FP32 `points` `[N, 4]` and INT32 `
 
 ## When to use it
 
-Use it in front of a PointPillars pillar feature network compiled for `M` pillars of `T` points. The tensor that holds the pillar features on the grid, the canvas, comes from `SimaPillarScatter` or from your own code, after the pillar feature network.
+Use it in front of a PointPillars pillar feature network compiled for `M` pillars of `T` points. The tensor that holds the pillar features on the grid, the canvas, comes after the pillar feature network. For a BF16 network, build it in your own code, as `pointpillars-lidar-detector` does: `SimaPillarScatter` rejects that network's output, see Pitfalls.
 
 ## Minimal example
 
@@ -67,6 +67,7 @@ C++ adds the node with `nodes::SimaVoxelize(options)`, Python with `pyneat.nodes
 - **The fourth point channel is passed on unchanged.** Core calls it the sweep time offset, and KITTI files hold intensity there. `SimaVoxelize` copies it into the features as it is, so a model trained on intensity reads intensity.
 - **A model's `Input` refuses the pillars in CPU memory.** Pushed from a separate graph into the pillar feature network's graph, they failed with `[runtime.element_failed] InputStream::try_push_message: CPU-backed Tensor pushed into a device-visible EV74/DMS route` on Neat Core 0.6.2. Fix: give the voxelize graph's `Output` `placement = OutputPlacement::DSP`, see [Output](../outputs/output-node.md). With Core develop on a DevKit, the pillars then went in with no copy, and voxelize plus the pillar feature network took 6.0 ms.
 - **Build the pillar feature network's run from a `SimaVoxelize` output.** A pushed tensor must match the one the run was built from in shape and layout. On Neat Core 0.6.2, a run built from a plain `[1, 12000, 32, 10]` tensor refused the DSP target's pillars with `tensor changes are not supported`: they came as `[12000, 32, 10]` with an `HWC` layout. Build the run from one voxelize result, for example of zero points.
+- **`SimaPillarScatter` rejects a BF16 pillar feature network's output.** On a DevKit with Neat Core 0.6.2, a graph of `Input` → `SimaPillarScatter` → `Output` fed with the network's MLA output failed at `build` on the CPU and DSP targets: `[misconfig.pipeline_shape] Graph::build(input): contract compilation failed`, `SimaPillarScatter ingress requires typed single-plane tensors; detessellate image/tile inputs first`. The same graph built and ran with a BF16 tensor made by `Tensor::from_vector`. Fix: scatter the features in your own code: each pillar's row of features goes to its `coordinates` cell of a zeroed canvas, as `pointpillars-lidar-detector` does in `utils/pillars.h`.
 - **`SimaVoxelize` and the pillar feature network in one graph lose the coordinates.** On Neat Core 0.6.2 they built and ran together, but the graph's output held only the features. The scatter needs `coordinates` and `count`, so keep `SimaVoxelize` in its own graph.
 
 ## Used in

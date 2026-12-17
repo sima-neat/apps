@@ -242,24 +242,11 @@ int run_app(const fs::path& config_path) {
   }
   const auto& pfn_entry = sima_examples::lookup("model.id", "pfn", models);
   const auto& backbone_entry = sima_examples::lookup("model.id", "backbone", models);
-  const std::string labels_path = backbone_entry.string("labels");
-  const std::vector<std::string> labels = sima_examples::load_labels(labels_path);
-  if (labels.size() != static_cast<std::size_t>(pp::kNumClasses)) {
-    throw std::runtime_error(labels_path + " has " + std::to_string(labels.size()) +
-                             " class names, not the backbone's " + std::to_string(pp::kNumClasses));
-  }
+  const std::vector<std::string> labels =
+      sima_examples::load_labels(backbone_entry.string("labels"));
   const auto min_score = static_cast<float>(config.number("inference.min_score"));
   const auto nms_iou = static_cast<float>(config.number("inference.nms_iou"));
   const int max_detections = config.integer("inference.max_detections");
-  if (!(min_score > 0.0F && min_score < 1.0F)) {
-    throw std::runtime_error("inference.min_score must be above 0 and below 1");
-  }
-  if (!(nms_iou >= 0.0F && nms_iou <= 1.0F)) {
-    throw std::runtime_error("inference.nms_iou must be from 0 to 1");
-  }
-  if (max_detections < 1) {
-    throw std::runtime_error("inference.max_detections must be at least 1");
-  }
   const float min_logit = pp::min_logit(min_score);
   const std::vector<fs::path> frames = point_cloud_paths(config.string("input.source"));
   const fs::path output_dir = config.string("output.dir");
