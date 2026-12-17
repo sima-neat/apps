@@ -65,9 +65,10 @@ which it found nothing. Read the counts the example prints, and decide from `Exp
 what they should be. Zero can be right, such as zero defects on good parts. Zero objects on a
 video full of them means that the example is broken.
 
-When the example prints no counts, report that the run confirmed only the delivery. Ask the user
-to look at the Insight link, and run the example's end-to-end tests with
-[`apps-test`](../../apps-test/SKILL.md), which check the results.
+When the example prints no counts, [read its metadata](insight.md#read-the-metadata), or run its
+end-to-end tests with [`apps-test`](../../apps-test/SKILL.md), which check the results. Without
+either, report that the run confirmed only the delivery, and ask the user to look at the Insight
+link.
 
 ## Failures
 
