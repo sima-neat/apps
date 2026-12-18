@@ -70,7 +70,7 @@ sima-cli models download --id cohere_transcribe_2_0_nano --variant w8a16
 unzip -o models/cohere_transcribe_2_0_nano/w8a16/cohere_transcribe_2_0_nano_w8a16_default.zip -d models/cohere_transcribe_2_0_nano/w8a16
 ```
 
-The ZIP file holds the encoder package, `cohere_transcribe_2_0_nano_w8a16_mpk.tar.gz`, and beside it a `model/` folder with the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder step, `decoder_cpu_int8.onnx`. Keep them as the ZIP file unpacks them.
+The ZIP file holds the encoder package, `cohere_transcribe_2_0_nano_w8a16_mpk.tar.gz`, and beside it a `model/` folder with the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder step, `decoder_cpu_int8.onnx`. Keep them as the ZIP file unpacks them. The `licenses/` folder holds the model's license.
 
 `model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
 
