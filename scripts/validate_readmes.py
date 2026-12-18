@@ -488,7 +488,7 @@ def validate_install_workflow(
 def validate_readme(readme_path: Path) -> list[str]:
     """Validate a single README.md. Returns list of error strings."""
     errors = []
-    content = readme_path.read_text()
+    content = readme_path.read_text(encoding="utf-8")
 
     # Check required sections
     sections, section_order = parse_sections(content)

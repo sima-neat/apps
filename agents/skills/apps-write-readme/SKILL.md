@@ -26,16 +26,24 @@ findings. Leave the README unchanged.
 ## Write or rewrite a README
 
 1. **Read what the README must state.** Read the example's config, its entrypoints, the output
-   of a real run, the current README, and the contract. List each key the customer edits, each
+   of a real run, the current README, the contract, the template, and the language rules. Read
+   the [requirements](../../../skills/sima-run-example/references/requirements.md) of
+   `sima-run-example` too. For each sentence about what Core does, also read its Core API page.
+   The other skills that this skill links are for the tasks they name: drawing the topology,
+   describing the pull request, and reviewing it. List each key the customer edits, each
    input, each command, and each line and file the run produces. The step is done when every
    item on the list has a source in the config, the code, a real run, this repository, or a
-   public SiMa repository or documentation page.
+   public SiMa repository or documentation page. A value that the template, the contract, or
+   this skill shows as an example, such as a catalog video name, is not a source for the
+   example.
 2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
    rewrite it, to move it to the section that owns it, to replace it with a link to the file
    that owns the fact, or to delete it, as [Keep](#keep) and [Leave out](#leave-out) say.
    Rewrite a sentence whose fact is right and whose detail is wrong. If none of the sources in
-   step 1 supports a sentence, delete or replace it. The step is done when each sentence has a
-   mark and you can name the reader who would stop without it.
+   step 1 supports a sentence, delete or replace it. For a sentence that holds a condition,
+   such as a size limit or a codec, list each input type and mode it applies to. After step 3,
+   check that the condition stands beside each of them. The step is done when each sentence
+   has a mark and you can name the reader who would stop without it.
 3. **Write the sections.** Start from the [template](../../../examples/TEMPLATE_README.md) and
    write the sections in the contract's order, with the additions in
    [Section notes](#section-notes). The step is done when each section from `Prerequisites` to
@@ -48,24 +56,28 @@ findings. Leave the README unchanged.
    video and its FPS for a stream, the folder under `assets/datasets/` that `input.source` or
    `io.input_dir` holds, how to find the camera for a camera input, every `Prepare` section
    that makes a file the run reads, and what `Expected Result` says to check. When no catalog
-   video fits a stream, the README names the video to use instead. For any other input kind,
+   video fits a stream, the README names the video to use instead. When no source names the
+   catalog video, choose one as
+   [Choose a catalog video](../../../skills/sima-run-example/references/insight.md#choose-a-catalog-video)
+   says. Mark the choice `not verified` in the pull request. For any other input kind,
    the README gives what the table of requirements asks for.
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and
    tables outside code blocks and inline code hold no semicolon and no em dash, and each fact
    appears once.
 6. **Read it as the customer.** Run each command from the installed package as written. If you
-   cannot run it, mark it `not verified` in the pull request, or in the review report when
-   there is no pull request. Delete each sentence whose removal changes nothing the customer
-   does. After the last edit in steps 4 to 6, run `python3 scripts/validate_readmes.py` again.
-   If it reports an error, fix it in the changed README before you run the validator again.
-   The step is done when every command ran or is marked, every sentence left has a reader who
-   needs it, and the validator passes.
+   cannot run it, mark it `not verified` in the pull request. When there is no pull request,
+   mark it in the review report, or in the message that hands over the draft. Delete each
+   sentence whose removal changes nothing the customer does. After the last edit in steps 4 to
+   6, run `python3 scripts/validate_readmes.py` again. If it reports an error, fix it in the
+   changed README before you run the validator again. The step is done when every command ran
+   or is marked, every sentence left has a reader who needs it, and the validator passes.
 
 ## Keep
 
-- Keep every value, condition, exception, and failure the customer meets, with its fix, in the
-  step where it happens.
+- Keep every value, condition, exception, and failure the customer meets, with its fix. Put the
+  fix in the section where the customer sets what causes it, as
+  [Fixes beside a step](#section-notes) says.
 - Keep every key the customer edits, with its value or the place the value comes from.
 - Keep every `Prepare` section that makes a file or folder the run reads, such as a memory bank
   or a gallery, with its commands as written, because `sima-run-example` runs each one.
@@ -86,9 +98,13 @@ Each item names where its text goes instead.
   [Section notes](#section-notes) lists stays.
 - **Flags a script sets.** Options that a launcher script or the installer passes, and that the
   customer never changes, stay in the script.
-- **Debug and tuning options.** An option that exists for debugging or tuning stays in its
-  config comment. A tuning step the customer needs goes in the step it changes, with the
-  condition that calls for it.
+- **Debug and tuning options.** An option that exists only for debugging stays in its config
+  comment. A customer may change a tuning key because of what the output shows, such as
+  missing results or duplicate boxes. Keep that key as a `Configure` bullet that names the
+  symptom first: "If `<symptom>`, lower or raise `<key>`." When you rewrite a README, keep each
+  such hint, also one from a `Troubleshooting` section. For example, keep "If duplicate boxes
+  remain on one face, lower `inference.nms_iou`." A tuning key with no symptom the customer
+  can see stays in its config comment.
 - **The config in prose.** A sentence that retells a key's shipped value names the key
   instead, because the example's config is the source of truth, as
   [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says. When the customer sets that
@@ -103,9 +119,12 @@ Each item names where its text goes instead.
   `Concept` explains why the example is efficient without figures. A hardware or protocol limit
   is a condition, so it stays once, in the step where it applies.
 - **Test requirements.** A threshold that only the tests enforce stays in the tests.
-- **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets. Queue
-  depths, buffer counts, pixel formats, preprocessing constants, and the reason Core lacks a
-  feature stay in the code.
+- **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets, and the
+  Neat API choice that [Section notes](#section-notes) asks it to explain. Name that choice as
+  its Core API page names it, such as `preprocess.kind = Image`, `ResizeMode::Crop`, or
+  `NormalizePreset::ImageNet`. Say what it removes from the application code. Queue depths,
+  buffer counts, pixel formats, channel order, interpolation, mean and scale values, other
+  preprocessing constants, and the reason Core lacks a feature stay in the code.
 - **Sections the contract does not list.** When you rewrite an existing README, handle each
   such section as the list below says, because the
   [contract](../../../CONTRIBUTING.md#readme-contract) says a rewritten README adds none:
@@ -134,7 +153,12 @@ These notes add to the contract and do not repeat it.
   other README depend on them. A change to that text starts in the template and the contract.
 - Adapt the rest of the template to the example. Keep a "Set ..." line only when the shipped
   config still needs that edit, and delete a template line that the example does not need.
-  When the README repeats a fact that the fixed text states, delete the README's copy.
+  Delete each template line that speaks to the writer, such as "Use this form when ...",
+  "Use this form only when ...", "Replace `<model-file>` ...", and "Keep this section only
+  when ...". Keep the fact such a line carries as a sentence for the customer. For example,
+  write "The model package comes from the Model Zoo release below, which can differ from the
+  installed platform version." When the README repeats a fact that the fixed text states,
+  delete the README's copy.
 - `Concept`: after the summary and the image, or one image per input mode, say in a few
   sentences what the application does with each input. Then explain, from the image, a Neat
   API choice the reader can reuse and what it saves, such as one RTSP connection per camera
@@ -147,10 +171,15 @@ These notes add to the contract and do not repeat it.
   [Where the facts come from](../../references/core-api-pages.md#where-the-facts-come-from)
   says.
 - `Prepare the Model`: use the template's form for each source the models come from, the model
-  browser or the Model Zoo, and delete a form that no model uses. For a direct artifact, an
-  example's own installer, or a GenAI setup script, write that source's commands in its place.
-  [Model Documentation](../../../CONTRIBUTING.md#model-documentation) lists the sources and
-  what the section names.
+  browser or the Model Zoo, and delete a form that no model uses. Give ready commands for
+  every model in the table, because `sima-run-example` runs each command as written. Write a
+  full command block for each model, or one `for` loop over all the models in the table. Write
+  no placeholder in a command. Do not write "replace `<a>` with `<b>`" in place of a command.
+  When the table names variants, such as `w8a8` or `w16a16`, explain each in one sentence at
+  its first use, as the [language rules](../../references/writing.md#language) ask. For a
+  direct artifact, an example's own installer, or a GenAI setup script, write that source's
+  commands in its place. [Model Documentation](../../../CONTRIBUTING.md#model-documentation)
+  lists the sources and what the section names.
 - `Prepare the Input`: write it only when the run reads an input that must be prepared first,
   such as an RTSP stream from the Insight catalog, with the commands that prepare it. Other
   `Prepare` sections stay as **Sections the contract does not list** says.
@@ -165,7 +194,9 @@ These notes add to the contract and do not repeat it.
   its own bullet that names the condition first. A key that a `Prepare` section sets stays in
   that section.
 - `Expected Result`: in one to three sentences, say what success looks like: what each Insight
-  channel shows, or which files to check, by folder and file name pattern. Show no startup log.
+  channel shows, or which files to check, by folder and file name pattern. Each sentence
+  states one thing to check. When more than three remain, delete the ones the customer needs
+  least, and do not join them into one sentence. Show no startup log.
   Say which output is normal, such as no result for one input. Base it on a real run. If no run
   checked it, mark it `not verified` in the pull request. A `Prepare` section says what its
   commands make, such as a file or a folder, in the same way.
@@ -177,16 +208,20 @@ These notes add to the contract and do not repeat it.
   Core version. When the source of a figure does not name one, keep the figure and say so in the
   pull request. Give the figures in one table, with the conditions above it.
 - Fixes beside a step: the README has no troubleshooting section. For each common mistake that
-  stops the run, write its fix in the step where it happens, with the condition first and then
-  the fix. Name the mistake by the error or warning that the example's code or the shared code
-  in `support/` prints, or by the symptom the customer sees. When the code adds
-  the same prefix to every message, such as `[ERR] `, say so in one sentence and leave the
-  prefix out of each quote. Copy the rest of each message from the code exactly as the code
-  prints it, with a placeholder for each part that changes. When C++ and Python print
-  different text, quote both. When only one language prints it, name that language. For an
-  error that Core, Python, or the operating system prints, or a traceback, describe the
-  condition, and quote text only from a real run. In a review, mark such a quote that no run
-  shows `not verified`.
+  stops the run, write its fix in the section where the customer sets what causes it. Write
+  the condition first and then the fix. A missing or wrong model file goes in
+  `Prepare the Model`, a key in `Configure`, and an input in `Prepare the Input`. Write a fix in
+  `Run` only when the run command itself causes the mistake. Name the mistake by the error or
+  warning that the example's code or the shared code in `support/` prints, or by the symptom
+  the customer sees. When the code adds the same prefix to every message, such as `[ERR] `,
+  say so in one sentence and leave the prefix out of each quote. When only one language adds a
+  prefix, or each language adds its own, name each language and its prefix in that sentence.
+  Put the sentence in the first section that quotes a message, before the first quote. Copy
+  the rest of each message from the code exactly as the code prints it, with a placeholder for
+  each part that changes. When C++ and Python print different text, quote both. When only one
+  language prints it, name that language. For an error that Core, Python, or the operating
+  system prints, or a traceback, describe the condition, and quote text only from a real run.
+  In a review, mark such a quote that no run shows `not verified`.
 
 ## Examples
 
@@ -217,3 +252,6 @@ These notes add to the contract and do not repeat it.
 - In the README, write each paragraph and each list item on one line, as the template does.
 - Name each thing as the config, the code, and Insight name it, and keep that name in every
   section.
+- Write about the example, not about this skill. Name the choice and what it does, such as
+  "`preprocess.kind = Image` lets `model.run()` take each image at its own size." Never use
+  this skill's terms, such as "The choice to reuse is ...".
