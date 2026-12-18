@@ -83,7 +83,9 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
   action the README does not call for.
 - If a step fails, report the cause. Do not build from source, change the example, or use a Core
   that does not match.
-- Never stop or reassign an Insight stream you did not start.
+- Never stop or reassign an Insight stream you did not start. The one exception is a `stopped`
+  slot that holds a file: use it only with the user's yes, and assign its `file` and `fps` again
+  after the run (see `references/insight.md`). Never take a `playing`, `external`, or `pulled` slot.
 - If the README and the config disagree, follow the config and report the difference.
 
 ## Examples with their own steps
