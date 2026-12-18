@@ -1,5 +1,6 @@
 """End-to-end tests: each scoped model transcribes the shipped WAV file, printing growing text,
-and Whisper small translates it into English.
+its language-label file lists the languages of its package, and Whisper small translates the file
+into English.
 
 tests/test-scope.yaml names the models, and scripts/download_models.sh stages each one under the
 models folder as the CLI delivers it, `<name>/w8a16/`: a Whisper folder, whose manifest.json is the
@@ -10,6 +11,7 @@ Cohere. Run them through tests/test.sh, which also installs the example's requir
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +23,9 @@ APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 # Whisper small's folder under the models folder, as the scope stages it. Only it translates.
 WHISPER_SMALL = Path("whisper_small") / "w8a16"
+LABELS_DIR = APPS_ROOT / "support" / "labels"
+# Whisper's language tokens in tokenizer.json, <|en|> to <|su|>: the 99 every Whisper model has.
+WHISPER_LANGUAGE_TOKEN_IDS = range(50259, 50358)
 # Phrases every model writes once, in the order the sample says them: at least two from each of
 # its four recordings, so the words on both sides of each model's cuts are checked.
 EXPECTED_WORDS = (
@@ -48,7 +53,7 @@ def model_settings(model_path: Path) -> dict[str, str]:
 
 
 def test_transcribes_the_sample(e2e_model_path, test_timeout_ms, e2e_config_writer):
-    # Cohere detects no language, and the sample is English.
+    # The example names the language for Cohere, and the sample is English.
     config = e2e_config_writer(
         {"model": model_settings(e2e_model_path), "inference": {"language": "en"}}
     )
@@ -56,6 +61,23 @@ def test_transcribes_the_sample(e2e_model_path, test_timeout_ms, e2e_config_writ
     transcript = read_transcript(run_main(config, test_timeout_ms))
 
     assert_words_once_in_order(transcript)
+
+
+def test_language_file_lists_the_languages_of_the_package(e2e_model_path):
+    package = e2e_model_path.parent
+    if model_settings(e2e_model_path)["id"] == "whisper":
+        tokenizer = json.loads((package / "devkit" / "tokenizer.json").read_text(encoding="utf-8"))
+        tokens = {token["id"]: token["content"] for token in tokenizer["added_tokens"]}
+        # Each token is a code between <| and |>. The file ends with auto, which is no token.
+        codes = [tokens[token_id][2:-2] for token_id in WHISPER_LANGUAGE_TOKEN_IDS] + ["auto"]
+        labels = LABELS_DIR / "whisper_languages.txt"
+    else:
+        processor = json.loads(
+            (package / "model" / "processor_config.json").read_text(encoding="utf-8")
+        )
+        codes = processor["prompt_slots"]["language"]["values"]
+        labels = LABELS_DIR / "cohere_languages.txt"
+    assert labels.read_text(encoding="utf-8").splitlines() == codes
 
 
 def test_whisper_small_translates_the_sample(

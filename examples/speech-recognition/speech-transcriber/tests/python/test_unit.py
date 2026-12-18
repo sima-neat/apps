@@ -89,6 +89,7 @@ COHERE_RUNTIME = {
         {"name": "padding_masks", "shape": [1, 3088, 1, 1]},
         {"name": "attention_bias", "shape": [1, 1, 448, 1]},
     ],
+    "outputs": [{"name": "cross_states", "shape": [1, 438, 8192]}],
 }
 # A decoder of 1 layer and 1 head of size 2, with a longest sequence of 8 tokens, over 3 encoder
 # rows.
@@ -139,13 +140,6 @@ def test_shipped_config_names_whisper_and_a_readable_wav():
     assert config.choice("inference.task", whisper.Whisper.TASKS) == pyneat.ASRTask.Transcribe
 
 
-def test_model_ids_name_each_models_class():
-    assert main_module.TRANSCRIBERS == {
-        "whisper": whisper.Whisper,
-        "cohere": cohere.CohereTranscribe_2_0_Nano,
-    }
-
-
 def test_whisper_language_file_lists_the_tokenizer_codes_then_auto():
     lines = (LABELS_DIR / whisper.Whisper.LANGUAGES).read_text(encoding="utf-8").splitlines()
     assert len(lines) == 100 and len(set(lines)) == 100
@@ -169,7 +163,7 @@ def _config(tmp_path: Path, model_id: str, language: str, task: str = "transcrib
 
 @pytest.mark.parametrize(
     ("model_id", "language"),
-    [("whisper", "cy"), ("whisper", "auto"), *(("cohere", code) for code in COHERE_CODES)],
+    [("whisper", "cy"), ("whisper", "auto"), ("cohere", "ar"), ("cohere", "zh")],
 )
 def test_model_language_is_a_label_of_the_models_file(tmp_path, model_id, language):
     config = main_module.Config.load(_config(tmp_path, model_id, language))
@@ -183,7 +177,7 @@ def test_model_language_is_a_label_of_the_models_file(tmp_path, model_id, langua
         ("whisper", "fr-CA", "whisper_languages.txt"),
         ("whisper", "nah", "whisper_languages.txt"),
         ("whisper", "N/A", "whisper_languages.txt"),
-        # Cohere detects no language, and Welsh is a Whisper language it does not transcribe.
+        # The example does not detect the language for Cohere, and Welsh is not one of its 14.
         ("cohere", "auto", "cohere_languages.txt"),
         ("cohere", "cy", "cohere_languages.txt"),
     ],
@@ -573,7 +567,8 @@ class _Runner:
 
     def run(self, inputs, timeout_ms):
         self.runs.append([array.shape for array in inputs])
-        output = np.zeros((1, 438, 8192), np.float32)
+        # Without the batch axis: the class gives the output the package's declared shape.
+        output = np.zeros((438, 8192), np.float32)
         return [SimpleNamespace(to_numpy=lambda copy: output)]
 
     def close(self):

@@ -11,7 +11,7 @@ input:
 
 inference:
   # Spoken language: a code from the model's file in support/labels/, whisper_languages.txt or
-  # cohere_languages.txt, such as en or de. For Whisper, auto detects it; Cohere needs the code.
+  # cohere_languages.txt, such as en or de. For Whisper, auto detects it; for Cohere, name the code.
   # Keep the quotes: YAML reads the bare Norwegian code no as false.
   language: "auto"
   # transcribe, or translate into English. Only Whisper small translates.

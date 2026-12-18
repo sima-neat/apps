@@ -7,7 +7,7 @@
     {"id": "asr", "label": "ASRModel", "kind": "neat", "row": 2, "col": 0},
     {"id": "words", "label": "Join the text pieces", "kind": "app", "row": 3, "col": 0},
     {"id": "terminal", "label": "Terminal", "kind": "external", "row": 4, "col": 0},
-    {"id": "features", "label": "Audio clips to features", "kind": "app", "row": 1, "col": 1},
+    {"id": "features", "label": "Cut clips, compute features", "kind": "app", "row": 1, "col": 1},
     {"id": "encoder", "label": "Model", "kind": "neat", "detail": "Cohere Transcribe encoder", "row": 2, "col": 1},
     {"id": "decode", "label": "Decode text on the CPU", "kind": "app", "row": 3, "col": 1}
   ],

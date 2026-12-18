@@ -50,7 +50,7 @@ class Frontend:
 class CohereTranscribe_2_0_Nano:  # noqa: N801 - named for the model
     """Transcribes a recording clip by clip, in the language the prompt names."""
 
-    # Cohere's language-label file: the languages its prompt takes. It detects none itself.
+    # Cohere's language-label file: the languages its prompt names. The example always names one.
     LANGUAGES = "cohere_languages.txt"
     # The only inference.task value: Cohere does not translate.
     TASKS = {"transcribe": "transcribe"}
@@ -71,6 +71,7 @@ class CohereTranscribe_2_0_Nano:  # noqa: N801 - named for the model
         """Yield the text so far after each clip of the audio."""
         runtime = self.runtime
         input_names = [port["name"] for port in runtime["inputs"]]
+        output_shape = runtime["outputs"][0]["shape"]
         texts = []
         runner = None
         try:
@@ -86,8 +87,8 @@ class CohereTranscribe_2_0_Nano:  # noqa: N801 - named for the model
                 inputs = [arrays[name] for name in input_names]
                 runner = runner or self.model.build(inputs)
                 outputs = runner.run(inputs, ENCODER_TIMEOUT_MS)
-                # A copy, so no array keeps the output buffer from the next call.
-                cross_states = outputs[0].to_numpy(copy=True)
+                # A copy, so no array keeps the output buffer from a later call.
+                cross_states = outputs[0].to_numpy(copy=True).reshape(output_shape)
                 valid_rows = math.ceil(len(features) / runtime["subsampling_factor"])
                 text = self.decoder.decode(cross_states, valid_rows)
                 if text:
@@ -151,7 +152,9 @@ def read_frontend(package: Path, settings: dict) -> Frontend:
 def log_mel(audio: np.ndarray, frontend: Frontend) -> np.ndarray:
     """Log-mel features of one clip, (frames, mel bins), one frame per hop. The clip gets half a
     transform of zeros on each side."""
-    # Imported here, so the Whisper route runs without SciPy.
+    # SciPy's transform keeps float32, as the reference implementation's does: NumPy's rounds
+    # differently, and the features then no longer equal the reference's. Imported here, so the
+    # Whisper route runs without SciPy.
     from scipy.fft import rfft
 
     audio = np.asarray(audio, dtype=np.float32)

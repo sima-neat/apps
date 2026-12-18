@@ -1,5 +1,4 @@
-"""Transcribe a 16 kHz mono WAV file with Whisper or Cohere Transcribe, and print the text as the
-model writes it.
+"""Transcribe a 16 kHz mono WAV file with Whisper or Cohere Transcribe, and stream the text.
 
 Each model's class in utils/ holds its whole Neat flow, because each model splits the audio, runs,
 and decodes in its own way.
