@@ -2,9 +2,9 @@
 # and save each frame's 3D boxes as JSON and a bird's-eye-view PNG.
 model:                          # One entry per stage; a relative path starts at this file.
   - id: pfn                     # Pillar feature network, run on the pillars of each frame.
-    path: ../../../../../models/pointpillars/w16a16/pointpillars_pfn_w16a16_mpk.tar.gz
+    path: ../../../../../models/pointpillars/w16a16/pointpillars_w16a16_pfn_mpk.tar.gz
   - id: backbone                # Backbone and detection head, run on the bird's-eye-view canvas.
-    path: ../../../../../models/pointpillars/w16a16/pointpillars_backbone_w16a16_mpk.tar.gz
+    path: ../../../../../models/pointpillars/w16a16/pointpillars_w16a16_backbone_mpk.tar.gz
     labels: support/labels/kitti3.txt  # Class names in the head's anchor order.
 
 input:

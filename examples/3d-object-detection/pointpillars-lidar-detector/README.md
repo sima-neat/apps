@@ -35,7 +35,7 @@ The preview is the application's image of a synthetic street scan with five cars
 
 - Neat Core newer than 0.6.2, which `sima-cli neat install apps` offers. The example uses `OutputPlacement`, which 0.6.2 lacks.
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- The two PointPillars model packages, as [Prepare the Model](#prepare-the-model) says.
+- The two PointPillars model packages you compiled, as [Prepare the Model](#prepare-the-model) describes.
 - LiDAR point clouds as KITTI `.bin` files, as [Prepare the Point Clouds](#prepare-the-point-clouds) says.
 
 ## Install Apps
@@ -54,26 +54,22 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The model browser offers no PointPillars package. The available PointPillars weights were trained on the KITTI dataset, whose license allows only non-commercial use. SiMa.ai therefore publishes no compiled package of them. You build the two packages yourself, and the license of your weights and data binds them.
+The available PointPillars weights were trained on the [KITTI dataset](https://www.cvlibs.net/datasets/kitti/), whose license, [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), allows only non-commercial use. SiMa.ai therefore publishes no compiled PointPillars package, and the model browser does not offer one for download. To run this example, compile the model from its recipe in the [models repository](https://github.com/sima-neat/models/tree/main/models/pointpillars). Use a machine with the Model Compiler, such as the Neat SDK. Review the license terms to confirm that they permit your intended use.
 
-The example needs PointPillars as OpenPCDet's `tools/cfgs/kitti_models/pointpillar.yaml` defines it, cut into two networks:
+Follow [Getting started](https://github.com/sima-neat/models/blob/main/docs/getting-started.md) in the models repository with model ID `pointpillars` and build profile `w16a16`. That guide converts the checkpoint to ONNX and compiles it into model packages. The recipe has two components, `pfn` and `backbone`, and writes one package for each. `w16a16` declares no calibration dataset, so the build needs only the public checkpoint the recipe pins and no SiMa.ai access.
 
-- The pillar feature network is the model's `PillarVFE` layer, without the decoration that `SimaVoxelize` does. Export its linear layer as a 1 x 1 convolution, then batch normalization, ReLU, and a max over the 32 points.
-- The backbone is the model's 2D backbone and anchor head. Its input is the scattered canvas, so the cut leaves the scatter out.
+The compile writes `build/pointpillars/w16a16/pfn/pointpillars_w16a16_pfn_mpk.tar.gz` and `build/pointpillars/w16a16/backbone/pointpillars_w16a16_backbone_mpk.tar.gz`.
 
-| Package | ONNX input | ONNX outputs, in order |
-| --- | --- | --- |
-| `pointpillars_pfn_w16a16_mpk.tar.gz` | `pillars` `[1, 10, 12000, 32]` | `pillar_features` `[1, 64, 12000, 1]` |
-| `pointpillars_backbone_w16a16_mpk.tar.gz` | `bev` `[1, 64, 496, 432]` | `cls` `[1, 18, 248, 216]`, `box` `[1, 42, 248, 216]`, `dir` `[1, 12, 248, 216]` |
+Both packages take and return BF16 tensors in NHWC layout. The application reads only `w16a16` packages, because it writes and reads BF16 tensors.
 
-The ONNX graphs are NCHW, and the compiled packages take and return NHWC tensors. Compile each graph with the Model Compiler with BF16 weights and activations (`w16a16`), which needs no calibration. The packages then take and return BF16 tensors at the MLA. The application reads only `w16a16` packages, because it writes and reads BF16 tensors. A `w8a8` build takes INT8 pillars.
+If you compiled the model on another machine, copy both packages to the DevKit first, for example with `scp build/pointpillars/w16a16/*/pointpillars_w16a16_*_mpk.tar.gz <user>@<devkit-ip>:<path>/`.
 
-If you have the packages on another machine, copy them to the DevKit first, for example with `scp pointpillars_*_w16a16_mpk.tar.gz <user>@<devkit-ip>:<path>/`. Then copy them into `models/pointpillars/w16a16/` under `prebuilt-apps/`. In the commands below, `<path>` is the folder on the DevKit that holds them:
+Then copy the files into `models/pointpillars/w16a16/` under `prebuilt-apps/`. In the commands below, `<path>` is the folder on the DevKit that holds both packages. From `prebuilt-apps/`:
 
 ```bash
 mkdir -p models/pointpillars/w16a16
-cp <path>/pointpillars_pfn_w16a16_mpk.tar.gz models/pointpillars/w16a16/
-cp <path>/pointpillars_backbone_w16a16_mpk.tar.gz models/pointpillars/w16a16/
+cp <path>/pointpillars_w16a16_pfn_mpk.tar.gz models/pointpillars/w16a16/
+cp <path>/pointpillars_w16a16_backbone_mpk.tar.gz models/pointpillars/w16a16/
 ```
 
 The packaged config already points to both files. A relative `path` in a `model` entry starts at the config file. From `${APP_DIR}/src/common/`, `../../../../../models/` is `prebuilt-apps/models/`.
@@ -185,7 +181,7 @@ The detections match the original FP32 model's. On 10 KITTI scans, 38 of the ori
 - `no .bin files in <folder>`: the folder holds no `.bin` file.
 - `<file>: <bytes> bytes is not a whole number of float32 x, y, z, intensity points`: the file is not a KITTI `.bin` file, or it is cut short.
 - `<file>: <count> points, more than the 262144 one frame may hold`: crop the scan, as [Prepare the Point Clouds](#prepare-the-point-clouds) says.
-- `a backbone output is <tensor>, not a head of <n> channels`: the backbone package is not the one [Prepare the Model](#prepare-the-model) describes.
+- `a backbone output is <tensor>, not a head of <n> channels`: the backbone package is not the `w16a16` `backbone` package that [Prepare the Model](#prepare-the-model) compiles.
 - `the backbone package returns <n> outputs, not the class, box, and direction heads`: the same cause.
 - If every frame reports 12,000 pillars and finds few boxes, the scans are not cropped to the camera's field of view.
 
