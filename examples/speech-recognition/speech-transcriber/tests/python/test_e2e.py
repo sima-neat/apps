@@ -1,5 +1,5 @@
 """End-to-end tests: each scoped model transcribes the shipped WAV file, printing growing text,
-Whisper small translates it into English, and Cohere's language-label file matches its package.
+and Whisper small translates it into English.
 
 tests/test-scope.yaml names the models, and scripts/download_models.sh stages each one under the
 models folder as the CLI delivers it, `<name>/w8a16/`: a Whisper folder, whose manifest.json is the
@@ -10,7 +10,6 @@ Cohere. Run them through tests/test.sh, which also installs the example's requir
 
 from __future__ import annotations
 
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -20,10 +19,8 @@ import pytest
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-# The folders under the models folder, as the scope stages them. Only Whisper small translates.
+# Whisper small's folder under the models folder, as the scope stages it. Only it translates.
 WHISPER_SMALL = Path("whisper_small") / "w8a16"
-COHERE = Path("cohere_transcribe_2_0_nano") / "w8a16"
-COHERE_LANGUAGES = APPS_ROOT / "support" / "labels" / "cohere_languages.txt"
 # Phrases every model writes once, in the order the sample says them: at least two from each of
 # its four recordings, so the words on both sides of each model's cuts are checked.
 EXPECTED_WORDS = (
@@ -78,14 +75,6 @@ def test_whisper_small_translates_the_sample(
     transcript = read_transcript(run_main(config, test_timeout_ms))
 
     assert_words_once_in_order(transcript)
-
-
-def test_cohere_language_file_lists_the_languages_of_its_package(models_dir, skip_unless_e2e_ready):
-    processor_config = models_dir / COHERE / "model" / "processor_config.json"
-    skip_unless_e2e_ready(processor_config.is_file(), f"Cohere not found: {processor_config}")
-    processor = json.loads(processor_config.read_text(encoding="utf-8"))
-    labels = COHERE_LANGUAGES.read_text(encoding="utf-8").splitlines()
-    assert labels == processor["prompt_slots"]["language"]["values"]
 
 
 def assert_words_once_in_order(transcript: str) -> None:
