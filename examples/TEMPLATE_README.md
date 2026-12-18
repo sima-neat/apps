@@ -36,7 +36,7 @@ Add an application-specific image under `portal/assets/examples/<category>/<exam
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -87,9 +87,9 @@ Set `model.path` in the example config to the downloaded package.
 
 Keep this section only when the run reads an input that must be prepared first, such as an RTSP stream from the Insight catalog. For an RTSP stream, use this form.
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `<source_id>/<profile>/<profile>_<codec>.mp4` from the catalog, start it at `<fps>` FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.mp4` from the catalog, start it at `<fps>` FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
 
-Name the catalog video by its `path` in Insight's `/api/media-catalog`, such as `parking_garage_cars/1080p30/1080p30_h264.mp4`. When no catalog video fits, say so, and say what video to use.
+Name the catalog video by the file name that Insight saves it under, such as `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`. When no catalog video fits, say so, and say what video to use.
 
 ## Configure
 
@@ -124,3 +124,7 @@ python3 ${APP_DIR}/src/python/main.py \
 ## Expected Result
 
 <In one to three sentences, say what success looks like. For Insight, say what appears on each channel, such as the video with detection boxes. For files, name the output folder and the file name pattern, such as one `<image>_<model>.png` in `output.dir` per input image. Show no startup log.>
+
+## Performance
+
+Keep this section only when measured figures help the customer choose, such as between model variants or stream counts. Delete it otherwise. Name the DevKit, the Core release, the language, the input and its rate, the run length, and each setting that differs from the packaged config. Then give one table of the figures from a DevKit run.

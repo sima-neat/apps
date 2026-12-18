@@ -214,7 +214,6 @@ def test_readme_contract_accepts_sections_an_existing_readme_keeps(tmp_path: Pat
             "Troubleshooting",
             "Output Metadata",
             "API",
-            "Performance",
             "Container Settings",
             "Use Your Own Model",
             "Source Files",
@@ -249,6 +248,34 @@ def test_readme_contract_rejects_prepare_the_input_after_configure(tmp_path: Pat
         install=VALID_INSTALL,
         run=VALID_RUN,
         trailing_sections=PREPARE_THE_INPUT,
+    )
+
+    assert any("out of order" in error for error in validate_readme(readme))
+
+
+PERFORMANCE = "## Performance\nThroughput measured on a Modalix DevKit.\n\n"
+
+
+@pytest.mark.parametrize("trailing", ["", PERFORMANCE], ids=["without", "with"])
+def test_readme_contract_accepts_an_optional_performance_section(
+    tmp_path: Path, trailing: str
+) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        trailing_sections=trailing,
+    )
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_rejects_performance_before_expected_result(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        prepare_sections=PERFORMANCE,
     )
 
     assert any("out of order" in error for error in validate_readme(readme))

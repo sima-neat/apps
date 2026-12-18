@@ -3,8 +3,10 @@
 How to read what an example needs from its README and `config.yaml`, and how to check its
 run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepare the Model`,
 `Configure`, `Run`, and `Expected Result`, in that order. A `Prepare the Input` section may
-follow `Prepare the Model`. An older README can have other sections, such as
-`Prepare Insight` for the input, `Prepare the Gallery`, or `Troubleshooting`. Read them too.
+follow `Prepare the Model`. A `Performance` section may follow `Expected Result`. It gives
+measured figures, and the run needs nothing from it. An older README can have other
+sections, such as `Prepare Insight` for the input, `Prepare the Gallery`, or
+`Troubleshooting`. Read them too.
 
 **Contents**
 

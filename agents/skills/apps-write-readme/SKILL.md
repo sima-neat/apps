@@ -95,11 +95,13 @@ Each item names where its text goes instead.
   key, move the sentence to `Configure` as the key's bullet.
 - **History.** A sentence about an earlier or a later release, a renamed folder, or a
   deprecated alias goes in the commit message or the pull request.
-- **Measurements.** A measured figure, such as a frame rate, latency, or bitrate, goes in the
-  pull request description, with the DevKit, the Core release, the input that produced it, and
-  the evidence that [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a
-  performance claim. `Concept` explains why the example is efficient without figures. A
-  hardware or protocol limit is a condition, so it stays once, in the step where it applies.
+- **Measurements.** A measured figure, such as a frame rate, latency, or bitrate, goes in
+  `Performance` when it helps the customer choose, as [Section notes](#section-notes) says.
+  Otherwise it goes in the pull request description. In both places it comes with the DevKit,
+  the Core release, the input that produced it, and the evidence that
+  [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a performance claim.
+  `Concept` explains why the example is efficient without figures. A hardware or protocol limit
+  is a condition, so it stays once, in the step where it applies.
 - **Test requirements.** A threshold that only the tests enforce stays in the tests.
 - **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets. Queue
   depths, buffer counts, pixel formats, preprocessing constants, and the reason Core lacks a
@@ -114,7 +116,8 @@ Each item names where its text goes instead.
   - `Prepare Insight` and `Prepare an RTSP source`: they become `Prepare the Input`. When the
     example only sends its output to Insight, name Insight in one `Prerequisites` line and its
     host and ports in `Configure`.
-  - `Performance`: its figures go in the pull request, as **Measurements** says.
+  - `Performance` in another place: move it after `Expected Result` and keep it as
+    [Section notes](#section-notes) says, or move its figures to the pull request.
   - `Prepare the Gallery`, `Prepare the Memory Bank`, `Prepare the VLM`,
     `Prepare the Host Application`, `Output Metadata`, `API`, `Container Settings`, and
     `Use Your Own Model`: leave each as it is, under its name, and ask in the pull request
@@ -166,6 +169,13 @@ These notes add to the contract and do not repeat it.
   Say which output is normal, such as no result for one input. Base it on a real run. If no run
   checked it, mark it `not verified` in the pull request. A `Prepare` section says what its
   commands make, such as a file or a folder, in the same way.
+- `Performance`: write it only when measured figures change what the customer chooses, such as
+  a model variant, a stream count, or a codec. Leave it out when the example has one
+  configuration, or when its rate only follows the input's rate. Each figure comes from a run
+  on a DevKit. Name the DevKit, the Core release, the language, the input and its rate, how long
+  the run lasted, and each setting that differs from the packaged config. Name only a released
+  Core version. When the source of a figure does not name one, keep the figure and say so in the
+  pull request. Give the figures in one table, with the conditions above it.
 - Fixes beside a step: the README has no troubleshooting section. For each common mistake that
   stops the run, write its fix in the step where it happens, with the condition first and then
   the fix. Name the mistake by the error or warning that the example's code or the shared code

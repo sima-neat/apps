@@ -60,12 +60,14 @@ REQUIRED_SECTION_ORDER = (
     "Run",
     "Expected Result",
 )
-# Prepare the Input is optional, but when present it goes between the model and Configure.
+# Prepare the Input and Performance are optional. When present, Prepare the Input goes
+# between the model and Configure, and Performance goes after Expected Result.
 CONFIGURE_INDEX = REQUIRED_SECTION_ORDER.index("Configure")
 SECTION_ORDER = (
     *REQUIRED_SECTION_ORDER[:CONFIGURE_INDEX],
     "Prepare the Input",
     *REQUIRED_SECTION_ORDER[CONFIGURE_INDEX:],
+    "Performance",
 )
 
 # Docker examples install the Apps bundle in the Neat SDK, pack its examples

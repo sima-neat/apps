@@ -33,7 +33,7 @@ One `RtspEncodedInput` feeds both the model and Insight: a plain `connect` links
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -83,7 +83,7 @@ unzip -o models/${MODEL}/${BUILD}/${MODEL}_${BUILD}_default.zip -d models/${MODE
 
 ## Prepare the Input
 
-Insight hosts the input stream. In the Insight Web UI, install `parking_garage_cars/1080p30/1080p30_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+Insight hosts the input stream. In the Insight Web UI, install `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
 
 If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, the DevKit cannot read that value from the stream. Open the URL from the DevKit itself, because the URL Insight shows is not always reachable from it. If the stream plays but does not report the value, set the keys the message names.
 
@@ -123,3 +123,15 @@ The run goes on until you press Ctrl-C.
 ## Expected Result
 
 Insight channel 0 shows the stream with a box and a class label on each object for a `det-*` variant, or with an outline on each object for a `seg-*` variant. A frame with no object shows no box, and the application writes no file.
+
+## Performance
+
+These figures are the end-to-end throughput on a Modalix DevKit, with the Python application and no other workload on the board. Each figure is the average rate of inference results, in FPS, over at least 20 seconds of continuous processing. The input is one 720p stream at 300 FPS. Every variant runs its default build. Segmentation sets `app.mask_grid_size` to the model's mask size.
+
+| Input resolution | Codec | Nano detector | Small detector | Medium detector | Large detector | Nano segmenter | Small segmenter | Medium segmenter |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 720p | H.264 | 189 | 94 | 72 | 35 | 87 | 74 | 32 |
+| 720p | H.265 | 192 | 98 | 72 | 35 | 87 | 73 | 31 |
+| 720p | MJPEG | 195 | 98 | 72 | 35 | 87 | 74 | 32 |
+
+The nano detector's MJPEG figure was measured with the video sent to Insight as received. The other MJPEG figures were measured with an earlier version of the application, which set `input.fps: 120` and encoded the video again as H.264 for Insight.

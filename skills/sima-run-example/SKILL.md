@@ -34,7 +34,7 @@ with them instead:
    answers, and the bundle's Core matches the DevKit's, or the mismatch is noted for the plan.
 
 3. **Read the requirements.** Read the example's `README.md` from `Prerequisites` to
-   `Expected Result`, and any section an older README has after it. Then choose the config
+   `Expected Result`, and any section after it, such as `Performance`. Then choose the config
    the README's `Run` command reads: the packaged `src/common/config.yaml`, unless the user
    named another config or profile that the README
    lists, or the README says its setup writes another file that the run then reads, such as

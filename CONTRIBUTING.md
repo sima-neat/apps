@@ -65,6 +65,11 @@ such as an RTSP stream from the Insight catalog. When the example only sends its
 output to Insight, `Prerequisites` names Insight in one line, and `Configure` names
 its host and ports.
 
+A `Performance` section goes after `Expected Result` only when measured figures help
+the customer choose, such as between model variants or stream counts. It names the
+conditions of the measurement and gives figures from a DevKit run.
+`agents/skills/apps-write-readme` says when to write it and what it names.
+
 When a section runs a Python command that needs the example's dependencies, such
 as a calibration in a `Prepare` section, it runs
 `pip install -r ${APP_DIR}/src/python/requirements.txt` once, before that command,
@@ -96,8 +101,9 @@ The `sima-run-example` customer skill runs an example from its README alone, so
 the README states every input the run needs:
 
 - An RTSP example names, in `Prepare the Input`, the Insight catalog asset it was
-  made for by its `path` in `/api/media-catalog`, such as
-  `parking_garage_cars/1080p30/1080p30_h264.mp4`, and the FPS to stream it at.
+  made for by the file name that Insight saves it under, such as
+  `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`, and the
+  FPS to stream it at.
   When no catalog video fits, it says so and says what video to use.
 - An image example names its folder under `assets/datasets/`, and the config's
   `input.source` holds the same folder.
