@@ -34,15 +34,17 @@ findings. Leave the README unchanged.
    input, each command, and each line and file the run produces. The step is done when every
    item on the list has a source in the config, the code, a real run, this repository, or a
    public SiMa repository or documentation page. A value that the template, the contract, or
-   this skill shows as an example, such as a catalog video name, is not a source for the
-   example.
+   this skill shows as an example is not a source for this example. Neither is a value from
+   another example's README. This holds for a catalog video name too.
 2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
    rewrite it, to move it to the section that owns it, to replace it with a link to the file
    that owns the fact, or to delete it, as [Keep](#keep) and [Leave out](#leave-out) say.
    Rewrite a sentence whose fact is right and whose detail is wrong. If none of the sources in
    step 1 supports a sentence, delete or replace it. For a sentence that holds a condition,
    such as a size limit or a codec, list each input type and mode it applies to. After step 3,
-   check that the condition stands beside each of them. The step is done when each sentence
+   check that the condition stands beside each of them, as **Measurements** in
+   [Leave out](#leave-out) says. Before you delete a `Concept` sentence that holds a
+   condition, move the condition to each of those modes. The step is done when each sentence
    has a mark and you can name the reader who would stop without it.
 3. **Write the sections.** Start from the [template](../../../examples/TEMPLATE_README.md) and
    write the sections in the contract's order, with the additions in
@@ -64,7 +66,7 @@ findings. Leave the README unchanged.
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and
    tables outside code blocks and inline code hold no semicolon and no em dash, and each fact
-   appears once.
+   appears once. A condition beside each mode it applies to, as step 2 says, is not a repeat.
 6. **Read it as the customer.** Run each command from the installed package as written. If you
    cannot run it, mark it `not verified` in the pull request. When there is no pull request,
    mark it in the review report, or in the message that hands over the draft. Delete each
@@ -117,7 +119,9 @@ Each item names where its text goes instead.
   the Core release, the input that produced it, and the evidence that
   [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a performance claim.
   `Concept` explains why the example is efficient without figures. A hardware or protocol limit
-  is a condition, so it stays once, in the step where it applies.
+  is a condition. It stands beside each input type or mode it applies to, once in each step
+  where the customer meets it. When those modes share one step, write it once there and name
+  each mode.
 - **Test requirements.** A threshold that only the tests enforce stays in the tests.
 - **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets, and the
   Neat API choice that [Section notes](#section-notes) asks it to explain. Name that choice as
@@ -172,9 +176,10 @@ These notes add to the contract and do not repeat it.
   says.
 - `Prepare the Model`: use the template's form for each source the models come from, the model
   browser or the Model Zoo, and delete a form that no model uses. Give ready commands for
-  every model in the table, because `sima-run-example` runs each command as written. Write a
-  full command block for each model, or one `for` loop over all the models in the table. Write
-  no placeholder in a command. Do not write "replace `<a>` with `<b>`" in place of a command.
+  each model ID in the table, in one variant each: the variant its Role names, or the default
+  model's variant. `sima-run-example` runs each command as written. Write a full command block
+  for each model, or one `for` loop over those models. Write no placeholder in a command. Do
+  not write "replace `<a>` with `<b>`" in place of a command.
   When the table names variants, such as `w8a8` or `w16a16`, explain each in one sentence at
   its first use, as the [language rules](../../references/writing.md#language) ask. For a
   direct artifact, an example's own installer, or a GenAI setup script, write that source's
@@ -191,15 +196,20 @@ These notes add to the contract and do not repeat it.
   elsewhere, such as 0 for a size read from the stream, say so. For an example with several
   input types, describe the shipped `input.type` in full, then write one bullet per other type
   that names only the keys it changes. A key the customer changes only under a condition gets
-  its own bullet that names the condition first. A key that a `Prepare` section sets stays in
-  that section.
+  its own bullet that names the condition first. Write each fix as its own bullet after the
+  bullet of its key, with the condition first. A key that a `Prepare` section sets stays in
+  that section, except an input that the contract asks `Configure` to name. That input gets
+  its `Configure` bullet, which names the `Prepare` section its value comes from.
 - `Expected Result`: in one to three sentences, say what success looks like: what each Insight
   channel shows, or which files to check, by folder and file name pattern. Each sentence
   states one thing to check. When more than three remain, delete the ones the customer needs
-  least, and do not join them into one sentence. Show no startup log.
-  Say which output is normal, such as no result for one input. Base it on a real run. If no run
-  checked it, mark it `not verified` in the pull request. A `Prepare` section says what its
-  commands make, such as a file or a folder, in the same way.
+  least, and do not join them into one sentence. Show no startup log. When every run prints a
+  warning at startup that is normal, say so in one sentence.
+  Say which output is normal, such as no result for one input. A line the run prints for a
+  partial failure, such as dropped messages, is not success. Write it as a fix in the section
+  where the customer sets what causes it, as [Fixes beside a step](#section-notes) says. Base
+  it on a real run. If no run checked it, mark it `not verified` in the pull request. A
+  `Prepare` section says what its commands make, such as a file or a folder, in the same way.
 - `Performance`: write it only when measured figures change what the customer chooses, such as
   a model variant, a stream count, or a codec. Leave it out when the example has one
   configuration, or when its rate only follows the input's rate. Each figure comes from a run
@@ -221,7 +231,8 @@ These notes add to the contract and do not repeat it.
   each part that changes. When C++ and Python print different text, quote both. When only one
   language prints it, name that language. For an error that Core, Python, or the operating
   system prints, or a traceback, describe the condition, and quote text only from a real run.
-  In a review, mark such a quote that no run shows `not verified`.
+  Keep such a quote from the current README only when you mark it `not verified`, as step 6
+  says. Add no new one. In a review, mark such a quote that no run shows `not verified`.
 
 ## Examples
 
@@ -236,6 +247,10 @@ These notes add to the contract and do not repeat it.
   sentence that says what the example does today.
 - **Tuning in `Concept`.** Bad: "Each stage keeps two frames in flight to hold latency down."
   Good: delete it, or write "If `<symptom>`, `<fix>`." in the step where the symptom appears.
+- **Internals in `Concept`.** Bad: "Neat has no decode option for this model, so the
+  application decodes the output." Bad: "Neat subtracts the mean on the DSP." Good: "The
+  application turns the output tensors into results." Good: "`preprocess.kind = Image` lets
+  `model.run()` take each image at its own size."
 - **Joined clauses.** Bad: two clauses joined by a semicolon. Good: two sentences.
 - **An empty table cell.** Bad: a cell that holds an em dash for "no value". Good: `none`.
 - **A vague result.** Bad: "You should see detections in Insight." Good: "Insight channel `<n>`
