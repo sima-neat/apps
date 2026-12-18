@@ -1,14 +1,16 @@
-"""End-to-end tests: each scoped Whisper model transcribes the shipped WAV file, printing growing
-text, and Whisper small translates it into English.
+"""End-to-end tests: each scoped model transcribes the shipped WAV file, printing growing text,
+Whisper small translates it into English, and Cohere's language-label file matches its package.
 
 tests/test-scope.yaml names the models, and scripts/download_models.sh stages each one under the
-models folder as the folder the CLI delivers, `<name>/w8a16/`, whose manifest.json is the file
-the scope checks for. A pull request run uses Whisper small; a run with
-SIMANEAT_APPS_TEST_MODEL_VARIANTS=1 adds large-v3-turbo. Run them through tests/test.sh.
+models folder as the CLI delivers it, `<name>/w8a16/`: a Whisper folder, whose manifest.json is the
+file the scope checks for, or the Cohere encoder package beside its model/ folder. A pull request
+run uses Whisper small; a run with SIMANEAT_APPS_TEST_MODEL_VARIANTS=1 adds large-v3-turbo and
+Cohere. Run them through tests/test.sh, which also installs the example's requirements.txt.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -18,29 +20,45 @@ import pytest
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
-# Whisper small's folder under the models folder, as the scope stages it; only it translates.
+# The folders under the models folder, as the scope stages them. Only Whisper small translates.
 WHISPER_SMALL = Path("whisper_small") / "w8a16"
-# Words every model gets right in the sample.
-EXPECTED_WORDS = ("severe weather", "thunderstorms", "philosopher", "copper")
+COHERE = Path("cohere_transcribe_2_0_nano") / "w8a16"
+COHERE_LANGUAGES = APPS_ROOT / "support" / "labels" / "cohere_languages.txt"
+# Phrases every model writes once, in the order the sample says them: at least two from each of
+# its four recordings, so the words on both sides of each model's cuts are checked.
+EXPECTED_WORDS = (
+    "generic term",
+    "human life",
+    "thunderstorms",
+    "cyclones",
+    "philosopher",
+    "four elements",
+    "they were earth",
+    "chemical elements",
+    "copper",
+    "primitive tools",
+)
 
 pytestmark = pytest.mark.e2e
 
 
-def model_folder(model_path: Path) -> Path:
-    """The folder ASRModel loads: the scope points at the folder's manifest.json."""
-    return model_path.parent if model_path.name == "manifest.json" else model_path
+def model_settings(model_path: Path) -> dict[str, str]:
+    """The model keys that run a scoped model: Whisper's folder, which the scope points into at
+    its manifest.json, or Cohere's encoder package."""
+    if model_path.name == "manifest.json":
+        return {"id": "whisper", "path": str(model_path.parent)}
+    return {"id": "cohere", "path": str(model_path)}
 
 
 def test_transcribes_the_sample(e2e_model_path, test_timeout_ms, e2e_config_writer):
-    folder = model_folder(e2e_model_path)
-    config = e2e_config_writer({"model": {"path": str(folder)}})
+    # Cohere detects no language, and the sample is English.
+    config = e2e_config_writer(
+        {"model": model_settings(e2e_model_path), "inference": {"language": "en"}}
+    )
 
     transcript = read_transcript(run_main(config, test_timeout_ms))
 
-    missing = [word for word in EXPECTED_WORDS if word not in transcript]
-    assert not missing, f"missing {missing} in: {transcript}"
-    # Each piece prints only the words it adds, so the opening words appear once.
-    assert transcript.count("severe weather is") == 1, transcript
+    assert_words_once_in_order(transcript)
 
 
 def test_whisper_small_translates_the_sample(
@@ -52,15 +70,31 @@ def test_whisper_small_translates_the_sample(
     # translating gives the English words.
     config = e2e_config_writer(
         {
-            "model": {"path": str(folder)},
+            "model": {"id": "whisper", "path": str(folder)},
             "inference": {"language": "de", "task": "translate"},
         }
     )
 
     transcript = read_transcript(run_main(config, test_timeout_ms))
 
-    missing = [word for word in EXPECTED_WORDS if word not in transcript]
-    assert not missing, f"missing {missing} in: {transcript}"
+    assert_words_once_in_order(transcript)
+
+
+def test_cohere_language_file_lists_the_languages_of_its_package(models_dir, skip_unless_e2e_ready):
+    processor_config = models_dir / COHERE / "model" / "processor_config.json"
+    skip_unless_e2e_ready(processor_config.is_file(), f"Cohere not found: {processor_config}")
+    processor = json.loads(processor_config.read_text(encoding="utf-8"))
+    labels = COHERE_LANGUAGES.read_text(encoding="utf-8").splitlines()
+    assert labels == processor["prompt_slots"]["language"]["values"]
+
+
+def assert_words_once_in_order(transcript: str) -> None:
+    """Each expected word appears once, in the order the sample says them. A clip that is left out
+    or read twice drops or repeats the words around its cut."""
+    counts = {word: transcript.count(word) for word in EXPECTED_WORDS}
+    assert set(counts.values()) == {1}, f"{counts} in: {transcript}"
+    positions = [transcript.index(word) for word in EXPECTED_WORDS]
+    assert positions == sorted(positions), f"{dict(zip(EXPECTED_WORDS, positions))}: {transcript}"
 
 
 def run_main(config: Path, test_timeout_ms: int) -> subprocess.CompletedProcess[str]:
@@ -77,7 +111,7 @@ def read_transcript(result: subprocess.CompletedProcess[str]) -> str:
     """The lowercase text a successful run streamed."""
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     lines = result.stdout.splitlines()
-    # The first line names the model folder and the source.
+    # The first line names the model folder or package and the source.
     assert lines[0].startswith("model=") and " source=" in lines[0], result.stdout
     # The runtime may log after the run ends, so the summary need not be the last line.
     done = [index for index, line in enumerate(lines) if line.startswith("transcribed in ")]

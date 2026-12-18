@@ -14,7 +14,7 @@ class, request field, and result named here.
 | Calls a model in-process and may not know its task | `genai::GenAIModel` / `pyneat.genai.GenAIModel`, which detects LLM, VLM, or ASR |
 | Calls a text-only LLM or an image-capable VLM | `genai::VisionLanguageModel` / `pyneat.genai.VisionLanguageModel` |
 | Transcribes speech with a Whisper model directory | `genai::ASRModel` / `pyneat.genai.ASRModel` |
-| Transcribes speech with an encoder package, an `*_mpk.tar.gz` beside a `model/` folder, such as Parakeet, Nemotron, or Fluid Speech Pro | No GenAI handle: the encoder runs as a Neat `Model`, and the application prepares its features and decodes on the CPU, as `live-speech-transcriber` in the installed examples does |
+| Transcribes speech with an encoder package, an `*_mpk.tar.gz` beside a `model/` folder, such as Parakeet, Nemotron, or Fluid Speech Pro | No GenAI handle: the encoder runs as a Neat `Model`, and the application prepares its features and decodes on the CPU, as `live-speech-transcriber` in the installed examples does. A package that takes float32 inputs and converts them itself, such as Cohere Transcribe, needs no graph: `speech-transcriber` pushes NumPy arrays to `Model::build(...)` |
 | Serves one or more models over HTTP to a browser, UI, or remote client | `genai::GenAIServer` / `pyneat.genai.GenAIServer` |
 | Runs GenAI as one stage inside a larger `Graph` | `genai::graphs::VisionLanguage(...)` or `genai::graphs::SpeechTranscriber(...)` |
 

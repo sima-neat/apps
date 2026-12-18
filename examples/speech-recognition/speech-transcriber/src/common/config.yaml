@@ -1,6 +1,8 @@
-# Speech transcription or translation of a WAV file with Whisper.
+# Speech transcription of a WAV file with Whisper or Cohere Transcribe, or translation with Whisper.
 model:
-  # Whisper's model folder. A relative path starts at this file.
+  id: whisper                   # whisper or cohere.
+  # Whisper's model folder, or Cohere's encoder package, with the runtime files in the model/
+  # folder beside it. A relative path starts at this file.
   path: ../../../../../models/whisper-small-a16w8
 
 input:
@@ -8,8 +10,9 @@ input:
   source: assets/datasets/speech/sample.wav
 
 inference:
-  # Spoken language: a code from support/labels/whisper_languages.txt, such as en or de, or auto
-  # to let Whisper detect it. Keep the quotes: YAML reads the bare Norwegian code no as false.
+  # Spoken language: a code from the model's file in support/labels/, whisper_languages.txt or
+  # cohere_languages.txt, such as en or de. For Whisper, auto detects it; Cohere needs the code.
+  # Keep the quotes: YAML reads the bare Norwegian code no as false.
   language: "auto"
-  # transcribe, or translate into English. Whisper large-v3-turbo does not translate.
+  # transcribe, or translate into English. Only Whisper small translates.
   task: transcribe
