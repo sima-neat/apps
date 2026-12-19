@@ -18,6 +18,8 @@ built, and its `patterns.md` reference gives the high-density example's starting
 - [Pace GenAI generation against inference](#pace-genai-generation-against-inference)
 - [Queues, buffers, and placement](#queues-buffers-and-placement)
 - [CPU threads in Python](#cpu-threads-in-python)
+- [Keypoint score threshold](#keypoint-score-threshold)
+- [Draw many lines](#draw-many-lines)
 
 ## Latency or throughput
 
@@ -120,7 +122,30 @@ Change these only after a measurement points at them, one at a time:
 `RtspDecodedInputOptions` carries the same decoder controls as `num_buffers`,
 `decoder_input_buffers`, and `decoder_tuning`.
 
+A model runner fed from its own thread overlaps its stages when `RunOptions::queue_depth` lets it
+hold more than one frame. In the `superpoint-feature-matcher` example, SuperPoint took 11.6 ms per
+frame with one frame in flight and 7.4 ms with two.
+
 ## CPU threads in Python
 
 When per-thread CPU use shows OpenCV or BLAS worker threads competing with the pipeline, set
 `OPENBLAS_NUM_THREADS=1` before `import cv2` and call `cv2.setNumThreads(1)`.
+
+## Keypoint score threshold
+
+When a keypoint model such as SuperPoint feeds a matcher that takes a fixed number of keypoints,
+and per-stage timing shows the CPU keypoint decode as the slowest stage, raise the score
+threshold the decode keeps candidates above. On a DevKit with 640x480 camera frames, SuperPoint's
+reference threshold of 0.0005 kept over 16,000 candidates and took about 70 ms per frame on one
+thread. At 0.005 the decode took about 14 ms and returned the same best 512 keypoints. A higher
+threshold leaves fewer candidates on a frame with little texture, so check how many frames fall
+short of the keypoint count the matcher needs, and skip or report those frames. The
+`superpoint-feature-matcher` example sets `SCORE_THRESHOLD` this way.
+
+## Draw many lines
+
+When drawing match lines or other many-part overlays is the slowest stage, group the lines by
+color and draw each group in one `cv::polylines` call without anti-aliasing. In the
+`superpoint-feature-matcher` example, 320 lines on a 2560x720 frame took about 2.5 ms this way and
+17 to 21 ms with one anti-aliased call per line. In Python, set many small marks, such as dots, in
+one NumPy assignment: an OpenCV call per mark holds the GIL and slows the other worker threads.

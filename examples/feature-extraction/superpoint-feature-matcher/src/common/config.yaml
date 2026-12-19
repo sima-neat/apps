@@ -1,0 +1,42 @@
+# SuperPoint keypoints of one RTSP, HTTP MJPEG, USB, or MIPI camera stream, matched to a
+# reference frame with LightGlue or SuperGlue, shown in Insight.
+model:                       # One entry per stage; a relative path starts at this file.
+  - id: superpoint           # Keypoints and descriptors of every frame.
+    path: ../../../../../models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz
+  # The matcher, lightglue or superglue. For SuperGlue, set id to superglue, path to
+  # ../../../../../models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_mpk.tar.gz,
+  # app.match_threshold to 0.2, and add "sinkhorn_iterations: 20" under "app:", the Sinkhorn
+  # iterations SuperGlue runs on the CPU.
+  - id: lightglue
+    path: ../../../../../models/lightglue_superpoint/w8a8/lightglue_superpoint_w8a8_mpk.tar.gz
+
+input:
+  # rtsp, http, usb, or mipi. For http, delete codec and rtsp, set source to the http:// or
+  # https:// MJPEG URL, and add "ssl_strict: true" under "app:" (false accepts a self-signed
+  # certificate). For usb, delete codec and rtsp, set source to a camera ID from
+  # pyneat.usb_camera_ids(), and set width, height, and fps to one of the camera's MJPEG modes.
+  # For mipi, delete codec and rtsp, set source to a libcamera name from `cam -l`, or "" for
+  # the default camera, and set width, height, and fps to a mode the sensor supports.
+  type: rtsp
+  source: rtsp://<rtsp-source-ip>:<port>/<stream-name>  # The RTSP URL.
+  codec: h264                # h264, h265, or mjpeg.
+  width: 0                   # 0 takes an RTSP or HTTP stream's frame size from its frames.
+  height: 0
+  fps: 0                     # 0 reads the stream's rate. Set it for a stream that reports none.
+  rtsp:
+    tcp: true                # Receive RTSP over TCP.
+    latency_ms: 100          # RTSP jitter buffer.
+
+inference:
+  frames: 0                  # Frames to process before stopping; 0 runs until stopped.
+
+output:
+  dir: ""                    # Folder for the saved joined frames; "" saves none.
+  save_every: 0              # Save every Nth joined frame to dir; 0 saves none.
+  insight:
+    host: <insight-host-ip>  # Machine running Insight.
+    video_port_base: 9000    # Insight video port.
+    bitrate_kbps: 8000       # H.264 bitrate of the joined frame, twice the source width.
+
+app:
+  match_threshold: 0.1       # Lowest match score: 0.1 for LightGlue, 0.2 for SuperGlue.
