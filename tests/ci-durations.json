@@ -52,6 +52,7 @@
     "python:e2e:anomaly-detection/patchcore-anomaly-detector": 130.93,
     "python:e2e:classification/image-classification-explorer": 160.71,
     "python:e2e:depth-estimation/depth-estimator": 22.16,
+    "python:e2e:docker/parallel-apps": 90,
     "python:e2e:face-detection/face-detector": 8.03,
     "python:e2e:face-detection/single-stream-thermal-face-detector": 16.54,
     "python:e2e:feature-extraction/superpoint-feature-extractor": 8.9,
