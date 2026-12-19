@@ -95,7 +95,8 @@ Use isolated examples for actions that would change external state. Distinguish 
   request whenever its graph, models, inputs, outputs, or services change. Check that `Concept`
   shows every topology image, as `agents/skills/apps-draw-topology-image` says, with no text
   flowgraph beside it. Check that the README guidance reproduces every step a customer needs
-  to prepare, configure, run, and verify the changed example.
+  to prepare, configure, run, and verify the changed example. Check each changed README
+  against `agents/skills/apps-write-readme/SKILL.md`.
 - **Tests:** they follow `agents/skills/apps-write-example-tests/SKILL.md`. Each advertised behavior
   maps to an end-to-end assertion in both languages. Stateful examples test failure,
   replacement, stop, cleanup, and restart.

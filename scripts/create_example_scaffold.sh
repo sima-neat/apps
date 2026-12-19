@@ -238,7 +238,7 @@ TODO: Add an application-specific preview at:
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under \`/workspace\` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. \`sima-cli neat install apps\` also offers to install the compatible Neat Library and Insight, and skips them when they are already installed. To keep the Neat Library and Insight you have without being asked, run the install as \`NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps\`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under \`/workspace\` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. \`sima-cli neat install apps\` also offers to install the compatible Neat Library and Insight, and skips them when they are already installed. To keep the Neat Library and Insight you have without being asked, run the install as \`NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps\`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -291,6 +291,8 @@ Open \`\${APP_DIR}/src/common/config.yaml\` and name only the values users must 
 
 Do not copy the packaged configuration into this README. Use a focused snippet only for an override or generated configuration that the package does not already provide.
 
+When a common mistake stops the run at a step, write the condition and its fix in that step, such as here for a key that is easy to set wrong. The README has no separate troubleshooting section.
+
 ## Run
 
 ### C++
@@ -307,17 +309,9 @@ pip install -r \${APP_DIR}/src/python/requirements.txt
 python3 \${APP_DIR}/src/python/main.py
 \`\`\`
 
-## Source Files
+## Expected Result
 
-- C++ reference source: \`src/cpp/main.cpp\`
-- Python source: \`src/python/main.py\`
-- Shared runtime files: \`src/common/\`
-
-The packaged C++ source is an implementation reference. Run the executable under \`src/cpp/pre-built/\`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+In one to three sentences, say what success looks like: what appears on each Insight channel, or which files to check, by folder and file name pattern. Show no startup log.
 EOF_MD
 }
 

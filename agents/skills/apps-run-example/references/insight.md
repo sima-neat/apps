@@ -33,8 +33,9 @@ the RTSP URL.
 
 ## Stream a video
 
-The README's `Prepare Insight` names the catalog video and the FPS. If it names none, choose one whose
-scene, size, and codec fit what the README asks for, and put it in the plan. The catalog lists them:
+The README's `Prepare the Input`, or `Prepare Insight` in an older README, names the catalog video
+and the FPS. If it names none, choose one whose scene, size, and codec fit what the README asks
+for, and put it in the plan. The catalog lists them:
 
 ```bash
 curl -k -sS "$INSIGHT/api/media-catalog"

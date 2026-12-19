@@ -51,8 +51,9 @@ source ~/.devkit-sync.rc && dk shell "cd <checkout on the DevKit> && ~/pyneat/bi
 
 Judge the run by the README's `Expected Result`:
 
-- Each line it shows appears in the log, with values of the same kind, and no error from
-  `Troubleshooting` does. An example can print some lines only when it stops.
+- Each line it shows, if any, appears in the log, with values of the same kind, and no error
+  appears that the README describes beside a step or, in an older README, under
+  `Troubleshooting`. An example can print some lines only when it stops.
 - **Files:** the run ended with exit code 0. The output folder holds the files `Expected Result`
   names, each written by this run and not empty. When it promises one file per image, count the
   input images and the files. Files of an earlier run stay in the folder, so count only

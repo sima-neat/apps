@@ -1,0 +1,219 @@
+---
+name: apps-write-readme
+description: Writes, rewrites, and reviews Neat example READMEs so a customer can follow each in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
+---
+
+# Write an Example README
+
+An example README has two readers. A customer installs the bundle and follows the README from
+the install to a working run. The `sima-run-example` customer skill runs the example from the
+README alone, as its [requirements](../../../skills/sima-run-example/references/requirements.md)
+describe. The [README contract](../../../CONTRIBUTING.md#readme-contract) sets the sections and
+their order, and the [language rules](../../references/writing.md#language) set how each
+sentence reads. This skill decides what each section keeps and what it leaves out. Draw the
+topology image with [`apps-draw-topology-image`](../apps-draw-topology-image/SKILL.md), describe
+the pull request with [`apps-write-pr-description`](../apps-write-pr-description/SKILL.md), and
+review it with [`apps-review-pr`](../apps-review-pr/SKILL.md).
+
+## Review a README
+
+Read the README against [Keep](#keep), [Leave out](#leave-out),
+[Section notes](#section-notes), and the [language rules](../../references/writing.md#language).
+For each sentence, name its mark, as step 2 below defines, and the rule behind it. Mark each
+command and output line that no run checked as `not verified`. Stop after reporting the
+findings. Leave the README unchanged.
+
+## Write or rewrite a README
+
+1. **Read what the README must state.** Read the example's config, its entrypoints, the output
+   of a real run, the current README, and the contract. List each key the customer edits, each
+   input, each command, and each line and file the run produces. The step is done when every
+   item on the list has a source in the config, the code, a real run, this repository, or a
+   public SiMa repository or documentation page.
+2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
+   rewrite it, to move it to the section that owns it, to replace it with a link to the file
+   that owns the fact, or to delete it, as [Keep](#keep) and [Leave out](#leave-out) say.
+   Rewrite a sentence whose fact is right and whose detail is wrong. If none of the sources in
+   step 1 supports a sentence, delete or replace it. The step is done when each sentence has a
+   mark and you can name the reader who would stop without it.
+3. **Write the sections.** Start from the [template](../../../examples/TEMPLATE_README.md) and
+   write the sections in the contract's order, with the additions in
+   [Section notes](#section-notes). The step is done when each section from `Prerequisites` to
+   `Expected Result` is one step the customer takes and `python3 scripts/validate_readmes.py`
+   passes.
+4. **Check the run inputs.** Compare the README with the config that the `Run` command reads,
+   and find the config's input kind in the table of
+   [requirements](../../../skills/sima-run-example/references/requirements.md#the-input-kind).
+   The step is done when each input the config needs has a source in the README: the catalog
+   video and its FPS for a stream, the folder under `assets/datasets/` that `input.source` or
+   `io.input_dir` holds, how to find the camera for a camera input, every `Prepare` section
+   that makes a file the run reads, and what `Expected Result` says to check. When no catalog
+   video fits a stream, the README names the video to use instead. For any other input kind,
+   the README gives what the table of requirements asks for.
+5. **Check the language.** Read every sentence against the
+   [language rules](../../references/writing.md#language). The step is done when prose and
+   tables outside code blocks and inline code hold no semicolon and no em dash, and each fact
+   appears once.
+6. **Read it as the customer.** Run each command from the installed package as written. If you
+   cannot run it, mark it `not verified` in the pull request, or in the review report when
+   there is no pull request. Delete each sentence whose removal changes nothing the customer
+   does. After the last edit in steps 4 to 6, run `python3 scripts/validate_readmes.py` again.
+   If it reports an error, fix it in the changed README before you run the validator again.
+   The step is done when every command ran or is marked, every sentence left has a reader who
+   needs it, and the validator passes.
+
+## Keep
+
+- Keep every value, condition, exception, and failure the customer meets, with its fix, in the
+  step where it happens.
+- Keep every key the customer edits, with its value or the place the value comes from.
+- Keep every `Prepare` section that makes a file or folder the run reads, such as a memory bank
+  or a gallery, with its commands as written, because `sima-run-example` runs each one.
+- Keep the inputs and what `Expected Result` says to check, which `sima-run-example` reads, as
+  [its requirements](../../../skills/sima-run-example/references/requirements.md) say.
+- Keep the first paragraph of `Concept` as the portal summary, which
+  [`generate_catalog.py`](../../../scripts/generate_catalog.py) reads, as
+  [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says.
+- Keep the image paths that start with `../../../portal/assets/examples/`, because
+  [`package-apps.sh`](../../../scripts/ci/package-apps.sh) rewrites them to the built commit.
+
+## Leave out
+
+Each item names where its text goes instead.
+
+- **Text another file owns.** A paragraph that repeats the root README, `support/README.md`,
+  or another example's README becomes a link to that file. The fixed text that
+  [Section notes](#section-notes) lists stays.
+- **Flags a script sets.** Options that a launcher script or the installer passes, and that the
+  customer never changes, stay in the script.
+- **Debug and tuning options.** An option that exists for debugging or tuning stays in its
+  config comment. A tuning step the customer needs goes in the step it changes, with the
+  condition that calls for it.
+- **The config in prose.** A sentence that retells a key's shipped value names the key
+  instead, because the example's config is the source of truth, as
+  [Portal Metadata](../../../CONTRIBUTING.md#portal-metadata) says. When the customer sets that
+  key, move the sentence to `Configure` as the key's bullet.
+- **History.** A sentence about an earlier or a later release, a renamed folder, or a
+  deprecated alias goes in the commit message or the pull request.
+- **Measurements.** A measured figure, such as a frame rate, latency, or bitrate, goes in
+  `Performance` when it helps the customer choose, as [Section notes](#section-notes) says.
+  Otherwise it goes in the pull request description. In both places it comes with the DevKit,
+  the Core release, the input that produced it, and the evidence that
+  [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a performance claim.
+  `Concept` explains why the example is efficient without figures. A hardware or protocol limit
+  is a condition, so it stays once, in the step where it applies.
+- **Test requirements.** A threshold that only the tests enforce stays in the tests.
+- **Internals in `Concept`.** `Concept` keeps only what the customer sees or sets. Queue
+  depths, buffer counts, pixel formats, preprocessing constants, and the reason Core lacks a
+  feature stay in the code.
+- **Sections the contract does not list.** When you rewrite an existing README, handle each
+  such section as the list below says, because the
+  [contract](../../../CONTRIBUTING.md#readme-contract) says a rewritten README adds none:
+  - `Troubleshooting`: each fix goes in the step where its failure happens, as
+    [Fixes beside a step](#section-notes) says. Delete the rest.
+  - `Source Files` and `Development From Source`: delete them, because
+    [Installed Layout](../../../CONTRIBUTING.md#installed-layout) lists what the package holds.
+  - `Prepare Insight` and `Prepare an RTSP source`: they become `Prepare the Input`. When the
+    example only sends its output to Insight, name Insight in one `Prerequisites` line and its
+    host and ports in `Configure`.
+  - `Performance` in another place: move it after `Expected Result` and keep it as
+    [Section notes](#section-notes) says, or move its figures to the pull request.
+  - `Prepare the Gallery`, `Prepare the Memory Bank`, `Prepare the VLM`,
+    `Prepare the Host Application`, `Output Metadata`, `API`, `Container Settings`, and
+    `Use Your Own Model`: leave each as it is, under its name, and ask in the pull request
+    description where it belongs.
+
+## Section notes
+
+These notes add to the contract and do not repeat it.
+
+- Keep the template's fixed text as it is: the section headings, the `Install Apps` commands,
+  and the other lines that
+  [`validate_readmes.py`](../../../scripts/validate_readmes.py) checks, such as `APP_DIR`. Do
+  not shorten them, merge them, or replace them with a link, because the validator and every
+  other README depend on them. A change to that text starts in the template and the contract.
+- Adapt the rest of the template to the example. Keep a "Set ..." line only when the shipped
+  config still needs that edit, and delete a template line that the example does not need.
+  When the README repeats a fact that the fixed text states, delete the README's copy.
+- `Concept`: after the summary and the image, or one image per input mode, say in a few
+  sentences what the application does with each input. Then explain, from the image, a Neat
+  API choice the reader can reuse and what it saves, such as one RTSP connection per camera
+  that feeds both the detector and Insight. `Concept` owns what the application does, and
+  other sections state only the conditions and the output that follow from it. Name each part
+  as its topology image names it. A sentence about what Core does, such as whether a link
+  drops frames, needs a source on the API's page in
+  `skills/sima-application-builder/references/core-api/` or in public Core source, never in
+  the example's code, as
+  [Where the facts come from](../../references/core-api-pages.md#where-the-facts-come-from)
+  says.
+- `Prepare the Model`: use the template's form for each source the models come from, the model
+  browser or the Model Zoo, and delete a form that no model uses. For a direct artifact, an
+  example's own installer, or a GenAI setup script, write that source's commands in its place.
+  [Model Documentation](../../../CONTRIBUTING.md#model-documentation) lists the sources and
+  what the section names.
+- `Prepare the Input`: write it only when the run reads an input that must be prepared first,
+  such as an RTSP stream from the Insight catalog, with the commands that prepare it. Other
+  `Prepare` sections stay as **Sections the contract does not list** says.
+- `Configure`: write one bullet per key the customer must set, such as a host, a URL, an input,
+  or a placeholder in the config. Name the inputs the contract asks for, and, for an example
+  that sends to Insight, the host and ports that `sima-run-example` sets, as
+  [The keys to set](../../../skills/sima-run-example/references/requirements.md#the-keys-to-set)
+  says, even when their shipped value works. When a shipped value makes the run read the value
+  elsewhere, such as 0 for a size read from the stream, say so. For an example with several
+  input types, describe the shipped `input.type` in full, then write one bullet per other type
+  that names only the keys it changes. A key the customer changes only under a condition gets
+  its own bullet that names the condition first. A key that a `Prepare` section sets stays in
+  that section.
+- `Expected Result`: in one to three sentences, say what success looks like: what each Insight
+  channel shows, or which files to check, by folder and file name pattern. Show no startup log.
+  Say which output is normal, such as no result for one input. Base it on a real run. If no run
+  checked it, mark it `not verified` in the pull request. A `Prepare` section says what its
+  commands make, such as a file or a folder, in the same way.
+- `Performance`: write it only when measured figures change what the customer chooses, such as
+  a model variant, a stream count, or a codec. Leave it out when the example has one
+  configuration, or when its rate only follows the input's rate. Each figure comes from a run
+  on a DevKit. Name the DevKit, the Core release, the language, the input and its rate, how long
+  the run lasted, and each setting that differs from the packaged config. Name only a released
+  Core version. When the source of a figure does not name one, keep the figure and say so in the
+  pull request. Give the figures in one table, with the conditions above it.
+- Fixes beside a step: the README has no troubleshooting section. For each common mistake that
+  stops the run, write its fix in the step where it happens, with the condition first and then
+  the fix. Name the mistake by the error or warning that the example's code or the shared code
+  in `support/` prints, or by the symptom the customer sees. When the code adds
+  the same prefix to every message, such as `[ERR] `, say so in one sentence and leave the
+  prefix out of each quote. Copy the rest of each message from the code exactly as the code
+  prints it, with a placeholder for each part that changes. When C++ and Python print
+  different text, quote both. When only one language prints it, name that language. For an
+  error that Core, Python, or the operating system prints, or a traceback, describe the
+  condition, and quote text only from a real run. In a review, mark such a quote that no run
+  shows `not verified`.
+
+## Examples
+
+- **A key retold in prose.** Bad: "The detector drops every box whose confidence is below the
+  configured threshold of 0.5." Good: "`inference.min_score` sets the lowest score the
+  example keeps."
+- **Shipped values in `Configure`.** Bad: "`<key>` is `<value>` as shipped." for a key the
+  customer never changes. Good: leave that key out. For an input the contract asks for, or an
+  Insight host or port that `sima-run-example` sets, Good: "`<key>` holds `<shipped value>`.
+  Set it to `<your value>` to use your own."
+- **History.** Bad: "Earlier releases served this page from the example itself." Good: one
+  sentence that says what the example does today.
+- **Tuning in `Concept`.** Bad: "Each stage keeps two frames in flight to hold latency down."
+  Good: delete it, or write "If `<symptom>`, `<fix>`." in the step where the symptom appears.
+- **Joined clauses.** Bad: two clauses joined by a semicolon. Good: two sentences.
+- **An empty table cell.** Bad: a cell that holds an em dash for "no value". Good: `none`.
+- **A vague result.** Bad: "You should see detections in Insight." Good: "Insight channel `<n>`
+  shows each stream with its detection boxes." For files, Good: "`output.dir` holds one
+  `<image>_<model>.png` per input image." Bad: a startup log copied from the run.
+- **A generic check.** Bad: "Check that the network works." Good, in `Prepare the Input`: "If
+  the run prints
+  `failed to probe RTSP frame size: <url>; set input.width and input.height`, check the URL
+  from the DevKit. If the stream plays but does not report its size, set `input.width` and
+  `input.height`."
+
+## Writing
+
+- In the README, write each paragraph and each list item on one line, as the template does.
+- Name each thing as the config, the code, and Insight name it, and keep that name in every
+  section.

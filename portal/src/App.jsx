@@ -501,16 +501,18 @@ function DetailPage({ catalog }) {
   const groups = useMemo(() => {
     const content = example?.sections || [];
     const setup = new Set([
-      "prerequisites", "install-apps", "prepare-the-model", "prepare-insight",
-      "prepare-an-rtsp-source", "configure", "build-the-host-application",
+      "prerequisites", "install-apps", "configure", "build-the-host-application",
     ]);
+    // Every Prepare section, such as Prepare the Input or Prepare the Gallery, is a setup step.
+    const isSetup = (slug) => setup.has(slug) || slug.startsWith("prepare-");
     const run = new Set(["run", "expected-result", "benchmark-results", "performance"]);
     return [
-      {id: "setup", title: "Setup", sections: content.filter(({slug}) => setup.has(slug))},
+      {id: "setup", title: "Setup", sections: content.filter(({slug}) => isSetup(slug))},
       {id: "execution", title: "Run", sections: content.filter(({slug}) => run.has(slug))},
       {id: "use-your-own-model", title: "Use Your Own Model", sections: content.filter(({slug}) => slug === "use-your-own-model")},
       {id: "reference", title: "Reference", sections: content.filter(({slug}) => (
-        !["metadata", "concept", "preview", "use-your-own-model"].includes(slug) && !setup.has(slug) && !run.has(slug)
+        !["metadata", "concept", "preview", "use-your-own-model"].includes(slug)
+          && !isSetup(slug) && !run.has(slug)
       ))},
     ].filter((group) => group.sections.length);
   }, [example]);
