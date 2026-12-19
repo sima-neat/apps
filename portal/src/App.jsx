@@ -734,6 +734,7 @@ function formatDisplayLabel(value) {
     ["fps", "FPS"],
     ["rgb", "RGB"],
     ["nv12", "NV12"],
+    ["3d", "3D"],
   ]);
 
   return value
