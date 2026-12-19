@@ -33,7 +33,7 @@ deployed LLiMa model directory.
 | Supplies inputs and pushes and pulls many of them | `Model::build(...)`, which returns a `Model::Runner` | [Model](core-api/model/model.md#running-run-build-and-the-runner) |
 | Lets Neat own a camera, file, or RTSP source, or chains several stages, streams, or models | `Graph`, whose `build(...)` returns a `Run` | [Graph](core-api/graph/graph.md#options), then [Pick the input](#pick-the-input) |
 | Runs an LLM, VLM, or Whisper ASR model, or serves one over HTTP | `GenAIModel`, `VisionLanguageModel`, `ASRModel`, or `GenAIServer` | [GenAI](core-api/outputs/genai.md#options) |
-| Transcribes speech with an encoder package, such as Parakeet, Nemotron, or Fluid Speech Pro | A `Graph` of `Input`, the encoder `Model`, and `Output`, with features prepared and text decoded on the CPU | [GenAI](genai.md#choose-the-handle) |
+| Transcribes speech with an encoder package, such as Parakeet, Nemotron, Fluid Speech Pro, or Cohere Transcribe | A `Graph` of `Input`, the encoder `Model`, and `Output`, or `Model::build(...)` when the package takes float32 inputs, with features prepared and text decoded on the CPU | [GenAI](genai.md#choose-the-handle) |
 
 C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for GenAI.
 
