@@ -17,6 +17,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -184,10 +185,12 @@ bool test_a_value_of_the_wrong_type_names_its_key() {
 bool test_shipped_profiles_load() {
   const fs::path common_dir =
       "examples/object-detection/high-density-multi-stream-object-detector/src/common";
-  const std::vector<std::pair<std::string, int>> profiles{
-      {"config.yaml", 20}, {"config-30x720p20fps.yaml", 30}, {"config-60x720p10fps.yaml", 60}};
+  const std::vector<std::tuple<std::string, int, int>> profiles{
+      {"config.yaml", 20, 16},
+      {"config-30x720p20fps.yaml", 30, -1},
+      {"config-60x720p10fps.yaml", 60, 1}};
   bool ok = true;
-  for (const auto& [filename, streams] : profiles) {
+  for (const auto& [filename, streams, run_depth] : profiles) {
     const auto config = sima_examples::testing::shipped_config(common_dir / filename);
     const std::string codec = config.string("input.codec");
     ok &= expect_true(static_cast<int>(config.string_list("input.source").size()) == streams,
@@ -195,8 +198,9 @@ bool test_shipped_profiles_load() {
     ok &= expect_true(codec == "h264" || codec == "h265", filename + " names a supported codec");
     ok &= expect_true(config.integer("input.width") == 0 && config.integer("input.height") == 0,
                       filename + " reads each stream's frame size");
+    ok &= expect_true(config.integer("inference.queue_depth") == run_depth,
+                      filename + " sets the intended run queue depth");
     ok &= expect_true(config.integer("inference.max_detections") > 0 &&
-                          config.integer("inference.queue_depth") > 0 &&
                           !config.string("output.insight.host").empty(),
                       filename + " sets usable inference and output values");
   }

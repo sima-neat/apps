@@ -108,7 +108,7 @@ Change these only after a measurement points at them, one at a time:
 | Option | What it controls |
 |---|---|
 | `OutputOptions::EveryFrame(n)`, `max_buffers` | Results waiting on a named `Output` for the application to pull |
-| `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. The high-density example keeps it equal to its `EveryFrame(n)`. A graph with no named `Input` or `Output` can leave it unset |
+| `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. To measure the effect of run depth, keep the output limit fixed and compare frame age, throughput and input drops at the same offered rate |
 | `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the pre- and postprocessing (`processcvu`), MLA, and decode stages. Model stages then overlap. Unset, live fan-in keeps one chain with no stage queues, and on a linear graph the queues Neat inserts hold 5 frames. On live fan-in at 1, the MLA stage takes one frame at a time, so the model runs at most one frame per MLA stage time, host work and device time together. When the streams' total frame rate is close to that limit, 1 loses frames and 2 keeps up, which is why the high-density example's profiles use 2 |
 | `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
