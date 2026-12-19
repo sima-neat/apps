@@ -108,7 +108,7 @@ Change these only after a measurement points at them, one at a time:
 | Option | What it controls |
 |---|---|
 | `OutputOptions::EveryFrame(n)`, `max_buffers` | Results waiting on a named `Output` for the application to pull |
-| `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. To measure the effect of run depth, keep the output limit fixed and compare frame age, throughput and input drops at the same offered rate |
+| `RunOptions::queue_depth` | The run's input and internal queues. A named `Output` uses its own `max_buffers` instead. |
 | `GraphOptions::advanced_execution.internal_queue_depth` | A positive value adds bounded queues before the pre- and postprocessing (`processcvu`), MLA, and decode stages. Model stages then overlap. Unset, live fan-in keeps one chain with no stage queues, and on a linear graph the queues Neat inserts hold 5 frames. On live fan-in at 1, the MLA stage takes one frame at a time, so the model runs at most one frame per MLA stage time, host work and device time together. When the streams' total frame rate is close to that limit, 1 loses frames and 2 keeps up, which is why the high-density example's profiles use 2 |
 | `nodes::Queue` with `QueueOptions::max_buffers` and `overflow_policy` | Frames waiting before the stage that follows the queue |
 | `InputOptions::max_bytes` on the shared model's `Input` | Bytes queued at the model's input |
@@ -116,6 +116,12 @@ Change these only after a measurement points at them, one at a time:
 | `SimaDecodeOptions::decoder_tuning`, `memory_opt` | Decoder profile and its lower-memory path. The high-density example uses `throughput-low-latency` with `memory_opt = true`. See the builder's Core API page `core-api/inputs/decode-and-caps.md` ("Pitfalls") for `decoder_tuning` conditions |
 | `Model::Options::processcvu.pre_run_target`, `post_run_target` | Where the model's pre and post stages run: `AUTO`, `DSP`, or `CPU`. Box decoding always runs on the CPU |
 | `RunOptions::startup_preflight` | Whether a build with a first input pushes and pulls it once at startup |
+
+In the high-density detector, a positive `inference.queue_depth` sets both the run depth and
+the named output limit. To measure run depth alone, override `RunOptions.queue_depth` after
+reading the config and keep `OutputOptions.max_buffers` fixed. At the same offered frame rate,
+compare frame age, output FPS and input drops. Choose the depth with the lowest frame age
+that meets the application's throughput and input drop requirements.
 
 `RtspDecodedInputOptions` carries the same decoder controls as `num_buffers`,
 `decoder_input_buffers`, and `decoder_tuning`.
