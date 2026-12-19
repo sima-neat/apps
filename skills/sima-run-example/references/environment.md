@@ -1,11 +1,12 @@
 # Environment
 
-Where the agent runs, where the example's files are, and how a command runs on the DevKit.
-
-**Contents**
+Where commands run, which bundle and Core the run uses, and how to start and stop it.
 
 - [Where the agent runs](#where-the-agent-runs)
-- [Find the example](#find-the-example)
+- [Find the bundle](#find-the-bundle)
+- [Check the release](#check-the-release)
+- [Check the Core](#check-the-core)
+- [Install or update the bundle](#install-or-update-the-bundle)
 - [Run on the DevKit](#run-on-the-devkit)
 
 ## Where the agent runs
@@ -29,66 +30,82 @@ shells load that file. In an agent's shell, start each command that uses `dk` wi
 reports no DevKit, tell the user to pair one with `sima-cli sdk setup --devkit <ip>`, and stop.
 The SDK maps `/workspace` to a folder on the DevKit, so the bundle must be under `/workspace`.
 
-`dk status` does not show how fast that share is. Over a slow network, `dk` commands can
-hang and the example can run far below its rate, because it reads its files over the share.
-When that happens, tell the user, and with their consent copy the bundle to a folder on the
-DevKit's own disk and run it there with `dk shell`.
+If `dk` commands hang or the example runs far below its rate, the share is slow. Tell the user, and
+with their consent copy the bundle to the DevKit's own disk and run it there with `dk shell`.
 
-## Find the example
+## Find the bundle
 
-Look for an installed bundle or a previously fetched example in this order, and use the first
-that holds the example:
+A bundle is a folder with `examples/` and `deps/neat-apps.json`. Use the first one found in:
 
-1. the current folder or one of its parents, when it holds `examples/` and `deps/neat-apps.json`
-2. `<example>/` under the current folder, when it holds `examples/` and `deps/neat-apps.json`
-3. `prebuilt-apps/` under the current folder
-4. in the SDK, `/workspace/prebuilt-apps/`, any `prebuilt-apps/` under `/workspace`, then
-   `/workspace/<example>/` when it holds `examples/` and `deps/neat-apps.json`
-5. on the DevKit, `~/prebuilt-apps/`, then `~/<example>/` when it holds `examples/` and
-   `deps/neat-apps.json`
+1. the current folder or one of its parents
+2. `prebuilt-apps/` under the current folder
+3. in the SDK, `/workspace/prebuilt-apps/`
+4. on the DevKit, `~/prebuilt-apps/`
 
-When the user explicitly names a branch or tag, reuse a local bundle or folder only when
-`neat-apps.ref` in its `deps/neat-apps.json` equals that ref. Treat a missing file as a
-mismatch and fetch the requested ref instead.
+`ls -d examples/*/*/` lists its examples. Set `APP_DIR=examples/<category>/<example>` and run every
+command from the bundle root, as the README does.
 
-The example folder is `examples/<category>/<example>`. Set
-`APP_DIR=examples/<category>/<example>` and run every command from the bundle root, as the
-README does.
+## Check the release
 
-If no matching bundle holds the example, fetch only that example. In the SDK, run it under
-`/workspace`. Always take the script from `main`, because the script of an older ref has no
-`--ref`. `--ref` picks the bundle:
+`deps/neat-apps.json` names the installed bundle: `ref` is `main` or a release tag such as
+`v0.6.2`, and `spec` its commit. This prints the latest `main` bundle as `resolved_spec`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- --ref <ref> <example>
-cd <example>
+SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install --json apps
 ```
 
-`<ref>` is `main` unless the user named a branch or tag. If `<example>/` already exists for
-another ref, pass `--dest <folder>` and enter that folder. To replace a folder that
-`get-example.sh` fetched earlier, pass `--force` only when the user asks to refresh it. That
-keeps its `models/`.
+For an installed `main` or release bundle, a newer one exists when its `spec` does not start with
+`resolved_spec`. A bundle of another branch is not older than `main`: keep it when its Core matches.
+To learn its Core without
+installing it, read `deps/neat-core.json` from the download, and remove the folder after:
 
-The fetched folder holds the example, the `assets/datasets/` folders it names, `support/`,
-and `deps/`. It installs neither the Neat Library nor Insight. `deps/neat-core.json` names the
-Core the example was built for, as `ref` and `spec`. Read `components` of `neat --json` on the
-DevKit. The DevKit runs that Core only when all three of these hold, as the Apps installer
-checks:
+```bash
+T=$(mktemp -d) && cd "$T" && SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install apps --download-only -d . > /dev/null 2>&1 \
+  && tar -xzOf neat-apps-*.tar.gz --wildcards '*deps/neat-core.json'
+```
 
-- `core.provenance.vulcanRef` equals `ref`. A local Core build keeps the release version but
-  has another or no `vulcanRef`.
-- `core.version` is the release, the tag without `v` such as `0.6.2` for `v0.6.2`, or for a
-  branch ends with `+<ref>.<spec>`, such as `0.7.0+develop.88cf42a3938f`.
-- `pyneat.version` equals `core.version`, after each `-` and `_` becomes `.`.
+When no bundle is installed, read the example's `README.md` and config for the plan from the same
+download.
 
-Run this check on every bundle you use, an installed one too, because the DevKit's Core may
-have changed since the bundle was installed. If one fails, tell the user, because `sima-cli neat install apps@<ref>` installs the matching
-Core, and stop until the user answers. Do not install it without the user's consent. The install runs `sudo apt-get`, so the user
-types the password in their own terminal. The install also puts the whole bundle in
-`prebuilt-apps/`. Use that bundle from then on, in place of the fetched folder.
+## Check the Core
 
-A run that fails with `error while loading shared libraries: libsima_neat.so.<N>` has the same
-cause: the example was built for another Core than the DevKit runs.
+`deps/neat-core.json` names the Core a bundle needs, as `ref` and `spec`. Compare it with
+`components` of `neat --json` on the DevKit. The Core matches only when all three hold:
+
+- `core.provenance.vulcanRef` equals `ref`.
+- `core.version` is the tag without `v` for a release, such as `0.6.2` for `v0.6.2`, or ends with
+  `.<spec>` for a branch.
+- `pyneat.version` equals `core.version`, when `-`, `_`, and `.` count as the same character.
+
+`error while loading shared libraries: libsima_neat.so.<N>` in a run means that they differ.
+
+## Install or update the bundle
+
+| The installed bundle | The latest bundle's Core | Offer |
+|---|---|---|
+| is the latest, and its Core matches | matches | nothing |
+| is older, and its Core matches | matches | keep it, or update it |
+| is older, and its Core matches | differs | keep it, or update the Core with the bundle |
+| is missing, or its Core differs | matches | install the latest bundle |
+| is missing, or its Core differs | differs | update the Core with the bundle, or install the bundle of the DevKit's Core |
+
+**Install or update a bundle** whose Core matches yourself, from the folder that holds
+`prebuilt-apps/`, or that will: the home folder on the DevKit, or `/workspace` in the SDK:
+
+```bash
+SIMA_CLI_CHECK_FOR_UPDATE=0 NEAT_APPS_OVERWRITE=1 NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps
+```
+
+The variables answer the installer's questions, which an agent's shell cannot. The old bundle's
+`models/` stays, and its other files move to `.prebuilt-apps-backup/`.
+
+**The bundle of the DevKit's Core** is the Apps release with the same tag: for `vulcanRef`
+`v0.6.2`, put `apps@v0.6.2` in place of `apps` in the command. Check its `deps/neat-core.json` first,
+as above. A Core that is not a release has no such bundle.
+
+**Update the Core** only through the user. Name both Core versions, and say that the update changes
+the Core for every program on the DevKit. The user runs `sima-cli neat install apps` in their own
+terminal, because it asks questions and needs the `sudo` password. Then check the Core again.
 
 ## Run on the DevKit
 
@@ -110,41 +127,37 @@ dk shell "cd <bundle root on the DevKit> && source ~/pyneat/bin/activate && pip 
 dk ${APP_DIR}/src/python/main.py --config ${APP_DIR}/src/common/config.yaml
 ```
 
+If that `pip install` fails with `Permission denied`, `~/pyneat` belongs to root, as on a shared
+DevKit. Do not change it. Install the requirements into a folder of your own, and set
+`PYTHONPATH` to it in the same command as the run:
+
+```bash
+source ~/pyneat/bin/activate && pip install --target /tmp/<example>-pydeps -r ${APP_DIR}/src/python/requirements.txt
+PYTHONPATH=/tmp/<example>-pydeps python3 -u ${APP_DIR}/src/python/main.py --config ${APP_DIR}/src/common/config.yaml
+```
+
 `dk shell "<command>"` runs one command on the DevKit over SSH. `dk status` prints the
 DevKit's path for `/workspace`.
 
-For a run that does not end by itself, start it in the background on the DevKit, so that it
-survives a closed terminal, and write its output to a log file. Put only the program after
-`setsid nohup`, with its input, output, and errors redirected, and end the `cd` with `||` and
-`;`, not `&&`. If `&` follows an `&&` list, the shell keeps the whole list in a child that holds
-the SSH session's output, and the SSH command does not return:
+Start a run that does not end by itself in the background, and keep the printed process ID:
 
 ```bash
 dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL ./${APP_DIR}/src/cpp/pre-built/<binary> --config ${APP_DIR}/src/common/config.yaml > /tmp/<example>.log 2>&1 < /dev/null & echo \$!"
 ```
 
-`stdbuf -oL -eL` writes each line to the log when the program prints it. Without it, a C++
-example's output to a file stays in its buffer until the program exits, so the startup lines
-that `Expected Result` shows are missing while it runs. Keep the printed process ID (PID).
+Keep `||` and `;` as written: after `&&`, the SSH command does not return. For Python, replace
+`stdbuf -oL -eL <binary>` with `~/pyneat/bin/python3 -u <script>`, because the system Python has no
+PyNeat. If you installed the requirements with `--target`, put `env PYTHONPATH=<folder>` before it.
+Before a launcher script such as `run.sh`, use no `stdbuf`, because it breaks the script's pipelines,
+and put `env PYTHONUNBUFFERED=1` there.
 
-Stop only that process, never by name with `pkill -f`, which can stop another program. Check
-that the PID still runs the example, then send it `SIGTERM`, which every example that runs until
-stopped handles as it does Ctrl-C. The stop command you print for the user carries the same check. Name the binary, `main.py`,
-or the launcher script, such as `run.sh`. On the DevKit, drop the `dk shell` wrapper:
+Stop only that process, and check first that the ID still belongs to it. `SIGINT` comes first,
+because a C++ example of a released bundle prints its last lines only then. A Python example started
+in the background can ignore it:
 
 ```bash
-dk shell "ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -TERM <pid>"
+dk shell "ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -INT <pid>"
+dk shell "sleep 10; ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -TERM <pid>"
 ```
 
-A command that sends nothing means that the process has already exited, or that the PID now
-belongs to another program.
-
-If it still runs after about 10 seconds, read its log before you send `SIGKILL` to that PID.
-An example that promises lines at exit, such as `processed=`, prints them then, so read the
-log after it exits. Core forwards a program's output through its own thread, and a line still
-in that thread at exit can be lost. A missing line at exit fails no check when the Insight
-counters rose while it ran.
-
-Python buffers its own output when it writes to a file, and `stdbuf` does not change that.
-Start a Python example in the background with `python3 -u`, or with `PYTHONUNBUFFERED=1` set
-for a launcher script, so that its lines reach the log as it prints them.
+Read the log after the process exits. A last line can be missing from it.
