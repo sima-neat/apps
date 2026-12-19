@@ -72,6 +72,15 @@ All streams share one model, so its rate is split among them. On a Modalix DevKi
 
 ## Prepare Insight
 
+This example was made for four Insight catalog videos of street traffic, one per stream. Install each from the catalog in the Insight Web UI, start one stream per video at 30 FPS, and copy the RTSP URLs into `input.source` in this order:
+
+1. `sj_almaden_street/1080p30/1080p30_h264.mp4`: a street corner
+2. `sj_highway/1080p30/1080p30_h264.mp4`: highway traffic
+3. `sj_highway2/1080p30/1080p30_h264.mp4`: highway traffic from above
+4. `sj_train_cars/1080p30/1080p30_h264.mp4`: a light-rail crossing from above
+
+Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 In the Insight Web UI, install or pick videos and start one stream per video. Copy their RTSP URLs into `input.source`. Use the host and UDP port ranges that `neat` reports for the output settings. Use a host and port the DevKit can reach, not `localhost`.
 
 ## Configure

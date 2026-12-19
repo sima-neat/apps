@@ -67,6 +67,8 @@ The packaged `model.path` already points to it. A relative `model.path` starts a
 
 ## Prepare Insight
 
+This example was made for the Insight catalog video `sj_walking_street/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: a walk along a street, so the camera moves and the points move with it. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and show the video with the feature points. Install a video from the Insight catalog or through Insight's YouTube support, start it as an RTSP stream, and copy its URL into `input.source`. Use a host and published port that the target can reach, not `localhost`.
 
 ## Configure

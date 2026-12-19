@@ -90,6 +90,21 @@ cmake --build build-host-pcie --parallel
 
 ## Prepare Insight
 
+This example was made for 20 streams of the ten Insight catalog street and traffic videos below, each played twice, at 720p and 30 FPS. Install each from the catalog in the Insight Web UI, start one stream per video at 30 FPS, and copy the RTSP URLs into `input.source` in this order:
+
+1. `sj_highway/720p30/720p30_h264.mp4`: highway traffic
+2. `sj_highway2/720p30/720p30_h264.mp4`: highway traffic from above
+3. `sj_highway3/720p30/720p30_h264.mp4`: a wide highway
+4. `sj_highway4/720p30/720p30_h264.mp4`: an interchange
+5. `sj_intersection/720p30/720p30_h264.mp4`: a city intersection
+6. `sj_intersection_san_carlos/720p30/720p30_h264.mp4`: an intersection by a hotel
+7. `sj_intersection_san_carlos2/720p30/720p30_h264.mp4`: a wide intersection
+8. `sj_almaden_street/720p30/720p30_h264.mp4`: a street corner
+9. `sj_train_cars/720p30/720p30_h264.mp4`: a light-rail crossing from above
+10. `parking_garage_cars/720p30/720p30_h264.mp4`: a parking garage
+
+Start each video in two source slots, so that streams 11 to 20 repeat streams 1 to 10. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos from the Insight catalog, start the streams in the Insight Web UI, and copy their RTSP URLs into `input.source`. One URL may repeat in every entry, so a single Insight stream can feed all 20, 30, or 60 channels. The host receives the streams and sends the results, so use URLs and an Insight address that the host can reach, not `localhost` on another machine.
 
 Verify each source from the host, or from any workstation with FFmpeg installed:

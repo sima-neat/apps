@@ -66,7 +66,9 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 
 To use another model, replace `yolo26m_seg` and `w16a16` in both commands and in `model.path`, which starts at the config file: `../../../../../models/<id>/<variant>/<id>_<variant>_mpk.tar.gz`. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
 
-## Prepare an RTSP Source
+## Prepare Insight
+
+This example was made for the Insight catalog video `sj_almaden_street/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: a street corner with cars, people, and traffic lights. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
 
 1. In Insight, open **Media Sources** and import a video from the catalog or your own file.
 2. Assign the video under **Streaming Sources** and start the source.

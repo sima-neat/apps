@@ -91,7 +91,9 @@ unzip -o models/${MODEL}/${BUILD}/${MODEL}_${BUILD}_default.zip -d models/${MODE
 gives `<model>_<build>_backbone_mpk.tar.gz` and `<model>_<build>_decoder_mpk.tar.gz`
 in the same folder. Keep both files there.
 
-## Prepare an RTSP source
+## Prepare Insight
+
+This example was made for the Insight catalog video `sj_highway/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: highway traffic, many cars at once. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
 
 1. In Insight, open **Media Sources** and import a video from the catalog or your own file.
 2. Assign the video under **Streaming Sources** and start the source.

@@ -97,7 +97,9 @@ If your bank predates the switch to stretching images to 224 × 224, run `--cali
 The detector rejects banks missing the preprocessing version in `bank_meta.json`.
 Build the bank again whenever `model.path`, the part, the camera, or an `app.` setting changes.
 
-## Prepare an RTSP source
+## Prepare Insight
+
+No Insight catalog video fits this example: the memory bank holds the part you calibrated on. Use a clip of that part, as the steps below say.
 
 1. In Insight, open **Media Sources** and import a clip of the part you calibrated on, taken with the same camera, framing, and lighting as the bank's images.
 2. Assign the video under **Streaming Sources** and start the source.

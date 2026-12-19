@@ -78,6 +78,15 @@ These four packages are the tested set. Each entry's `id` names its package's ta
 
 ## Prepare Insight
 
+This example was made for four Insight catalog videos, one per stream, each chosen for the model of its stream. Install each from the catalog in the Insight Web UI, start one stream per video at 30 FPS, and copy the RTSP URLs into `input.source` in this order:
+
+1. `sj_intersection/1080p30/1080p30_h264.mp4`: a city intersection, for the `yolo11s` detector
+2. `sj_almaden_street/1080p30/1080p30_h264.mp4`: a street corner, for the `yolo26s_seg` segmenter
+3. `person_gym_workout/1080p30/1080p30_h264.mp4`: one person exercising, for the `yolo26m_pose` pose model
+4. `sj_train_cars/1080p30/1080p30_h264.mp4`: a light-rail crossing from above, for the `yolo26m` detector
+
+Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+
 In the Insight Web UI, install or pick up to four videos and start one stream per video. Copy their RTSP URLs into `input.source`. Use a host and port the DevKit can reach, not `localhost`.
 
 ## Configure

@@ -99,6 +99,8 @@ A photo without a face that scores at least `inference.min_score` is skipped wit
 
 ## Prepare Insight
 
+No Insight catalog video fits this example: the stream must show the people of the gallery. Build the stream from the gallery images with `make-face-stream.sh`, as [Prepare the Gallery](#prepare-the-gallery) says, and stream it at 30 FPS.
+
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video with a box and name on each face. Install videos directly from the Insight catalog or through Insight's YouTube support.
 
 In the Insight Web UI, start the stream and copy its RTSP source URL. Use a host and published port that the target can reach, not `localhost`. To stream a video of your own, upload it from the browser under **Media Sources**. Then assign it under **Streaming Sources** and start the source.

@@ -81,6 +81,8 @@ The packaged `model.path` already points to it: a relative `model.path` starts a
 
 ## Prepare Insight
 
+No Insight catalog video fits this example: the catalog has no video of drones in flight. Use a video of small drones against the sky, imported from YouTube or your own file, at 30 FPS.
+
 In the Insight Web UI, open Media Sources and upload a drone video.
 Insight's YouTube import also works.
 Under Streaming Sources, assign the video to a source slot for each stream, start them, and copy their URLs into `input.source`.
