@@ -78,7 +78,7 @@ This example was made for the four Insight catalog gym videos, one per camera. I
 3. `person_gym_threadmill/1080p30/1080p30_h264.mp4`: one person on a treadmill
 4. `person_gym_workout/1080p30/1080p30_h264.mp4`: one person lifting weights
 
-Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog videos, before you upload it.
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the poses. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
 Use a host and port that the target can reach, not `localhost`.

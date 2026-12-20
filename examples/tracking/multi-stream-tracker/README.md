@@ -93,7 +93,7 @@ This example was made for four Insight catalog videos of moving traffic, one per
 3. `sj_train_cars/1080p30/1080p30_h264.mp4`: a light-rail crossing from above
 4. `sj_highway3/1080p30/1080p30_h264.mp4`: a wide highway
 
-Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog videos, before you upload it.
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the tracks. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
 Use a host and port that the target can reach, not `localhost`.

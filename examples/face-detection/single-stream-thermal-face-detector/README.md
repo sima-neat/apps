@@ -71,7 +71,7 @@ relative `model.path` starts at the config file.
 
 ## Prepare Insight
 
-This example was made for the Insight catalog video `person_gym_workout/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: one person facing the camera. The catalog has no thermal video, so this is visible light; a thermal clip of your own shows what the model was trained for. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+This example was made for the Insight catalog video `person_gym_workout/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: one person facing the camera. The catalog has no thermal video, so this is visible light; a thermal clip of your own shows what the model was trained for. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog video, before you upload it.
 
 [Neat Insight](https://developer.sima.ai/software/tools/insight/) can host an RTSP source, receive video from `VideoSender`, receive landmark metadata from `MetadataSender`, and show rendered overlays plus runtime metrics in the browser.
 

@@ -111,7 +111,7 @@ This example was made for 20 streams of the ten Insight catalog street and traff
 9. `sj_train_cars/720p30/720p30_h264.mp4`: a light-rail crossing from above
 10. `parking_garage_cars/720p30/720p30_h264.mp4`: a parking garage
 
-Start each video in two source slots, so that streams 11 to 20 repeat streams 1 to 10. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+Start each video in two source slots, so that streams 11 to 20 repeat streams 1 to 10. Other videos work too. For a video of your own, prepare it at 1280×720 and the FPS of the config you run, in H.264 without B-frames, before you upload it.
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos directly from the Insight catalog or through YouTube support. In the Insight Web UI, start the required streams and copy their RTSP URLs into `input.source`. One stream URL may repeat in every entry, so a single Insight stream can feed all 20, 30, or 60 channels. Use the host and UDP port ranges reported by `neat` for the output settings. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running.
 

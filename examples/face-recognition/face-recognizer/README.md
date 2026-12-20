@@ -99,7 +99,7 @@ A photo without a face that scores at least `inference.min_score` is skipped wit
 
 ## Prepare Insight
 
-No Insight catalog video fits this example: the stream must show the people of the gallery. Build the stream from the gallery images with `make-face-stream.sh`, as [Prepare the Gallery](#prepare-the-gallery) says, and stream it at 30 FPS.
+No Insight catalog video fits this example: the stream must show the people of the gallery. Use a video of the people in your gallery, with their faces large and seen from the front, and stream it at 30 FPS. If you made the gallery from the bundled images, [Prepare the Gallery](#prepare-the-gallery) names an optional script that builds a test stream of those two people.
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video with a box and name on each face. Install videos directly from the Insight catalog or through Insight's YouTube support.
 

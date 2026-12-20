@@ -103,7 +103,7 @@ This example was made for 20 streams of the ten Insight catalog street and traff
 9. `sj_train_cars/720p30/720p30_h264.mp4`: a light-rail crossing from above
 10. `parking_garage_cars/720p30/720p30_h264.mp4`: a parking garage
 
-Start each video in two source slots, so that streams 11 to 20 repeat streams 1 to 10. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+Start each video in two source slots, so that streams 11 to 20 repeat streams 1 to 10. Other videos work too. For a video of your own, prepare it at 1280×720 and the FPS of the config you run, in H.264 without B-frames, before you upload it.
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos from the Insight catalog, start the streams in the Insight Web UI, and copy their RTSP URLs into `input.source`. One URL may repeat in every entry, so a single Insight stream can feed all 20, 30, or 60 channels. The host receives the streams and sends the results, so use URLs and an Insight address that the host can reach, not `localhost` on another machine.
 
@@ -121,11 +121,19 @@ The result must report `h264`, `1280x720`, the selected profile's frame rate as 
 
 ## Configure
 
-On the host, copy the config of the profile you run:
+On the host, copy `config.yaml`, the profile of the 20 streams at 30 FPS from [Prepare Insight](#prepare-insight):
 
 ```bash
-cp "${APP_DIR}/src/common/config-60x720p10fps.yaml" "${APP_DIR}/src/common/config.local.yaml"
+cp "${APP_DIR}/src/common/config.yaml" "${APP_DIR}/src/common/config.local.yaml"
 ```
+
+To run another profile, copy its config instead, and start the ten videos at its rate:
+
+| Config | Streams | FPS to start each video at | Entries per video in `input.source` |
+| --- | ---: | ---: | ---: |
+| `config.yaml` | 20 | 30 | 2 |
+| `config-30x720p20fps.yaml` | 30 | 20 | 3 |
+| `config-60x720p10fps.yaml` | 60 | 10 | 6 |
 
 Edit `config.local.yaml` and set:
 

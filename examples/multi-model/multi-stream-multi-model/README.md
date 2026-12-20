@@ -85,7 +85,7 @@ This example was made for four Insight catalog videos, one per stream, each chos
 3. `person_gym_workout/1080p30/1080p30_h264.mp4`: one person exercising, for the `yolo26m_pose` pose model
 4. `sj_train_cars/1080p30/1080p30_h264.mp4`: a light-rail crossing from above, for the `yolo26m` detector
 
-Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog videos, before you upload it.
 
 In the Insight Web UI, install or pick up to four videos and start one stream per video. Copy their RTSP URLs into `input.source`. Use a host and port the DevKit can reach, not `localhost`.
 

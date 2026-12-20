@@ -34,7 +34,9 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
 
 - For RTSP, the README names a catalog asset path, such as
   `<source_id>/<profile>/<profile>_<codec>.mp4`, and the FPS to stream it at. Use both
-  exactly. A multi-stream example lists one path per stream, in `input.source` order.
+  exactly. When the README lists several videos, entry `i` of its list feeds entry `i` of
+  `input.source`, because each stream can run another model. Keep that order, and repeat a
+  video only where the README says so.
 - For images, the README names the folder under `assets/datasets/`, and the config's
   `input.source` or `io.input_dir` holds the same folder.
 - For speech, the README names the shipped recording, `assets/datasets/speech/sample.wav`,

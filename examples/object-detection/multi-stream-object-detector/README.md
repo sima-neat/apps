@@ -79,7 +79,7 @@ This example was made for four Insight catalog videos of street traffic, one per
 3. `sj_highway2/1080p30/1080p30_h264.mp4`: highway traffic from above
 4. `sj_train_cars/1080p30/1080p30_h264.mp4`: a light-rail crossing from above
 
-Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog videos, before you upload it.
 
 In the Insight Web UI, install or pick videos and start one stream per video. Copy their RTSP URLs into `input.source`. Use the host and UDP port ranges that `neat` reports for the output settings. Use a host and port the DevKit can reach, not `localhost`.
 

@@ -72,7 +72,7 @@ To use another model, replace `yolo26m` and `w16a16` in both commands and in `mo
 
 ## Prepare Insight
 
-This example was made for the Insight catalog video `sj_almaden_street/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: a street corner with cars, people, and traffic lights. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, upload the highest resolution you have, because Insight scales it down.
+This example was made for the Insight catalog video `sj_almaden_street/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: a street corner with cars, people, and traffic lights. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog video, before you upload it.
 
 [Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video and detection metadata. Install videos directly from the Insight catalog or through Insight's YouTube support.
 
