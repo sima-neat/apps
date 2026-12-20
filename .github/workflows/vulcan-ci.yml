@@ -127,12 +127,16 @@ jobs:
             echo "Cross compiler symlinks:"
             ls -l /usr/bin/aarch64-linux-gnu-gcc /usr/bin/aarch64-linux-gnu-g++ || true
             chmod +x build.sh scripts/ci/check_public_includes.sh scripts/install-vulcan-apps-package.sh \
-              scripts/ci/sync-sdk-sysroot.sh
+              scripts/ci/sync-sdk-sysroot.sh scripts/ci/build_container_images.sh
             core_target="$(./build.sh --only-resolve-neat-core)"
             ./scripts/ci/sync-sdk-sysroot.sh "${core_target}"
             # Install the Core the sysroot sync used, even if its latest tag has moved since.
             ./build.sh --all --clean --neat-core-version "${core_target}"
             ./scripts/ci/check_public_includes.sh
+            # The container images the Docker e2e loads on the DevKit, built here because
+            # the SDK container has buildx and the build host has no container registry.
+            source scripts/ci/runtime_candidate.sh
+            ./scripts/ci/build_container_images.sh "$(runtime_archive .)" _container-images
           '
 
       post_build_command: |
@@ -162,13 +166,21 @@ jobs:
           echo "ERROR: expected 16 scene test images, found ${test_scene_count}." >&2
           exit 1
         fi
-        ls -lh "${runtime_archives[0]}" neat-apps-tests.tar.gz
+        # One container image per row of the Docker example's app table.
+        while read -r name _; do
+          if [[ ! -s "_container-images/${name}.tar" ]]; then
+            echo "ERROR: no container image for ${name} in _container-images/" >&2
+            exit 1
+          fi
+        done < <(bash examples/docker/parallel-apps/src/common/parallel-apps.sh apps)
+        ls -lh "${runtime_archives[0]}" neat-apps-tests.tar.gz _container-images
 
         # One upload root preserves paths when the shared workflow prefixes it.
         rm -rf _vulcan-build-artifacts
         mkdir -p _vulcan-build-artifacts/deps
         cp "${runtime_archives[0]}" neat-apps-tests.tar.gz _vulcan-build-artifacts/
         cp deps/scheduler-sdk-policy.json _vulcan-build-artifacts/deps/
+        cp -R _container-images _vulcan-build-artifacts/containers
 
   contract-tests:
     name: Repository Contract Tests
@@ -360,6 +372,25 @@ jobs:
             df -h /tmp
           fi
 
+      - name: Remove containers and images left by interrupted runs
+        run: |
+          # The Docker e2e labels what it makes neat-apps-test and removes it itself. This
+          # catches what a cancelled or killed run left holding the accelerator and codecs.
+          if ! docker info >/dev/null 2>&1; then
+            echo "Docker is not usable on this DevKit; the Docker e2e reports it."
+            exit 0
+          fi
+          containers="$(docker ps --all --quiet --filter label=neat-apps-test)"
+          if [[ -n "${containers}" ]]; then
+            # shellcheck disable=SC2086
+            docker rm --force ${containers} || echo "::warning::Could not remove every leftover container"
+          fi
+          images="$(docker images --quiet --filter label=neat-apps-test | sort -u)"
+          if [[ -n "${images}" ]]; then
+            # shellcheck disable=SC2086
+            docker rmi --force ${images} || echo "::warning::Could not remove every leftover image"
+          fi
+
       - name: Download shard plan
         uses: actions/download-artifact@v7
         with:
@@ -447,6 +478,7 @@ jobs:
         env:
           NEAT_APPS_SKIP_MODEL_DOWNLOAD: "0"
           SIMANEAT_APPS_TEST_MODEL_VARIANTS: ${{ inputs.nightly && '1' || '0' }}
+          SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR: ${{ github.workspace }}/_vulcan-test/artifacts/containers
         run: |
           RUNTIME_DIR="$(cat _vulcan-test/apps_runtime_dir.txt)"
           # shellcheck disable=SC1090

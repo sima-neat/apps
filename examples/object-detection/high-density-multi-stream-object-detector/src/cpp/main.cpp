@@ -80,14 +80,18 @@ neat::Model::Options model_options(const sima_examples::Config& config, int max_
   return options;
 }
 
+neat::OutputOptions detection_output_options(const sima_examples::Config& config) {
+  const int depth = config.integer("inference.queue_depth");
+  return depth == -1 ? neat::OutputOptions{} : neat::OutputOptions::EveryFrame(depth);
+}
+
 // The model every stream shares: "detector_frame" input -> model -> "detections" output.
 neat::Graph detector_graph(neat::Model& model, const sima_examples::Config& config) {
   neat::Graph frames;
   frames.add(neat::nodes::Input("detector_frame", model.input_appsrc_options(false)));
 
   neat::Graph detections;
-  detections.add(neat::nodes::Output(
-      "detections", neat::OutputOptions::EveryFrame(config.integer("inference.queue_depth"))));
+  detections.add(neat::nodes::Output("detections", detection_output_options(config)));
 
   neat::Graph model_graph = model.graph();
   neat::Graph graph;

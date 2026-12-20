@@ -256,6 +256,27 @@ Vulcan overlays an ephemeral internal test bundle and lets `tests/test.sh`
 download the models selected by the test scope. Only the customer runtime is
 published after the activated tests pass.
 
+### Container images
+
+The Docker example's e2e, `examples/docker/parallel-apps/tests/python/test_e2e.py`,
+runs the multi-stream tracker's container, `neat-tracking`, on the DevKit with the
+settings its `deploy` uses, and checks it as the tracker's own suite does. The
+build job builds the images in the SDK container, which has `buildx`, with
+`scripts/ci/build_container_images.sh`: from the packaged runtime, one
+`<container>.tar` per row of `parallel-apps.sh apps`, without a model, to
+`containers/` of the build artifact, because the build host has no container
+registry. Each shard sets `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` to that folder.
+The test loads the image with `docker load`, mounts the shard's model folder and
+its generated config over the image's, runs the container attached as the runner
+user, and removes the container and the image afterwards. Before its tests, a
+shard removes every container and image labelled `neat-apps-test` that an
+interrupted run left. The e2e needs Docker on the DevKit, usable by the runner
+user. Without it, the suite fails under `--strict` and names the cause.
+
+To run it elsewhere, build the images from a runtime archive on a host with
+Docker, `scripts/ci/build_container_images.sh <archive> <folder>`, copy the folder
+to the DevKit, and set `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` to it there.
+
 ## Test Layout
 
 ```text
@@ -269,10 +290,12 @@ tests/
     .env.local         # ignored local runtime overrides
   utils/
     e2e_config.py      # shared example-config and output helpers
+    insight_receiver.py # receives a multi-stream run's video and metadata as Insight
     pytest_fixtures.py # shared pytest fixture implementations
     test_scope.py      # test-scope validation and query helper
   harness/
     test_output_assertions.py  # harness self-tests; run by test.sh --unit
+    test_insight_receiver.py   # self-tests for the Insight receiver
     test_config_cases.py       # self-tests for the shared config-test helpers
     test_fake_run.py           # self-tests for the scripted run
     test_model_variants.py     # self-tests for per-model e2e generation
@@ -424,6 +447,7 @@ python3 -m pytest \
 - `SIMANEAT_TEST_RTSP_FACES_URL` (the face stream for the face-recognizer e2e, see [The face stream](#the-face-stream). When it is unset, the face case does not run, and `--strict` still passes.)
 - `SIMANEAT_TEST_HTTP_MJPEG_URL` (single HTTP MJPEG stream URL)
 - `SIMANEAT_TEST_HTTP_MJPEG_URLS` (comma-separated HTTP MJPEG URLs)
+- `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` (folder of the container images the Docker e2e loads, one `<container>.tar` per container, see [Container images](#container-images). When it is unset, the Docker e2e skips and `--strict` fails.)
 - `SIMANEAT_TEST_USB_CAMERA` (USB camera ID from `usb_camera_ids()`; runs the single-stream `usb_camera` and `usb_camera_yuyv` e2e cases on a DevKit with a camera that lists MJPEG 1280x720 and YUYV 640x480 at 30 fps; unset, the C++ cases skip and the Python cases are not collected, with a warning, so `--strict` passes)
 - `SIMANEAT_TEST_MICROPHONE` (ALSA capture device from `arecord -L`; runs the live-speech-transcriber microphone e2e on a DevKit with a microphone; unset, the case skips)
 - `SIMANEAT_APPS_TEST_TIMEOUT_MS` (default: `180000`)
@@ -445,6 +469,7 @@ Streaming e2e tests require live reachable sources at test time:
 - `single-stream-instance-segmenter` (C++/Python)
 - `multi-stream-object-detector` (C++/Python)
 - `multi-stream-tracker` (C++/Python)
+- `docker/parallel-apps` (Python): the tracker's container, on a DevKit with Docker
 - `face-recognizer` (C++/Python): the H.264 and H.265 streams, and the face stream below when it is set
 
 Use [Insight](https://developer.sima.ai/software/tools/insight/) to install
