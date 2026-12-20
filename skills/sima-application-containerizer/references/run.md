@@ -21,12 +21,25 @@ dk container deploy <image>:<tag> --detach --name <name> \
   --device /dev/allegroDecodeIP --device /dev/allegroIP
 ```
 
-A Python application adds `--mount type=bind,src=<venv>,dst=<venv>,readonly`. `<uid>:<gid>` are
-the DevKit user's IDs, which `id -u` and `id -g` print on the DevKit. The mounts and devices are
-the ones the Apps `docker/parallel-apps` example runs its examples with, for RTSP input, the
-hardware decoder, the MLA, and Insight output over UDP. `ls /dev/dma_heap` on the DevKit lists
-more heaps than the two the command passes, and those two are enough: the MLA, the decoder, and
-Insight output ran with no other. Start without `SIMA_MPK_EXTRACT_ROOT`: Core prints
+## Rootless Docker
+
+Run `docker info --format '{{json .SecurityOptions}}'` on the DevKit. If it lists
+`name=rootless`, keep `--user` and add **both** options to the command above.
+
+```bash
+--mount type=bind,src=/sys,dst=/sys,readonly --group-add 0
+```
+
+With `--network host`, rootless Docker can hide CPU and platform information under `/sys`.
+The read-only mount restores it. Group 0 maps to the DevKit user's device group.
+
+## Application settings
+
+Use the DevKit user's `id -u` and `id -g` for `<uid>:<gid>`. For Python, add
+`--mount type=bind,src=<venv>,dst=<venv>,readonly`. The two DMA heaps above cover RTSP input,
+hardware decoding, MLA inference and Insight output over UDP.
+
+Start without `SIMA_MPK_EXTRACT_ROOT`: Core prints
 `package storage: tmpfs` when the unpacked model fits the `/tmp` tmpfs. If the model does not
 fit, the load fails with `output_storage_unavailable`. Then add
 `--env SIMA_MPK_EXTRACT_ROOT=<devkit-folder> --mount type=bind,src=<devkit-folder>,dst=<devkit-folder>`,
@@ -39,7 +52,7 @@ filesystem. Core then prints `package storage: NVMe`.
 |---|---|
 | `--mount type=bind,src=P,dst=P,readonly` for `/usr`, `/bin`, `/lib`, `/etc/ld.so.cache`, and `/etc/alternatives` | The container runs the DevKit's own Neat, MLA runtime, GStreamer, Python, and system libraries, so the image holds none of them and the application runs the same Neat as a native run. `/bin` and `/lib` are the DevKit's links into `/usr`. `/etc/ld.so.cache` is the dynamic linker's library index. `/etc/alternatives` holds the links that some tools under `/usr/bin` point at. Read-only, so a container cannot change the DevKit's system. |
 | `--device` for `/dev/mla`, `/dev/cvu`, `/dev/dma_heap/linux,cma`, `/dev/dma_heap/simaai,dms`, `/dev/allegroDecodeIP`, and `/dev/allegroIP` | The accelerator, the computer vision unit, their DMA memory heaps, and the video decoder and encoder. `--device` adds the node to the container and allows opening it in the container's device cgroup. A bind mount of a `/dev` path makes the node visible, but the cgroup still denies the open. |
-| `--user <uid>:<gid>` | The DevKit user's group owns the device nodes, so a process in that group opens them, and the files the container writes on a mount belong to that user. No container runs as root. |
+| `--user <uid>:<gid>` | Runs the application as a non-root user. With rootless Docker, the IDs map to different host IDs, so check write permissions on any writable mount. |
 | `--network host` | RTSP sources and Insight are reached through the DevKit's own interfaces, so no port is mapped, and older DevKit kernels have no NAT for Docker's bridge network. |
 | `--tmpfs /tmp:mode=1777` | A scratch image has no writable folder. Neat unpacks the model archive under `/tmp`, and GStreamer writes its cache under `HOME=/tmp`. Mode 1777 lets the non-root user write there. |
 | `--stop-signal SIGINT` | `docker stop` sends the container's stop signal, `SIGTERM` by default, and kills the container 10 seconds later. The application is PID 1 in the container, where a signal it has no handler for is ignored. An application that stops cleanly on Ctrl-C handles `SIGINT`, so `SIGINT` is the stop signal. |
