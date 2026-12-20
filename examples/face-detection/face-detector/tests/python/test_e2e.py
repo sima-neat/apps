@@ -1,5 +1,7 @@
 """E2E tests for face-detector (Python)."""
 
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +16,20 @@ from tests.utils.output_assertions import (
 
 EXAMPLE_DIR = Path(__file__).resolve().parent.parent.parent
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
+PACKAGED_FACES = EXAMPLE_DIR.parents[2] / "assets" / "datasets" / "faces"
+
+
+@pytest.fixture
+def test_images_dir() -> Path:
+    """The packaged faces, unless SIMANEAT_APPS_TEST_INPUT_DIR names another folder."""
+    raw = os.environ.get("SIMANEAT_APPS_TEST_INPUT_DIR", "").strip()
+    return Path(raw) if raw else PACKAGED_FACES
+
+
+def images_without_faces(stdout: str, images: list[Path]) -> list[str]:
+    """The images the run reported no face in, or did not report at all."""
+    counts = dict(re.findall(r"^\[\d+/\d+\] (.+): (\d+) detections -> ", stdout, re.MULTILINE))
+    return [image.name for image in images if int(counts.get(image.name, 0)) == 0]
 
 
 @pytest.mark.e2e
@@ -57,9 +73,11 @@ class TestE2E:
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
         )
 
-        assert_saved_frames_are_usable(
-            tmp_output_dir, len(supported_image_files(test_images_dir))
-        )
+        images = supported_image_files(test_images_dir)
+        assert_saved_frames_are_usable(tmp_output_dir, len(images))
+        # Every packaged image shows a face. A folder of the user's own may not.
+        if test_images_dir.resolve() == PACKAGED_FACES.resolve():
+            assert images_without_faces(result.stdout, images) == [], result.stdout
 
 
 @pytest.mark.e2e

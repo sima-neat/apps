@@ -75,7 +75,10 @@ Place each piece of code by the first question it answers yes to:
 - `assets/datasets/` holds image sets named by what their images show, and the e2e tests read
   the same sets. A pull request that adds an image adds its row to
   `assets/datasets/SOURCES.md`, with a license that allows any use, commercial included, such
-  as CC BY or CC0. `tests/scripts/test_asset_layout_contract.py` checks the sets and the rows.
+  as CC BY or CC0. The row of a CC BY image, such as a CC BY 2.0 photo from Flickr, gives the
+  creator, the source URL, a link to the license, and the title when the creator gave one. A
+  license link above the table covers every row of it.
+  `tests/scripts/test_asset_layout_contract.py` checks the sets and the rows.
 - Every label file lives in `support/labels/`, named for its class set, even when only one
   example's model uses those classes. An example keeps no label file of its own: one that
   still has a copy deletes it and names the shared file in its conversion pull request. A

@@ -93,7 +93,14 @@ cp assets/datasets/faces/000000389812.jpg people/PersonA/
 cp assets/datasets/faces/000000172877.jpg people/PersonB/
 ```
 
-The stream must show the people of the gallery. To make a test stream of these two people from a clone of the Apps repository, use [`make-face-stream.sh`](https://github.com/sima-neat/apps/blob/main/examples/face-recognition/face-recognizer/tests/make-face-stream.sh). It needs FFmpeg with libx264.
+The stream must show the people of the gallery. To make a test stream of these two people, use [`make-face-stream.sh`](https://github.com/sima-neat/apps/blob/8d263420bd0560df665ae7e7c1bbf5677bfc87b5/examples/face-recognition/face-recognizer/tests/make-face-stream.sh) at the revision that reads these images. The installed bundle does not include it. It needs FFmpeg with libx264, which the DevKit does not ship, so run it on a machine that has FFmpeg and a copy of `prebuilt-apps/` or a clone of the Apps repository. From the root of that folder, run:
+
+```bash
+curl -fLO https://raw.githubusercontent.com/sima-neat/apps/8d263420bd0560df665ae7e7c1bbf5677bfc87b5/examples/face-recognition/face-recognizer/tests/make-face-stream.sh
+bash make-face-stream.sh . face-stream.mp4
+```
+
+The first argument is the folder that holds `assets/datasets/faces/`, and the second is the video to write: 20 s of 1280×720 H.264 at 30 FPS.
 
 A photo without a face that scores at least `inference.min_score` is skipped with a warning that names it. If no photo has a face, the application stops with an error that names the folder.
 

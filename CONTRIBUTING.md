@@ -93,7 +93,9 @@ the README states every input the run needs:
   `input.source` holds the same folder. Prefer an existing set, such as `scenes/`
   or `faces/`. A new image goes in the set its content fits, with a row in
   `assets/datasets/SOURCES.md` that names its source and license. Use only images
-  whose license allows any use, commercial included, such as CC BY or CC0.
+  whose license allows any use, commercial included, such as CC BY or CC0. For a
+  CC BY image, such as a CC BY 2.0 photo from Flickr, give the creator, the
+  source URL, a link to the license, and the title when the creator gave one.
 - `Expected Result` shows the lines the run prints, and for files, the folder
   and the file name pattern, so an agent can check the run.
 

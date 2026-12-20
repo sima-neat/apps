@@ -1,14 +1,28 @@
 // E2E test for face-detector: runs the binary with a real RetinaFace model on a local image
-// folder and checks that it exits 0 and writes annotated images.
+// folder and checks that it exits 0, writes annotated images, and finds a face in each
+// packaged image.
 #include "sima_examples/testing/test_process.h"
 #include "sima_examples/testing/test_config.h"
 
 #include <filesystem>
 #include <iostream>
+#include <iterator>
+#include <regex>
 #include <string>
 
 namespace fs = std::filesystem;
 using namespace sima_examples::testing;
+
+namespace {
+
+// How many images the run reported at least one face in.
+int images_with_faces(const std::string& stdout_text) {
+  static const std::regex line(R"(\[\d+/\d+\] [^\n]+: [1-9]\d* detections -> )");
+  return static_cast<int>(std::distance(
+      std::sregex_iterator(stdout_text.begin(), stdout_text.end(), line), std::sregex_iterator()));
+}
+
+} // namespace
 
 int main(int argc, char** argv) {
   if (argc < 2) {
@@ -28,9 +42,10 @@ int main(int argc, char** argv) {
     return skip_or_fail("RetinaFace model (.tar.gz) not found under SIMANEAT_APPS_TEST_MODELS_DIR");
   }
 
-  // Default to the packaged faces, so the test finds faces to detect.
+  // Default to the packaged faces. Each of them shows a face the model must find.
   const char* input_dir_raw = env_or_null("SIMANEAT_APPS_TEST_INPUT_DIR");
-  const std::string input_dir = input_dir_raw ? input_dir_raw : "assets/datasets/faces";
+  const std::string packaged_faces = "assets/datasets/faces";
+  const std::string input_dir = input_dir_raw ? input_dir_raw : packaged_faces;
 
   if (!fs::exists(input_dir) || fs::is_empty(input_dir)) {
     env_or_skip("SIMANEAT_APPS_TEST_INPUT_DIR",
@@ -63,6 +78,18 @@ int main(int argc, char** argv) {
   const std::string output_problem = saved_frames_problem(out_dir, supported_image_count(input_dir));
   if (!output_problem.empty()) {
     std::cerr << "[FAIL] " << output_problem << "\n";
+    remove_dir(out_dir);
+    return 1;
+  }
+
+  // A folder of the user's own may hold images without a face.
+  std::error_code error;
+  const int expected_faces =
+      fs::equivalent(input_dir, packaged_faces, error) ? supported_image_count(input_dir) : 0;
+  if (images_with_faces(r.stdout_text) < expected_faces) {
+    std::cerr << "[FAIL] found faces in " << images_with_faces(r.stdout_text) << " of "
+              << expected_faces << " packaged images\nstdout:\n"
+              << r.stdout_text << "\n";
     remove_dir(out_dir);
     return 1;
   }
