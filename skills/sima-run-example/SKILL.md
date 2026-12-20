@@ -12,8 +12,8 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
 ## Steps
 
 1. **Find the environment and the bundle.** Follow [environment](references/environment.md):
-   where commands run, where the bundle is, whether a newer one exists, and whether each Core
-   matches. Install nothing yet.
+   where commands run, where the bundle is, whether it is `main` or a release, whether a newer one
+   exists, and whether each Core matches. Install nothing yet.
 
 2. **Choose the example.** A name matches a folder `examples/<category>/<example>/`. If the user
    named none, list the bundle's examples and ask which one to run. With no bundle, use the
@@ -34,6 +34,8 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
      DevKit, and the choices from
      [Install or update the bundle](references/environment.md#install-or-update-the-bundle), with
      your recommendation
+   - for an install or update, the full path of `prebuilt-apps/`, and a question of its own whether
+     to delete or keep an existing `.prebuilt-apps-backup/`
    - the example, and C++ or Python: C++ when the example has it, unless the user asked for Python
    - what to download or prepare, and what is already there
    - the input, with the Insight slots and channels, and why you chose a video the README does

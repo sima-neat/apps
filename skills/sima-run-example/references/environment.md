@@ -35,12 +35,17 @@ with their consent copy the bundle to the DevKit's own disk and run it there wit
 
 ## Find the bundle
 
-A bundle is a folder with `examples/` and `deps/neat-apps.json`. Use the first one found in:
+The installed bundle is a folder named `prebuilt-apps` that holds `deps/neat-apps.json`,
+`deps/neat-core.json`, and more than one `examples/<category>/<example>/`. Use the first one found:
 
 1. the current folder or one of its parents
-2. `prebuilt-apps/` under the current folder
+2. `prebuilt-apps/` under the current folder or under one of its parents
 3. in the SDK, `/workspace/prebuilt-apps/`
 4. on the DevKit, `~/prebuilt-apps/`
+
+Two other folders hold the same files. Skip them, also when the agent starts inside one, and look
+further: `.prebuilt-apps-backup/`, the previous bundle that the installer keeps, and a folder with
+one example, which is a single-example download.
 
 `ls -d examples/*/*/` lists its examples. Set `APP_DIR=examples/<category>/<example>` and run every
 command from the bundle root, as the README does.
@@ -55,9 +60,19 @@ SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install --json apps
 ```
 
 For an installed `main` or release bundle, a newer one exists when its `spec` does not start with
-`resolved_spec`. A bundle of another branch is not older than `main`: keep it when its Core matches.
-To learn its Core without
-installing it, read `deps/neat-core.json` from the download, and remove the folder after:
+`resolved_spec`.
+
+Run only a `main` or release bundle. If `ref` is another branch, such as `develop`, do not run the
+bundle, even when its Core matches: offer a replacement from
+[the table](#install-or-update-the-bundle), and stop if the user declines it.
+
+If the user named a release, such as `v0.6.2`, it takes the place of the latest bundle in the table,
+and `apps@v0.6.2` the place of `apps` in the commands. An installed bundle with another `ref` is not
+the one they asked for. If they named another branch, say that this skill runs only `main` and
+releases.
+
+To learn the Core of a bundle without installing it, read `deps/neat-core.json` from the download,
+and remove the folder after:
 
 ```bash
 T=$(mktemp -d) && cd "$T" && SIMA_CLI_CHECK_FOR_UPDATE=0 sima-cli neat install apps --download-only -d . > /dev/null 2>&1 \
@@ -86,22 +101,35 @@ download.
 | is the latest, and its Core matches | matches | nothing |
 | is older, and its Core matches | matches | keep it, or update it |
 | is older, and its Core matches | differs | keep it, or update the Core with the bundle |
-| is missing, or its Core differs | matches | install the latest bundle |
-| is missing, or its Core differs | differs | update the Core with the bundle, or install the bundle of the DevKit's Core |
+| is missing, of another branch, or its Core differs | matches | install the latest bundle |
+| is missing, of another branch, or its Core differs | differs | update the Core with the bundle, or install the bundle of the DevKit's Core |
 
-**Install or update a bundle** whose Core matches yourself, from the folder that holds
-`prebuilt-apps/`, or that will: the home folder on the DevKit, or `/workspace` in the SDK:
+The installer works in the current folder. Run it in the folder that holds the installed
+`prebuilt-apps/`, or, when there is none, in the home folder on the DevKit or `/workspace` in the
+SDK. Name the full path of `prebuilt-apps/` in the plan.
+
+**Ask about an old backup first.** Replacing a bundle moves it to `.prebuilt-apps-backup/` next to it,
+except `models/`, which stays. The installer first deletes the backup of an earlier update, which can
+hold the only copy of a config the user changed. If `.prebuilt-apps-backup/` exists, give its full path
+in the plan and ask whether to delete it or to keep it. Delete it only when the user says so: after a
+yes to the plan alone, keep it. To keep it, rename it before the install:
+
+```bash
+mv .prebuilt-apps-backup ".prebuilt-apps-backup-$(date +%Y%m%d-%H%M%S)"
+```
+
+**Install or update a bundle** whose Core matches yourself, in that folder:
 
 ```bash
 SIMA_CLI_CHECK_FOR_UPDATE=0 NEAT_APPS_OVERWRITE=1 NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps
 ```
 
-The variables answer the installer's questions, which an agent's shell cannot. The old bundle's
-`models/` stays, and its other files move to `.prebuilt-apps-backup/`.
+The variables answer the installer's questions, which an agent's shell cannot, so it does not ask
+about the backup either.
 
 **The bundle of the DevKit's Core** is the Apps release with the same tag: for `vulcanRef`
 `v0.6.2`, put `apps@v0.6.2` in place of `apps` in the command. Check its `deps/neat-core.json` first,
-as above. A Core that is not a release has no such bundle.
+as above. A Core that is not a release has no such bundle: then only the Core update is left.
 
 **Update the Core** only through the user. Name both Core versions, and say that the update changes
 the Core for every program on the DevKit. The user runs `sima-cli neat install apps` in their own
