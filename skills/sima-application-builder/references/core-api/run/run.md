@@ -27,10 +27,8 @@ surface. The choice you actually make is `RunOptions`.
 
 Set only `preset` when your application fits one of the three shapes: a live
 camera or RTSP feed (`Realtime`), a mixed workload (`Balanced`), or a file or
-dataset where losing a frame is unacceptable (`Reliable`). Set the individual
-fields when you need a depth or a policy the preset does not give you — but
-read the pitfall below first, because an explicit `queue_depth` of 4 is
-indistinguishable from leaving it unset.
+dataset where losing a frame is unacceptable (`Reliable`). Set an explicit
+depth or overflow policy only when the preset does not meet your needs.
 
 For a one-shot "one frame in, one result out" call, use `Graph::run(...)`
 instead of building a `Run` and pushing to it.
@@ -42,7 +40,6 @@ C++
 ```cpp
 simaai::neat::RunOptions run_options;
 run_options.preset = simaai::neat::RunPreset::Realtime;
-run_options.queue_depth = 16; // any value but 4; see Pitfalls
 run_options.output_memory = simaai::neat::OutputMemory::ZeroCopy;
 // overflow_policy stays Auto, which Realtime resolves to KeepLatest.
 auto run = graph.build(run_options);
@@ -53,7 +50,6 @@ Python
 ```python
 run_opt = pyneat.RunOptions()
 run_opt.preset = pyneat.RunPreset.Realtime
-run_opt.queue_depth = 16
 run_opt.output_memory = pyneat.OutputMemory.ZeroCopy
 run = graph.build(run_opt)
 ```
@@ -67,7 +63,7 @@ Complete flow: `high-density-multi-stream-object-detector` in the installed exam
 | Option | C++ | Python | Default | What it does | Why and when to change it |
 |---|---|---|---|---|---|
 | Preset | `preset` | `preset` | `RunPreset::Balanced` | Sets the default `queue_depth`, decides whether output storage is shared, and decides what `OverflowPolicy::Auto` resolves to. | Set `Realtime` for a live camera or RTSP feed, where a late frame is worthless. Set `Reliable` for a file or dataset run, where dropping a frame corrupts the result. |
-| Queue depth | `queue_depth` | `queue_depth` | `4` (then overridden by the preset — see Pitfalls) | Capacity of the ingress and internal runtime queues, and of framework-created output queues. | Deeper for a jittery source that arrives in bursts; shallower to cut latency. A public `Output` node's `OutputOptions::max_buffers` wins for its own terminal queue. |
+| Queue depth | `queue_depth` | `queue_depth` | `-1` (preset for asynchronous runs, 1 for synchronous runs) | Capacity of the ingress and internal runtime queues, and of framework-created output queues. | Deeper for a jittery source that arrives in bursts; shallower to cut latency. A public `Output` node's `OutputOptions::max_buffers` wins for its own terminal queue. |
 | Overflow policy | `overflow_policy` | `overflow_policy` | `OverflowPolicy::Auto` | What happens when a queue is full, for `try_push()` and for the run's own output queue. `push()` always waits, see [push-and-pull.md](push-and-pull.md). `Auto` means `KeepLatest` under the `Realtime` preset and `Block` under the others. | Leave it `Auto` and let the preset decide. Set an explicit value only to override the preset, for example `KeepLatest` with `Balanced`. An explicit value is always kept. A public `Output` node uses its own `OutputOptions::drop` for its terminal queue. The values are on [queues-and-overflow.md](../graph/queues-and-overflow.md). |
 | Output memory | `output_memory` | `output_memory` | `OutputMemory::Auto` | Whether pulled tensors share the producer's buffer or are copied into framework storage. | See [tensors.md](tensors.md); `ZeroCopy` is the fast path and the one that can stall the pipeline if you hold tensors too long. |
 | Input timeout | `input_timeout_ms` | `input_timeout_ms` | `-1` (framework default) | The output wait for input-mode `Graph::run()` and for the seeded build preflight. `Run::run()` and `Model::run()` ignore it and use their own per-call `timeout_ms`. | Leave it. Pass an explicit `timeout_ms` to the `pull()` or `run()` call instead, which is what every shipped example does. |
@@ -83,7 +79,7 @@ deprecated board power telemetry — use `TelemetryMonitor` instead, as
 
 ### `RunPreset`
 
-The preset decides the queue depth, whether output storage is shared, and what
+For asynchronous runs, the preset sets the default queue depth, whether output storage is shared, and what
 `OverflowPolicy::Auto` resolves to, see the `overflow_policy` row above.
 
 | Value | Queue depth | Shares output storage | Use it for |
@@ -106,8 +102,8 @@ Every realtime example in the installed examples picks `Realtime` with `ZeroCopy
 public `Graph` users should not pass it into `Graph::build(...)`: choose
 `Graph::build(...)` for a reusable push/pull runner and `Graph::run(...)` for
 one-shot execution, and the runtime selects the mode. It is listed here because
-it appears in the public header and because sync mode changes the defaults you
-get (see Pitfalls).
+it appears in the public header. Synchronous runs default to `Reliable` with a
+queue depth of 1.
 
 ## Language differences
 
@@ -122,19 +118,15 @@ get (see Pitfalls).
 
 ## Pitfalls
 
-**An explicit `queue_depth` of 4 is treated as unset.** The build fills in the
-preset's depth whenever `queue_depth` still equals its struct default, and that
-default is 4. So writing `queue_depth = 4` next to `RunPreset::Realtime`
-silently gives you **2**, not 4. Symptom: the depth you set is not the depth the
-graph runs with, and nothing warns you. Fix: pick a value that differs from 4,
-or pick the preset that already means what you want. This is why the realtime
-examples write `queue_depth = 3`. `overflow_policy` is not affected — an
-explicit value there is always kept.
+**Zero removes the queue limit.** If the consumer falls behind, latency and
+memory use can grow without bound. Leave `queue_depth` unset or use `-1` to
+select the preset for an asynchronous run or depth 1 for a synchronous run.
+Any positive depth, including 4, overrides these defaults. Core rejects values
+below `-1`.
 
-**Sync mode substitutes its own defaults before the preset is applied.** For
-`RunMode::Sync`, any field still at its struct default is replaced with a sync
-default — `preset` becomes `Reliable` and `queue_depth` becomes `1`. The same
-equality test applies, so the same surprise is available twice.
+**A named output has its own limit.** When the run uses the preset, leave
+`OutputOptions.max_buffers` at its default of 4 to queue four results. Do not
+pass the run's `-1` to `EveryFrame`. See [Output](../outputs/output-node.md#options).
 
 **`startup_preflight` does nothing on a seedless build.** It applies only to
 `build(input, ...)` overloads that receive an initial `cv::Mat`, `TensorList`
@@ -190,9 +182,6 @@ does not read.
   `include/pipeline/GraphOptions.h` (`RunMode`)
 - Python binding: `python/src/module.cpp`, `nb::class_<RunOptions>`,
   `nb::class_<RunAdvancedOptions>`, `nb::enum_<RunPreset>`, `nb::class_<Run>`
-- The preset depths and the sync defaults are runtime behavior, not header
-  values. They were read from Core source and are not part of the published
-  API.
 - The stdout and stderr forwarding: `src/gst/GstInit.cpp`, `start_stdio_filter` (which
   detaches its thread) and `install_stdio_filters` (installed while
   `SIMA_GST_SUPPRESS_DEVICE_LOGS` is on).
