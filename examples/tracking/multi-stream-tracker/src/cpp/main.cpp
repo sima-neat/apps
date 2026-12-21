@@ -45,7 +45,6 @@ namespace groups = simaai::neat::nodes::groups;
 namespace {
 
 constexpr int kPullTimeoutMs = 100;
-constexpr int kQueueDepth = 4; // Detections waiting for the tracker, and the run's queue depth.
 const std::map<std::string, groups::RtspCodec> kRtspCodecs = {
     {"h264", groups::RtspCodec::H264},
     {"h265", groups::RtspCodec::H265},
@@ -95,7 +94,7 @@ neat::Graph detector_graph(neat::Model& model) {
   frames.add(neat::nodes::Input("detector_frame", model.input_appsrc_options(false)));
 
   neat::Graph detections;
-  detections.add(neat::nodes::Output("detections", neat::OutputOptions::EveryFrame(kQueueDepth)));
+  detections.add(neat::nodes::Output("detections"));
 
   neat::Graph model_graph = model.graph();
   neat::Graph graph;
@@ -172,7 +171,6 @@ neat::MetadataSenderOptions metadata_options(const sima_examples::Config& config
 neat::RunOptions run_options() {
   neat::RunOptions options;
   options.preset = neat::RunPreset::Realtime;
-  options.queue_depth = kQueueDepth;
   options.output_memory = neat::OutputMemory::ZeroCopy;
   return options;
 }

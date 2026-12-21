@@ -32,7 +32,6 @@ from sima_examples.stop_signals import stop_on_signals
 RTSP_CODECS = {"h264": pyneat.RtspCodec.H264, "h265": pyneat.RtspCodec.H265}
 DECODE_TYPES = {"h264": pyneat.SimaDecodeType.H264, "h265": pyneat.SimaDecodeType.H265}
 PULL_TIMEOUT_MS = 100
-QUEUE_DEPTH = 4  # Detections waiting for the tracker, and the run's queue depth.
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -65,9 +64,7 @@ def detector_graph(model: pyneat.Model) -> pyneat.Graph:
     frames.add(pyneat.nodes.input("detector_frame", model.input_appsrc_options(False)))
 
     detections = pyneat.Graph()
-    detections.add(
-        pyneat.nodes.output("detections", pyneat.OutputOptions.every_frame(QUEUE_DEPTH))
-    )
+    detections.add(pyneat.nodes.output("detections"))
 
     model_graph = model.graph()
     graph = pyneat.Graph()
@@ -143,7 +140,6 @@ def metadata_options(config: Config, index: int) -> pyneat.MetadataSenderOptions
 def run_options() -> pyneat.RunOptions:
     options = pyneat.RunOptions()
     options.preset = pyneat.RunPreset.Realtime
-    options.queue_depth = QUEUE_DEPTH
     options.output_memory = pyneat.OutputMemory.ZeroCopy
     return options
 

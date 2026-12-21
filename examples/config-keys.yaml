@@ -93,7 +93,7 @@ inference.internal_queue_depth:
   meaning: Frames queued between the model's stages, so its stages overlap. 0 keeps one chain.
 inference.queue_depth:
   type: integer
-  meaning: Frames the run queues at its input and between its stages. An example that pulls results from a named Output also keeps this many results there.
+  meaning: Frames the run and its named output each queue. With -1, the run uses its preset and the output uses its own default.
 inference.input_max_width:
   type: integer
   meaning: Width of the largest image the model's preprocessing accepts, in pixels. A larger image fails.

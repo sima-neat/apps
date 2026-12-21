@@ -162,8 +162,7 @@ None. Python has every field and both policy values.
   - A camera source drops frames the same way unless the run's overflow policy
     is `Block`. With `Block`, the camera stalls.
   - [Run](../run/run.md) gives each preset's queue depth and the overflow
-    policy `Auto` resolves to, and its Pitfalls say why a `queue_depth` of 4
-    counts as unset.
+    policy `Auto` resolves to.
   - To check fusion, call `describe_backend()` on the graph. A fused sender's
     segment shows `consumed_by_fused_realtime=true`.
   - A `FromRaw` sender on a plain link can hold the run's resolved queue depth
