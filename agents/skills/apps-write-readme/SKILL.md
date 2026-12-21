@@ -40,8 +40,10 @@ findings. Leave the README unchanged.
 2. **Mark each sentence.** For each sentence of the current README, decide to keep it, to
    rewrite it, to move it to the section that owns it, to replace it with a link to the file
    that owns the fact, or to delete it, as [Keep](#keep) and [Leave out](#leave-out) say.
-   Rewrite a sentence whose fact is right and whose detail is wrong. If none of the sources in
-   step 1 supports a sentence, delete or replace it. For a sentence that holds a condition,
+   Rewrite a sentence whose fact is right and whose detail is wrong. The current README of this
+   example is a source for a condition or a limit. When it is the only source, keep the
+   condition and mark it `not verified` in the pull request. If none of the sources in step 1
+   supports any other sentence, delete or replace it. For a sentence that holds a condition,
    such as a size limit or a codec, list each input type and mode it applies to. After step 3,
    check that the condition stands beside each of them, as **Measurements** in
    [Leave out](#leave-out) says. Before you delete a `Concept` sentence that holds a
@@ -167,7 +169,9 @@ These notes add to the contract and do not repeat it.
   delete the README's copy.
 - `Concept`: after the summary and the image, or one image per input mode, say in a few
   sentences what the application does with each input. For several input modes, say once what
-  they share, then give each mode one short sentence. Then explain, from the image, a Neat
+  they share, then give each mode one short sentence. Do not list the steps of an algorithm,
+  such as a tracker's. Say what the customer sees, such as when a track appears or gets a new
+  ID, and the key that changes it. Then explain, from the image, a Neat
   API choice the reader can reuse and what it saves, such as one RTSP connection per camera
   that feeds both the detector and Insight. `Concept` owns what the application does, and
   other sections state only the conditions and the output that follow from it. Name each part
@@ -180,11 +184,10 @@ These notes add to the contract and do not repeat it.
 - `Prepare the Model`: use the template's form for each source the models come from, the model
   browser or the Model Zoo, and delete a form that no model uses. Give ready commands for
   each model ID in the table, in one variant each: the variant its Role names, or the default
-  model's variant. `sima-run-example` runs each command as written. Write a full command block
-  for each model, or one `for` loop over those models. Write no placeholder in a command. Do
-  not write "replace `<a>` with `<b>`" in place of a command. For each model ID in the table,
-  give the full `model.path` value of the variant its command downloads. Write no placeholder
-  in it.
+  model's variant. Write a full command block for each model, or one `for` loop over those
+  models. Do not write "replace `<a>` with `<b>`" in place of a command. For each model ID in
+  the table, give the full `model.path` value of the variant its command downloads. Write no
+  placeholder in it.
   When the table names variants, such as `w8a8` or `w16a16`, explain each in one sentence at
   its first use, as the [language rules](../../references/writing.md#language) ask. For a
   direct artifact, an example's own installer, or a GenAI setup script, write that source's
@@ -231,9 +234,12 @@ These notes add to the contract and do not repeat it.
   `Prepare the Model`, a key in `Configure`, and an input in `Prepare the Input`. Write a fix in
   `Run` only when the run command itself causes the mistake. Name the mistake by the error or
   warning that the example's code or the shared code in `support/` prints, or by the symptom
-  the customer sees. When the code adds the same prefix to every message, such as `[ERR] `,
-  say so in one sentence and leave the prefix out of each quote. When only one language adds a
-  prefix, or each language adds its own, name each language and its prefix in that sentence.
+  the customer sees. Write no fix that only repeats the fix a message names, such as for
+  `<key>: unknown value '<value>' (expected <values>)`, `<file> is missing <key>`, or
+  `<key> must be <kind>, got '<value>'`. When the code adds the same prefix to every message,
+  such as `[ERR] `, say so in one sentence and leave the prefix out of each quote. When only
+  one language adds a prefix, or each language adds its own, name each language and its prefix
+  in that sentence.
   Put the sentence in the first section that quotes a message, before the first quote. Copy
   the rest of each message from the code exactly as the code prints it, with a placeholder for
   each part that changes. When C++ and Python print different text, quote both. When only one
@@ -273,6 +279,8 @@ These notes add to the contract and do not repeat it.
 ## Writing
 
 - In the README, write each paragraph and each list item on one line, as the template does.
+- Write each command, in any section, so that `sima-run-example` can run it as written, with
+  no placeholder. `Prepare the VLM` is the one exception, because it stays as it is.
 - Name each thing as the config, the code, and Insight name it, and keep that name in every
   section.
 - Write about the example, not about this skill. Name the choice the application makes and
