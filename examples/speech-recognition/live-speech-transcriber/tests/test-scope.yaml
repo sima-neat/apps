@@ -1,7 +1,5 @@
-# Each package is staged whole under models/<name>/w8a16/, as the README's unzip command
-# lays it out: the encoder tar.gz beside its model/ folder of runtime files. runtime_files
-# names the files each model's class reads from that folder, and a package without one of
-# them fails the download.
+# Each package is staged whole under models/<name>/w8a16/, as the README's unzip command lays it
+# out. runtime_files names the files each model's class reads from the package's model/ folder.
 models:
   parakeet_tdt_0_6b_v3:
     source: model-registry

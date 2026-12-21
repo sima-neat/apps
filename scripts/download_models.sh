@@ -415,13 +415,8 @@ download_model_registry_variant() {
     if [[ "$package" == "true" ]]; then
         # A whole package lands where the README's unzip command puts it.
         destination="${MODELS_DIR}/${registry_name}/${variant}/${expected_file}"
-        # A package a stopped download left incomplete is downloaded again.
-        if model_registry_package_is_complete "$(dirname "$destination")" "$expected_file" \
-                "$runtime_files" 2>/dev/null; then
-            echo "[skip] $model_id already exists"
-            return 0
-        fi
-    elif [[ -f "$destination" ]]; then
+    fi
+    if [[ -f "$destination" ]]; then
         echo "[skip] $model_id already exists"
         return 0
     fi
@@ -519,9 +514,8 @@ PY
     return 1
 }
 
-# Succeeds when the package folder $1 holds its file $2, every runtime file $3 names, which is
-# the scope's comma-separated runtime_files, and every file its own manifest.json lists.
-# Otherwise it prints each missing or incomplete file to stderr.
+# Succeeds when package folder $1 holds file $2, each comma-separated runtime file in $3, and
+# every file its own manifest.json lists. Otherwise it prints each missing file to stderr.
 model_registry_package_is_complete() {
     "$VERSION_PYTHON" - "$1" "$2" "$3" <<'PY'
 import json

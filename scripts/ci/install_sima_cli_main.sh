@@ -53,9 +53,8 @@ for resource in resources:
 PY
 )
 
-# A shared DevKit runner ships its own sima-cli, and the packaged installer would replace it
-# for every later job, with sudo and edits to the shell profile. SIMA_CLI_VENV_DIR installs
-# only the wheel, into a virtual environment the calling job owns and removes.
+# SIMA_CLI_VENV_DIR installs only the wheel into a virtual environment the calling job owns,
+# because the packaged installer replaces a shared runner's sima-cli for every later job.
 if [[ -n "${SIMA_CLI_VENV_DIR:-}" ]]; then
   python3 -m zipfile -e "${tmp_dir}"/sima-cli-package-*.zip "${tmp_dir}/package"
   python3 -m venv "${SIMA_CLI_VENV_DIR}"

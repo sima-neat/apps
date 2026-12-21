@@ -1174,15 +1174,21 @@ def test_validate_scope_accepts_a_whole_package_with_runtime_files(tmp_path):
     assert fields["runtime_files"] == "model/runtime_config.json"
 
 
-def test_validate_scope_requires_a_whole_package_for_runtime_files(tmp_path):
+@pytest.mark.parametrize("whole_registry_package", [False, None], ids=["flat-file", "modelzoo"])
+def test_validate_scope_requires_a_whole_package_for_runtime_files(
+    tmp_path, whole_registry_package
+):
     example_key = _write_example(tmp_path)
     _write_cpp_tests(tmp_path, example_key)
-    scope = _package_scope(
-        example_key, package=False, runtime_files=["model/runtime_config.json"]
-    )
+    scope = _scope(example_key)
+    if whole_registry_package is False:
+        scope = _package_scope(example_key, package=False)
+    scope["examples"][example_key]["models"]["demo-model"]["runtime_files"] = [
+        "model/runtime_config.json"
+    ]
 
     assert (
-        f"{example_key}: model-registry model demo-model with runtime_files needs "
+        f"{example_key}: model demo-model with runtime_files needs source: model-registry and "
         "package: true, because only a whole package is staged with them"
     ) in validate_scope(scope, tmp_path)
 
@@ -1197,8 +1203,8 @@ def test_validate_scope_rejects_runtime_files_outside_the_package(tmp_path, runt
     _write_cpp_tests(tmp_path, example_key)
 
     assert (
-        f"{example_key}: model-registry model demo-model runtime_files must be a list of "
-        "paths inside the package"
+        f"{example_key}: model demo-model runtime_files must be a list of paths inside the "
+        "package"
     ) in validate_scope(_package_scope(example_key, runtime_files=runtime_files), tmp_path)
 
 
@@ -1316,70 +1322,65 @@ def test_download_models_rejects_a_package_without_a_runtime_file(tmp_path):
     assert list(models_dir.rglob("*.tmp.*")) == []
 
 
-def test_download_models_downloads_an_incomplete_staged_package_again(tmp_path):
-    # A stopped download can leave the encoder without its runtime files.
-    _require_modern_bash()
-    encoder = "demo-models_w8a16_mpk.tar.gz"
-    query = _write_registry_scope_query(
-        tmp_path,
-        [("demo", encoder)],
-        variant="w8a16",
-        package="true",
-        runtime_files="model/runtime_config.json,model/predictor_cpu_int8.onnx",
-    )
-    cli, calls = _write_package_cli(tmp_path, _write_package_zip(tmp_path, encoder))
-    models_dir = tmp_path / "models"
-    staged = models_dir / "demo-models" / "w8a16"
-    staged.mkdir(parents=True)
-    (staged / encoder).write_bytes(b"left by a stopped download")
-
-    result = _run_registry_download(models_dir, query, cli, calls)
-
-    assert result.returncode == 0, result.stderr
-    assert "[skip]" not in result.stdout
-    assert (staged / encoder).read_bytes() == b"mpk"
-    assert (staged / "model" / "predictor_cpu_int8.onnx").is_file()
-
-    repeated = _run_registry_download(models_dir, query, cli, calls)
-
-    assert repeated.returncode == 0, repeated.stderr
-    assert "[skip] demo already exists" in repeated.stdout
-    assert len(calls.read_text(encoding="utf-8").splitlines()) == 1
-
-
-def test_download_models_rejects_a_folder_package_without_a_file_its_manifest_lists(tmp_path):
-    # A LLiMa folder's manifest.json lists every file it holds, each with its size.
+def _download_folder_package(tmp_path: Path, manifest: dict) -> subprocess.CompletedProcess:
+    """Downloads a LLiMa folder that holds `manifest`, a whole encoder.elf, and a cut decoder.elf."""
     _require_modern_bash()
     query = _write_registry_scope_query(
         tmp_path, [("demo", "manifest.json")], variant="w8a16", package="true"
     )
-    manifest = {
-        "files": [
-            {"path": "elf_files/encoder.elf", "size_bytes": 3},
-            {"path": "elf_files/decoder.elf", "size_bytes": 3},
-            {"path": "devkit/tokenizer.json", "size_bytes": 2},
-        ]
-    }
     cli, calls = _write_registry_variant_cli(tmp_path, [])
     cli.write_text(
         cli.read_text(encoding="utf-8")
-        + 'mkdir -p "$output/Demo Model/elf_files" "$output/Demo Model/devkit"\n'
+        + 'mkdir -p "$output/Demo Model/elf_files"\n'
         + f"echo '{json.dumps(manifest)}' > \"$output/Demo Model/manifest.json\"\n"
         + 'printf elf > "$output/Demo Model/elf_files/encoder.elf"\n'
-        # decoder.elf is cut short, and tokenizer.json is absent.
         + 'printf e > "$output/Demo Model/elf_files/decoder.elf"\n'
         + 'printf \'{"path": "%s/Demo Model", "format": "directory"}\\n\' "$output"\n',
         encoding="utf-8",
     )
-    models_dir = tmp_path / "models"
+    return _run_registry_download(tmp_path / "models", query, cli, calls)
 
-    result = _run_registry_download(models_dir, query, cli, calls)
+
+def test_download_models_rejects_a_folder_package_without_a_file_its_manifest_lists(tmp_path):
+    result = _download_folder_package(
+        tmp_path,
+        {
+            "files": [
+                {"path": "elf_files/encoder.elf", "size_bytes": 3},
+                {"path": "elf_files/decoder.elf", "size_bytes": 3},
+                {"path": "devkit/tokenizer.json", "size_bytes": 2},
+            ]
+        },
+    )
 
     assert result.returncode != 0
     assert "elf_files/decoder.elf is missing or not 3 bytes" in result.stderr
     assert "devkit/tokenizer.json is missing or not 2 bytes" in result.stderr
     assert "elf_files/encoder.elf" not in result.stderr
-    assert not (models_dir / "demo-models" / "w8a16").exists()
+    assert not (tmp_path / "models" / "demo-models" / "w8a16").exists()
+
+
+def test_download_models_stages_a_folder_package_its_manifest_matches(tmp_path):
+    result = _download_folder_package(
+        tmp_path,
+        {
+            "files": [
+                {"path": "elf_files/encoder.elf", "size_bytes": 3},
+                {"path": "elf_files/decoder.elf", "size_bytes": 1},
+            ]
+        },
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "models" / "demo-models" / "w8a16" / "elf_files" / "encoder.elf").is_file()
+
+
+def test_download_models_rejects_a_folder_package_whose_manifest_gives_no_sizes(tmp_path):
+    result = _download_folder_package(tmp_path, {"files": ["elf_files/encoder.elf"]})
+
+    assert result.returncode != 0
+    assert "manifest.json does not list its files with path and size_bytes" in result.stderr
+    assert not (tmp_path / "models" / "demo-models" / "w8a16").exists()
 
 
 def test_download_models_rejects_a_package_with_an_unsafe_member(tmp_path):

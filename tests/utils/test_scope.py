@@ -287,6 +287,20 @@ def validate_scope(
                 errors.append(f"{example_key}: modelzoo model {model_id} needs name")
             if source == "url" and not str(model.get("url", "")).strip():
                 errors.append(f"{example_key}: url model {model_id} needs url")
+            runtime_files = model.get("runtime_files", [])
+            if not isinstance(runtime_files, list) or not all(
+                is_package_file_path(name) for name in runtime_files
+            ):
+                errors.append(
+                    f"{example_key}: model {model_id} runtime_files must be a list of paths "
+                    "inside the package"
+                )
+            elif runtime_files and (source != "model-registry" or model.get("package") is not True):
+                errors.append(
+                    f"{example_key}: model {model_id} with runtime_files needs source: "
+                    "model-registry and package: true, because only a whole package is staged "
+                    "with them"
+                )
             if source == "model-registry":
                 for field in ("name", "ref", "spec", "file"):
                     if not str(model.get(field, "") or "").strip():
@@ -308,19 +322,6 @@ def validate_scope(
                     errors.append(
                         f"{example_key}: model-registry model {model_id} with package: true "
                         "needs variant, because a whole package is one build variant"
-                    )
-                runtime_files = model.get("runtime_files", [])
-                if not isinstance(runtime_files, list) or not all(
-                    is_package_file_path(name) for name in runtime_files
-                ):
-                    errors.append(
-                        f"{example_key}: model-registry model {model_id} runtime_files must be "
-                        "a list of paths inside the package"
-                    )
-                elif runtime_files and package is not True:
-                    errors.append(
-                        f"{example_key}: model-registry model {model_id} with runtime_files "
-                        "needs package: true, because only a whole package is staged with them"
                     )
                 file_name = str(model.get("file", "") or "")
                 if file_name and (

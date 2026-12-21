@@ -90,7 +90,7 @@ the encoder tar.gz or `manifest.json`, and the E2E tests read `<name>/<variant>/
 The downloader stages a package only when it is complete: `file` and each path under the
 model's `runtime_files` exist and are not empty, and every file that the package's own
 `manifest.json` lists under `files`, as a LLiMa folder's does, has the size recorded there.
-It names each missing file and fails. It downloads a staged package that is incomplete again.
+It names each missing file and fails.
 Whole packages are downloaded on every run; the CI model cache holds flat files only.
 
 Before the Python e2e tests, `tests/test.sh` runs `pip install -r` on each enabled

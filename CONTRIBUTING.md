@@ -230,9 +230,10 @@ downloaded. `variants` are exercised only when `SIMANEAT_APPS_TEST_MODEL_VARIANT
 which the nightly workflow sets, so a pull request run stays at one model per suite.
 A `source: huggingface` entry records a LLiMa model and its `repo`. The harness does not
 download it, so no suite lists it under its own `models`.
-A `package: true` model lists under `runtime_files` every file the example reads from the
-package besides `file`, as paths inside the package. The download fails when the package
-lacks one of them.
+A `package: true` model that arrives as a ZIP file lists under `runtime_files` every file the
+example reads from the package besides `file`, as paths inside the package. The download fails
+when the package lacks one of them. A LLiMa model folder needs no `runtime_files`, because the
+download checks it against the files its own `manifest.json` lists.
 
 A C++ e2e suite that runs from a `src/host/` build with a Modalix PCIe Card
 sets `e2e.cpp.requires_pcie_card: true`, and no other language accepts the key.

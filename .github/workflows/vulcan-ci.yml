@@ -468,9 +468,8 @@ jobs:
           "${PYTHON_TEST_BIN}" -m pip install pytest opencv-python PyYAML
           "${PYTHON_TEST_BIN}" -c "import pyneat; print('Using pyneat:', pyneat.__file__)"
 
-      # The runner's own sima-cli sits in a read-only bundle, so it cannot update itself.
-      # Model downloads use this copy from sima-cli main, because the speech packages need
-      # sima-cli 2.1.25 or newer.
+      # A runner cannot update the sima-cli it ships, and the speech packages need 2.1.25 or
+      # newer, so model downloads use this copy from sima-cli main in the job folder.
       - name: Install sima-cli for model downloads
         env:
           SIMA_CLI_VENV_DIR: ${{ github.workspace }}/_vulcan-test/sima-cli
