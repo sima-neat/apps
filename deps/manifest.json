@@ -1,7 +1,7 @@
 {
   "neat-core": {
-    "ref": "3.1.0-prep-daily-staging",
-    "spec": "5127f9c4283d"
+    "ref": "v1.0.0_B3534",
+    "spec": "a9cc55a3618b"
   },
   "sdk": {
     "channel": "develop"
@@ -9,5 +9,5 @@
   "platform-version": "3.1.0",
   "modelzoo-version": "3.0.0",
   "package-version": "1.0.0",
-  "elxr_version": "3.1.0_develop_B3393"
+  "elxr_version": "3.1.0_develop_B3534"
 }
