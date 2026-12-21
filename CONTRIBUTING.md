@@ -200,7 +200,9 @@ models:
     spec: latest
     variant: w8a16
     package: true
-    file: packaged_model_name_w8a16_mpk.tar.gz   # the file inside it the tests check
+    file: packaged_model_name_w8a16_mpk.tar.gz   # the file inside it the tests load
+    runtime_files:                               # optional: other files the example reads
+      - model/runtime_config.json                # from the package
   other_model_id:        # a model only the Model Zoo has
     source: modelzoo
     name: other_model_name
@@ -228,6 +230,9 @@ downloaded. `variants` are exercised only when `SIMANEAT_APPS_TEST_MODEL_VARIANT
 which the nightly workflow sets, so a pull request run stays at one model per suite.
 A `source: huggingface` entry records a LLiMa model and its `repo`. The harness does not
 download it, so no suite lists it under its own `models`.
+A `package: true` model lists under `runtime_files` every file the example reads from the
+package besides `file`, as paths inside the package. The download fails when the package
+lacks one of them.
 
 A C++ e2e suite that runs from a `src/host/` build with a Modalix PCIe Card
 sets `e2e.cpp.requires_pcie_card: true`, and no other language accepts the key.

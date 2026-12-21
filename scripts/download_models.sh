@@ -410,12 +410,18 @@ download_model_registry_variant() {
     local variant="$4"
     local expected_file="$5"
     local package="${6:-}"
+    local runtime_files="${7:-}"
     local destination="${MODELS_DIR}/${expected_file}"
     if [[ "$package" == "true" ]]; then
         # A whole package lands where the README's unzip command puts it.
         destination="${MODELS_DIR}/${registry_name}/${variant}/${expected_file}"
-    fi
-    if [[ -f "$destination" ]]; then
+        # A package a stopped download left incomplete is downloaded again.
+        if model_registry_package_is_complete "$(dirname "$destination")" "$expected_file" \
+                "$runtime_files" 2>/dev/null; then
+            echo "[skip] $model_id already exists"
+            return 0
+        fi
+    elif [[ -f "$destination" ]]; then
         echo "[skip] $model_id already exists"
         return 0
     fi
@@ -465,7 +471,7 @@ download_model_registry_variant() {
     if [[ "$package" == "true" ]]; then
         local staged=0
         stage_model_registry_package "$model_id" "$expected_file" "$tmpdir" \
-            "$(dirname "$destination")" || staged=1
+            "$(dirname "$destination")" "$runtime_files" || staged=1
         rm -rf "$tmpdir"
         return "$staged"
     fi
@@ -513,11 +519,43 @@ PY
     return 1
 }
 
+# Succeeds when the package folder $1 holds its file $2, every runtime file $3 names, which is
+# the scope's comma-separated runtime_files, and every file its own manifest.json lists.
+# Otherwise it prints each missing or incomplete file to stderr.
+model_registry_package_is_complete() {
+    "$VERSION_PYTHON" - "$1" "$2" "$3" <<'PY'
+import json
+import pathlib
+import sys
+
+package = pathlib.Path(sys.argv[1])
+names = [sys.argv[2], *filter(None, sys.argv[3].split(","))]
+problems = [
+    f"{name} is missing or empty"
+    for name in names
+    if not (package / name).is_file() or (package / name).stat().st_size == 0
+]
+# A LLiMa model folder lists every file it holds in manifest.json, each with its size.
+manifest = package / "manifest.json"
+if manifest.is_file():
+    try:
+        for listed in json.loads(manifest.read_text(encoding="utf-8")).get("files", []):
+            path = package / listed["path"]
+            if not path.is_file() or path.stat().st_size != listed["size_bytes"]:
+                problems.append(f"{listed['path']} is missing or not {listed['size_bytes']} bytes")
+    except (ValueError, AttributeError, KeyError, TypeError):
+        problems.append("manifest.json does not list its files with path and size_bytes")
+if problems:
+    raise SystemExit("\n".join(problems))
+PY
+}
+
 stage_model_registry_package() {
     local model_id="$1"
     local expected_file="$2"
     local tmpdir="$3"
     local destination_dir="$4"
+    local runtime_files="${5:-}"
     local parent_dir
     parent_dir="$(dirname "$destination_dir")"
     if ! mkdir -p "$parent_dir"; then
@@ -570,12 +608,16 @@ if not (staged / expected).is_file():
     raise SystemExit(f"expected {expected} in the package, found {found}")
 PY
     then
-        rm -rf "$destination_dir"
-        if mv "$staged_dir" "$destination_dir"; then
-            echo "[ok] $model_id"
-            return 0
+        if ! model_registry_package_is_complete "$staged_dir" "$expected_file" "$runtime_files"; then
+            echo "[error] $model_id: the downloaded package is incomplete" >&2
+        else
+            rm -rf "$destination_dir"
+            if mv "$staged_dir" "$destination_dir"; then
+                echo "[ok] $model_id"
+                return 0
+            fi
+            echo "[error] $model_id: failed to publish the package into $destination_dir" >&2
         fi
-        echo "[error] $model_id: failed to publish the package into $destination_dir" >&2
     else
         echo "[error] $model_id: requested file $expected_file was not downloaded" >&2
     fi
@@ -662,7 +704,7 @@ download_scoped_models() {
                     failed=1
                 elif [[ -n "${fields[9]:-}" ]]; then
                     download_model_registry_variant "$model_id" "$name" "${fields[7]:-}" \
-                        "${fields[9]}" "$expected_file" "${fields[10]:-}" || failed=1
+                        "${fields[9]}" "$expected_file" "${fields[10]:-}" "${fields[11]:-}" || failed=1
                 else
                     registry_rows+=("$row")
                 fi

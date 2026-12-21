@@ -1,5 +1,7 @@
 # Each package is staged whole under models/<name>/w8a16/, as the README's unzip command
-# lays it out: the encoder tar.gz beside its model/ folder of runtime files.
+# lays it out: the encoder tar.gz beside its model/ folder of runtime files. runtime_files
+# names the files each model's class reads from that folder, and a package without one of
+# them fails the download.
 models:
   parakeet_tdt_0_6b_v3:
     source: model-registry
@@ -9,6 +11,13 @@ models:
     variant: w8a16
     package: true
     file: parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz
+    runtime_files: &runtime_files
+    - model/runtime_config.json
+    - model/processor_config.json
+    - model/frontend.npz
+    - model/tokenizer.json
+    - model/predictor_cpu_int8.onnx
+    - model/joiner_cpu_int8.onnx
   nemotron_3_5_asr_streaming_0_6b_320ms:
     source: model-registry
     name: nemotron_3_5_asr_streaming_0_6b_320ms
@@ -17,6 +26,7 @@ models:
     variant: w8a16
     package: true
     file: nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz
+    runtime_files: *runtime_files
   nemotron_3_5_asr_streaming_0_6b_80ms:
     source: model-registry
     name: nemotron_3_5_asr_streaming_0_6b_80ms
@@ -25,6 +35,7 @@ models:
     variant: w8a16
     package: true
     file: nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz
+    runtime_files: *runtime_files
   fluid_speech_pro_verbatim:
     source: model-registry
     name: fluid_speech_pro_verbatim
@@ -33,6 +44,7 @@ models:
     variant: w8a16
     package: true
     file: fluid_speech_pro_verbatim_w8a16_mpk.tar.gz
+    runtime_files: *runtime_files
   fluid_speech_pro_clean:
     source: model-registry
     name: fluid_speech_pro_clean
@@ -41,16 +53,13 @@ models:
     variant: w8a16
     package: true
     file: fluid_speech_pro_clean_w8a16_mpk.tar.gz
+    runtime_files: *runtime_files
 unit:
   python: true
   cpp: false
 e2e:
   python:
-    enabled: false
-    reason: The DevKit runners ship sima-cli 2.1.24, whose download policy refuses these
-      CC-BY-4.0 and OpenMDW-1.1 packages; 2.1.25 downloads them. Set enabled to true once
-      the runner bundle carries 2.1.25. The suite passes under tests/test.sh --strict on a
-      DevKit with 2.1.25.
+    enabled: true
     requires_rtsp: false
     models:
     - parakeet_tdt_0_6b_v3

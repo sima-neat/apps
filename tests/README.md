@@ -87,6 +87,10 @@ lays it out: a packaged model's ZIP is unpacked there, with the encoder tar.gz b
 its `model/` folder of runtime files, and a LLiMa model's folder is moved there as the
 CLI delivers it. Then `file` is the file inside the package the tests check for, such as
 the encoder tar.gz or `manifest.json`, and the E2E tests read `<name>/<variant>/<file>`.
+The downloader stages a package only when it is complete: `file` and each path under the
+model's `runtime_files` exist and are not empty, and every file that the package's own
+`manifest.json` lists under `files`, as a LLiMa folder's does, has the size recorded there.
+It names each missing file and fails. It downloads a staged package that is incomplete again.
 Whole packages are downloaded on every run; the CI model cache holds flat files only.
 
 Before the Python e2e tests, `tests/test.sh` runs `pip install -r` on each enabled
@@ -502,7 +506,10 @@ only on the H.264 and H.265 streams.
   The published portal builds in its own job on branch pushes.
 - Stage 2 (Modalix runner): overlays the test bundle, runs
   `./tests/test.sh --all --strict`, and publishes only the runtime candidate after
-  every DevKit test passes.
+  every DevKit test passes. A DevKit runner cannot update the sima-cli it ships, so
+  each shard installs sima-cli from its main branch into the job folder with
+  `scripts/ci/install_sima_cli_main.sh` and `SIMA_CLI_VENV_DIR`, and passes it to the
+  model downloads as `SIMA_CLI_BIN`. The speech packages need sima-cli 2.1.25 or newer.
 - In runs with `pcie=true`, a PCIe host-and-card runner beside Stage 2
   installs the same runtime candidate on its card. It runs the suites that need
   a PCIe card, as "PCIe host and card" says.

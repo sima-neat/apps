@@ -561,6 +561,14 @@ def test_release_and_portal_still_depend_on_all_shards():
     assert setup["with"]["profile"] == "all"
     run = shard_steps[setup_index + 1]
     assert run["name"] == "Run assigned Apps suites"
+    # Model downloads use a sima-cli the job installs in its own folder and removes with it,
+    # because a DevKit runner cannot update the sima-cli it ships.
+    cli = next(s for s in shard_steps if s.get("name") == "Install sima-cli for model downloads")
+    assert shard_steps.index(cli) < setup_index
+    assert cli["env"]["SIMA_CLI_VENV_DIR"].startswith("${{ github.workspace }}/_vulcan-test/")
+    assert "scripts/ci/install_sima_cli_main.sh" in cli["run"]
+    assert 'SIMA_CLI_BIN=${SIMA_CLI_VENV_DIR}/bin/sima-cli" >> "${GITHUB_ENV}"' in cli["run"]
+    assert "rm -rf _vulcan-test" in shard_steps[-1]["run"]
     assert not any(key.startswith("SIMANEAT_TEST_") for key in run["env"])
     assert "test-runtime-shard" in jobs["test-runtime"]["needs"]
     assert "test-runtime" in jobs["publish-vulcan-artifacts"]["needs"]

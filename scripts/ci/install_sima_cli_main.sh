@@ -53,7 +53,17 @@ for resource in resources:
 PY
 )
 
-(
-  cd "${tmp_dir}"
-  python3 install_vulcan_package.py
-)
+# A shared DevKit runner ships its own sima-cli, and the packaged installer would replace it
+# for every later job, with sudo and edits to the shell profile. SIMA_CLI_VENV_DIR installs
+# only the wheel, into a virtual environment the calling job owns and removes.
+if [[ -n "${SIMA_CLI_VENV_DIR:-}" ]]; then
+  python3 -m zipfile -e "${tmp_dir}"/sima-cli-package-*.zip "${tmp_dir}/package"
+  python3 -m venv "${SIMA_CLI_VENV_DIR}"
+  "${SIMA_CLI_VENV_DIR}/bin/python" -m pip install --disable-pip-version-check \
+    "${tmp_dir}"/package/sima_cli-*.whl
+else
+  (
+    cd "${tmp_dir}"
+    python3 install_vulcan_package.py
+  )
+fi

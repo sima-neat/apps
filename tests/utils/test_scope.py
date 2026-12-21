@@ -10,7 +10,7 @@ import copy
 import os
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import yaml
@@ -20,7 +20,8 @@ VALID_SOURCES = {"modelzoo", "url", "huggingface", "model-registry"}
 VALID_LANGUAGES = {"python", "cpp"}
 VALID_KINDS = {"unit", "e2e"}
 MODEL_FIELDS = (
-    "source", "name", "url", "file", "repo", "path", "ref", "spec", "variant", "package"
+    "source", "name", "url", "file", "repo", "path", "ref", "spec", "variant", "package",
+    "runtime_files",
 )
 SCOPE_FILE_NAME = "test-scope.yaml"
 SCOPE_FILE_SUBPATH = Path("tests") / SCOPE_FILE_NAME
@@ -150,6 +151,14 @@ def test_artifact_paths(
 
 def format_expected_paths(apps_root: Path, paths: list[Path]) -> str:
     return ", ".join(str(path.relative_to(apps_root)) for path in paths)
+
+
+def is_package_file_path(value: Any) -> bool:
+    """True for a relative path that stays inside a package and fits one field of a model row."""
+    if not isinstance(value, str) or not value or "," in value or "\t" in value:
+        return False
+    path = PurePosixPath(value)
+    return not path.is_absolute() and ".." not in path.parts and path.as_posix() == value
 
 
 def e2e_config(entry: dict[str, Any], language: str) -> dict[str, Any]:
@@ -299,6 +308,19 @@ def validate_scope(
                     errors.append(
                         f"{example_key}: model-registry model {model_id} with package: true "
                         "needs variant, because a whole package is one build variant"
+                    )
+                runtime_files = model.get("runtime_files", [])
+                if not isinstance(runtime_files, list) or not all(
+                    is_package_file_path(name) for name in runtime_files
+                ):
+                    errors.append(
+                        f"{example_key}: model-registry model {model_id} runtime_files must be "
+                        "a list of paths inside the package"
+                    )
+                elif runtime_files and package is not True:
+                    errors.append(
+                        f"{example_key}: model-registry model {model_id} with runtime_files "
+                        "needs package: true, because only a whole package is staged with them"
                     )
                 file_name = str(model.get("file", "") or "")
                 if file_name and (
@@ -474,6 +496,8 @@ def scoped_model_files(
 def model_field(model: dict[str, Any], key: str) -> str:
     if key == "package":
         return "true" if model.get("package") is True else ""
+    if key == "runtime_files":
+        return ",".join(model.get("runtime_files") or [])
     return str(model.get(key, "") or "").replace("\t", " ")
 
 
