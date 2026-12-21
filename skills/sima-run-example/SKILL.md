@@ -43,7 +43,7 @@ with them instead:
    [requirements](references/requirements.md) says:
    - each model the config names and the commands that download it
    - each other `Prepare` section that makes a file or folder the run reads, such as
-     `Prepare the Memory Bank` or `Prepare the Gallery`, and what it makes
+     `Prepare the Memory Bank`, and what it makes
    - the input kind: RTSP streams, a folder of images, a USB or MIPI camera, or none, as
      [requirements](references/requirements.md#the-input-kind) reads it from the config
    - the input the README names for it, such as a catalog video, its FPS, or an image folder
@@ -86,7 +86,7 @@ with them instead:
 6. **Prepare the models and files.** Run the commands of `Prepare the Model` from the bundle
    root for each model the config names: `model.path`, every `path` of a `model:` list, and
    any other model file or directory the README prepares. Then run every other `Prepare`
-   section that makes a file or folder the run reads, such as a memory bank or a face gallery,
+   section that makes a file or folder the run reads, such as a memory bank,
    in the README's order. Step 7 does the input sections, such as `Prepare Insight`. Skip a
    command whose file or folder already exists. Run each command with
    `SIMA_CLI_CHECK_FOR_UPDATE=0` set, because `sima-cli` otherwise asks whether to update,

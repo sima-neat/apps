@@ -176,7 +176,6 @@ is built: `prepared_runner` with any field changed from its default (a mode of
 - `high-density-multi-stream-object-detector` in the installed examples (`advanced_execution.internal_queue_depth`)
 - `multi-stream-multi-model` in the installed examples
 - `multi-stream-object-detector` in the installed examples (`describe_backend`)
-- `face-recognizer` in the installed examples
 
 Most other live examples build a `Graph` as well.
 
