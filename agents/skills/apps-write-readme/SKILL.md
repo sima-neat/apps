@@ -280,7 +280,8 @@ These notes add to the contract and do not repeat it.
 
 - In the README, write each paragraph and each list item on one line, as the template does.
 - Write each command, in any section, so that `sima-run-example` can run it as written, with
-  no placeholder. `Prepare the VLM` is the one exception, because it stays as it is.
+  no placeholder. The sections that [Leave out](#leave-out) says to leave as they are keep their
+  commands.
 - Name each thing as the config, the code, and Insight name it, and keep that name in every
   section.
 - Write about the example, not about this skill. Name the choice the application makes and
