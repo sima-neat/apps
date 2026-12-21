@@ -28,7 +28,8 @@ findings. Leave the README unchanged.
 1. **Read what the README must state.** Read the example's config, its entrypoints, the output
    of a real run, the current README, the contract, the template, and the language rules. Read
    the [requirements](../../../skills/sima-run-example/references/requirements.md) of
-   `sima-run-example` too. For each sentence about what Core does, also read its Core API page.
+   `sima-run-example` too. For each condition, limit, or API choice the customer needs, also read
+   its Core API page.
    The other skills that this skill links are for the tasks they name: drawing the topology,
    describing the pull request, and reviewing it. List each key the customer edits, each
    input, each command, and each line and file the run produces. The step is done when every
@@ -128,7 +129,8 @@ Each item names where its text goes instead.
   its Core API page names it, such as `preprocess.kind = Image`, `ResizeMode::Crop`, or
   `NormalizePreset::ImageNet`. Say what it removes from the application code. Queue depths,
   buffer counts, pixel formats, channel order, interpolation, mean and scale values, other
-  preprocessing constants, and the reason Core lacks a feature stay in the code.
+  preprocessing constants, and the reason Core lacks a feature stay in the code. Do not write
+  what Core does or does not do. Write what the application does.
 - **Sections the contract does not list.** When you rewrite an existing README, handle each
   such section as the list below says, because the
   [contract](../../../CONTRIBUTING.md#readme-contract) says a rewritten README adds none:
@@ -164,14 +166,15 @@ These notes add to the contract and do not repeat it.
   installed platform version." When the README repeats a fact that the fixed text states,
   delete the README's copy.
 - `Concept`: after the summary and the image, or one image per input mode, say in a few
-  sentences what the application does with each input. Then explain, from the image, a Neat
+  sentences what the application does with each input. For several input modes, say once what
+  they share, then give each mode one short sentence. Then explain, from the image, a Neat
   API choice the reader can reuse and what it saves, such as one RTSP connection per camera
   that feeds both the detector and Insight. `Concept` owns what the application does, and
   other sections state only the conditions and the output that follow from it. Name each part
-  as its topology image names it. A sentence about what Core does, such as whether a link
-  drops frames, needs a source on the API's page in
-  `skills/sima-application-builder/references/core-api/` or in public Core source, never in
-  the example's code, as
+  as its topology image names it. Take each Core limit or condition the customer needs, such
+  as a size limit, and what an API choice saves, from the API's page in
+  `skills/sima-application-builder/references/core-api/` or from public Core source, never
+  from the example's code, as
   [Where the facts come from](../../references/core-api-pages.md#where-the-facts-come-from)
   says.
 - `Prepare the Model`: use the template's form for each source the models come from, the model
@@ -179,7 +182,9 @@ These notes add to the contract and do not repeat it.
   each model ID in the table, in one variant each: the variant its Role names, or the default
   model's variant. `sima-run-example` runs each command as written. Write a full command block
   for each model, or one `for` loop over those models. Write no placeholder in a command. Do
-  not write "replace `<a>` with `<b>`" in place of a command.
+  not write "replace `<a>` with `<b>`" in place of a command. For each model ID in the table,
+  give the full `model.path` value of the variant its command downloads. Write no placeholder
+  in it.
   When the table names variants, such as `w8a8` or `w16a16`, explain each in one sentence at
   its first use, as the [language rules](../../references/writing.md#language) ask. For a
   direct artifact, an example's own installer, or a GenAI setup script, write that source's
@@ -194,21 +199,24 @@ These notes add to the contract and do not repeat it.
   [The keys to set](../../../skills/sima-run-example/references/requirements.md#the-keys-to-set)
   says, even when their shipped value works. When a shipped value makes the run read the value
   elsewhere, such as 0 for a size read from the stream, say so. For an example with several
-  input types, describe the shipped `input.type` in full, then write one bullet per other type
-  that names only the keys it changes. A key the customer changes only under a condition gets
-  its own bullet that names the condition first. Write each fix as its own bullet after the
+  input types, describe the shipped `input.type` in full, then write one bullet per other type,
+  and one per format of a type, such as a USB camera in MJPEG or YUYV. Each bullet names only
+  the keys it changes. A key the customer changes only under a condition gets its own bullet
+  that names the condition first. Write each fix as its own bullet after the
   bullet of its key, with the condition first. A key that a `Prepare` section sets stays in
   that section, except an input that the contract asks `Configure` to name. That input gets
   its `Configure` bullet, which names the `Prepare` section its value comes from.
 - `Expected Result`: in one to three sentences, say what success looks like: what each Insight
-  channel shows, or which files to check, by folder and file name pattern. Each sentence
-  states one thing to check. When more than three remain, delete the ones the customer needs
-  least, and do not join them into one sentence. Show no startup log. When every run prints a
-  warning at startup that is normal, say so in one sentence.
+  channel shows, or which files to check, by folder and file name pattern. Name the output
+  folder by its key, not by its shipped value. Each sentence states one thing to check. When
+  more than three remain, delete the ones the customer needs least, and do not join them into
+  one sentence. Show no startup log. When every run prints a warning at startup that is
+  normal, say so in one sentence.
   Say which output is normal, such as no result for one input. A line the run prints for a
   partial failure, such as dropped messages, is not success. Write it as a fix in the section
-  where the customer sets what causes it, as [Fixes beside a step](#section-notes) says. Base
-  it on a real run. If no run checked it, mark it `not verified` in the pull request. A
+  where the customer sets what causes it, as [Fixes beside a step](#section-notes) says. When
+  no source gives a fix, say what the line means and whether the run goes on. Base it on a
+  real run. If no run checked it, mark it `not verified` in the pull request. A
   `Prepare` section says what its commands make, such as a file or a folder, in the same way.
 - `Performance`: write it only when measured figures change what the customer chooses, such as
   a model variant, a stream count, or a codec. Leave it out when the example has one
@@ -249,8 +257,8 @@ These notes add to the contract and do not repeat it.
   Good: delete it, or write "If `<symptom>`, `<fix>`." in the step where the symptom appears.
 - **Internals in `Concept`.** Bad: "Neat has no decode option for this model, so the
   application decodes the output." Bad: "Neat subtracts the mean on the DSP." Good: "The
-  application turns the output tensors into results." Good: "`preprocess.kind = Image` lets
-  `model.run()` take each image at its own size."
+  application turns the output tensors into results." Good: "The application sets
+  `preprocess.kind = Image`, so the images can have different sizes."
 - **Joined clauses.** Bad: two clauses joined by a semicolon. Good: two sentences.
 - **An empty table cell.** Bad: a cell that holds an em dash for "no value". Good: `none`.
 - **A vague result.** Bad: "You should see detections in Insight." Good: "Insight channel `<n>`
@@ -267,6 +275,6 @@ These notes add to the contract and do not repeat it.
 - In the README, write each paragraph and each list item on one line, as the template does.
 - Name each thing as the config, the code, and Insight name it, and keep that name in every
   section.
-- Write about the example, not about this skill. Name the choice and what it does, such as
-  "`preprocess.kind = Image` lets `model.run()` take each image at its own size." Never use
-  this skill's terms, such as "The choice to reuse is ...".
+- Write about the example, not about this skill. Name the choice the application makes and
+  what it allows, such as "The application sets `preprocess.kind = Image`, so the images can
+  have different sizes." Never use this skill's terms, such as "The choice to reuse is ...".
