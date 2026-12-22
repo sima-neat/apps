@@ -18,11 +18,9 @@ Flags surface defects on parts in one H.264, H.265, or MJPEG RTSP stream with an
 
 ![fastflow-anomaly-detector graph topology](../../../portal/assets/examples/anomaly-detection/fastflow-anomaly-detector/topology.svg)
 
-- `RtspEncodedInput` feeds both `VideoSender` and `SimaDecode`. `VideoSender` passes the video to Insight as received. The DSP (EV74) converts the decoded NV12 frames, stretches them to the model input, and normalizes them for FastFlow.
-- FastFlow returns a square map with, for each pixel, the probability that it does not show a good part. On the host, connected regions at or above `app.anomaly_threshold` that cover at least `app.min_region_px` map pixels are the defects; smaller ones are the speckle a good part produces.
-- Each frame's defects go to Insight as `segmentation` metadata, one polygon per region labelled `anomaly` with the region's highest probability, at most `inference.max_detections` per frame. A good part sends no polygon.
+The FastFlow `Model` turns each frame into an anomaly map, which holds for each pixel the probability that it does not show a good part. The application keeps each connected region of the map at or above `app.anomaly_threshold` that covers at least `app.min_region_px` map pixels as a defect. `MetadataSender` sends up to `inference.max_detections` defects per frame to Insight as polygons labelled `anomaly` with the region's highest probability, and a frame without a defect clears the last outline. A FastFlow model knows one product. The packaged `fastflow_demo` model knows blue discs, and [Use Your Own Model](#use-your-own-model) makes one for your part.
 
-A FastFlow package knows one product. The packaged model knows blue discs; for your own product, train with anomalib and plug the compiled package in, see [Use Your Own Model](#use-your-own-model).
+The application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. One RTSP connection then feeds both the model and Insight, and the DevKit encodes no video for Insight. The `Model` resizes each frame with `ResizeMode::Stretch`, so the map covers the whole frame and each defect lands where it is in the video.
 
 ## Preview
 
@@ -31,11 +29,12 @@ A FastFlow package knows one product. The packaged model knows blue discs; for y
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- An RTSP source with square frames and an [Insight endpoint](https://developer.sima.ai/software/tools/insight/) reachable from the target.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input video and shows the output. `Configure` names its host and ports.
+- A video of the parts that the model was trained on, with square frames, in H.264, H.265, or MJPEG. `Prepare the Input` says what the video needs.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -49,12 +48,11 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-| `model.id` | Package | Source |
-| --- | --- | --- |
-| `fastflow_demo` | `fastflow_demo_mpk.tar.gz` | Model Zoo `fastflow_demo`, the default |
-| `anomalib` | `<your-model>_mpk.tar.gz` | Compiled from an anomalib FastFlow export, see [Use Your Own Model](#use-your-own-model) |
+The model package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
-Model packages come from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login: run `sima-cli login` once, or follow the device-login prompt the first download prints.
+| Model file | Role |
+| --- | --- |
+| `fastflow_demo_mpk.tar.gz` | Default |
 
 ```bash
 export MODELZOO_VERSION="3.0.0"
@@ -64,60 +62,57 @@ sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/mod
 cd ..
 ```
 
-The packaged config already points `model.path` at `models/fastflow_demo_mpk.tar.gz`.
+The shipped `model.path` is `../../../../../models/fastflow_demo_mpk.tar.gz`, which points at this file. A relative `model.path` starts at the folder of the config file.
 
-## Prepare an RTSP source
+`model.id` names the kind of package that `model.path` holds. It holds `fastflow_demo` for this package. For a package that [Use Your Own Model](#use-your-own-model) compiles from an anomalib export, set it to `anomalib`, because such a package normalizes the frames inside its graph.
 
-1. In Insight, open **Media Sources** and import a clip of your own parts. The packaged `fastflow_demo` model knows only the blue discs it was trained on, so on other parts it flags most frames (300 of 300 on the test streams). A meaningful result on your parts needs a model from [Use Your Own Model](#use-your-own-model).
-2. Assign the video under **Streaming Sources** and start the source.
-3. Copy its RTSP URL into `input.source` and set `input.codec` to match the video. Use a host and published port reachable from the target, not `localhost`.
+## Prepare the Input
+
+The shipped config reads an RTSP stream that [Insight](https://developer.sima.ai/software/tools/insight/) hosts. No catalog video fits, because the stream must show the parts that the model was trained on. The packaged `fastflow_demo` model knows only the blue discs it was trained on, and it flags most frames of other parts. For your own parts, use a model from [Use Your Own Model](#use-your-own-model).
+
+Use a video of those parts in H.264, H.265, or MJPEG, with square frames. FastFlow was trained on square images, and the application stretches each frame to the model input, so a frame that is not square is distorted and scores worse. In the Insight Web UI, upload the video, start it as a streaming source, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+
+The C++ and the Python application print each error on stderr with the prefix `[ERR] `, which the messages below leave out.
+
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report its size or rate, set the keys that the message names, as `Configure` says.
+- If the run stops with `anomaly_map output closed unexpectedly` in C++ or `anomaly_map output closed: <error>` in Python, the stream ended or dropped. Check that the streaming source still plays and that the DevKit reaches its URL, then run again.
 
 ## Configure
 
-Edit `$APP_DIR/src/common/config.yaml`:
+Open `${APP_DIR}/src/common/config.yaml`.
 
-- Set `input.source`, and `input.codec` to `h264`, `h265`, or `mjpeg`.
-- Leave `input.width`, `input.height`, and `input.fps` at 0 to read the frame size and rate from the stream.
-- Set `output.insight.host`, `video_port_base`, and `metadata_port_base` to the values reported by Insight.
-- Keep `inference.frames: 0` to run until Ctrl-C, or set a frame count.
-
-The frames must be square: the model is trained on square images, and a stretched frame scores worse.
+- `input.source` holds `rtsp://<rtsp-source-ip>:<port>/<stream-name>`. Set it to the RTSP URL from `Prepare the Input`.
+- `input.codec` holds `h264`. Set it to the codec of the video: `h264`, `h265`, or `mjpeg`.
+- `input.width`, `input.height`, and `input.fps` hold `0`, so the application reads each value from the RTSP stream. Set a value only for a stream that does not report it. The application uses a value set here as it is, so it must match the stream.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. To show the stream on another channel, add the channel's number to both ports.
+- If Insight shows `Metadata late` and no outlines, open the badge and raise the channel's video sync buffer to the value it offers.
+- If the run ends with `<count> metadata messages dropped`, the metadata sender dropped that many messages because its socket buffer was full. The run still sent the video and the other frames' defects.
+- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C. Set a positive number of frames for a run that ends by itself.
+- If good parts are flagged, raise `app.min_region_px`. The shipped value was measured on the blue discs, so measure it again for each part, as [Use Your Own Model](#use-your-own-model) says.
+- If defective parts show no outline, check that `model.id` matches the package that `model.path` names, and that the frames are square.
 
 ## Run
 
 ### C++
 
 ```bash
-"$APP_DIR/src/cpp/pre-built/fastflow-anomaly-detector" --config "$APP_DIR/src/common/config.yaml"
+./${APP_DIR}/src/cpp/pre-built/fastflow-anomaly-detector \
+  --config ${APP_DIR}/src/common/config.yaml
 ```
 
 ### Python
 
 ```bash
 source ~/pyneat/bin/activate
-pip install -r "$APP_DIR/src/python/requirements.txt"
-python3 "$APP_DIR/src/python/main.py" --config "$APP_DIR/src/common/config.yaml"
+pip install -r ${APP_DIR}/src/python/requirements.txt
+python3 ${APP_DIR}/src/python/main.py \
+  --config ${APP_DIR}/src/common/config.yaml
 ```
 
 ## Expected Result
 
-This application writes nothing to disk; its output is the Insight stream plus a startup line and a closing line, the same from C++ and Python. The lines have this format; the stream size and the counts depend on your clip and model:
-
-```text
-source=rtsp://<host>:<port>/<stream> codec=h264 stream=<width>x<height>@<fps> map=256x256 insight=<insight-host-ip> video=9000 metadata=9100
-processed=<frames> flagged=<frames-with-a-defect> video_sender=<insight-host-ip>:9000
-```
-
-In the Insight viewer, each defect is outlined and labelled `anomaly` with its highest probability, such as `anomaly (81%)` on a scratch. The closing line counts the frames processed and the frames with a defect, and prints after Ctrl-C too. When the nonblocking metadata sender dropped messages because the socket buffer was full, a further line counts them.
-
-## Troubleshooting
-
-- `model.id: unknown value '<id>' (expected anomalib, fastflow_demo)` means `model.id` names no supported package. Use `fastflow_demo` for the Model Zoo package and `anomalib` for your own.
-- `input.codec: unknown value '<codec>' (expected h264, h265, mjpeg)` means `input.codec` names a codec this example does not decode.
-- `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
-- `failed to probe RTSP frame size: <url>` appears when the source is unreachable from the board or does not report its size. Verify the URL from the board itself, or set `input.width`, `input.height`, and `input.fps`.
-- No outline on defective parts: check `model.id` against the package, and that the frames are square.
-- Good parts flagged: raise `app.min_region_px`.
+The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the stream with each defect outlined and labelled `anomaly` with its highest probability, and a frame of a good part shows no outline. When the run stops, also after Ctrl-C, it prints `processed=<frames> flagged=<flagged> video_sender=<host>:<port>`, where `<flagged>` counts the frames with a defect.
 
 ## Use Your Own Model
 
@@ -159,16 +154,3 @@ app:
 ```
 
 For `app.min_region_px`, run the application on good parts and raise the value until the summary reports `flagged=0`, then check that defective parts are still flagged. Measured on MVTec AD bottle on a Modalix, the 4-step model keeps image AUROC 0.99 and pixel AUROC 0.97, and a package runs at about 7 ms per inference.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`, with the region extraction in the shared `support/cpp/sima_examples/anomaly_regions.cpp`
-- Python implementation: `src/python/main.py`, with the region extraction in the shared `support/python/sima_examples/anomaly_regions.py`
-- Shared configuration: `src/common/config.yaml`
-- Helpers shared with other examples, with no Neat API calls: `support/python/sima_examples/` in `prebuilt-apps/`, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
