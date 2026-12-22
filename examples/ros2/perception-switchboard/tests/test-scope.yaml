@@ -1,0 +1,34 @@
+models:
+  yolo26m_seg_w16a16_mpk:
+    source: model-registry
+    name: yolo26m_seg
+    ref: main
+    spec: latest
+    variant: w16a16
+    file: yolo26m_seg_w16a16_mpk.tar.gz
+  depth_anything_3_small_1view_280x504_w8a16:
+    source: model-registry
+    name: depth_anything_3_small_1view_280x504
+    ref: main
+    spec: latest
+    variant: w8a16
+    file: depth_anything_3_small_1view_280x504_w8a16_mpk.tar.gz
+  Qwen3-VL-2B-Instruct-GPTQ-a16w4:
+    source: huggingface
+    repo: simaai/Qwen3-VL-2B-Instruct-GPTQ-a16w4
+unit:
+  python: true
+  cpp: false
+e2e:
+  python:
+    enabled: false
+    reason: CI DevKits have no ROS 2. The test also needs the LLiMa VLM named in genai.model_dir.
+      Run it by hand on a DevKit with both.
+    requires_rtsp: true
+    models:
+      - yolo26m_seg_w16a16_mpk
+      - depth_anything_3_small_1view_280x504_w8a16
+  cpp:
+    enabled: false
+    reason: No C++ test coverage for this Python-only example.
+    models: []

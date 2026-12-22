@@ -1,0 +1,37 @@
+# One camera's images on a ROS 2 topic, read by three model nodes: YOLO26 segmentation,
+# Depth Anything 3, and a vision-language model (VLM). Every node reads this file.
+model:                          # One entry per Neat model; a relative path starts at this file.
+  - id: segmenter               # YOLO26 instance segmentation, run by yolo_node.py.
+    path: ../../../../../models/yolo26m_seg/w16a16/yolo26m_seg_w16a16_mpk.tar.gz
+    labels: support/labels/coco80.txt   # Class labels; relative to the working directory.
+  - id: depth                   # Depth Anything 3 Small, run by depth_node.py.
+    path: ../../../../../models/depth_anything_3_small_1view_280x504/w8a16/depth_anything_3_small_1view_280x504_w8a16_mpk.tar.gz
+
+input:                          # Read by camera_node.py only, so unread with image_topic set.
+  source: rtsp://<rtsp-source-ip>:<port>/<stream-name>
+  codec: h264                   # h264 or h265.
+  width: 0                      # 0 reads the stream's frame size and rate with a probe.
+  height: 0                     # Set them only for a stream that does not report them.
+  fps: 0
+  rtsp:
+    tcp: true                   # Receive RTSP over TCP.
+    latency_ms: 100             # RTSP jitter buffer.
+
+inference:                      # Settings of the segmenter.
+  min_score: 0.55               # Lowest score an instance needs.
+  nms_iou: 0.60                 # Overlap at which NMS drops the weaker instance.
+  max_detections: 50            # Instances kept per image.
+
+output:
+  insight:
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Segments go to this UDP port, and depth to this port + 1.
+
+genai:                          # The vision-language model of vlm_node.py.
+  model_dir: models/Qwen3-VL-2B-Instruct-GPTQ-a16w4   # LLiMa model directory, relative to the
+                                                      # working directory.
+  max_tokens: 96                # Generated tokens per answer. It also bounds how long a stop
+                                # waits for the answer in progress.
+  system_prompt: >-
+    You answer questions about one image from a robot's camera. Answer in one or two short
+    sentences. Say so when the image does not show the answer.
