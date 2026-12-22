@@ -31,10 +31,16 @@ bool same(const pose::Person& left, const pose::Person& right) {
          left.score == right.score;
 }
 
-// BlazePose outputs whose first landmarks sit at `points` in crop pixels, all visible.
+// BlazePose outputs whose first landmarks sit at `points` in crop pixels, all visible. The
+// heatmaps are too weak to move a landmark.
 struct RawOutputs {
   std::vector<float> landmarks = std::vector<float>(39 * 5, 0.0F);
+  std::vector<float> heatmap = std::vector<float>(64 * 64 * 39, -10.0F);
   std::vector<float> world = std::vector<float>(39 * 3, 0.0F);
+
+  float& heat(std::size_t row, std::size_t column, std::size_t landmark) {
+    return heatmap[(row * 64 + column) * 39 + landmark];
+  }
 };
 
 RawOutputs raw_outputs(const std::vector<std::array<float, 2>>& points) {
@@ -68,7 +74,8 @@ bool test_shipped_config_loads() {
   }
   const std::map<std::string, fs::path> expected = {
       {"detector", fs::absolute("models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz")},
-      {"pose", fs::absolute("models/blazepose_ghum_heavy_w16a16_mpk.tar.gz")}};
+      {"pose", fs::absolute("models/blazepose_ghum_heavy/w16a16/"
+                            "blazepose_ghum_heavy_w16a16_mpk.tar.gz")}};
   ok &= expect_true(paths == expected,
                     "the detector and pose models reach models/ from the config file");
   const int max_detections = config.integer("inference.max_detections");
@@ -147,8 +154,8 @@ bool test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black() {
 
 bool test_decode_pose_maps_crop_landmarks_to_the_frame() {
   auto raw = raw_outputs({{0.0F, 0.0F}, {128.0F, 64.0F}, {256.0F, 256.0F}});
-  const auto found =
-      pose::decode_pose(raw.landmarks, raw.world, 0.95F, {100, 20, 512}, person(0, 0, 1, 1), 2);
+  const auto found = pose::decode_pose(raw.landmarks, raw.heatmap, raw.world, 0.95F, {100, 20, 512},
+                                       person(0, 0, 1, 1), 2);
   bool ok = expect_true(found && found->index == 2 && found->presence == 0.95F,
                         "decode_pose keeps the index and presence");
   // The 256-pixel crop covers a 512-pixel ROI at (100, 20): crop pixels double.
@@ -162,9 +169,50 @@ bool test_decode_pose_maps_crop_landmarks_to_the_frame() {
                         found->world[1][3] == found->image[1][2],
                     "decode_pose keeps the world landmarks and their confidence");
   raw.landmarks[7] = std::numeric_limits<float>::quiet_NaN();
-  return ok & expect_true(!pose::decode_pose(raw.landmarks, raw.world, 0.95F, {0, 0, 256},
-                                             person(0, 0, 1, 1), 0),
+  return ok & expect_true(!pose::decode_pose(raw.landmarks, raw.heatmap, raw.world, 0.95F,
+                                             {0, 0, 256}, person(0, 0, 1, 1), 0),
                           "a non-finite landmark drops the pose");
+}
+
+bool test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap() {
+  // 131 / 4 and 91 / 4 put a landmark in heatmap column 32, row 22, and the window reaches 3
+  // cells. Landmarks 2 and 6 are off the heatmap, and 3 and 5 in its first and last cell.
+  auto raw = raw_outputs({{131.0F, 91.0F},
+                          {131.0F, 91.0F},
+                          {-4.0F, 91.0F},
+                          {0.0F, 0.0F},
+                          {131.0F, 91.0F},
+                          {255.0F, 255.0F},
+                          {256.0F, 91.0F}});
+  for (std::size_t row = 0; row < 64; ++row) {
+    for (std::size_t column = 0; column < 64; ++column) {
+      raw.heat(row, column, 0) = -80.0F;
+      for (const std::size_t landmark : {2, 3, 5, 6}) {
+        raw.heat(row, column, landmark) = 80.0F;
+      }
+    }
+  }
+  // Probabilities 0.75 and 0.25 at columns 33 and 35; the cell past the window is ignored.
+  raw.heat(22, 33, 0) = std::log(3.0F);
+  raw.heat(22, 35, 0) = -std::log(3.0F);
+  raw.heat(22, 36, 0) = 80.0F;
+  raw.heat(20, 30, 1) = -0.1F; // Its best probability is below 0.5.
+  raw.heat(22, 32, 4) = std::numeric_limits<float>::quiet_NaN();
+  // At this ROI, frame pixels are crop pixels.
+  const auto found = pose::decode_pose(raw.landmarks, raw.heatmap, raw.world, 0.9F, {0, 0, 256},
+                                       person(0, 0, 1, 1), 0);
+  const std::vector<std::array<double, 2>> expected = {
+      {33.5 * 4, 22.0 * 4}, {131.0, 91.0},        {-4.0, 91.0}, {1.5 * 4, 1.5 * 4},
+      {131.0, 91.0},        {61.5 * 4, 61.5 * 4}, {256.0, 91.0}};
+  bool ok = expect_true(found.has_value(), "decode_pose finds the pose");
+  for (std::size_t i = 0; ok && i < expected.size(); ++i) {
+    ok &= expect_true(std::abs(found->image[i][0] - expected[i][0]) < 1e-5 &&
+                          std::abs(found->image[i][1] - expected[i][1]) < 1e-5,
+                      "landmark " + std::to_string(i) + " is refined as MediaPipe does");
+  }
+  return ok && expect_true(std::abs(found->world[0][0] - 1.31) < 1e-6 &&
+                               std::abs(found->world[0][1] - 0.91) < 1e-6,
+                           "the heatmap moves only the 2D landmarks");
 }
 
 bool test_smoother_moves_a_continued_pose_halfway_and_keeps_a_new_one() {
@@ -215,14 +263,14 @@ bool test_tracker_follows_the_landmarks_and_stops_without_a_pose() {
   }
   points.push_back({30.0F, 40.0F});
   auto raw = raw_outputs(points);
-  const auto low =
-      pose::decode_pose(raw.landmarks, raw.world, 0.6F, {0, 0, 256}, person(0, 0, 1, 1), 0);
+  const auto low = pose::decode_pose(raw.landmarks, raw.heatmap, raw.world, 0.6F, {0, 0, 256},
+                                     person(0, 0, 1, 1), 0);
   for (std::size_t i = 0; i < 33; ++i) {
     raw.landmarks[i * 5] += 1.0F;
     raw.landmarks[i * 5 + 1] += 1.0F;
   }
-  const auto high =
-      pose::decode_pose(raw.landmarks, raw.world, 0.9F, {0, 0, 256}, person(0, 0, 1, 1), 1);
+  const auto high = pose::decode_pose(raw.landmarks, raw.heatmap, raw.world, 0.9F, {0, 0, 256},
+                                      person(0, 0, 1, 1), 1);
   pose::RoiTracker tracker;
   tracker.observe({*low, *high}, 1);
   bool ok = expect_true(tracker.tracked().size() == 1U &&
@@ -235,7 +283,7 @@ bool test_tracker_follows_the_landmarks_and_stops_without_a_pose() {
 
 bool test_pose_message_rounds_and_the_world_view_repeats_the_world_landmarks() {
   const auto raw = raw_outputs({{10.26F, 20.5F}, {-0.5F, 1.4F}});
-  const auto found = pose::decode_pose(raw.landmarks, raw.world, 0.98765F, {0, 0, 256},
+  const auto found = pose::decode_pose(raw.landmarks, raw.heatmap, raw.world, 0.98765F, {0, 0, 256},
                                        person(1.5F, 2.4F, 12.2F, 22.6F, 0.91234F), 0);
   const auto data = pose::pose_message({*found}, "stream1");
   const auto& published = data.at("poses").at(0);
@@ -273,6 +321,7 @@ int main() {
   ok &= test_square_roi_is_the_scaled_longer_side_around_the_center();
   ok &= test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black();
   ok &= test_decode_pose_maps_crop_landmarks_to_the_frame();
+  ok &= test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap();
   ok &= test_smoother_moves_a_continued_pose_halfway_and_keeps_a_new_one();
   ok &= test_tracker_detects_when_nobody_is_tracked_and_every_period();
   ok &= test_tracker_follows_the_landmarks_and_stops_without_a_pose();

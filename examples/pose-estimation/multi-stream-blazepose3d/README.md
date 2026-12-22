@@ -21,7 +21,7 @@ Tracks people in one to four H.264 or H.265 RTSP streams with YOLO26 and BlazePo
 - Each camera is its own run, so a camera that drops or never answers stops only itself: the application reports it and goes on with the others.
 - In each run, `RtspEncodedInput` feeds both `VideoSender`, which passes the video to Insight as received, and `SimaDecode`. `Output "frames"` keeps only the newest frame, so a stream the host is behind on skips frames instead of delaying its video.
 - The application pulls from each camera's run in turn. The ROI tracker runs the YOLO26 runner on it when the stream tracks nobody, and every 0.2 s to find people who enter. Otherwise each person's box comes from the landmarks of the stream's previous frame.
-- The host crops a square around each person, resized to 256x256 and converted to RGB, and the BlazePose runner returns its 33 body landmarks in the frame and in 3D world coordinates. Landmarks of the same person are smoothed between frames.
+- The host crops a square around each person, resized to 256x256 and converted to RGB, and the BlazePose runner returns its 33 body landmarks in the frame and in 3D world coordinates. The host refines the frame landmarks with the model's heatmaps, as MediaPipe does, and leaves its segmentation mask unread. Landmarks of the same person are smoothed between frames.
 - Each frame sends two messages on its stream's `MetadataSender`: the 2D overlay and the 3D Pose panel.
 
 ## Preview
@@ -50,23 +50,15 @@ Run the remaining commands from `prebuilt-apps/`.
 | Model | Source | Role |
 | --- | --- | --- |
 | `yolo26m`, variant `w8a8` | [Model browser](https://developer.sima.ai/models/) | Person detector (`model` entry `detector`) |
-| `blazepose_ghum_heavy_w16a16_mpk.tar.gz` | Model Zoo | 2D and 3D landmarks (`model` entry `pose`) |
+| `blazepose_ghum_heavy`, variant `w16a16` | [Model browser](https://developer.sima.ai/models/) | 2D and 3D landmarks (`model` entry `pose`) |
 
-Download the person detector with `sima-cli` 2.1.20 or newer and unpack it. The download is a ZIP file with the model package and its license:
+Download both models with `sima-cli` 2.1.20 or newer and unpack them. Each download is a ZIP file with the model package and its license:
 
 ```bash
 sima-cli models download --id yolo26m --variant w8a8
 unzip -o models/yolo26m/w8a8/yolo26m_w8a8_default.zip -d models/yolo26m/w8a8
-```
-
-BlazePose is not in the model browser yet. Download it from the Model Zoo release below, which can differ from the installed platform version:
-
-```bash
-export MODELZOO_VERSION="3.0.0"
-mkdir -p models
-cd models
-sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/blazepose_ghum_heavy_w16a16_mpk.tar.gz"
-cd ..
+sima-cli models download --id blazepose_ghum_heavy --variant w16a16
+unzip -o models/blazepose_ghum_heavy/w16a16/blazepose_ghum_heavy_w16a16_default.zip -d models/blazepose_ghum_heavy/w16a16
 ```
 
 ## Prepare Insight
@@ -77,7 +69,7 @@ In the Insight Web UI, install videos from the Insight catalog or through its Yo
 
 Open `$APP_DIR/src/common/config.yaml` and set:
 
-- `model`: one entry per stage. The `detector` entry's `path` is the person detector, shipped as `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, which is `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz` under `prebuilt-apps/`. The `pose` entry's `path` is BlazePose, shipped as `models/blazepose_ghum_heavy_w16a16_mpk.tar.gz` under `prebuilt-apps/` in the same way.
+- `model`: one entry per stage. The `detector` entry's `path` is the person detector, shipped as `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, which is `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz` under `prebuilt-apps/`. The `pose` entry's `path` is BlazePose, shipped as `models/blazepose_ghum_heavy/w16a16/blazepose_ghum_heavy_w16a16_mpk.tar.gz` under `prebuilt-apps/` in the same way.
 - `input.source`: one RTSP URL per stream, one to four streams, from Insight or your cameras. `input.codec` is `h264` or `h265` for every stream.
 - `output.insight.host`: the machine running Insight.
 
@@ -172,6 +164,7 @@ For every frame, each stream sends two metadata messages with the same timestamp
 ## Troubleshooting
 
 - Replace all placeholders in the config and check both model paths.
+- `BlazePose returned 3 outputs, expected 5` appears with the Model Zoo's BlazePose package, once the first person is found. Download the package from the model browser, as above.
 - `failed to probe RTSP frame size: <url>` appears when a source is unreachable from the board or does not report its size. Verify the URL from the board itself, or set `input.width`, `input.height`, and `input.fps`.
 - `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
 - Throughput drops as `inference.max_detections` rises, because every person adds a BlazePose run a frame.

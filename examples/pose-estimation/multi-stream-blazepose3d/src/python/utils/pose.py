@@ -22,8 +22,15 @@ LANDMARK_NAMES = (
     "right_heel", "left_foot_index", "right_foot_index",
 )
 INPUT_SIZE = 256  # BlazePose input side, in pixels.
+# Landmarks, presence, segmentation mask, heatmaps, and world landmarks.
+MODEL_OUTPUTS = 5
 # The model outputs 39 landmarks; the first 33 are the body.
 RAW_LANDMARKS = 39
+# MediaPipe's landmark refinement: a landmark moves to the center of its heatmap within REFINE_REACH
+# cells, when a cell there reaches REFINE_CONFIDENCE.
+HEATMAP_SIZE = 64
+REFINE_REACH = 3
+REFINE_CONFIDENCE = 0.5
 # YOLO26 refreshes a tracked stream this often, so people who enter the scene are found.
 REDETECT_PERIOD_S = 0.2
 SMOOTHING = 0.5  # Share of the new estimate a matched landmark moves toward.
@@ -104,16 +111,45 @@ def sigmoid(values: np.ndarray) -> np.ndarray:
     return np.where(values >= 0.0, 1.0 / (1.0 + exp), exp / (1.0 + exp))
 
 
+def refine(points: np.ndarray, heatmap: np.ndarray) -> np.ndarray:
+    """The body landmarks' x, y in crop pixels, each moved to the probability-weighted mean of its
+    heatmap logits around it."""
+    stride = INPUT_SIZE / HEATMAP_SIZE
+    cells = np.trunc(points / stride)
+    # A landmark whose cell is not on the heatmap keeps its place.
+    landmarks = np.flatnonzero(((cells >= 0) & (cells < HEATMAP_SIZE)).all(axis=1))
+    reach = np.arange(-REFINE_REACH, REFINE_REACH + 1)
+    columns, rows = cells[landmarks].astype(int).T[:, :, None] + reach
+    # Every landmark's window, as (landmark, row, column). Its cells past the edge weigh nothing.
+    rows, columns = rows[:, :, None], columns[:, None, :]
+    last = HEATMAP_SIZE - 1
+    maps = heatmap.reshape(HEATMAP_SIZE, HEATMAP_SIZE, RAW_LANDMARKS)
+    logits = maps[rows.clip(0, last), columns.clip(0, last), landmarks[:, None, None]]
+    on_map = (rows >= 0) & (rows <= last) & (columns >= 0) & (columns <= last)
+    weights = sigmoid(logits.astype(np.float64)) * on_map
+    # A window with a NaN fails this comparison too.
+    refined = weights.max(axis=(1, 2)) >= REFINE_CONFIDENCE
+    weights = weights[refined]
+    centers = [
+        (weights * cell[refined]).sum(axis=(1, 2)) / weights.sum(axis=(1, 2)) * stride
+        for cell in (columns, rows)
+    ]
+    points = points.copy()
+    points[landmarks[refined]] = np.column_stack(centers)
+    return points
+
+
 def decode_pose(
     landmarks: np.ndarray,
+    heatmap: np.ndarray,
     world_landmarks: np.ndarray,
     presence: float,
     roi: tuple[int, int, int],
     person: Person,
     index: int,
 ) -> Pose | None:
-    """The 33 body landmarks of one BlazePose result, mapped from the crop to the frame, or None
-    when a value is not finite."""
+    """The 33 body landmarks of one BlazePose result, refined with their heatmaps and mapped from
+    the crop to the frame, or None when a landmark is not finite."""
     if not (np.isfinite(landmarks).all() and np.isfinite(world_landmarks).all()):
         return None
     values = np.asarray(landmarks, dtype=np.float64).reshape(RAW_LANDMARKS, 5)[: len(LANDMARK_NAMES)]
@@ -124,7 +160,8 @@ def decode_pose(
     scale = side / INPUT_SIZE
     # A landmark's confidence is the lower of its visibility and presence probabilities.
     confidence = np.minimum(sigmoid(values[:, 3]), sigmoid(values[:, 4]))
-    image = np.column_stack((values[:, 0] * scale + x, values[:, 1] * scale + top, confidence))
+    points = refine(values[:, :2], heatmap)
+    image = np.column_stack((points[:, 0] * scale + x, points[:, 1] * scale + top, confidence))
     return Pose(index, person, presence, image, np.column_stack((world, confidence)))
 
 

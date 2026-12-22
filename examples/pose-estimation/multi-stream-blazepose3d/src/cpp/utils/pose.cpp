@@ -34,8 +34,13 @@ constexpr std::array<const char*, kLandmarks> kLandmarkNames = {
     "left_knee",   "right_knee",      "left_ankle",      "right_ankle",    "left_heel",
     "right_heel",  "left_foot_index", "right_foot_index"};
 constexpr std::size_t kRawLandmarks = 39; // The model outputs 39 landmarks; 33 are the body.
-constexpr double kSmoothing = 0.5;        // Share of the new estimate a matched landmark moves.
-constexpr float kMinMatchIou = 0.15F;     // Box overlap at which a pose continues the previous.
+// MediaPipe's landmark refinement: a landmark moves to the center of its heatmap within
+// kRefineReach cells, when a cell there reaches kRefineConfidence.
+constexpr int kHeatmapSize = 64;
+constexpr int kRefineReach = 3;
+constexpr double kRefineConfidence = 0.5;
+constexpr double kSmoothing = 0.5;    // Share of the new estimate a matched landmark moves.
+constexpr float kMinMatchIou = 0.15F; // Box overlap at which a pose continues the previous.
 
 int round_half_away(double value) {
   return value >= 0.0 ? static_cast<int>(std::floor(value + 0.5))
@@ -50,6 +55,39 @@ double round_to(double value, double scale) {
 double sigmoid(double value) {
   const double exp = std::exp(-std::abs(value));
   return value >= 0.0 ? 1.0 / (1.0 + exp) : exp / (1.0 + exp);
+}
+
+// A body landmark's x, y in crop pixels, moved to the probability-weighted mean of its heatmap
+// logits around it.
+std::array<double, 2> refine(double x, double y, std::span<const float> heatmap,
+                             std::size_t landmark) {
+  constexpr double kStride = static_cast<double>(kInputSize) / kHeatmapSize;
+  const int column = static_cast<int>(x / kStride);
+  const int row = static_cast<int>(y / kStride);
+  // A landmark whose cell is not on the heatmap keeps its place.
+  if (column < 0 || column >= kHeatmapSize || row < 0 || row >= kHeatmapSize) {
+    return {x, y};
+  }
+  double best = 0.0;
+  double total = 0.0;
+  double column_sum = 0.0;
+  double row_sum = 0.0;
+  for (int r = std::max(0, row - kRefineReach); r <= std::min(kHeatmapSize - 1, row + kRefineReach);
+       ++r) {
+    for (int c = std::max(0, column - kRefineReach);
+         c <= std::min(kHeatmapSize - 1, column + kRefineReach); ++c) {
+      const auto cell = static_cast<std::size_t>(r * kHeatmapSize + c);
+      const double weight = sigmoid(heatmap[cell * kRawLandmarks + landmark]);
+      best = std::max(best, weight);
+      total += weight;
+      column_sum += weight * c;
+      row_sum += weight * r;
+    }
+  }
+  if (best < kRefineConfidence || !std::isfinite(total)) {
+    return {x, y};
+  }
+  return {column_sum / total * kStride, row_sum / total * kStride};
 }
 
 } // namespace
@@ -100,11 +138,12 @@ cv::Mat crop_rgb(const simaai::neat::Nv12View& frame, const Roi& roi) {
   return rgb;
 }
 
-std::optional<Pose> decode_pose(const std::vector<float>& landmarks,
-                                const std::vector<float>& world_landmarks, float presence,
+std::optional<Pose> decode_pose(std::span<const float> landmarks, std::span<const float> heatmap,
+                                std::span<const float> world_landmarks, float presence,
                                 const Roi& roi, const Person& person, int index) {
   const auto finite = [](float value) { return std::isfinite(value); };
-  if (landmarks.size() != kRawLandmarks * 5 || world_landmarks.size() != kRawLandmarks * 3) {
+  if (landmarks.size() != kRawLandmarks * 5 || world_landmarks.size() != kRawLandmarks * 3 ||
+      heatmap.size() != kHeatmapSize * kHeatmapSize * kRawLandmarks) {
     throw std::runtime_error("BlazePose returned outputs of an unexpected size");
   }
   if (!std::all_of(landmarks.begin(), landmarks.end(), finite) ||
@@ -121,7 +160,8 @@ std::optional<Pose> decode_pose(const std::vector<float>& landmarks,
     const float* world = world_landmarks.data() + i * 3;
     // A landmark's confidence is the lower of its visibility and presence probabilities.
     const double confidence = std::min(sigmoid(raw[3]), sigmoid(raw[4]));
-    pose.image[i] = {raw[0] * scale + roi.x, raw[1] * scale + roi.y, confidence};
+    const auto [x, y] = refine(raw[0], raw[1], heatmap, i);
+    pose.image[i] = {x * scale + roi.x, y * scale + roi.y, confidence};
     pose.world[i] = {world[0], world[1], world[2], confidence};
   }
   return pose;

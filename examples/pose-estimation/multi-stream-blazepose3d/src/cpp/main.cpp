@@ -228,14 +228,24 @@ std::vector<pose::Pose> estimate_poses(const neat::Tensor& frame, pose::RoiTrack
         blazepose.run(neat::TensorList{neat::Tensor::from_cv_mat(
                           pose::crop_rgb(nv12->view, roi), neat::ImageSpec::PixelFormat::RGB)},
                       kInferenceTimeoutMs);
+    sima_examples::require(outputs.size() == pose::kModelOutputs,
+                           "BlazePose returned " + std::to_string(outputs.size()) +
+                               " outputs, expected " + std::to_string(pose::kModelOutputs) +
+                               ": use blazepose_ghum_heavy from the model browser");
     // The model's last layer is a sigmoid, so presence is already a probability. A NaN or
     // infinite presence is dropped, because JSON cannot carry it.
     const float presence = floats(outputs.at(1)).at(0);
     if (!(std::isfinite(presence) && presence >= config.number("app.presence_threshold"))) {
       continue;
     }
-    if (auto found = pose::decode_pose(floats(outputs.at(0)), floats(outputs.at(2)), presence, roi,
-                                       person, index)) {
+    // The heatmaps are read in place, and the segmentation mask, output 2, is never read.
+    const auto heatmap = outputs.at(3).map_read();
+    sima_examples::require(heatmap.data != nullptr && outputs.at(3).is_contiguous(),
+                           "BlazePose heatmaps could not be read");
+    if (auto found = pose::decode_pose(floats(outputs.at(0)),
+                                       {static_cast<const float*>(heatmap.data),
+                                        outputs.at(3).dense_bytes_tight() / sizeof(float)},
+                                       floats(outputs.at(4)), presence, roi, person, index)) {
       poses.push_back(std::move(*found));
     }
   }

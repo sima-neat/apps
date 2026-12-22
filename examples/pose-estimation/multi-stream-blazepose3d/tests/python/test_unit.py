@@ -26,14 +26,16 @@ def person(x1, y1, x2, y2, score=0.9):
 
 
 def raw_outputs(points):
-    """BlazePose outputs whose first landmarks sit at `points` in crop pixels, all visible."""
+    """BlazePose landmarks, heatmaps, and world landmarks whose first landmarks sit at `points` in
+    crop pixels, all visible. The heatmaps are too weak to move a landmark."""
     landmarks = np.zeros((pose.RAW_LANDMARKS, 5), dtype=np.float32)
     landmarks[:, 3:] = 10.0  # Visibility and presence logits: confidence about 1.
     world = np.zeros((pose.RAW_LANDMARKS, 3), dtype=np.float32)
     for index, (x, y) in enumerate(points):
         landmarks[index, :2] = (x, y)
         world[index] = (x / 100, y / 100, 0.5)
-    return landmarks.reshape(-1), world.reshape(-1)
+    heatmap = np.full((pose.HEATMAP_SIZE, pose.HEATMAP_SIZE, pose.RAW_LANDMARKS), -10.0, np.float32)
+    return landmarks.reshape(-1), heatmap, world.reshape(-1)
 
 
 def test_shipped_config_loads():
@@ -50,7 +52,9 @@ def test_shipped_config_loads():
     }
     assert paths == {
         "detector": (models / "yolo26m" / "w8a8" / "yolo26m_w8a8_mpk.tar.gz").resolve(),
-        "pose": (models / "blazepose_ghum_heavy_w16a16_mpk.tar.gz").resolve(),
+        "pose": (
+            models / "blazepose_ghum_heavy" / "w16a16" / "blazepose_ghum_heavy_w16a16_mpk.tar.gz"
+        ).resolve(),
     }
     assert 1 <= config.integer("inference.max_detections") <= 10
     assert config.number("app.roi_scale") >= 1
@@ -95,8 +99,8 @@ def test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black():
 
 
 def test_decode_pose_maps_crop_landmarks_to_the_frame():
-    landmarks, world = raw_outputs([(0.0, 0.0), (128.0, 64.0), (256.0, 256.0)])
-    found = pose.decode_pose(landmarks, world, 0.95, (100, 20, 512), person(0, 0, 1, 1), 2)
+    landmarks, heatmap, world = raw_outputs([(0.0, 0.0), (128.0, 64.0), (256.0, 256.0)])
+    found = pose.decode_pose(landmarks, heatmap, world, 0.95, (100, 20, 512), person(0, 0, 1, 1), 2)
     assert found.index == 2 and found.presence == 0.95
     assert found.image.shape == (33, 3) and found.world.shape == (33, 4)
     # The 256-pixel crop covers a 512-pixel ROI at (100, 20): crop pixels double.
@@ -104,7 +108,30 @@ def test_decode_pose_maps_crop_landmarks_to_the_frame():
     assert found.image[0, 2] == pytest.approx(1.0, abs=1e-4)
     assert found.world[1].tolist() == pytest.approx([1.28, 0.64, 0.5, found.image[1, 2]])
     landmarks[7] = math.nan
-    assert pose.decode_pose(landmarks, world, 0.95, (0, 0, 256), person(0, 0, 1, 1), 0) is None
+    assert pose.decode_pose(landmarks, heatmap, world, 0.95, (0, 0, 256), person(0, 0, 1, 1), 0) is None
+
+
+def test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap():
+    # 131 / 4 and 91 / 4 put a landmark in heatmap column 32, row 22, and the window reaches 3
+    # cells. Landmarks 2 and 6 are off the heatmap, and 3 and 5 in its first and last cell.
+    landmarks, heatmap, world = raw_outputs(
+        [(131, 91), (131, 91), (-4, 91), (0, 0), (131, 91), (255, 255), (256, 91)]
+    )
+    # Probabilities 0.75 and 0.25 at columns 33 and 35; the cell past the window is ignored.
+    heatmap[:, :, 0] = -80
+    heatmap[22, 33, 0], heatmap[22, 35, 0], heatmap[22, 36, 0] = math.log(3), -math.log(3), 80
+    heatmap[20, 30, 1] = -0.1  # Its best probability is below 0.5.
+    heatmap[:, :, 2:4] = 80
+    heatmap[22, 32, 4] = math.nan
+    heatmap[:, :, 5:7] = 80
+    # At this ROI, frame pixels are crop pixels.
+    found = pose.decode_pose(
+        landmarks, heatmap.reshape(-1), world, 0.9, (0, 0, 256), person(0, 0, 1, 1), 0
+    )
+    assert found.image[:7, :2].ravel().tolist() == pytest.approx(
+        [33.5 * 4, 22 * 4, 131, 91, -4, 91, 1.5 * 4, 1.5 * 4, 131, 91, 61.5 * 4, 61.5 * 4, 256, 91]
+    )
+    assert found.world[0, :3].tolist() == pytest.approx([1.31, 0.91, 0.5]), "the heatmap is 2D only"
 
 
 def test_smoother_moves_a_continued_pose_halfway_and_keeps_a_new_one():
@@ -138,9 +165,11 @@ def test_tracker_detects_when_nobody_is_tracked_and_every_period():
 
 def test_tracker_follows_the_landmarks_and_stops_without_a_pose():
     tracker = pose.RoiTracker()
-    landmarks, world = raw_outputs([(10.0, 20.0), (50.0, 90.0)] * 16 + [(30.0, 40.0)])
-    low = pose.decode_pose(landmarks, world, 0.6, (0, 0, 256), person(0, 0, 1, 1), 0)
-    high = pose.decode_pose(landmarks + 1, world, 0.9, (0, 0, 256), person(0, 0, 1, 1), 1)
+    landmarks, heatmap, world = raw_outputs([(10.0, 20.0), (50.0, 90.0)] * 16 + [(30.0, 40.0)])
+    low = pose.decode_pose(landmarks, heatmap, world, 0.6, (0, 0, 256), person(0, 0, 1, 1), 0)
+    high = pose.decode_pose(
+        landmarks + 1, heatmap, world, 0.9, (0, 0, 256), person(0, 0, 1, 1), 1
+    )
     tracker.observe([low, high], 1)
     assert tracker.people == [pose.Person(11.0, 21.0, 51.0, 91.0, 0.9)]
     tracker.observe([], 1)
@@ -148,9 +177,9 @@ def test_tracker_follows_the_landmarks_and_stops_without_a_pose():
 
 
 def test_pose_message_rounds_and_the_world_view_repeats_the_world_landmarks():
-    landmarks, world = raw_outputs([(10.26, 20.5), (-0.5, 1.4)])
+    landmarks, heatmap, world = raw_outputs([(10.26, 20.5), (-0.5, 1.4)])
     found = pose.decode_pose(
-        landmarks, world, 0.98765, (0, 0, 256), person(1.5, 2.4, 12.2, 22.6, 0.91234), 0
+        landmarks, heatmap, world, 0.98765, (0, 0, 256), person(1.5, 2.4, 12.2, 22.6, 0.91234), 0
     )
     data = pose.pose_message([found], "stream1")
     assert data["stream_id"] == "stream1"

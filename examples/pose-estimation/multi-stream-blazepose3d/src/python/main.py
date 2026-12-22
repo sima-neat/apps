@@ -195,16 +195,25 @@ def estimate_poses(
         crop = pyneat.Tensor.from_numpy(
             pose.crop_rgb(y, uv, roi), image_format=pyneat.PixelFormat.RGB
         )
-        landmarks, presence, world = (
-            tensor.to_numpy(copy=True).reshape(-1)
-            for tensor in blazepose.run([crop], timeout_ms=INFERENCE_TIMEOUT_MS)
+        outputs = blazepose.run([crop], timeout_ms=INFERENCE_TIMEOUT_MS)
+        if len(outputs) != pose.MODEL_OUTPUTS:
+            raise RuntimeError(
+                f"BlazePose returned {len(outputs)} outputs, expected {pose.MODEL_OUTPUTS}: "
+                "use blazepose_ghum_heavy from the model browser"
+            )
+        # Views, because the pose keeps none of the outputs. The segmentation mask, output 2, is
+        # never read.
+        landmarks, presence, heatmap, world = (
+            outputs[index].to_numpy(copy=False).reshape(-1) for index in (0, 1, 3, 4)
         )
         # The model's last layer is a sigmoid, so presence is already a probability. A NaN or
         # infinite presence is dropped, because JSON cannot carry it.
         threshold = config.number("app.presence_threshold")
         if not (np.isfinite(presence[0]) and presence[0] >= threshold):
             continue
-        found = pose.decode_pose(landmarks, world, float(presence[0]), roi, person, index)
+        found = pose.decode_pose(
+            landmarks, heatmap, world, float(presence[0]), roi, person, index
+        )
         if found is not None:
             poses.append(found)
     tracker.observe(poses, max_people)

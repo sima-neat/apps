@@ -26,6 +26,7 @@
 #include <array>
 #include <chrono>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,8 @@ namespace pose {
 
 constexpr int kInputSize = 256; // BlazePose input side, in pixels.
 constexpr std::size_t kLandmarks = 33;
+// Landmarks, presence, segmentation mask, heatmaps, and world landmarks.
+constexpr std::size_t kModelOutputs = 5;
 // YOLO26 refreshes a tracked stream this often, so people who enter the scene are found.
 constexpr std::chrono::milliseconds kRedetectPeriod{200};
 
@@ -71,10 +74,10 @@ Roi square_roi(const Person& person, double scale);
 // ROI outside the frame is black.
 cv::Mat crop_rgb(const simaai::neat::Nv12View& frame, const Roi& roi);
 
-// The 33 body landmarks of one BlazePose result, mapped from the crop to the frame, or nothing
-// when a value is not finite.
-std::optional<Pose> decode_pose(const std::vector<float>& landmarks,
-                                const std::vector<float>& world_landmarks, float presence,
+// The 33 body landmarks of one BlazePose result, refined with their heatmaps and mapped from the
+// crop to the frame, or nothing when a landmark is not finite.
+std::optional<Pose> decode_pose(std::span<const float> landmarks, std::span<const float> heatmap,
+                                std::span<const float> world_landmarks, float presence,
                                 const Roi& roi, const Person& person, int index);
 
 float box_iou(const Person& left, const Person& right);

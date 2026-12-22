@@ -54,7 +54,7 @@ mkdir -p models/neat-segmentation models/neat-detection models/neat-tracking \
   models/neat-pose models/neat-drone models/neat-blazepose
 ```
 
-Four models come from the [model browser](https://developer.sima.ai/models/). Download each into its container's folder with `sima-cli` 2.1.20 or newer, unpack the model package, and delete the ZIP files so the images do not carry each model twice:
+All models except the drone detector come from the [model browser](https://developer.sima.ai/models/). Download each into its container's folder with `sima-cli` 2.1.20 or newer, unpack the model package, and delete the ZIP files so the images do not carry each model twice:
 
 ```bash
 while read -r container id variant; do
@@ -66,19 +66,18 @@ neat-segmentation yolo26m_seg w8a8
 neat-detection rf_detr_small w8a8_mixed_w16a16
 neat-tracking yolo26m w8a8
 neat-pose yolo26m_pose w8a8
+neat-blazepose yolo26m w8a8
+neat-blazepose blazepose_ghum_heavy w16a16
 MODELS
 rm models/neat-*/*/*/*_default.zip
 ```
 
-The drone detector and BlazePose are not in the model browser yet. Download them from the Model Zoo release below, which can differ from the installed platform version, and give BlazePose a copy of the person detector:
+The drone detector is not in the model browser yet. Download it from the Model Zoo release below, which can differ from the installed platform version:
 
 ```bash
 export MODELZOO_VERSION="3.0.0"
 MODELS="https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix"
 (cd models/neat-drone && sima-cli download "${MODELS}/yolo26n_p2_tiny_drone_int8_qat_b1_mpk.tar.gz")
-(cd models/neat-blazepose && sima-cli download "${MODELS}/blazepose_ghum_heavy_w16a16_mpk.tar.gz")
-mkdir -p models/neat-blazepose/yolo26m/w8a8
-cp models/neat-tracking/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz models/neat-blazepose/yolo26m/w8a8/
 ```
 
 Six applications share one MLA, so this example uses the `w8a8` segmentation model, with 8-bit integer weights and activations, instead of the `w16a16` BF16 build its config ships with. That is the one `model.path` to edit, and Configure below names it. To use another model anywhere, follow that example's README and place the file in the container's folder, keeping the path its config names.
