@@ -105,6 +105,8 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
+If the run prints `'tokenizers.Tokenizer' object has no attribute 'decode'`, the environment has tokenizers 1.0 or newer, so run the `pip install` command again, which installs a tokenizers release below 1.0.
+
 With `input.type` set to `microphone`, the application transcribes until you stop it. To stop a run, press Ctrl-C or send `SIGTERM`. The application then stops after the current step and prints `stopped after <seconds> s`.
 
 ## Expected Result
