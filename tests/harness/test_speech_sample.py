@@ -68,3 +68,18 @@ def test_recordings_out_of_order_fail(recordings):
 
     with pytest.raises(AssertionError, match="missing 'hail excessive precipitation' after"):
         assert_transcript_follows_sample(swapped)
+
+
+@TRANSCRIPTS
+def test_a_transcript_missing_a_middle_phrase_fails(recordings):
+    dropped = " ".join(recordings).replace("potential to cause damage", "potential to cause harm")
+
+    with pytest.raises(AssertionError, match="missing 'potential to cause damage' after"):
+        assert_transcript_follows_sample(dropped)
+
+
+def test_word_boundaries_reject_partial_word_matches():
+    pluralized = " ".join(WHISPER_SMALL).replace("philosopher", "philosophers")
+
+    with pytest.raises(AssertionError, match="missing 'philosopher' after"):
+        assert_transcript_follows_sample(pluralized)

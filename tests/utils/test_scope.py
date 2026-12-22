@@ -155,10 +155,20 @@ def format_expected_paths(apps_root: Path, paths: list[Path]) -> str:
 
 def is_package_file_path(value: Any) -> bool:
     """True for a relative path that stays inside a package and fits one field of a model row."""
-    if not isinstance(value, str) or not value or "," in value or "\t" in value:
+    if (
+        not isinstance(value, str)
+        or not value
+        or value != value.strip()
+        or any(ch in value for ch in (",", "\t", "\n", "\r", "\x1f", "\\"))
+    ):
         return False
     path = PurePosixPath(value)
-    return not path.is_absolute() and ".." not in path.parts and path.as_posix() == value
+    return (
+        bool(path.parts)
+        and not path.is_absolute()
+        and ".." not in path.parts
+        and path.as_posix() == value
+    )
 
 
 def e2e_config(entry: dict[str, Any], language: str) -> dict[str, Any]:

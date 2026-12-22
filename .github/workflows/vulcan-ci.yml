@@ -478,6 +478,7 @@ jobs:
           scripts/ci/install_sima_cli_main.sh
           "${SIMA_CLI_VENV_DIR}/bin/sima-cli" --version
           echo "SIMA_CLI_BIN=${SIMA_CLI_VENV_DIR}/bin/sima-cli" >> "${GITHUB_ENV}"
+          echo "SIMA_CLI_CHECK_FOR_UPDATE=0" >> "${GITHUB_ENV}"
 
       - name: Set up Colo media fixtures
         if: ${{ matrix.needs_media_fixtures }}

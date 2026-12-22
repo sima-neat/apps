@@ -56,10 +56,20 @@ PY
 # SIMA_CLI_VENV_DIR installs only the wheel into a virtual environment the calling job owns,
 # because the packaged installer replaces a shared runner's sima-cli for every later job.
 if [[ -n "${SIMA_CLI_VENV_DIR:-}" ]]; then
-  python3 -m zipfile -e "${tmp_dir}"/sima-cli-package-*.zip "${tmp_dir}/package"
-  python3 -m venv "${SIMA_CLI_VENV_DIR}"
-  "${SIMA_CLI_VENV_DIR}/bin/python" -m pip install --disable-pip-version-check \
-    "${tmp_dir}"/package/sima_cli-*.whl
+  shopt -s nullglob
+  packages=("${tmp_dir}"/sima-cli-package-*.zip)
+  if [[ "${#packages[@]}" -ne 1 ]]; then
+    echo "ERROR: expected one sima-cli-package-*.zip, found ${#packages[@]}" >&2
+    exit 1
+  fi
+  python3 -m zipfile -e "${packages[0]}" "${tmp_dir}/package"
+  wheels=("${tmp_dir}"/package/sima_cli-*.whl)
+  if [[ "${#wheels[@]}" -ne 1 ]]; then
+    echo "ERROR: expected one sima_cli-*.whl, found ${#wheels[@]}" >&2
+    exit 1
+  fi
+  python3 -m venv --clear "${SIMA_CLI_VENV_DIR}"
+  "${SIMA_CLI_VENV_DIR}/bin/python" -m pip install --disable-pip-version-check "${wheels[0]}"
 else
   (
     cd "${tmp_dir}"

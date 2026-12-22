@@ -1193,8 +1193,32 @@ def test_validate_scope_requires_a_whole_package_for_runtime_files(tmp_path, mod
 
 @pytest.mark.parametrize(
     "runtime_files",
-    ["model/tokenizer.json", ["../outside.json"], ["/etc/hosts"], ["a.json,b.json"], [""], [5]],
-    ids=["not-a-list", "parent-folder", "absolute", "comma", "empty", "not-a-string"],
+    [
+        "model/tokenizer.json",
+        ["../outside.json"],
+        ["/etc/hosts"],
+        ["a.json,b.json"],
+        [""],
+        [5],
+        ["."],
+        ["model/a\nb.json"],
+        ["model/a\x1fb.json"],
+        ["model\\a.json"],
+        [" model/a.json "],
+    ],
+    ids=[
+        "not-a-list",
+        "parent-folder",
+        "absolute",
+        "comma",
+        "empty",
+        "not-a-string",
+        "dot",
+        "newline",
+        "unit-separator",
+        "backslash",
+        "whitespace",
+    ],
 )
 def test_validate_scope_rejects_runtime_files_outside_the_package(tmp_path, runtime_files):
     example_key = _write_example(tmp_path)
@@ -1263,8 +1287,9 @@ def test_download_models_stages_a_folder_package_the_cli_reports(tmp_path):
     cli.write_text(
         cli.read_text(encoding="utf-8")
         + 'mkdir -p "$output/Demo Model/elf_files"\n'
-        + 'echo "{}" > "$output/Demo Model/manifest.json"\n'
-        + 'touch "$output/Demo Model/elf_files/encoder.elf"\n'
+        + 'printf \'{"files": [{"path": "elf_files/encoder.elf", "size_bytes": 3}]}\\n\''
+        + ' > "$output/Demo Model/manifest.json"\n'
+        + 'printf elf > "$output/Demo Model/elf_files/encoder.elf"\n'
         + 'printf \'{"path": "%s/Demo Model", "format": "directory"}\\n\' "$output"\n',
         encoding="utf-8",
     )
@@ -1373,11 +1398,62 @@ def test_download_models_stages_a_folder_package_its_manifest_matches(tmp_path):
     assert (tmp_path / "models" / "demo-models" / "w8a16" / "elf_files" / "encoder.elf").is_file()
 
 
-def test_download_models_rejects_a_folder_package_whose_manifest_gives_no_sizes(tmp_path):
-    result = _download_folder_package(tmp_path, {"files": ["elf_files/encoder.elf"]})
+def test_download_models_rejects_a_package_with_an_empty_runtime_file(tmp_path):
+    _require_modern_bash()
+    encoder = "demo-models_w8a16_mpk.tar.gz"
+    package = tmp_path / "demo-models_w8a16_default.zip"
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr(encoder, b"mpk")
+        archive.writestr("model/runtime_config.json", b"")
+    query = _write_registry_scope_query(
+        tmp_path,
+        [("demo", encoder)],
+        variant="w8a16",
+        package="true",
+        runtime_files="model/runtime_config.json",
+    )
+    cli, calls = _write_package_cli(tmp_path, package)
+    models_dir = tmp_path / "models"
+
+    result = _run_registry_download(models_dir, query, cli, calls)
+
+    assert result.returncode != 0
+    assert "model/runtime_config.json is missing or empty" in result.stderr
+    assert not (models_dir / "demo-models" / "w8a16").exists()
+
+
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        {},
+        {"files": []},
+        {"files": ["elf_files/encoder.elf"]},
+        {"files": [{"path": "elf_files/encoder.elf", "size_bytes": True}]},
+    ],
+    ids=["missing-files", "empty-files", "no-sizes", "bool-size"],
+)
+def test_download_models_rejects_a_folder_package_with_an_invalid_manifest(tmp_path, manifest):
+    result = _download_folder_package(tmp_path, manifest)
 
     assert result.returncode != 0
     assert "manifest.json does not list its files with path and size_bytes" in result.stderr
+    assert not (tmp_path / "models" / "demo-models" / "w8a16").exists()
+
+
+@pytest.mark.parametrize(
+    "bad_path",
+    ["../outside.elf", "/etc/hosts"],
+    ids=["parent-traversal", "absolute"],
+)
+def test_download_models_rejects_a_folder_package_manifest_escaping_the_package(
+    tmp_path, bad_path
+):
+    result = _download_folder_package(
+        tmp_path, {"files": [{"path": bad_path, "size_bytes": 1}]}
+    )
+
+    assert result.returncode != 0
+    assert f"{bad_path} escapes the package" in result.stderr
     assert not (tmp_path / "models" / "demo-models" / "w8a16").exists()
 
 

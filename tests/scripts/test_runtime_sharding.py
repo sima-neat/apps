@@ -588,6 +588,7 @@ def test_each_shard_downloads_models_with_a_sima_cli_it_installs_in_the_job_fold
     assert cli["env"]["SIMA_CLI_VENV_DIR"].startswith("${{ github.workspace }}/_vulcan-test/")
     assert "scripts/ci/install_sima_cli_main.sh" in cli["run"]
     assert 'SIMA_CLI_BIN=${SIMA_CLI_VENV_DIR}/bin/sima-cli" >> "${GITHUB_ENV}"' in cli["run"]
+    assert 'SIMA_CLI_CHECK_FOR_UPDATE=0" >> "${GITHUB_ENV}"' in cli["run"]
     assert "rm -rf _vulcan-test" in steps[-1]["run"]
 
 

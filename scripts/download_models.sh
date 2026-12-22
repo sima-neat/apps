@@ -423,7 +423,7 @@ download_model_registry_variant() {
     ensure_sima_cli_bin || return 1
 
     local tmpdir
-    if ! tmpdir="$(mktemp -d)"; then
+    if ! mkdir -p "$MODELS_DIR" || ! tmpdir="$(mktemp -d "${MODELS_DIR}/.download.tmp.XXXXXX")"; then
         echo "[error] failed to create temporary directory for $registry_name/$variant" >&2
         return 1
     fi
@@ -532,11 +532,35 @@ problems = [
 # A LLiMa model folder lists every file it holds in manifest.json, each with its size.
 manifest = package / "manifest.json"
 if manifest.is_file():
+    root = package.resolve()
     try:
-        for listed in json.loads(manifest.read_text(encoding="utf-8")).get("files", []):
-            path = package / listed["path"]
-            if not path.is_file() or path.stat().st_size != listed["size_bytes"]:
-                problems.append(f"{listed['path']} is missing or not {listed['size_bytes']} bytes")
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise TypeError
+        files = data.get("files")
+        if sys.argv[2] == "manifest.json":
+            if not isinstance(files, list) or not files:
+                raise ValueError
+        elif files is None:
+            files = []
+        elif not isinstance(files, list):
+            raise TypeError
+        for listed in files:
+            if not isinstance(listed, dict):
+                raise TypeError
+            rel = listed["path"]
+            size = listed["size_bytes"]
+            if not isinstance(rel, str) or not rel or type(size) is not int or size < 0:
+                raise TypeError
+            if pathlib.PurePosixPath(rel).is_absolute():
+                problems.append(f"{rel} escapes the package")
+                continue
+            path = (package / rel).resolve()
+            if not path.is_relative_to(root):
+                problems.append(f"{rel} escapes the package")
+                continue
+            if not path.is_file() or path.stat().st_size != size:
+                problems.append(f"{rel} is missing or not {size} bytes")
     except (ValueError, AttributeError, KeyError, TypeError):
         problems.append("manifest.json does not list its files with path and size_bytes")
 if problems:
@@ -589,7 +613,8 @@ if artifact is None:
 if artifact is None:
     raise SystemExit(f"{tmpdir} holds no single package ZIP or folder")
 if artifact.is_dir():
-    shutil.copytree(artifact, staged, dirs_exist_ok=True)
+    for item in artifact.iterdir():
+        shutil.move(str(item), str(staged / item.name))
 else:
     with zipfile.ZipFile(artifact) as archive:
         root = staged.resolve()
