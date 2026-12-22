@@ -35,29 +35,29 @@ do not set, such as a deeper queue on a combined output.
 ## Minimal example
 
 Split the decoded frames and join each frame with its detections by frame ID.
-The `face-recognizer` in the installed examples uses
-this pair to crop each face from the frame where it was found.
+The `tracked-object-describer` in the installed examples uses
+this pair, in Python, to describe each track from the frame where it was found.
 
 C++
 
 ```cpp
 auto decoded = simaai::neat::graphs::Branch("decoded", {"detector", "frame"});
-auto faces = simaai::neat::graphs::Combine({"frame", "detections"}, "faces");
+auto joined = simaai::neat::graphs::Combine({"frame", "detections"}, "joined");
 graph.connect(decoder, decoded);
 graph.connect(decoded, detections);
-graph.connect(decoded, faces);
-graph.connect(detections, faces);
+graph.connect(decoded, joined);
+graph.connect(detections, joined);
 ```
 
 Python
 
 ```python
 decoded = pyneat.graphs.branch("decoded", ["detector", "frame"])
-faces = pyneat.graphs.combine(["frame", "detections"], "faces")
+joined = pyneat.graphs.combine(["frame", "detections"], "joined")
 graph.connect(decoder, decoded)
 graph.connect(decoded, detections)
-graph.connect(decoded, faces)
-graph.connect(detections, faces)
+graph.connect(decoded, joined)
+graph.connect(detections, joined)
 ```
 
 ## Options
@@ -78,12 +78,12 @@ A hand-built fan-in on a plain `nodes::Output` takes the same values through
 | Value | C++ | Python | What it does | When to use it |
 |---|---|---|---|---|
 | None | `CombinePolicy::None` | `pyneat.CombinePolicy.None_` | Accepts one producer. More than one producer fails when the graph is built, with the exception in Pitfalls | Default of a plain `Output`, so an accidental fan-in does not mix samples |
-| By frame | `CombinePolicy::ByFrame` | `pyneat.CombinePolicy.ByFrame` | Waits for one sample from every input with the same `Sample::frame_id` and emits them as one bundle | A frame and the results computed from it, as in the face recognizer above |
+| By frame | `CombinePolicy::ByFrame` | `pyneat.CombinePolicy.ByFrame` | Waits for one sample from every input with the same `Sample::frame_id` and emits them as one bundle | A frame and the results computed from it, as in the minimal example above |
 | By PTS | `CombinePolicy::ByPts` | `pyneat.CombinePolicy.ByPts` | Same, matched on `Sample::pts_ns`, the presentation timestamp | Producers that keep media timestamps but do not carry frame IDs |
 | Round robin | `CombinePolicy::RoundRobin` | `pyneat.CombinePolicy.RoundRobin` | Forwards samples from all inputs fairly, one at a time, without bundling | Several independent live streams that share one model path |
 
 A `Branch` output connects straight to the `Combine` input of the same name. On a
-DevKit with Neat Core 0.6.2, the face recognizer joined its Branch's `frame`
+DevKit with Neat Core 0.6.2, an application joined its Branch's `frame`
 output to the Combine with no `Output` between them, at the same rate and with
 the same results.
 
@@ -121,8 +121,8 @@ the same results.
   branch therefore starts with `nodes::Input("detector")` and ends with
   `nodes::Output("detections")`, the name `Combine` lists. A fragment whose
   input has another name fails with `Graph::connect: cannot infer endpoints`.
-  The `face-recognizer` in the installed examples builds its detector
-  fragment this way.
+  The `tracked-object-describer` in the installed examples builds its detector
+  fragment this way, in Python.
 - **Endpoint names must be non-empty and unique.** An empty name fails
   immediately with `endpoint name must not be empty`. A repeated name fails with
   `duplicate endpoint name`.
@@ -134,7 +134,6 @@ the same results.
 
 ## Used in
 
-- `face-recognizer` in the installed examples (`Branch` output straight into `Combine`, by frame)
 - `tracked-object-describer` in the installed examples (`Branch` output straight into `Combine`, by frame, with the branch's other leg running the detector, so each frame is paired with its own detections)
 
 `RoundRobin` and `ByPts` are not used in Apps.

@@ -309,7 +309,6 @@ for these arrays, or add a leading axis of 1, which leaves the layout
 - `patchcore-anomaly-detector` in the installed examples — `to_numpy(copy=True)` on `Model::run` outputs it keeps, C++ `copy_dense_bytes_tight_to`
 - `high-density-multi-stream-object-detector` in the installed examples — `map_read()` with a copy fallback, `ZeroCopy` output
 - `superpoint-feature-extractor` in the installed examples — the Y plane of a pulled NV12 frame (C++ a `cv::Mat` view over `map_nv12_read()`, Python `planes` and `copy_payload_bytes`) as a `GRAY8` tensor in the default `TensorMemory::DSP`
-- `face-recognizer` in the installed examples — an NV12 frame converted to RGB from a `map_nv12_read()` view in C++ and from strided views of `copy_payload_bytes()` in Python, and C++ `copy_dense_bytes_tight_to` on the model outputs
 - `tracked-object-describer` in the installed examples: an NV16 frame's two planes read as strided views of `copy_payload_bytes()` and converted to RGB, Python
 - `image-classification-explorer` in the installed examples — Python `to_numpy(copy=True)` and C++ `copy_dense_bytes_tight_to` (through `sima_examples::tensor_to_floats`) on the class scores `Model::run` returns
 
