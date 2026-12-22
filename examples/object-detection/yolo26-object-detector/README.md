@@ -115,4 +115,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>_yolo26.png` per image in `input.source`, 21 files for `assets/datasets/coco`. Each file shows its boxes, labels, and scores. The run prints `[<index>/<total>] <image file>: <count> detections -> <image>_yolo26.png` for each image and ends with `Done: <total> images processed`. An image with `0 detections` is normal when it shows none of the 80 COCO classes.
+`output.dir` holds one `<image>_yolo26.png` per image in `input.source`, 21 files for `assets/datasets/coco`. Each file shows its boxes, labels, and scores. The run prints `[<index>/<total>] <image file>: <count> detections -> <image>_yolo26.png` for each image and ends with `Done: <total> images processed`.

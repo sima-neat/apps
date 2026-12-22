@@ -177,7 +177,7 @@ ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@10.0.0.2 tail -n 100 tmp/pcie-high-den
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object. When you stop the run, the host prints `[host] final frames_received=<n> frames_admitted=<n> frames_dropped=<n> frames_without_result=<n> results_matched=<n> metadata_sent=<n> metadata_dropped=<n>`, summed over all streams, and `results_matched` is above 0. A `frames_dropped` or `frames_without_result` above 0 is normal. The host drops a stream's frames while its queue to the card is full and until the stream's next keyframe. The card replaces a waiting frame with a newer frame of the same stream.
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object. When you stop the run, the host prints `[host] final frames_received=<n> frames_admitted=<n> frames_dropped=<n> frames_without_result=<n> results_matched=<n> metadata_sent=<n> metadata_dropped=<n>`, summed over all streams, and `results_matched` is above 0.
 
 ## Performance
 

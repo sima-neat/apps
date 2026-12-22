@@ -111,4 +111,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the video of the stream with a dot on every feature point. When the run stops, it prints `frames=<frames> average_points=<points> descriptor_dim=<length> video_sender=<host>:<port>`. `<points>` is the average number of feature points per frame. It is at most 600, the decoder's limit per frame. A `<points>` value near 0 means that the model found almost no feature points, even though the run exits with code 0.
+The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the video of the stream with a dot on every feature point. When the run stops, it prints `frames=<frames> average_points=<points> descriptor_dim=<length> video_sender=<host>:<port>`. A `<points>` value near 0 means that the model found almost no feature points, even though the run exits with code 0.

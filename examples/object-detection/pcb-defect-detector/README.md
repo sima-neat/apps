@@ -102,4 +102,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>_pcb.<extension>` per image in `input.source`, five files for `assets/datasets/pcb`. Each file keeps the extension of its source image and shows its defect boxes, labels, and scores. The run prints `[<index>/<total>] <image file> -> <output file> (<count> defects) {<class>: <count>, ...}` for each image. It ends with `Done: <saved>/<total> images in <seconds> s | images_with_defects=<count> total_defects=<count> failed=0` and `Per-class totals: {<class>: <count>, ...}`.
+`output.dir` holds one `<image>_pcb.<extension>` per image in `input.source`, five files for `assets/datasets/pcb`. Each file keeps the extension of its source image and shows its defect boxes, labels, and scores. The run ends with `Done: <saved>/<total> images in <seconds> s | images_with_defects=<count> total_defects=<count> failed=0` and `Per-class totals: {<class>: <count>, ...}`.

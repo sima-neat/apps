@@ -159,4 +159,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a rotated box and a class label on each detected object. When it stops, the application prints `[stream <i>] processed=<count>` for each stream, with the number of frames whose boxes it sent.
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a rotated box and a class label on each detected object. When it stops, the application prints `[stream <i>] processed=<count>` for each stream.

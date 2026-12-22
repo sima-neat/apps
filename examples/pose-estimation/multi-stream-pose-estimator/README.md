@@ -134,7 +134,7 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video and a box and a skeleton on each person. Insight hides a joint at or below `0.3` confidence, so a skeleton can miss joints that are hidden from the camera. When the run stops, it prints `stream <i>: frames=<frames> poses=<poses>` for each stream, with the frames whose poses it sent and the poses in them.
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video and a box and a skeleton on each person. When the run stops, it prints `stream <i>: frames=<frames> poses=<poses>` for each stream.
 
 ## Output Metadata
 

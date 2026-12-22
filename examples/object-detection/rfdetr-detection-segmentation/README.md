@@ -133,7 +133,7 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the stream. With a `det-*` variant, each object has a box and a class label. With a `seg-*` variant, each object has an outline. A frame with no object shows no box, and the application writes no file. When the run stops, it prints `RF-DETR <model.id>: sent <count> results to Insight`.
+The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the stream. Each object has a box and a class label with a `det-*` variant, or an outline with a `seg-*` variant. When the run stops, it prints `RF-DETR <model.id>: sent <count> results to Insight`.
 
 ## Performance
 

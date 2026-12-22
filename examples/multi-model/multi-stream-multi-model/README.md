@@ -130,4 +130,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video. A detection channel shows boxes, the segmentation channel shows mask outlines, and the pose channel shows skeletons. When it stops, the application prints `[stream <i>] processed=<count> left_out=<count>` for each stream, with the number of results it sent and the number of objects, segments, or poses it left out.
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video, with boxes on a detection channel, mask outlines on the segmentation channel, and skeletons on the pose channel. When it stops, the application prints `[stream <i>] processed=<count> left_out=<count>` for each stream.

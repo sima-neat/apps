@@ -152,4 +152,4 @@ The run goes on until you stop it with Ctrl-C.
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object. A frame with no object shows no box, and the application writes no file.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object.

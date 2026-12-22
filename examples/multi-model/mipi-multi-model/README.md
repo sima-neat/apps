@@ -153,4 +153,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows the camera's video on the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. For `yolo26` and `ssd-mobilenet-v2`, it draws a box and a label on each detected object. For `yolo26-seg`, it draws an outline on each detected object. For `yolo26-pose`, it draws a skeleton on each detected person. When the run stops, it prints `mipi-multi-model <model-id>: sent <count> results to Insight`, where `<count>` counts the results it sent.
+Insight shows the camera's video on the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. It draws a box and a label on each object for `yolo26` and `ssd-mobilenet-v2`, an outline on each object for `yolo26-seg`, and a skeleton on each person for `yolo26-pose`. When the run stops, it prints `mipi-multi-model <model-id>: sent <count> results to Insight`.
