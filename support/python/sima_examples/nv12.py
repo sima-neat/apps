@@ -1,4 +1,4 @@
-"""Read the planes of a decoded NV12 frame on the host, and convert the frame to RGB.
+"""Read the planes of a decoded NV12 frame on the host, and convert the frame to RGB or BGR.
 
 C++ reads the same planes with no copy through `Tensor::map_nv12_read()`, as
 support/cpp/sima_examples/example_utils.h `nv12_to_bgr` does.
@@ -38,3 +38,10 @@ def nv12_to_rgb(frame) -> np.ndarray:
     import cv2  # Imported here so reading the planes needs no OpenCV.
 
     return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2RGB_NV12)
+
+
+def nv12_to_bgr(frame) -> np.ndarray:
+    """A decoded NV12 `pyneat.Tensor` as an (H, W, 3) uint8 BGR image, OpenCV's channel order."""
+    import cv2
+
+    return cv2.cvtColorTwoPlane(*nv12_planes(frame), cv2.COLOR_YUV2BGR_NV12)

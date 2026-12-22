@@ -417,23 +417,6 @@ def test_the_described_count_is_not_capped_by_the_cache(monkeypatch):
     assert describer.described == 4, "the count followed the cache instead of the generations"
 
 
-def test_a_box_with_too_little_in_the_frame_is_not_cropped():
-    """A crop of a few pixels tells the model nothing, so no request is made for it."""
-    frame = np.zeros((480, 640, 3), dtype=np.uint8)
-    assert main_module.frame_rgb.crop(frame, SimpleNamespace(x1=0, y1=0, x2=2, y2=2)) is None
-
-
-def test_a_crop_keeps_a_margin_around_the_box_and_stops_at_the_frame():
-    """The margin shows the object's edges, and a box at the frame's edge loses only what
-    lies outside the frame."""
-    frame = np.arange(480 * 640 * 3, dtype=np.uint32).reshape(480, 640, 3).astype(np.uint8)
-    inside = main_module.frame_rgb.crop(frame, SimpleNamespace(x1=100, y1=100, x2=200, y2=300))
-    # 8% of 100 wide and of 200 tall: 8 and 16 pixels on each side.
-    assert np.array_equal(inside, frame[84:316, 92:208])
-    at_the_edge = main_module.frame_rgb.crop(frame, SimpleNamespace(x1=0, y1=400, x2=100, y2=480))
-    assert np.array_equal(at_the_edge, frame[393:480, 0:108])
-
-
 def _nv16_frame(width, height, stride, y, uv, strides=True):
     """A stand-in NV16 tensor: a Y plane and a full-height interleaved UV plane, each row
     padded to `stride` with bytes that would show as color if read as pixels."""

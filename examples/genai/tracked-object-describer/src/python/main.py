@@ -30,6 +30,7 @@ else:
 
 from sima_examples import detection_egress, tracker
 from sima_examples.config import Config
+from sima_examples.crop import crop_box
 from sima_examples.labels import load_labels
 from sima_examples.rtsp_probe import RtspStreamInfo
 from sima_examples.stop_signals import stop_on_signals
@@ -287,7 +288,7 @@ def describe_new_tracks(
     pending.sort(key=lambda track: track_describer.failed_attempts(track.track_id))
     rgb = frame_rgb.to_rgb(field_tensors(sample, "frame")[0])
     for track in pending:
-        patch = frame_rgb.crop(rgb, track)
+        patch = crop_box(rgb, track)
         if patch is not None:
             track_describer.request(track.track_id, patch)
 

@@ -184,7 +184,8 @@ Insight shows the camera's video with a box and an ID on every confirmed track, 
 - Application: `src/python/main.py`
 - Tracker: `support/python/sima_examples/tracker.py`
 - Describer: `src/python/utils/describer.py`
-- Frame crop: `src/python/utils/frame_rgb.py`
+- Frame conversion: `src/python/utils/frame_rgb.py`
+- Track crop: `support/python/sima_examples/crop.py`
 - Shared runtime files: `src/common/`
 
 ## Development From Source

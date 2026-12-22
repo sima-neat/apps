@@ -1,8 +1,8 @@
-"""Contract tests for support/python/sima_examples/nv12.py, the NV12 plane reader and RGB
-conversion of the examples that crop decoded frames on the host.
+"""Contract tests for support/python/sima_examples/nv12.py, the NV12 plane reader and RGB and
+BGR conversions of the examples that crop decoded frames on the host.
 
-The cases need numpy and skip where it is missing, as in the contract job. The RGB case also
-needs OpenCV.
+The cases need numpy and skip where it is missing, as in the contract job. The conversion
+cases also need OpenCV.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ np = pytest.importorskip("numpy")
 APPS_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(APPS_ROOT / "support" / "python"))
 
-from sima_examples.nv12 import nv12_planes, nv12_to_rgb  # noqa: E402
+from sima_examples.nv12 import nv12_planes, nv12_to_bgr, nv12_to_rgb  # noqa: E402
 
 
 def padded_frame(width: int, height: int, stride: int, uv_offset: int, nv12: bool = True):
@@ -57,14 +57,16 @@ def test_a_frame_that_is_not_nv12_is_refused():
         nv12_planes(frame)
 
 
-def test_a_padded_frame_converts_to_rgb_without_its_padding():
-    """A gray NV12 frame is one flat color, so any padding byte read as a pixel shows as a
-    different value."""
+@pytest.mark.parametrize(("convert", "red_channel"), [(nv12_to_rgb, 0), (nv12_to_bgr, 2)])
+def test_a_padded_frame_converts_without_its_padding(convert, red_channel):
+    """A red NV12 frame is one flat color, so any padding byte read as a pixel shows as a
+    different value, and a swapped channel order puts the red in another channel."""
     pytest.importorskip("cv2")
     width, height, stride = 64, 32, 96
     data = np.full(stride * height + stride * (height // 2), 0xEE, dtype=np.uint8)
-    data[: stride * height].reshape(height, stride)[:, :width] = 128
-    data[stride * height :].reshape(height // 2, stride)[:, :width] = 128
+    data[: stride * height].reshape(height, stride)[:, :width] = 81
+    uv = data[stride * height :].reshape(height // 2, stride)[:, :width]
+    uv[:, 0::2], uv[:, 1::2] = 90, 240
     plane = lambda name, offset: SimpleNamespace(  # noqa: E731
         role=SimpleNamespace(name=name), byte_offset=offset, strides_bytes=[stride]
     )
@@ -75,6 +77,8 @@ def test_a_padded_frame_converts_to_rgb_without_its_padding():
         height=lambda: height,
         planes=[plane("Y", 0), plane("UV", stride * height)],
     )
-    rgb = nv12_to_rgb(frame)
-    assert rgb.shape == (height, width, 3) and rgb.dtype == np.uint8
-    assert np.ptp(rgb) == 0, "padding bytes reached the image"
+    image = convert(frame)
+    assert image.shape == (height, width, 3) and image.dtype == np.uint8
+    assert np.all(image == image[0, 0]), "padding bytes reached the image"
+    others = [channel for channel in range(3) if channel != red_channel]
+    assert image[0, 0, red_channel] > 250 and np.all(image[0, 0, others] < 5)
