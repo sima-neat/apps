@@ -1,0 +1,26 @@
+models:
+  yolo26m_w16a16_mpk:
+    source: model-registry
+    name: yolo26m
+    ref: main
+    spec: latest
+    variant: w16a16
+    file: yolo26m_w16a16_mpk.tar.gz
+  Qwen3-VL-2B-Instruct-GPTQ-a16w4:
+    source: huggingface
+    repo: simaai/Qwen3-VL-2B-Instruct-GPTQ-a16w4
+unit:
+  python: true
+  cpp: false
+e2e:
+  python:
+    enabled: false
+    reason: CI DevKits have no ROS 2. The test also needs an RTSP stream that shows a person and
+      the LLiMa VLM named in genai.model_dir. Run it by hand on a DevKit with all three.
+    requires_rtsp: true
+    models:
+      - yolo26m_w16a16_mpk
+  cpp:
+    enabled: false
+    reason: No C++ test coverage for this Python-only example.
+    models: []

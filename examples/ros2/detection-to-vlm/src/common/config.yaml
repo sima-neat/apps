@@ -1,0 +1,46 @@
+# One RTSP stream: YOLO26 detections in one ROS 2 node, and a vision-language model that
+# describes the best person's crop in another. Both nodes read this file.
+model:                          # The detector.
+  # Compiled model package; a relative path starts at this file.
+  path: ../../../../../models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz
+  # Class labels, one per line; a relative path starts at the working directory.
+  labels: support/labels/coco80.txt
+
+input:
+  source: rtsp://<rtsp-source-ip>:<port>/<stream-name>
+  codec: h264                   # h264 or h265.
+  width: 0                      # 0 reads the stream's frame size and rate with a probe.
+  height: 0                     # Set them only for a stream that does not report them.
+  fps: 0
+  rtsp:
+    tcp: true                   # Receive RTSP over TCP.
+    latency_ms: 100             # RTSP jitter buffer.
+
+inference:
+  min_score: 0.30               # Lowest score a detection needs.
+  nms_iou: 0.60                 # Overlap at which NMS drops the weaker box.
+  max_detections: 50            # Boxes kept per frame.
+
+output:
+  insight:
+    host: <insight-host-ip>     # Machine running Insight.
+    video_port_base: 9000       # Insight video port.
+    metadata_port_base: 9100    # Insight metadata port.
+
+app:
+  crop_label: person            # A label from model.labels. Its highest-score box is cropped.
+  crop_interval_seconds: 3.0    # Shortest gap between two crops.
+
+genai:                          # The vision-language model of vlm_node.py.
+  model_dir: models/Qwen3-VL-2B-Instruct-GPTQ-a16w4   # LLiMa model directory, relative to the
+                                                      # working directory.
+  max_tokens: 24                # Generated tokens per description. It also bounds how long a
+                                # stop waits for the description in progress.
+  # What the model is told before every request.
+  system_prompt: >-
+    Describe the visible attributes of the person in the crop. Be factual and concise.
+    Do not guess identity or protected attributes.
+  # What each request asks about its crop.
+  user_prompt: >-
+    Describe this person's visible attributes, such as clothing, colors, and what they
+    carry, in at most twelve words.
