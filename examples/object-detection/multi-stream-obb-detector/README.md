@@ -136,7 +136,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - If the Insight tile stays empty while the run reports no error, check that `output.insight.host` and both ports match what Insight listens on.
 - If the run ends with `[stream <i>] <count> metadata messages dropped`, the socket buffer was full and those boxes did not reach Insight. The run went on without them.
 - If objects are missed, lower `inference.min_score`. If boxes appear on the background, raise it.
-- If boxes are missing in a dense scene, raise `inference.max_detections`. Keep it at a number of boxes that fits in one metadata message, as its config comment says. If the run stops with an error that contains `MetadataSender payload exceeds 65507 bytes`, lower it.
+- If boxes are missing in a dense scene, raise `inference.max_detections`. Keep it at or below about 400 boxes, the number that fits in one metadata message, as its config comment says. If the run stops with an error that contains `MetadataSender payload exceeds 65507 bytes`, lower it.
 - `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C. Set a positive number of frames for a run that ends once each stream sent that many.
 
 ## Run

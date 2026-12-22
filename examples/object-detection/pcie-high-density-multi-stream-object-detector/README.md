@@ -97,7 +97,13 @@ cmake --build build-host-pcie --parallel
 - the whole-number frame rate that `input.fps` sets, such as 30, not 29.97
 - no B-frames
 
-In the Insight Web UI, install the profile's video from the catalog: `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4` at 30 FPS for `config.yaml`, `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`, or `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`. Start it, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. The host receives the streams, so use a URL that the host can reach, not `localhost` on another machine.
+In the Insight Web UI, install the profile's video from the catalog:
+
+- `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4` at 30 FPS for `config.yaml`
+- `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`
+- `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`
+
+Start the video, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. The host receives the streams, so use a URL that the host can reach, not `localhost` on another machine.
 
 Check each stream from the host, or from any computer with FFmpeg:
 
@@ -119,10 +125,15 @@ From the root of the Apps source checkout on the host, copy the profile's config
 cp "${APP_DIR}/src/common/config.yaml" "${APP_DIR}/src/common/config.local.yaml"
 ```
 
-For 30 or 60 streams, copy one of these instead:
+For 30 streams, copy this config instead:
 
 ```bash
 cp "${APP_DIR}/src/common/config-30x720p20fps.yaml" "${APP_DIR}/src/common/config.local.yaml"
+```
+
+For 60 streams, copy this config instead:
+
+```bash
 cp "${APP_DIR}/src/common/config-60x720p10fps.yaml" "${APP_DIR}/src/common/config.local.yaml"
 ```
 
@@ -166,3 +177,13 @@ ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@10.0.0.2 tail -n 100 tmp/pcie-high-den
 ## Expected Result
 
 Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a class label on each detected object. When you stop the run, the host prints `[host] final frames_received=<n> frames_admitted=<n> frames_dropped=<n> frames_without_result=<n> results_matched=<n> metadata_sent=<n> metadata_dropped=<n>`, summed over all streams, and `results_matched` is above 0. A `frames_dropped` or `frames_without_result` above 0 is normal, because the host drops a stream's frames while its queue to the card is full and until the stream's next keyframe, and the card replaces a waiting frame with a newer frame of the same stream.
+
+## Performance
+
+Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card with the MLA at 1 GHz, Platform 3.0.1, one 720p H.264 source repeated across every stream. Results are the detection messages Insight received per second, counted from its ingest statistics over 60 s after a 25 s warm-up:
+
+| Profile | Results per second | Per stream | Card memory in use (CMA) |
+| --- | ---: | --- | ---: |
+| 20 × 720p30 | 599.9 | 29.99 to 30.02 | 0.6 GB |
+| 30 × 720p20 | 600.1 | 19.99 to 20.01 | 1.3 GB |
+| 60 × 720p10 | 596.8 | 9.95 to 9.96 | 1.6 GB |

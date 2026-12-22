@@ -63,7 +63,7 @@ unzip -o models/yolo26m/w8a8/yolo26m_w8a8_default.zip -d models/yolo26m/w8a8
 
 The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. The shipped `path` of the `detector` entry, `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, already names that file, because a relative `path` starts at the folder of the config file.
 
-BlazePose is not in the model browser. Its package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
+The BlazePose package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
 | Model file | Role |
 | --- | --- |

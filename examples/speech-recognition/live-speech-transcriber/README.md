@@ -20,7 +20,7 @@ Transcribes a microphone or a 16 kHz mono WAV file with Parakeet TDT or Nemotron
 
 The application reads the WAV file, or records from the microphone with `arecord` from before the model loads, so nothing said while the model loads is lost. It turns the audio into features, runs the encoder `Model` on the MLA, and decodes the text on the CPU with ONNX Runtime. Parakeet reads a 14 s window every 2 s and adds words after each window. Nemotron reads the audio in 320 ms or 80 ms chunks, as the downloaded model sets, and passes each call's state outputs back in as inputs on the next call. The application prints only the words each step adds, so the transcript grows on one line.
 
-The encoder runs in a `Graph` of an `Input`, `model.inference()`, and an `Output` named `encoded`. The `Model` sets `inference_terminal.mla_only`, so the route stops after the MLA and returns the encoder's rows. The application pushes the features as BF16 tensors, in one tensor list in the MPK's input order, through an `Input` whose `payload_type` is `Tensor` and `format` is `BF16`. `to_numpy()` then reads the encoded rows as float32 for the CPU decoder.
+The encoder runs in a `Graph` of an `Input`, `model.inference()`, and an `Output`. The `Model` stops its route after the MLA, so it returns the encoder's output and the application decodes it on the CPU without a second model.
 
 ## Preview
 
@@ -50,7 +50,7 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The [model browser](https://developer.sima.ai/models/) has every model below in the `w8a16` variant. The default model is Parakeet TDT 0.6B v3, `parakeet_tdt_0_6b_v3`. Download it and unpack it with `sima-cli` 2.1.25 or newer, because older releases refuse the licenses of these packages:
+The [model browser](https://developer.sima.ai/models/) has every model below in the `w8a16` variant. A variant names the number format the model was compiled with: `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. The default model is Parakeet TDT 0.6B v3, `parakeet_tdt_0_6b_v3`. Download it and unpack it with `sima-cli` 2.1.25 or newer, because older releases refuse the licenses of these packages:
 
 ```bash
 sima-cli models download --id parakeet_tdt_0_6b_v3 --variant w8a16
@@ -86,10 +86,10 @@ Fluid Speech Pro is a fine-tune of Parakeet TDT 0.6B v3, so it runs with `model.
 
 Open `${APP_DIR}/src/common/config.yaml`.
 
-The application starts each error message it prints with `[ERR] `. The quotes below of its messages leave that prefix out.
+The application prints each error with the prefix `[ERR] `, which the messages below leave out.
 
 - `input.type` holds `file`, which reads the WAV file that `input.source` names.
-- `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them, each scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set it to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
+- `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them, each scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set `input.source` to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
 - If the run prints `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`, convert the file with `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
 - For live transcription, set `input.type` to `microphone` and `input.source` to a capture device name, such as `plughw:CARD=I3000,DEV=0`. List the names on the DevKit with `arecord -L | grep -A1 '^plughw'`.
 - If the run prints `audio open error: Device or resource busy`, another program records from the microphone, such as Insight's Test microphone. Stop that program and run again.

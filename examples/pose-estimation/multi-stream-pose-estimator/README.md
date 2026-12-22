@@ -132,6 +132,10 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
+## Expected Result
+
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a skeleton on each person. Insight hides a joint at or below `0.3` confidence, so a skeleton can miss joints that are hidden from the camera. When the run stops, it prints `stream <i>: frames=<frames> poses=<poses>` for each stream, with the frames whose poses it sent and the poses in them.
+
 ## Output Metadata
 
 Each stream publishes `pose-estimation` metadata. Every pose carries the person box as `[x, y, width, height]`, the person score, and the 17 COCO keypoints by name:
@@ -158,6 +162,3 @@ Each stream publishes `pose-estimation` metadata. Every pose carries the person 
 
 Keypoint coordinates are in source-frame pixels, like the box. A pose has no `id`, because the application does not follow a person across frames.
 
-## Expected Result
-
-Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a skeleton on each person. Insight hides a joint at or below `0.3` confidence, so a skeleton can miss joints that are hidden from the camera. When the run stops, it prints `stream <i>: frames=<frames> poses=<poses>` for each stream, with the frames whose poses it sent and the poses in them.
