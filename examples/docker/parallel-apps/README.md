@@ -78,7 +78,7 @@ MODELS
 rm models/neat-*/*/*/*_default.zip
 ```
 
-The packages of the drone detector and BlazePose come from the Model Zoo release below, which can differ from the installed platform version, and give BlazePose a copy of the person detector. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
+The packages of the drone detector and BlazePose come from the Model Zoo release below, which can differ from the installed platform version. Download them, and give BlazePose a copy of the person detector. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
 ```bash
 export MODELZOO_VERSION="3.0.0"

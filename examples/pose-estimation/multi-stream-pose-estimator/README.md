@@ -161,4 +161,3 @@ Each stream publishes `pose-estimation` metadata. Every pose carries the person 
 ```
 
 Keypoint coordinates are in source-frame pixels, like the box. A pose has no `id`, because the application does not follow a person across frames.
-
