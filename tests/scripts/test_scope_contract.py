@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -97,12 +96,11 @@ def _write_registry_scope_query(
     ref: str = "main",
     variant: str = "",
     package: str = "",
-    runtime_files: str = "",
 ) -> Path:
     query = path / "fake_scope_python"
     output = "".join(
         f"{model_id}\\tmodel-registry\\tdemo-models\\t\\t{file_name}\\t\\t\\t{ref}\\tlatest"
-        f"\\t{variant}\\t{package}\\t{runtime_files}\\n"
+        f"\\t{variant}\\t{package}\\n"
         for model_id, file_name in rows
     )
     query.write_text(
@@ -410,7 +408,6 @@ def test_models_command_exports_model_registry_ref_and_spec(monkeypatch, capsys)
         "",
         "main",
         "latest",
-        "",
         "",
         "",
     ]
@@ -1146,8 +1143,7 @@ def test_a_whole_package_lands_under_its_name_and_variant():
         (example_key, "demo-models/w8a16/demo-model.tar.gz")
     ]
     # The TSV row the downloader reads carries the flag as the word true.
-    fields = dict(zip(test_scope.MODEL_FIELDS, test_scope.model_fields(model)))
-    assert fields["package"] == "true"
+    assert test_scope.model_fields(model)[-1] == "true"
 
 
 def test_validate_scope_allows_two_packages_that_share_a_file_name(tmp_path):
@@ -1160,74 +1156,6 @@ def test_validate_scope_allows_two_packages_that_share_a_file_name(tmp_path):
     entry["e2e"]["cpp"]["models"].append("other-model")
 
     assert validate_scope(scope, tmp_path) == []
-
-
-def test_validate_scope_accepts_a_whole_package_with_runtime_files(tmp_path):
-    example_key = _write_example(tmp_path)
-    _write_cpp_tests(tmp_path, example_key)
-    scope = _package_scope(example_key, runtime_files=["model/runtime_config.json"])
-    model = scope["examples"][example_key]["models"]["demo-model"]
-
-    assert validate_scope(scope, tmp_path) == []
-    # The TSV row the downloader reads carries the list as one comma-separated field.
-    fields = dict(zip(test_scope.MODEL_FIELDS, test_scope.model_fields(model)))
-    assert fields["runtime_files"] == "model/runtime_config.json"
-
-
-@pytest.mark.parametrize("model_kind", ["registry-flat-file", "modelzoo"])
-def test_validate_scope_requires_a_whole_package_for_runtime_files(tmp_path, model_kind):
-    example_key = _write_example(tmp_path)
-    _write_cpp_tests(tmp_path, example_key)
-    scope = _scope(example_key)
-    if model_kind == "registry-flat-file":
-        scope = _package_scope(example_key, package=False)
-    scope["examples"][example_key]["models"]["demo-model"]["runtime_files"] = [
-        "model/runtime_config.json"
-    ]
-
-    assert (
-        f"{example_key}: model demo-model with runtime_files needs source: model-registry and "
-        "package: true, because only a whole package is staged with them"
-    ) in validate_scope(scope, tmp_path)
-
-
-@pytest.mark.parametrize(
-    "runtime_files",
-    [
-        "model/tokenizer.json",
-        ["../outside.json"],
-        ["/etc/hosts"],
-        ["a.json,b.json"],
-        [""],
-        [5],
-        ["."],
-        ["model/a\nb.json"],
-        ["model/a\x1fb.json"],
-        ["model\\a.json"],
-        [" model/a.json "],
-    ],
-    ids=[
-        "not-a-list",
-        "parent-folder",
-        "absolute",
-        "comma",
-        "empty",
-        "not-a-string",
-        "dot",
-        "newline",
-        "unit-separator",
-        "backslash",
-        "whitespace",
-    ],
-)
-def test_validate_scope_rejects_runtime_files_outside_the_package(tmp_path, runtime_files):
-    example_key = _write_example(tmp_path)
-    _write_cpp_tests(tmp_path, example_key)
-
-    assert (
-        f"{example_key}: model demo-model runtime_files must be a list of paths inside the "
-        "package"
-    ) in validate_scope(_package_scope(example_key, runtime_files=runtime_files), tmp_path)
 
 
 def _write_package_zip(path: Path, encoder: str) -> Path:
@@ -1287,9 +1215,8 @@ def test_download_models_stages_a_folder_package_the_cli_reports(tmp_path):
     cli.write_text(
         cli.read_text(encoding="utf-8")
         + 'mkdir -p "$output/Demo Model/elf_files"\n'
-        + 'printf \'{"files": [{"path": "elf_files/encoder.elf", "size_bytes": 3}]}\\n\''
-        + ' > "$output/Demo Model/manifest.json"\n'
-        + 'printf elf > "$output/Demo Model/elf_files/encoder.elf"\n'
+        + 'echo "{}" > "$output/Demo Model/manifest.json"\n'
+        + 'touch "$output/Demo Model/elf_files/encoder.elf"\n'
         + 'printf \'{"path": "%s/Demo Model", "format": "directory"}\\n\' "$output"\n',
         encoding="utf-8",
     )
@@ -1320,141 +1247,6 @@ def test_download_models_rejects_a_package_without_the_expected_file(tmp_path):
     assert f"demo: requested file {expected} was not downloaded" in result.stderr
     assert not (models_dir / "demo-models" / "w8a16").exists()
     assert list(models_dir.rglob("*.tmp.*")) == []
-
-
-def test_download_models_rejects_a_package_without_a_runtime_file(tmp_path):
-    _require_modern_bash()
-    encoder = "demo-models_w8a16_mpk.tar.gz"
-    query = _write_registry_scope_query(
-        tmp_path,
-        [("demo", encoder)],
-        variant="w8a16",
-        package="true",
-        runtime_files="model/runtime_config.json,model/joiner_cpu_int8.onnx",
-    )
-    cli, calls = _write_package_cli(tmp_path, _write_package_zip(tmp_path, encoder))
-    models_dir = tmp_path / "models"
-
-    result = _run_registry_download(models_dir, query, cli, calls)
-
-    assert result.returncode != 0
-    assert "model/joiner_cpu_int8.onnx is missing or empty" in result.stderr
-    assert "model/runtime_config.json" not in result.stderr
-    assert "demo: the downloaded package is incomplete" in result.stderr
-    assert not (models_dir / "demo-models" / "w8a16").exists()
-    assert list(models_dir.rglob("*.tmp.*")) == []
-
-
-def _download_folder_package(tmp_path: Path, manifest: dict) -> subprocess.CompletedProcess:
-    """Downloads a LLiMa folder that holds `manifest`, a whole encoder.elf, and a cut decoder.elf."""
-    _require_modern_bash()
-    query = _write_registry_scope_query(
-        tmp_path, [("demo", "manifest.json")], variant="w8a16", package="true"
-    )
-    cli, calls = _write_registry_variant_cli(tmp_path, [])
-    cli.write_text(
-        cli.read_text(encoding="utf-8")
-        + 'mkdir -p "$output/Demo Model/elf_files"\n'
-        + f"echo '{json.dumps(manifest)}' > \"$output/Demo Model/manifest.json\"\n"
-        + 'printf elf > "$output/Demo Model/elf_files/encoder.elf"\n'
-        + 'printf e > "$output/Demo Model/elf_files/decoder.elf"\n'
-        + 'printf \'{"path": "%s/Demo Model", "format": "directory"}\\n\' "$output"\n',
-        encoding="utf-8",
-    )
-    return _run_registry_download(tmp_path / "models", query, cli, calls)
-
-
-def test_download_models_rejects_a_folder_package_without_a_file_its_manifest_lists(tmp_path):
-    result = _download_folder_package(
-        tmp_path,
-        {
-            "files": [
-                {"path": "elf_files/encoder.elf", "size_bytes": 3},
-                {"path": "elf_files/decoder.elf", "size_bytes": 3},
-                {"path": "devkit/tokenizer.json", "size_bytes": 2},
-            ]
-        },
-    )
-
-    assert result.returncode != 0
-    assert "elf_files/decoder.elf is missing or not 3 bytes" in result.stderr
-    assert "devkit/tokenizer.json is missing or not 2 bytes" in result.stderr
-    assert "elf_files/encoder.elf" not in result.stderr
-    assert not (tmp_path / "models" / "demo-models" / "w8a16").exists()
-
-
-def test_download_models_stages_a_folder_package_its_manifest_matches(tmp_path):
-    result = _download_folder_package(
-        tmp_path,
-        {
-            "files": [
-                {"path": "elf_files/encoder.elf", "size_bytes": 3},
-                {"path": "elf_files/decoder.elf", "size_bytes": 1},
-            ]
-        },
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert (tmp_path / "models" / "demo-models" / "w8a16" / "elf_files" / "encoder.elf").is_file()
-
-
-def test_download_models_rejects_a_package_with_an_empty_runtime_file(tmp_path):
-    _require_modern_bash()
-    encoder = "demo-models_w8a16_mpk.tar.gz"
-    package = tmp_path / "demo-models_w8a16_default.zip"
-    with zipfile.ZipFile(package, "w") as archive:
-        archive.writestr(encoder, b"mpk")
-        archive.writestr("model/runtime_config.json", b"")
-    query = _write_registry_scope_query(
-        tmp_path,
-        [("demo", encoder)],
-        variant="w8a16",
-        package="true",
-        runtime_files="model/runtime_config.json",
-    )
-    cli, calls = _write_package_cli(tmp_path, package)
-    models_dir = tmp_path / "models"
-
-    result = _run_registry_download(models_dir, query, cli, calls)
-
-    assert result.returncode != 0
-    assert "model/runtime_config.json is missing or empty" in result.stderr
-    assert not (models_dir / "demo-models" / "w8a16").exists()
-
-
-@pytest.mark.parametrize(
-    "manifest",
-    [
-        {},
-        {"files": []},
-        {"files": ["elf_files/encoder.elf"]},
-        {"files": [{"path": "elf_files/encoder.elf", "size_bytes": True}]},
-    ],
-    ids=["missing-files", "empty-files", "no-sizes", "bool-size"],
-)
-def test_download_models_rejects_a_folder_package_with_an_invalid_manifest(tmp_path, manifest):
-    result = _download_folder_package(tmp_path, manifest)
-
-    assert result.returncode != 0
-    assert "manifest.json does not list its files with path and size_bytes" in result.stderr
-    assert not (tmp_path / "models" / "demo-models" / "w8a16").exists()
-
-
-@pytest.mark.parametrize(
-    "bad_path",
-    ["../outside.elf", "/etc/hosts"],
-    ids=["parent-traversal", "absolute"],
-)
-def test_download_models_rejects_a_folder_package_manifest_escaping_the_package(
-    tmp_path, bad_path
-):
-    result = _download_folder_package(
-        tmp_path, {"files": [{"path": bad_path, "size_bytes": 1}]}
-    )
-
-    assert result.returncode != 0
-    assert f"{bad_path} escapes the package" in result.stderr
-    assert not (tmp_path / "models" / "demo-models" / "w8a16").exists()
 
 
 def test_download_models_rejects_a_package_with_an_unsafe_member(tmp_path):

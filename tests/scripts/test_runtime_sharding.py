@@ -575,21 +575,19 @@ def test_release_and_portal_still_depend_on_all_shards():
     )
 
 
-def test_each_shard_downloads_models_with_a_sima_cli_it_installs_in_the_job_folder():
-    # A DevKit runner cannot update the sima-cli it ships, and the job folder goes with the job.
+def test_devkit_shards_use_the_runners_sima_cli_and_do_not_install_one():
+    # DevKit runners already ship sima-cli. Reinstalling it per shard wastes fleet time and adds
+    # live PyPI coupling across every PR.
     workflow = yaml.load(
         (ROOT / ".github/workflows/vulcan-ci.yml").read_text(), Loader=yaml.BaseLoader
     )
     steps = workflow["jobs"]["test-runtime-shard"]["steps"]
-    names = [step.get("name") for step in steps]
-    cli = steps[names.index("Install sima-cli for model downloads")]
-
-    assert names.index(cli["name"]) < names.index("Run assigned Apps suites")
-    assert cli["env"]["SIMA_CLI_VENV_DIR"].startswith("${{ github.workspace }}/_vulcan-test/")
-    assert "scripts/ci/install_sima_cli_main.sh" in cli["run"]
-    assert 'SIMA_CLI_BIN=${SIMA_CLI_VENV_DIR}/bin/sima-cli" >> "${GITHUB_ENV}"' in cli["run"]
-    assert 'SIMA_CLI_CHECK_FOR_UPDATE=0" >> "${GITHUB_ENV}"' in cli["run"]
-    assert "rm -rf _vulcan-test" in steps[-1]["run"]
+    for step in steps:
+        run = step.get("run", "")
+        env = step.get("env", {}) or {}
+        assert "install_sima_cli_main.sh" not in run, step.get("name")
+        assert "SIMA_CLI_VENV_DIR" not in env and "SIMA_CLI_VENV_DIR" not in run, step.get("name")
+        assert "pip install" not in run or "sima-cli" not in run, step.get("name")
 
 
 def test_oversized_model_runs_without_persistent_publication(acquisition, monkeypatch, tmp_path):

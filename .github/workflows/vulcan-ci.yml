@@ -468,18 +468,6 @@ jobs:
           "${PYTHON_TEST_BIN}" -m pip install pytest opencv-python PyYAML
           "${PYTHON_TEST_BIN}" -c "import pyneat; print('Using pyneat:', pyneat.__file__)"
 
-      # A runner cannot update the sima-cli it ships, and the speech packages need 2.1.25 or
-      # newer, so model downloads use this copy from sima-cli main in the job folder.
-      - name: Install sima-cli for model downloads
-        env:
-          SIMA_CLI_VENV_DIR: ${{ github.workspace }}/_vulcan-test/sima-cli
-          SIMA_CLI_CHECK_FOR_UPDATE: "0"
-        run: |
-          scripts/ci/install_sima_cli_main.sh
-          "${SIMA_CLI_VENV_DIR}/bin/sima-cli" --version
-          echo "SIMA_CLI_BIN=${SIMA_CLI_VENV_DIR}/bin/sima-cli" >> "${GITHUB_ENV}"
-          echo "SIMA_CLI_CHECK_FOR_UPDATE=0" >> "${GITHUB_ENV}"
-
       - name: Set up Colo media fixtures
         if: ${{ matrix.needs_media_fixtures }}
         uses: sima-neat/.github/actions/setup-colo-media-fixtures@8f11c3a93287b459aa87f6353a6428893bb0d355 # .github PR 180

@@ -84,11 +84,7 @@ Registry like any other model. Name it in `tests/test-scope.yaml` with `source: 
 its `variant`, and `package: true`, and set `file` to a file inside the package, such as
 `manifest.json` for a LLiMa model folder. `scripts/download_models.sh` stages the whole package
 under `models/<name>/<variant>/`, as the README's unzip command lays it out, so its suites list
-the model like any other. `speech-transcriber` runs this way, and the download checks its LLiMa
-folders against the files their own `manifest.json` lists. When the example reads other files from
-a ZIP package, such as a CPU decoder beside the encoder, list them under the model's
-`runtime_files`, so a package without one fails at the download and names the file.
-`live-speech-transcriber` runs this way.
+the model like any other. `speech-transcriber` and `live-speech-transcriber` run this way.
 
 When a test transcribes the shipped speech sample, assert with `assert_transcript_follows_sample`
 in `tests/utils/speech_sample.py`. Its phrases are words every scoped model writes. Before adding

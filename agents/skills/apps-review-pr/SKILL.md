@@ -51,12 +51,16 @@ Use isolated examples for actions that would change external state. Distinguish 
   only justified scope. Compared with the nearest shipped example, it has one entrypoint per
   language, one config, and at most one controller or UI.
 - **Simplest form:** every helper, abstraction, dependency, graph, process, and compatibility
-  path has a stated reason. For each guard or fallback, name how a customer following the
-  README reaches the state it handles, and report the ones nobody reaches. For each
-  simplification you propose, show the code to change and the behavior it keeps. Keep guards
-  for failures a customer can hit. Report code that a second example or test repeats outside
-  the Neat flow, and name the place "Where code goes" gives it. Repeated Neat-flow lines in
-  entrypoints are expected.
+  path has a stated reason. Before accepting a wrapper, reinstall step, or validation layer
+  around a CLI or API (such as `sima-cli`), verify what the command and CI runner already do
+  and guarantee; use the CLI directly instead of re-implementing its checks or reinstalling
+  tools the runner already ships. Reject low-value helpers, schema fields, and extra validation
+  code that only catch a failure one step earlier than the real e2e test that already runs.
+  For each guard or fallback, name how a customer following the README reaches the state it
+  handles, and report the ones nobody reaches. For each simplification you propose, show the
+  code to change and the behavior it keeps. Keep guards for failures a customer can hit. Report
+  code that a second example or test repeats outside the Neat flow, and name the place "Where
+  code goes" gives it. Repeated Neat-flow lines in entrypoints are expected.
 - **Code:** the entrypoints, `utils/`, and tests follow `agents/coding-style.md`, and every
   piece of code sits where `agents/rules.md` "Where code goes" places it. Report a class per
   model under the exception to "Where code goes" #1 when the models' orchestration does not
