@@ -21,6 +21,7 @@ option and show each default. Set only the options whose default does not fit.
 - [Combine inputs with models](#combine-inputs-with-models)
 - [Many streams, one model](#many-streams-one-model)
 - [Drive the run](#drive-the-run)
+- [Connect to ROS 2](#connect-to-ros-2)
 
 ## Choose the API shape
 
@@ -299,3 +300,33 @@ result. [Tensor](core-api/run/tensors.md#outputmemory-a-runoptions-field) define
   `Mapping` keeps its runtime buffer, so holding several stalls the producer.
 - It keeps results (frame history, a hand-off to another thread): `Owned`. Each pull copies
   the result into system memory that holds no runtime buffer.
+
+## Connect to ROS 2
+
+`pyneat` and `rclpy` work in one Python process on a DevKit with SiMa's ROS 2 package, which
+`sima-cli neat install ros2@v3.0.0` installs. Source `/usr/local/ros2/setup.bash` first and the
+Neat environment second.
+
+- When Neat can open the camera, let Neat read it, and publish only the results. The frames then
+  stay in device memory and are never copied into a ROS message. On a DevKit, one node published
+  600 results per second from 20 streams of 1280×720 at 30 FPS, the same rate as without ROS.
+  With more frames than the model could process, a subscriber on every topic lowered the total by
+  about 2%.
+- When a ROS driver owns the camera, or several nodes need its images, subscribe to them. ROS
+  copies each image for the publisher and again for every subscriber: a 1280×720 BGR image took
+  about 13 ms to reach a Python node, and a 1920×1080 image about 22 ms.
+- Subscribe to images with best effort and a queue of 1. A best effort subscriber receives from
+  every driver, but a reliable one receives nothing from a best effort driver. The queue of 1
+  gives a slow model the newest image. Check the rate with `ros2 topic hz`: a DevKit lost at most
+  1% of the images, and a host with a small network receive buffer lost 10% to 45%.
+- Copy the header of the input image to each result, so a subscriber can match the two. For a
+  camera that Neat reads, stamp the result with `node.get_clock().now()`, because Neat's
+  timestamps are not ROS time.
+- Give each model that reads images from a topic its own node, and run the model inside the
+  subscription callback. A node that only pulls from a `Run` and never spins needs
+  `start_parameter_services=False`, because its parameter services would never answer.
+- When one of the nodes runs a GenAI model, start that node last, as
+  [GenAI](core-api/outputs/genai.md#pitfalls) says.
+
+`detection-to-vlm`, `high-density-detector`, and `perception-switchboard` in the installed
+examples show these choices.

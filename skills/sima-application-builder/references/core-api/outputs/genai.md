@@ -304,6 +304,15 @@ running.
   issue [#1564](https://github.com/sima-neat/core/issues/1564). In one
   process a frame can wait behind queued generation, so bound how much
   generation is outstanding, as tracked-object-describer does.
+- **A GenAI model that loads first leaves no memory for a Neat `Model` in
+  another process.** A GenAI model fills the accelerator's reserved memory and puts the rest
+  elsewhere, which a `Model` cannot do. A `Model` takes its part at its first
+  `run()` or its graph's first frame, not when it loads. On a DevKit with 8 GB
+  and Neat Core 0.6.2, the `Model` then failed with
+  `[resource.memory_allocation_failed]` and `Unable to allocate direct MLA
+  output arena`. Fix: run each `Model` once, or wait for the graph's first
+  result, and load the GenAI model after that. YOLO26m, segmentation or
+  detection, then ran beside a 2B VLM on 8 GB.
 - **Python that exits while a thread is inside a generation aborts.** A
   worker thread still inside `run()`, or a `GenerationStream`, when the
   interpreter shuts down ends the process with `terminate called without an
@@ -402,6 +411,7 @@ running.
 - `neat-genai-studio` in the installed examples (`GenAIServer` with `add_model`, `remove_model`, `model_names`, `start`, `stop`; `ASRModel` and `GenerationRequest` with `audio_file` and `language` in `src/python/server/probe_asr.py`; Python)
 - `speech-transcriber` in the installed examples (`ASRModel.stream` with a `GenerationRequest` whose `audio` is a tensor with `AudioSpec` metadata, sent in clips of at most 30 s, and whose `asr_task` is `Transcribe` or `Translate`; Python)
 - `tracked-object-describer` in the installed examples (`VisionLanguageModel` beside a `Model` in one process, with `run`; `GenerationRequest` with `system_prompt`, `prompt`, `images` and `max_new_tokens`, in `src/python/main.py`; Python)
+- `detection-to-vlm` and `perception-switchboard` in the installed examples (`VisionLanguageModel` in a ROS 2 node of its own, with `run` inside the subscription callback, started after the other models took their memory; Python)
 
 No shipped example uses C++, `GenAIModel`, or the graph fragments.
 

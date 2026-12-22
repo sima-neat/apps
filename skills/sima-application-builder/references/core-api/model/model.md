@@ -195,10 +195,13 @@ The runner methods an application uses:
 Use `runner.run` when each input should wait for its own result. Use `push` and
 `pull` when you want to keep several frames in flight.
 
-Setup cost on a DevKit, indicative only: loading took a fraction of a second,
-the first `model.run` and a `build` each took a few hundred milliseconds, and
-later `run` calls took milliseconds. Load once and build once, outside the frame
-loop.
+Setup cost on a DevKit, indicative only: loading took up to 1.4 seconds, a
+`build` took a few hundred milliseconds, the first `model.run` took from a few
+hundred milliseconds to 3.9 seconds for YOLO26m segmentation, and later `run`
+calls took milliseconds.
+Load once and build once, outside the frame loop. When the first image must not
+wait, run the model once on a blank image at start. On an image route, that run
+also takes the accelerator memory that images of every later size reuse.
 
 ### What the model tells you
 

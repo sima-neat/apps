@@ -229,7 +229,7 @@ lacks `OutputPlacement`, the RTSP input options `reconnect_interval_sec` and
 | File | Open it when |
 |---|---|
 | [references/choose-model.md](references/choose-model.md) | You choose, compare, download, or replace a model, a model misses a KPI, the Model Browser lacks a model, you match the registry's measured route or an evaluation, or you map class IDs to labels |
-| [references/choose-topology.md](references/choose-topology.md) | You choose the API shape, pick or probe an input, decide between every frame and the newest, combine streams and models, write the push and pull loop, or convert a C++ name to Python |
+| [references/choose-topology.md](references/choose-topology.md) | You choose the API shape, pick or probe an input, decide between every frame and the newest, combine streams and models, write the push and pull loop, connect the application to ROS 2, or convert a C++ name to Python |
 | [references/patterns.md](references/patterns.md) | You wire one detector for many streams, run two models with host work between them, send a YUYV webcam to a model and to Insight, or write the config reader |
 | [references/output.md](references/output.md) | Results go to Insight, stdout, a video file, or a local window: Insight's address and ports, the senders, the overlay payloads, and how a raw H.264 file becomes an MP4 |
 | [references/genai.md](references/genai.md) | The application runs an LLM, VLM, or speech model. A detection task never needs it |

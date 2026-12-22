@@ -189,3 +189,19 @@ dk shell "sleep 10; ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> 
 ```
 
 Read the log after the process exits. A last line can be missing from it.
+
+An example under `examples/ros2/` needs ROS 2 sourced before the Neat environment, which `dk`
+does not do. Run it through `dk shell`, with the run command of its README: `ros2 launch` for an
+example of several nodes, or `python3 -u ${APP_DIR}/src/python/main.py --config <config>` for
+one node:
+
+```bash
+dk shell "cd <bundle root on the DevKit> || exit 1; source /usr/local/ros2/setup.bash; source ~/pyneat/bin/activate; setsid nohup <run command> > /tmp/<example>.log 2>&1 < /dev/null & echo \$!"
+```
+
+Stop it by its process group, with the minus sign before the ID. The `&` in the command above
+makes `ros2 launch` ignore `SIGINT`, but its nodes handle it, and the launcher ends after them:
+
+```bash
+dk shell "ps -p <pid> -o args= | grep -q <app.launch.py or main.py> && kill -INT -- -<pid>"
+```
