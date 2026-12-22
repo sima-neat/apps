@@ -20,7 +20,7 @@ Classifies a folder of images with several ImageNet models and shows, for each i
 
 The application runs the models one after another, in the order of the `model` entries, and loads only one at a time. Each `Model` classifies every image with `model.run()`, which sends one image and waits for its class scores. The application takes the top class, its softmax probability, and its label from the entry's `labels` file. The models agree on an image when they all choose the same class ID.
 
-The application sets `preprocess.kind = Image` with `PreprocessColorFormat::BGR`, `ResizeMode::Crop` with `shorter_side = 256`, and `NormalizePreset::ImageNet`. It sends each image as OpenCV reads it, at its own size, and the `Model` prepares it with the ImageNet "resize 256, crop 224" recipe that these models were evaluated with. The application does no resizing or normalization of its own.
+The application sets `preprocess.kind = Image` with `ResizeMode::Crop` and `NormalizePreset::ImageNet`. It sends each image as OpenCV reads it, at its own size, and the `Model` prepares it with the ImageNet "resize 256, crop 224" recipe that these models were evaluated with. The application does no resizing or normalization of its own.
 
 ## Preview
 
@@ -71,13 +71,13 @@ Each download is a ZIP file with the model package and its license. `unzip` puts
 - `densenet_121`: `../../../../../models/densenet_121/w16a16/densenet_121_w16a16_mpk.tar.gz`
 - `resnext_101_64x4d`: `../../../../../models/resnext_101_64x4d/w16a16/resnext_101_64x4d_w16a16_mpk.tar.gz`
 
-Both languages print each error with the prefix `[ERR] `. If a model fails to load with `model archive must use .tar.gz`, its `path` points to the downloaded ZIP file. Set it to the `_mpk.tar.gz` file that `unzip` puts next to the ZIP file.
+If a model fails to load, check that its `path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set:
+Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Each side is checked on its own, so a portrait image 1920 pixels tall fails too. Resize the image to fit within 1920 x 1080 first. For the Python application, you can instead set `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in `model_options()` of `main.py` to your largest image.
 - `output.dir` holds `sandbox/image-classification-explorer`, the folder for `classifications.csv`. A relative `output.dir` starts at the working directory.

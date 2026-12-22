@@ -18,7 +18,7 @@ Detects or segments objects in one H.264, H.265, or MJPEG RTSP stream with RF-DE
 
 ![rfdetr-detection-segmentation graph topology](../../../portal/assets/examples/object-detection/rfdetr-detection-segmentation/topology.svg)
 
-`SimaDecode` decodes each frame of the stream for the RF-DETR backbone, the first `Model`. The application pulls the backbone's results from its `Output`, picks the best proposals, and pushes them with the backbone's features to the RF-DETR transformer, the second `Model`. From the transformer's results it makes boxes for a `det-*` model or polygons for a `seg-*` model, and `MetadataSender` sends them to Insight.
+`SimaDecode` decodes each frame of the stream for the RF-DETR backbone, the first `Model`. The application pulls the backbone's results from its `Output` and picks the best proposals. It pushes them with the backbone's features to the RF-DETR transformer, the second `Model`. From the transformer's results it makes boxes for a `det-*` model or polygons for a `seg-*` model, and `MetadataSender` sends them to Insight.
 
 The application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. One RTSP connection then feeds both the model and Insight, and the DevKit encodes no video for Insight.
 
@@ -30,6 +30,7 @@ The application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoS
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input video and shows the output. `Configure` names its host and ports.
+- For H.265, the computer that shows Insight needs hardware HEVC decoding.
 
 ## Install Apps
 
@@ -47,7 +48,7 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The model packages come from the [model browser](https://developer.sima.ai/models/). Each RF-DETR model comes as two packages, a backbone and a decoder, which the code calls the transformer. `model.id` in the config names the variant, and `model.path` names its backbone package. The application loads the decoder package from the same folder, with `_backbone_mpk` in the file name replaced by `_decoder_mpk`. The **Default build** column is the build each `model.id` was tested with.
+The model packages come from the [model browser](https://developer.sima.ai/models/). Each RF-DETR model comes as two packages, a backbone and a decoder, which the code calls the transformer. `model.id` in the config names the variant, and `model.path` names its backbone package. The application loads the decoder package from the same folder, with `_backbone_mpk` in the file name replaced by `_decoder_mpk`. The **Default build** column is the build each `model.id` was tested with. The application reads the input size, query count, and mask size from the loaded packages, so every variant runs with the same code.
 
 | `model.id` | Model browser ID | Default build | Other builds |
 | --- | --- | --- | --- |
@@ -58,8 +59,6 @@ The model packages come from the [model browser](https://developer.sima.ai/model
 | `seg-nano` | `rf_detr_seg_nano` | `w8a16_w8a8_mixed` | `w8a16_w16a16`, `w8a8_mixed_w16a16`, `w8a8_w16a16` |
 | `seg-small` | `rf_detr_seg_small` | `w8a16_w8a8_mixed` | `w8a16_w16a16`, `w8a8_mixed_w16a16`, `w8a8_w16a16` |
 | `seg-medium` | `rf_detr_seg_medium` | `w8a16_w8a8_mixed` | `w8a16_w16a16`, `w8a8_mixed_w16a16`, `w8a8_w16a16` |
-
-The application reads the input size, query count, and mask size from the loaded packages, so every variant runs with the same code.
 
 The shipped `model.id` is `det-small`. Download it in its default build with `sima-cli` 2.1.20 or newer, and unpack it:
 
@@ -96,7 +95,7 @@ If the model fails to load, check that `model.path` names the `_backbone_mpk.tar
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and results. In the Insight Web UI, install `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and results. In the Insight Web UI, install `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, the DevKit cannot read that value from the stream. Open the URL from the DevKit itself, because the URL Insight shows is not always reachable from it. If the stream plays but does not report the value, set the keys the message names.
 
@@ -134,11 +133,11 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the stream with a box and a class label on each object for a `det-*` variant, or with an outline on each object for a `seg-*` variant. A frame with no object shows no box, and the application writes no file. When the run stops, it prints `RF-DETR <model.id>: sent <count> results to Insight`.
+The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the stream. With a `det-*` variant, each object has a box and a class label. With a `seg-*` variant, each object has an outline. A frame with no object shows no box, and the application writes no file. When the run stops, it prints `RF-DETR <model.id>: sent <count> results to Insight`.
 
 ## Performance
 
-These figures are the end-to-end throughput on a Modalix DevKit, with the Python application and no other workload on the board. Each figure is the average rate of inference results, in FPS, over at least 20 seconds of continuous processing. The input is one 720p stream at 300 FPS. Every variant runs its default build. Segmentation sets `app.mask_grid_size` to the model's mask size.
+These figures are the end-to-end throughput on a Modalix DevKit, with the Python application and no other workload on the board. Each figure is the average rate of inference results, in FPS, over at least 20 seconds of continuous processing. The input is one 720p stream at 300 FPS. Every variant runs its default build. Segmentation sets `app.mask_grid_size` to the model's mask size: 78 for `seg-nano`, 96 for `seg-small`, and 108 for `seg-medium`.
 
 | Input resolution | Codec | Nano detector | Small detector | Medium detector | Large detector | Nano segmenter | Small segmenter | Medium segmenter |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

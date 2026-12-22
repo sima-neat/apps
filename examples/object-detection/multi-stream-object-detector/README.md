@@ -20,7 +20,7 @@ Runs one YOLO26 object detector on several RTSP streams. Each stream's video and
 
 The application pulls every result from the `detections` output and turns its box tensor into boxes. The result's stream ID picks the stream's `MetadataSender`, which sends the boxes to that stream's Insight channel.
 
-For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`, which keeps only the newest frame of each stream. A busy model then does not hold back any stream's source or video.
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`, which keeps only the newest frame of each stream.
 
 ## Preview
 
@@ -67,7 +67,7 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 
 A variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. The model browser lists the accuracy and speed of each size and variant.
 
-To use another model, download it in the `w8a8` variant. `yolo26l` has no `w8a8`, so download it in `w8a16`. The loop downloads every model it lists, so delete from the list each ID that you do not use, and skip the `yolo26l` commands if you do not use it:
+To use another model, download it in the `w8a8` variant. `yolo26l` has no `w8a8`, so download it in `w8a16`. The loop downloads every model it lists, so delete from the list each ID that you do not use. Skip the `yolo26l` commands if you do not use it:
 
 ```bash
 for id in yolo26n yolo26s yolo26x; do
@@ -89,9 +89,7 @@ All streams share one model, so a slower model gives each stream fewer results p
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS in four source slots, one for each `input.source` entry, and copy each slot's RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
-
-Every stream needs the same frame size, because the streams share one model. For H.265, use `catalog/sj_intersection/sj_intersection_1080p30_30fps_hevc.mp4` instead.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4` from the catalog. For H.265, use `catalog/sj_intersection/sj_intersection_1080p30_30fps_hevc.mp4` instead. Start it at 30 FPS in four source slots, one for each `input.source` entry, and copy each slot's RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
@@ -135,4 +133,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a class label on each detected object. When it stops, the application prints `[stream <i>] processed=<count>` for each stream, with the number of frames whose boxes it sent.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object. When it stops, the application prints `[stream <i>] processed=<count>` for each stream, with the number of frames whose boxes it sent.

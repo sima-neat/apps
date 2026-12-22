@@ -18,9 +18,9 @@ Finds defects on printed circuit boards in a folder of images with a custom-trai
 
 ![pcb-defect-detector graph topology](../../../portal/assets/examples/object-detection/pcb-defect-detector/topology.svg)
 
-The application reads the image files one at a time and sends each image to the YOLO26n `Model` with `runner.run`, which waits for its result. `model.build()` builds the run once, from a black image of `inference.input_max_width` by `inference.input_max_height` pixels, and every image goes through that run. The application draws each defect in its class's color with its label and score, and saves the copy in `output.dir`.
+The application reads the image files one at a time and sends each image to the YOLO26n `Model` with `runner.run`, which waits for its result. `model.build()` builds the run once, and every image goes through that run. The application draws each defect in its class's color with its label and score, and saves the copy in `output.dir`.
 
-The application sets `preprocess.kind = Image` with `PreprocessColorFormat::BGR`, `NormalizePreset::COCO_YOLO`, and `input_max_width` and `input_max_height` from the config. Images of any size up to that size can then share one folder, and the application sends each image as OpenCV reads it, with no resizing of its own. It also sets `BoxDecodeType::YoloV26`, so the `Model` returns the boxes in each image's pixels, and the application only draws them.
+The application sets `preprocess.kind = Image` with `NormalizePreset::COCO_YOLO` and `input_max_width` and `input_max_height` from the config. Images of any size up to that size can then share one folder, and the application sends each image as OpenCV reads it, with no resizing of its own. It also sets `BoxDecodeType::YoloV26`, so the `Model` returns the boxes in each image's pixels, and the application only draws them.
 
 ## Preview
 
@@ -61,7 +61,7 @@ sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/mod
 cd ..
 ```
 
-The shipped `model.path` already names that file, `models/yolo26n_plc_mpk.tar.gz` under `prebuilt-apps/`. A relative `model.path` starts at the config file.
+The shipped `model.path`, `../../../../../models/yolo26n_plc_mpk.tar.gz`, names this file. A relative `model.path` starts at the config file.
 
 The package is a BF16 build of a YOLO26n model trained on a PCB defect dataset. BF16 is a 16-bit floating-point format. The [PCB defects detection](https://platform.ultralytics.com/muhammadrizwanmunawar/datasets/pcb-defects-detection) page on the Ultralytics platform describes the dataset and the source model.
 
@@ -71,7 +71,7 @@ The model finds six defect classes. `model.labels` holds `support/labels/pcb6.tx
 
 Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source` holds `assets/datasets/pcb`, a folder of five sample boards, each named after the defect it shows. Set it to your own folder to inspect your own boards. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/pcb`, a folder of five sample boards, each named after the defect it shows. Set it to your own folder to inspect your own boards. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If the run prints `<image>: not a readable image`, the file has an image extension but OpenCV cannot decode it. Replace or remove the file. The run goes on with the next image and exits with 1.
 - `inference.input_max_width` and `inference.input_max_height` set the largest image the model accepts. Raise both for larger scans.
@@ -102,4 +102,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>_pcb.<extension>` per image in `input.source`, five files for `assets/datasets/pcb`, each with its defect boxes, labels, and scores drawn and with the extension of its source image. The run prints `[<index>/<total>] <image file> -> <output file> (<count> defects) {<class>: <count>, ...}` for each image. It ends with `Done: <saved>/<total> images in <seconds> s | images_with_defects=<count> total_defects=<count> failed=0` and `Per-class totals: {<class>: <count>, ...}`.
+`output.dir` holds one `<image>_pcb.<extension>` per image in `input.source`, five files for `assets/datasets/pcb`. Each file keeps the extension of its source image and shows its defect boxes, labels, and scores. The run prints `[<index>/<total>] <image file> -> <output file> (<count> defects) {<class>: <count>, ...}` for each image. It ends with `Done: <saved>/<total> images in <seconds> s | images_with_defects=<count> total_defects=<count> failed=0` and `Per-class totals: {<class>: <count>, ...}`.

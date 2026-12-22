@@ -59,7 +59,7 @@ The four default models come from the [model browser](https://developer.sima.ai/
 
 The variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format.
 
-Download and unpack the models with `sima-cli` 2.1.20 or newer. The loop downloads every model it lists, so delete from the list each ID that no `model` entry uses, and skip the `yolo26s_seg` commands if no entry uses it:
+Download and unpack the models with `sima-cli` 2.1.20 or newer. The loop downloads every model it lists, so delete from the list each ID that no `model` entry uses. Skip the `yolo26s_seg` commands if no entry uses it:
 
 ```bash
 for id in yolo11s yolo26m_pose yolo26m; do
@@ -81,7 +81,7 @@ If the streams fall below the source rate, the MLA (machine learning accelerator
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video, and each one still gets its own decoder and model. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video, and each one still gets its own decoder and model. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 Every stream uses the same codec, H.264 or H.265. For H.265, use `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_hevc.mp4` instead.
 
@@ -130,4 +130,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video. A detection channel shows boxes, the segmentation channel shows mask outlines, and the pose channel shows skeletons. When it stops, the application prints `[stream <i>] processed=<count> left_out=<count>` for each stream, with the number of results it sent and the number of objects, segments, or poses it left out.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video. A detection channel shows boxes, the segmentation channel shows mask outlines, and the pose channel shows skeletons. When it stops, the application prints `[stream <i>] processed=<count> left_out=<count>` for each stream, with the number of results it sent and the number of objects, segments, or poses it left out.

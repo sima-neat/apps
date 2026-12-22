@@ -70,13 +70,12 @@ hf download simaai/whisper-large-v3-turbo-a16w8 --local-dir models/whisper-large
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`.
+Open `${APP_DIR}/src/common/config.yaml`. The application prints each error with the prefix `[ERR] `, which the messages below leave out.
 
 - If you use Whisper large-v3-turbo, set `model.path` to its value in the table above.
-- `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them, each scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set `input.source` to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
-- The application starts each error message with `[ERR] `. If the run prints `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`, convert the file with `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
-- `inference.language` holds `"auto"`, which lets Whisper detect the spoken language. If the text comes out in the wrong language, set it to a code from `support/labels/whisper_languages.txt`, such as `"en"` or `"de"`. Keep the value in quotes, because YAML reads the bare Norwegian code `no` as false.
-- If the run prints `inference.language must be a string, got 'False'`, write the code in quotes, as `"no"`.
+- `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them. Each is scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set `input.source` to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
+- If the run prints `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`, convert the file with `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
+- `inference.language` holds `"auto"`, which lets Whisper detect the spoken language. If the text comes out in the wrong language, set it to a code from `support/labels/whisper_languages.txt`, such as `"en"` or `"de"`. Keep the code in quotes. YAML reads the bare Norwegian code `no` as false, and the run then prints `inference.language must be a string, got 'False'`.
 - `inference.task` holds `transcribe`, which writes the speech in its spoken language. Set it to `translate` to write English text for speech in another language.
 - If you set `inference.task` to `translate`, use Whisper small, because Whisper large-v3-turbo does not translate.
 

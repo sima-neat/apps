@@ -67,7 +67,7 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 
 A variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. The model browser lists the accuracy and speed of each size and variant.
 
-To use another model, download it in the `w8a8` variant. `yolo26n_pose` has no `w8a8`, so download it in `w8a16`. The loop downloads every model it lists, so delete from the list each ID that you do not use, and skip the `yolo26n_pose` commands if you do not use it:
+To use another model, download it in the `w8a8` variant. `yolo26n_pose` has no `w8a8`, so download it in `w8a16`. The loop downloads every model it lists, so delete from the list each ID that you do not use. Skip the `yolo26n_pose` commands if you do not use it:
 
 ```bash
 for id in yolo26s_pose yolo26l_pose yolo26x_pose; do
@@ -87,11 +87,11 @@ Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of t
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and poses. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and poses. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 Every stream needs the same frame size, because the streams share one model. For streams of different sizes, run one application per size. For H.265, use `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_hevc.mp4` instead.
 
-The application prints each error after `[ERR] `, in C++ and in Python. The messages below leave that prefix out.
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
 - If the run prints `every input.source stream needs the same frame size, because the streams share one model: <url> is <width>x<height>, <url> is <width>x<height>`, use streams of one size.
 - If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
@@ -134,7 +134,7 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a skeleton on each person. Insight hides a joint at or below `0.3` confidence, so a skeleton can miss joints that are hidden from the camera. When the run stops, it prints `stream <i>: frames=<frames> poses=<poses>` for each stream, with the frames whose poses it sent and the poses in them.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video and a box and a skeleton on each person. Insight hides a joint at or below `0.3` confidence, so a skeleton can miss joints that are hidden from the camera. When the run stops, it prints `stream <i>: frames=<frames> poses=<poses>` for each stream, with the frames whose poses it sent and the poses in them.
 
 ## Output Metadata
 

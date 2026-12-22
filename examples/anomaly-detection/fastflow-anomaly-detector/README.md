@@ -30,7 +30,7 @@ The application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoS
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input video and shows the output. `Configure` names its host and ports.
-- A video of the parts that the model was trained on, with square frames, in H.264, H.265, or MJPEG. `Prepare the Input` says what the video needs.
+- A video of the parts that the model was trained on, in H.264, H.265, or MJPEG. `Prepare the Input` says what the video needs.
 
 ## Install Apps
 
@@ -70,9 +70,9 @@ The shipped `model.path` is `../../../../../models/fastflow_demo_mpk.tar.gz`, wh
 
 The shipped config reads an RTSP stream that [Insight](https://developer.sima.ai/software/tools/insight/) hosts. No catalog video fits, because the stream must show the parts that the model was trained on. The packaged `fastflow_demo` model knows only the blue discs it was trained on, and it flags most frames of other parts. For your own parts, use a model from [Use Your Own Model](#use-your-own-model).
 
-Use a video of those parts in H.264, H.265, or MJPEG, with square frames. FastFlow was trained on square images, and the application stretches each frame to the model input, so a frame that is not square is distorted and scores worse. In the Insight Web UI, upload the video, start it as a streaming source, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+Use a video of those parts in H.264, H.265, or MJPEG, with square frames. FastFlow was trained on square images. The application stretches each frame to the model input, so a frame that is not square is distorted and scores worse. In the Insight Web UI, upload the video, start it as a streaming source, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
-The C++ and the Python application print each error on stderr with the prefix `[ERR] `, which the messages below leave out.
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
 - If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report its size or rate, set the keys that the message names, as `Configure` says.
 - If the run stops with `anomaly_map output closed unexpectedly` in C++ or `anomaly_map output closed: <error>` in Python, the stream ended or dropped. Check that the streaming source still plays and that the DevKit reaches its URL, then run again.
@@ -90,7 +90,7 @@ Open `${APP_DIR}/src/common/config.yaml`.
 - If the run ends with `<count> metadata messages dropped`, the metadata sender dropped that many messages because its socket buffer was full. The run still sent the video and the other frames' defects.
 - `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C. Set a positive number of frames for a run that ends by itself.
 - If good parts are flagged, raise `app.min_region_px`. The shipped value was measured on the blue discs, so measure it again for each part, as [Use Your Own Model](#use-your-own-model) says.
-- If defective parts show no outline, check that `model.id` matches the package that `model.path` names, and that the frames are square.
+- If defective parts show no outline, check that `model.id` matches the package that `model.path` names.
 
 ## Run
 

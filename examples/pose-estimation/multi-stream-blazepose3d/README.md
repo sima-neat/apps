@@ -79,11 +79,11 @@ cd ..
 
 The shipped `path` of the `pose` entry, `../../../../../models/blazepose_ghum_heavy_w16a16_mpk.tar.gz`, names this file, so neither model needs an edit.
 
-If a model fails to load, check that the `detector` entry's `path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file, and that the `pose` entry's `path` names the downloaded BlazePose package.
+If a model fails to load, check that the `detector` entry's `path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file. Check that the `pose` entry's `path` names the downloaded `_mpk.tar.gz` file.
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. Use a host and port that the DevKit can reach, not `localhost`. For H.265, use `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_hevc.mp4` instead.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. For H.265, use `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_hevc.mp4` instead.
 
 The streams can have different frame sizes. The 3D Pose panel needs an Insight that includes the `blazepose-3d` renderer.
 
@@ -97,7 +97,7 @@ The application prints each warning for one stream as `[warn] stream <i> stopped
 
 Open `${APP_DIR}/src/common/config.yaml` and set:
 
-- `input.source` holds one placeholder, `<rtsp-url-1>`. Set it to an RTSP URL from `Prepare the Input`. To add streams, add one URL per line, up to four.
+- `input.source` holds one placeholder, `<rtsp-url-1>`. Set it to an RTSP URL from `Prepare the Input`. To add streams, add a `- <url>` line under `input.source` for each, up to four.
 - `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
 - `input.width`, `input.height`, and `input.fps` hold 0, which reads each value from the stream. Set a value only for a stream that does not report it.
 - `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.

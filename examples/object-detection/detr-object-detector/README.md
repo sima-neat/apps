@@ -20,7 +20,7 @@ Detects objects in a folder of images with DETR and saves annotated images with 
 
 The application reads the image files one at a time and sends each image to the DETR `Model`. `model.build()` builds the run once, from the first image, and every image goes through that run. The application takes the boxes from the tensor that the run returns, draws each box with its label from `model.labels` and its score, and saves the image as a PNG file in `output.dir`.
 
-The application sets `preprocess.kind = Image` with `input_max_width` and `input_max_height` set to the largest width and height in the folder, so the images can have different sizes, and a photo larger than 1920x1080 works too. It sets `ResizeMode::Stretch`, which `BoxDecodeType::Detr` needs, with `ResizeInterpolation::BilinearAntialiased` and `NormalizePreset::ImageNet`, so the application does no resizing or normalization of its own. With `BoxDecodeType::Detr`, the `Model` returns the boxes in the image's pixels, and the application only draws them.
+The application sets `preprocess.kind = Image` with `input_max_width` and `input_max_height` set to the largest width and height in the folder. The images can then have different sizes, and a photo larger than 1920x1080 works too. It sets `ResizeMode::Stretch`, which `BoxDecodeType::Detr` needs, and `NormalizePreset::ImageNet`, so the application does no resizing or normalization of its own. With `BoxDecodeType::Detr`, the `Model` returns the boxes in the image's pixels, and the application only draws them.
 
 ## Preview
 
@@ -89,10 +89,10 @@ If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set:
+Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
-- The C++ and the Python application print each error with the prefix `[ERR] `, which the message below leaves out. If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
+- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - `output.dir` holds `sandbox/detr-object-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
 - If objects you expect have no box, lower `inference.min_score`.
 - If an image's detection count equals `inference.max_detections` and objects remain without a box, raise `inference.max_detections`.

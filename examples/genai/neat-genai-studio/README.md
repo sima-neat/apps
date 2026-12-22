@@ -36,9 +36,7 @@ The backend starts with no chat model loaded. Its model server serves each model
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
-
-The Studio installs and runs on the DevKit, so run every command below in a shell on the DevKit.
+Install on the Modalix DevKit, and run every command below in a shell on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -52,15 +50,14 @@ Run the remaining commands from `prebuilt-apps/`. In a new shell, run the `cd` a
 
 ## Prepare the Model
 
-`setup.sh` installs the Studio's Python environments, models, and voices. Run it once:
+`setup.sh` installs the Studio's Python environments, models, and voices. It downloads Supertonic's two compiled models from the Model Zoo, which needs your SiMa Developer Portal login. Log in once, then run `setup.sh` once:
 
 ```bash
+sima-cli login
 ${APP_DIR}/setup.sh
 ```
 
 `setup.sh` downloads the default speech-to-text model, `simaai/whisper-small-a16w8`, from SiMa's [Speech & Audio collection](https://huggingface.co/collections/simaai/speech-and-audio-models), and the RAG embedding model, `thenlper/gte-small`, into `/media/nvme/llima/models`. It installs the text-to-speech voices and the Supertonic engine, builds the default RAG database, and writes `config.local.yaml`. When it asks, pick the voice languages to install. It finishes with `Install complete.`
-
-`setup.sh` downloads Supertonic's two compiled models from the Model Zoo with `sima-cli download`. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
 The shipped `${APP_DIR}/src/common/config.yaml` holds placeholders, such as `<path-to-models-catalog-dir>` and `<path-to-asr-model-dir>`, where the model paths go. They are intentional. `setup.sh` writes `config.local.yaml` with the paths it downloaded the models to, and `run.sh` reads `config.local.yaml`, so leave the placeholders in `config.yaml` as they are.
 
@@ -93,7 +90,7 @@ A re-run of `setup.sh`, for example to add a model or a voice, writes `config.lo
 
 - If `setup.sh` ends with `Install complete, but Supertonic 3 (MLA text-to-speech) is not available: <reason>`, fix the cause that `<reason>` names, such as a failed Model Zoo download. Then run `${APP_DIR}/setup.sh` again. It keeps everything already installed. Until then, only the CPU voices speak.
 - If `setup.sh` prints `This runtime refuses <model>:`, check the runtime requirements on the model card. Then update Neat, or choose a compatible model from SiMa's Speech & Audio collection.
-- If `setup.sh` stops on a download with a refused connection, a timeout, or `429`, the problem lasts, because `setup.sh` already tries each Hugging Face download up to four times after a rate limit, a server error, or a dropped connection. Check that the DevKit reaches the hosts in [Prerequisites](#prerequisites). Behind a proxy, export `HTTPS_PROXY` first. Then run `${APP_DIR}/setup.sh` again. It keeps the files already downloaded and verified.
+- If `setup.sh` stops on a download with a refused connection, a timeout, or `429`, check that the DevKit reaches the hosts in [Prerequisites](#prerequisites), and behind a proxy export `HTTPS_PROXY`. Then run `${APP_DIR}/setup.sh` again, which keeps the files already downloaded.
 
 ## Configure
 
@@ -135,8 +132,6 @@ Open the GenAI tab in Insight:
 - If Insight cannot reach the backend, run `${APP_DIR}/run.sh status`. Then run `curl -sk https://<board-ip>:5000/health` from the machine that runs Insight.
 - The backend uses a self-signed certificate that it makes on its first start. To use your own, set `NEAT_TLS_CERT` and `NEAT_TLS_KEY` to the certificate and key files before you start `run.sh`.
 - If a model runs out of memory while it loads, `run.sh` restarts the Studio's workers to release the model memory. The surviving API reports the failure. If the API is killed too, Insight can report a lost connection instead. The Studio does not retry a load you started, so choose a smaller model once the Studio is ready again. The `run.sh` output has the details.
-- If `run.sh` itself is killed, start the Studio again. Only a supervisor outside the Studio, which your administrator sets up, can restart `run.sh` by itself.
-- If `/health` reports a voice engine with `"loaded": false` and an `error` of `accelerator-unavailable` or `load-failed`, that engine failed to load, for example Supertonic while the accelerator was unavailable. The Studio log has the details. A speech request, or choosing the engine, tries to load it again, at most every 30 s.
 
 To check the model server from a second shell on the DevKit, list its models:
 

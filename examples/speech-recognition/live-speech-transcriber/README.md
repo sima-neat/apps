@@ -57,7 +57,7 @@ sima-cli models download --id parakeet_tdt_0_6b_v3 --variant w8a16
 unzip -o models/parakeet_tdt_0_6b_v3/w8a16/parakeet_tdt_0_6b_v3_w8a16_default.zip -d models/parakeet_tdt_0_6b_v3/w8a16
 ```
 
-`unzip` puts the encoder package, `parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz`, next to the ZIP file, and beside it a `model/` folder with the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder, `predictor_cpu_int8.onnx` and `joiner_cpu_int8.onnx`. The shipped `model.id` and `model.path` already name the default model.
+`unzip` puts the encoder package, `parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz`, next to the ZIP file. Beside it, the `model/` folder holds the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder, `predictor_cpu_int8.onnx` and `joiner_cpu_int8.onnx`. The shipped `model.id` and `model.path` already name the default model.
 
 If the run fails because it cannot find `runtime_config.json` or an ONNX file, the `model/` folder is not beside the encoder package. Keep both as `unzip` lays them out.
 
@@ -89,13 +89,12 @@ Open `${APP_DIR}/src/common/config.yaml`.
 The application prints each error with the prefix `[ERR] `, which the messages below leave out.
 
 - `input.type` holds `file`, which reads the WAV file that `input.source` names.
-- `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them, each scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set `input.source` to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
+- `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them. Each is scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set `input.source` to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
 - If the run prints `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`, convert the file with `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
 - For live transcription, set `input.type` to `microphone` and `input.source` to a capture device name, such as `plughw:CARD=I3000,DEV=0`. List the names on the DevKit with `arecord -L | grep -A1 '^plughw'`.
-- If the run prints `audio open error: Device or resource busy`, another program records from the microphone, such as Insight's Test microphone. Stop that program and run again.
-- If the run prints `audio open error: No such device`, the microphone is unplugged, or `input.source` names another device. Plug in the microphone, or set `input.source` to a name that `arecord -L` lists.
-- `inference.language` holds `"auto"`, which lets Nemotron detect the spoken language. Parakeet and Fluid Speech Pro detect the language themselves and ignore the key. If Nemotron writes the text in the wrong language, set it to a code from `support/labels/nemotron_languages.txt`, such as `"en"`, `"de"`, or `"fr-CA"`. Keep the value in quotes, because YAML reads the bare Norwegian code `no` as false.
-- If the run prints `inference.language must be a string, got 'False'`, write the code in quotes, as `"no"`.
+- If `arecord` prints `audio open error: Device or resource busy`, another program records from the microphone, such as Insight's Test microphone. Stop that program and run again.
+- If `arecord` prints `audio open error: No such device`, the microphone is unplugged, or `input.source` names another device. Plug in the microphone, or set `input.source` to a name that `arecord -L` lists.
+- `inference.language` holds `"auto"`, which lets Nemotron detect the spoken language. Parakeet and Fluid Speech Pro detect the language themselves. If Nemotron writes the text in the wrong language, set it to a code from `support/labels/nemotron_languages.txt`, such as `"en"`, `"de"`, or `"fr-CA"`. Keep the code in quotes. YAML reads the bare Norwegian code `no` as false, and the run then prints `inference.language must be a string, got 'False'`.
 
 ## Run
 

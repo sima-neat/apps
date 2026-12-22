@@ -18,7 +18,7 @@ Segments whatever a text prompt names, such as a person or a red car, in one RTS
 
 ![efficientsam3-promptable-segmenter graph topology](../../../portal/assets/examples/segmentation/efficientsam3-promptable-segmenter/topology.svg)
 
-At startup, the application turns `app.prompt` into tokens with a CLIP tokenizer, and the EfficientSAM3 text encoder `Model` turns the tokens into text features once. Whenever the EfficientSAM3 `Model` has room, the application pushes it the newest frame with the text features. `MetadataSender` sends Insight the outline of the largest region of each instance, labelled with the prompt. The model segments only some of the frames, so the application sends every video frame the result of the segmented frame nearest to it in time. The outlines then follow the video and change at the model's rate.
+At startup, the application turns `app.prompt` into tokens with a CLIP tokenizer. The EfficientSAM3 text encoder `Model` then turns the tokens into text features once. Whenever the EfficientSAM3 `Model` has room, the application pushes it the newest frame with the text features. `MetadataSender` sends Insight the outline of the largest region of each instance, labelled with the prompt. The model segments only some of the frames, so the application sends every video frame the result of the segmented frame nearest to it in time. The outlines then follow the video and change at the model's rate.
 
 The application connects `RtspDecodedInput` to both `VideoSender` and the `frames` `Output` with `Graph::connect()`. One RTSP connection and one decode then feed both Insight and the application. `VideoSender` encodes the decoded frames as H.264 with `VideoSenderOptions::FromRaw`, for an H.265 stream too. The video and the outlines carry the timestamps of the same frames, so Insight draws each outline on its frame.
 
@@ -69,7 +69,7 @@ The shipped `model.path`, `../../../../../models/efficientsam3_mpk.tar.gz`, name
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. For H.265, use `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_hevc.mp4` instead.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 

@@ -74,10 +74,15 @@ If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file
 
 ## Prepare the Host Application
 
-On the host, install the Neat PCIe host development package of the card's Neat version, which `dpkg -s sima-neat` prints on the card. Use the line for the host's Ubuntu release:
+On the host, install the Neat PCIe host development package of the card's Neat version, which `dpkg -s sima-neat` prints on the card. For an Ubuntu 22.04 host:
 
 ```bash
 sima-cli neat install core/pciehost/ubuntu22/amd64@v<neat-version>
+```
+
+For an Ubuntu 24.04 host:
+
+```bash
 sima-cli neat install core/pciehost/ubuntu24/amd64@v<neat-version>
 ```
 
@@ -103,9 +108,7 @@ In the Insight Web UI, install the profile's video from the catalog:
 - `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`
 - `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`
 
-Start the video, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. The host receives the streams, so use a URL that the host can reach, not `localhost` on another machine.
-
-Check each stream from the host, or from any computer with FFmpeg:
+Start the video, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. When Insight runs on another machine, use a host and port that the host can reach, not `localhost`. Check each stream from the host, or from any computer with FFmpeg:
 
 ```bash
 ffprobe -v error \
@@ -154,13 +157,10 @@ Open `${APP_DIR}/src/common/config.local.yaml`, set `model.path` as `Prepare the
 From the root of the Apps source checkout on the host, start both programs:
 
 ```bash
-APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
 ./${APP_DIR}/run.sh --config ${APP_DIR}/src/common/config.local.yaml
 ```
 
-The launcher copies the config to the card, starts the card program at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector` under `prebuilt-apps/` on the card, waits for its graph, and then starts the host program that `Prepare the Host Application` built in `build-host-pcie`. It reaches the card as `sima@10.0.0.2` with the key `~/.ssh/sima_neat_pcie_ed25519`. To use another address, user, key, or program path, see `./${APP_DIR}/run.sh --help`.
-
-The run goes on until you stop it. Press `Ctrl-C` once. The launcher stops the host program first and the card program second.
+The launcher copies the config to the card. It starts the card program at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector` under `prebuilt-apps/` on the card and waits for its graph. Then it starts the host program that `Prepare the Host Application` built in `build-host-pcie`. It reaches the card as `sima@10.0.0.2` with the key `~/.ssh/sima_neat_pcie_ed25519`. To use another address, user, key, or program path, see `./${APP_DIR}/run.sh --help`. The run goes on until you stop it. Press `Ctrl-C` once. The launcher stops the host program first and the card program second.
 
 An error from the card names the card's copy of the config. Fix the file you passed to `run.sh`, and run it again. The launcher keeps the card program's log. Read it from the host:
 
@@ -176,7 +176,7 @@ ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@10.0.0.2 tail -n 100 tmp/pcie-high-den
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a class label on each detected object. When you stop the run, the host prints `[host] final frames_received=<n> frames_admitted=<n> frames_dropped=<n> frames_without_result=<n> results_matched=<n> metadata_sent=<n> metadata_dropped=<n>`, summed over all streams, and `results_matched` is above 0. A `frames_dropped` or `frames_without_result` above 0 is normal, because the host drops a stream's frames while its queue to the card is full and until the stream's next keyframe, and the card replaces a waiting frame with a newer frame of the same stream.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object. When you stop the run, the host prints `[host] final frames_received=<n> frames_admitted=<n> frames_dropped=<n> frames_without_result=<n> results_matched=<n> metadata_sent=<n> metadata_dropped=<n>`, summed over all streams, and `results_matched` is above 0. A `frames_dropped` or `frames_without_result` above 0 is normal. The host drops a stream's frames while its queue to the card is full and until the stream's next keyframe. The card replaces a waiting frame with a newer frame of the same stream.
 
 ## Performance
 

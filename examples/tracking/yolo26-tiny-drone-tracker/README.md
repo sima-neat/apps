@@ -69,11 +69,11 @@ If the model fails to load, check that `model.path` names the downloaded `_mpk.t
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and tracks. The Insight catalog has no video that shows drones, so use an H.264 or H.265 video of your own that shows small drones in the sky. In the Insight Web UI, open Media Sources and upload the video, or bring it in with Insight's YouTube import. Under Streaming Sources, start the video in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and tracks. The Insight catalog has no video that shows drones. Use an H.264 or H.265 video of your own that shows small drones in the sky. In the Insight Web UI, open Media Sources and upload the video, or bring it in with Insight's YouTube import. Under Streaming Sources, start the video in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 Every stream needs the same frame size and codec, because the streams share one model and one `input.codec`. For streams of different sizes, run one application per size.
 
-The application prints each error after `[ERR] `, in C++ and in Python. The messages below leave that prefix out.
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
 - If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
 - If the run stops with `detections output closed unexpectedly`, a stream ended or dropped. The message names the cause after it when the run reports one. Check that each source slot still plays and that the DevKit reaches its URL, then run again.
@@ -90,7 +90,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - If a channel shows no video or no tracks, check `output.insight.host` and the stream's two ports against the ports that Insight listens on.
 - If the run stops with `metadata send failed: <reason>`, a send failed for a reason other than a full network buffer. Check `output.insight.host` and `output.insight.metadata_port_base`.
 - If a stream's last line reads `[stream <i>] <n> metadata messages dropped`, the network buffer was full and those tracking messages did not reach Insight. The run went on without them.
-- If Insight shows the video but no tracks, check that the video shows small drones in the sky, because the model detects only drones. If drones are in view, lower `tracking.new_track_threshold`, the score a detection needs to start a track.
+- If Insight shows the video but no tracks, check that the video shows small drones in the sky, because the model detects only drones. If drones are in view, lower `tracking.new_track_threshold` and `tracking.high_score_threshold`, because a track starts only at or above both thresholds.
 - If drones get a new ID after they were hidden for a moment, raise `tracking.max_missing_frames`.
 - `inference.frames` holds 0, which runs until you press Ctrl-C. Set it to a positive number, such as 200, to stop after each stream tracked that many frames.
 

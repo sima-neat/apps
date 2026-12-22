@@ -20,7 +20,7 @@ Runs one YOLO26, YOLOv8, or YOLO11 oriented-box detector on several RTSP streams
 
 An oriented bounding box (OBB) turns with the object. It fits ships, planes, and vehicles seen from above, which an upright box would cover with mostly background. The model detects the 15 DOTA classes in `support/labels/dota15.txt`, such as plane, ship, storage tank, and small vehicle. The application pulls every result from the `detections` output and turns its rotated box tensor into rotated boxes. The result's stream ID picks the stream's `MetadataSender`, which sends the boxes to that stream's Insight channel.
 
-For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`, which keeps only the newest frames of each stream. A busy model then does not hold back any stream's source or video.
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`, which keeps only the newest frames of each stream.
 
 ## Preview
 
@@ -111,9 +111,9 @@ All streams share one model, so a slower model gives each stream fewer results p
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. No catalog video fits, because the catalog videos are filmed at street level and the model was trained on overhead images, so it finds little in them. Use a top-down aerial video, such as drone or satellite footage, in H.264, H.265, or MJPEG. In the Insight Web UI, upload the video, start it in one source slot per stream, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. No catalog video fits. The catalog videos are filmed at street level, and the model, trained on overhead images, finds little in them. Use a top-down aerial video, such as drone or satellite footage, in H.264, H.265, or MJPEG. In the Insight Web UI, upload the video, start it in one source slot per stream, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
-Every stream needs the same frame size, because the streams share one model. Use a 16:9 size, such as 1280x720 or 1920x1080, because oriented boxes need a frame that scales to the model input with whole-pixel sides.
+Use a 16:9 size, such as 1280x720 or 1920x1080, because oriented boxes need a frame that scales to the model input with whole-pixel sides.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
@@ -159,4 +159,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a rotated box and a class label on each detected object. When it stops, the application prints `[stream <i>] processed=<count>` for each stream, with the number of frames whose boxes it sent.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a rotated box and a class label on each detected object. When it stops, the application prints `[stream <i>] processed=<count>` for each stream, with the number of frames whose boxes it sent.

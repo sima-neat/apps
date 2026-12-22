@@ -20,7 +20,7 @@ Detects objects in a folder of images with YOLO26 and saves copies annotated wit
 
 The application reads the image files one at a time and sends each image to the YOLO26 `Model`. `model.build()` builds the run once, from the first image, and every image goes through that run. The application takes the boxes from the tensor that the run returns, draws each box with its label from `model.labels` and its score, and saves the image as a PNG file in `output.dir`.
 
-The application sets `preprocess.kind = Image` with `PreprocessColorFormat::BGR` and `NormalizePreset::COCO_YOLO`, so it sends each image as OpenCV reads it, at its own size, and does no resizing or normalization of its own. It also sets `BoxDecodeType::YoloV26`, so the `Model` returns the boxes in the image's pixels, and the application only draws them.
+The application sets `preprocess.kind = Image` with `NormalizePreset::COCO_YOLO`. It therefore sends each image as OpenCV reads it, at its own size, and does no resizing or normalization of its own. It also sets `BoxDecodeType::YoloV26`, so the `Model` returns the boxes in the image's pixels, and the application only draws them.
 
 ## Preview
 
@@ -81,13 +81,13 @@ Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of t
 - `yolo26l`: `../../../../../models/yolo26l/w16a16/yolo26l_w16a16_mpk.tar.gz`
 - `yolo26x`: `../../../../../models/yolo26x/w16a16/yolo26x_w16a16_mpk.tar.gz`
 
-Both languages print each error with the prefix `[ERR] `. If the model fails to load with `model archive must use .tar.gz`, `model.path` points to the downloaded ZIP file. Set it to the `_mpk.tar.gz` file that `unzip` puts next to the ZIP file.
+If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set:
+Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Resize the image to fit within 1920x1080 first. Each side is checked on its own, so a portrait image 1920 pixels tall fails too.
 - `output.dir` holds `sandbox/yolo26-object-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
@@ -115,4 +115,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>_yolo26.png` per image in `input.source`, 21 files for `assets/datasets/coco`, each with its boxes, labels, and scores drawn. The run prints `[<index>/<total>] <image file>: <count> detections -> <image>_yolo26.png` for each image and ends with `Done: <total> images processed`. An image with `0 detections` is normal when it shows none of the 80 COCO classes.
+`output.dir` holds one `<image>_yolo26.png` per image in `input.source`, 21 files for `assets/datasets/coco`. Each file shows its boxes, labels, and scores. The run prints `[<index>/<total>] <image file>: <count> detections -> <image>_yolo26.png` for each image and ends with `Done: <total> images processed`. An image with `0 detections` is normal when it shows none of the 80 COCO classes.

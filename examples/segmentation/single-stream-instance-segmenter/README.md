@@ -87,7 +87,7 @@ If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and outlines. In the Insight Web UI, install `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and outlines. In the Insight Web UI, install `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report its size or rate, set the keys that the message names, as `Configure` says.
 
@@ -100,9 +100,8 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - `input.width`, `input.height`, and `input.fps` hold `0`, so the application reads each value from the RTSP stream. Set a value only for a stream that does not report it. The application uses a value set here as it is, so it must match the stream.
 - `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
 - `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. To show the stream on another channel, add the channel's number to both ports.
-- If Insight shows the video but no outlines, check `output.insight.metadata_port_base` against the metadata port of the Insight channel.
 - If the run ends with `<count> metadata messages dropped`, the socket buffer was full and the outlines of that many frames did not reach Insight. The run went on with the next frame.
-- If Insight shows the video without outlines on the objects in view, lower `inference.min_score`. A smaller model finds fewer objects at the shipped value.
+- If Insight shows the video but no outlines, check `output.insight.metadata_port_base` against the metadata port of the Insight channel. If the port is right, lower `inference.min_score`.
 - If duplicate outlines remain on one object, lower `inference.nms_iou`.
 - If a crowded frame shows fewer outlines than objects, raise `inference.max_detections`, the number of instances the application keeps per frame.
 - If the closing line counts segments over the metadata budget, a frame held more outlines than fit in 32 KB of metadata. The application left out the outlines with the lowest scores, and the run went on.
@@ -128,4 +127,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the video of the stream with an outline and a class label on each detected instance. When the run stops, it prints `sent <results> results to Insight, <left-out> segments over the metadata budget`, where `<results>` is above 0 and `<left-out>` stays at or near 0.
+The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the video of the stream. Each detected instance has an outline and a class label. When the run stops, it prints `sent <results> results to Insight, <left-out> segments over the metadata budget`, where `<results>` is above 0 and `<left-out>` stays at or near 0.

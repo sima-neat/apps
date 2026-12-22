@@ -18,9 +18,7 @@ Runs one YOLO26 detector across 20, 30, or 60 RTSP streams and sends synchronize
 
 ![high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/high-density-multi-stream-object-detector/topology.svg)
 
-For each stream, `SimaDecode` decodes the frames for the YOLO26 `Model` that every stream shares. The application pulls the model's results from its `Output`, makes boxes from the tensor, and the stream's `MetadataSender` sends them to that stream's Insight channel.
-
-For each camera, `Graph::connect()` connects one RTSP source to two branches. One sends the encoded video directly to Insight through `VideoSender`. The other decodes the video and sends frames to the detector shared across streams. Both branches use one RTSP connection per camera, and the video is not re-encoded for Insight.
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared YOLO26 `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`, which keeps only the newest frame of each stream. The application pulls the model's results from its `Output`, makes boxes from the tensor, and the stream's `MetadataSender` sends them to that stream's Insight channel.
 
 The three profiles run the same application and model:
 
@@ -84,9 +82,7 @@ In the Insight Web UI, install the profile's video from the catalog:
 - `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`
 - `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`
 
-For H.265, use the file of the same name that ends in `_hevc.mp4`. Start the video, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. Use a host and port that the DevKit can reach, not `localhost`.
-
-The application starts all streams together, so start every stream before you run it. If channels do not start, check that every stream was reachable before the start, and restart the application after you restart a stream.
+For H.265, use the file of the same name that ends in `_hevc.mp4`. Start the video, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. The application starts all streams together, so start every stream before you run it. If channels do not start, check that every stream was reachable before the start, and restart the application after you restart a stream.
 
 Check each stream before the run. A Modalix DevKit does not ship `ffprobe`, so run this from the machine that hosts the streams or from any computer with FFmpeg:
 
@@ -99,8 +95,6 @@ ffprobe -v error \
 ```
 
 The result must report the codec that `input.codec` names, `1280x720`, the profile's FPS, and `has_b_frames=0`.
-
-Every stream needs the same frame size, because the streams share one model.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
@@ -128,10 +122,15 @@ Pick the profile's config. The 20-stream profile uses `config.yaml`:
 CONFIG="$APP_DIR/src/common/config.yaml"
 ```
 
-For 30 or 60 streams, use one of these instead:
+For 30 streams, use this config instead:
 
 ```bash
 CONFIG="$APP_DIR/src/common/config-30x720p20fps.yaml"
+```
+
+For 60 streams, use this config instead:
+
+```bash
 CONFIG="$APP_DIR/src/common/config-60x720p10fps.yaml"
 ```
 
@@ -153,4 +152,4 @@ The run goes on until you stop it with Ctrl-C.
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a class label on each detected object. A frame with no object shows no box, and the application writes no file.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object. A frame with no object shows no box, and the application writes no file.

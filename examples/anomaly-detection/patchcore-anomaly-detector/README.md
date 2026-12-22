@@ -31,7 +31,7 @@ In the RTSP graph, the application connects one `RtspEncodedInput` to both `Sima
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- For the shipped `input.type: rtsp`, [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach, a video of your part, and known-good images of the same part from the same camera. `Configure` names the Insight host and ports.
+- For the shipped `input.type: rtsp`, [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach, a video of your part, and known-good images of the same part. `Configure` names the Insight host and ports.
 - For `input.type: image_dir`, the bundled images under `assets/datasets/patchcore/` build the memory bank and serve as the input, so this mode needs nothing more.
 
 ## Install Apps
@@ -100,14 +100,14 @@ bank=<patches> patches from <images> images threshold=<threshold> patch_threshol
 
 Build the bank again whenever `model.path`, the part, the camera, or an `app.` setting other than `app.memory_bank_dir` changes.
 
-- If every frame of the stream is flagged, build the bank from known-good images taken with that camera, at the framing you run with. PatchCore expects a fixed camera and a steady scene, and camera motion and lighting changes raise every score.
+- If every frame of the stream is flagged, hold the camera and the scene steady, because camera motion and lighting changes raise every score.
 - If known-good parts in a busy or varied scene are flagged, raise `app.coreset_ratio` and build the bank again. Scoring time per frame grows with the bank.
 
 ## Prepare the Input
 
-The shipped `input.type: rtsp` reads an RTSP stream that [Insight](https://developer.sima.ai/software/tools/insight/) hosts. No catalog video fits, because the stream must show the part that the memory bank was built from. Use a video of that part, taken with the same camera, framing, and lighting as the bank's images, in H.264, H.265, or MJPEG. In the Insight Web UI, upload the video, start it as a streaming source, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+The shipped `input.type: rtsp` reads an RTSP stream that [Insight](https://developer.sima.ai/software/tools/insight/) hosts. No catalog video fits, because the stream must show the part that the memory bank was built from. Use a video of that part in H.264, H.265, or MJPEG. In the Insight Web UI, upload the video, start it as a streaming source, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
-The run prints each error on stderr with the prefix `[ERR] `, in C++ and in Python. The quotes below leave the prefix out.
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
 - If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height`, check the URL from the DevKit. If the stream plays but does not report its size, set `input.width` and `input.height`.
 
@@ -148,4 +148,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-With `input.type: rtsp`, the Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the stream with each defect outlined and labelled `anomaly` with its confidence, and a normal frame shows no outline. With `input.type: image_dir`, `output.dir` holds one image per input image, under the same file name, and only an anomalous image has red outlines. With the bundled `images/`, the run prints `scratch_<n>.png: ANOMALOUS score=<score> threshold=<threshold> regions=<regions>` for each scratched image and `plain_0.png: normal score=<score> threshold=<threshold> regions=0` for the plain one.
+With `input.type: rtsp`, the Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the stream with each defect outlined and labelled `anomaly` with its confidence. A normal frame shows no outline. With `input.type: image_dir`, `output.dir` holds one image per input image, under the same file name, and only an anomalous image has red outlines. With the bundled `images/`, the run prints `scratch_<n>.png: ANOMALOUS score=<score> threshold=<threshold> regions=<regions>` for each scratched image and `plain_0.png: normal score=<score> threshold=<threshold> regions=0` for the plain one.

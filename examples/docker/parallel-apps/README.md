@@ -31,7 +31,6 @@ Each container mounts the DevKit's installed Neat and system libraries read-only
 - The Neat SDK set up with your Modalix DevKit (`sima-cli sdk setup --devkit <devkit-ip>`). This sets up the SDK's container registry and the `dk` commands that reach the DevKit.
 - Neat Core 0.6.0 or newer on the DevKit, the Core that the installed Apps bundle was built against. `Install Apps` offers to install it. An older Core identifies the board from `/proc/device-tree`, which Docker hides.
 - If every application exits with `closed owned platform capability unavailable`, the installed Core predates container support. Update Core on the DevKit and in the SDK.
-- If an application runs on the DevKit but fails to open the MLA in a container, update the DevKit with `sima-cli update`.
 - Docker on the DevKit. If it is missing, `dk container setup` installs it.
 - An H.264 video of your own that shows small drones in the sky, for the drone tracker. `Prepare the Input` names the catalog videos for the other five applications.
 - [Insight](https://developer.sima.ai/software/tools/insight/) with at least six channels, reachable from the DevKit. `Configure` names its host and ports. Running Insight on the DevKit itself is the most reliable choice, because the applications then send to `127.0.0.1`.
@@ -89,7 +88,7 @@ mkdir -p models/neat-blazepose/yolo26m/w8a8
 cp models/neat-tracking/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz models/neat-blazepose/yolo26m/w8a8/
 ```
 
-Six applications share one MLA, so this example uses the `w8a8` segmentation model, with 8-bit integer weights and activations, instead of the `w16a16` BF16 build that its config ships with. Set `model.path` in `examples/segmentation/single-stream-instance-segmenter/src/common/config.yaml` to `../../../../../models/yolo26m_seg/w8a8/yolo26m_seg_w8a8_mpk.tar.gz`, the `w8a8` package downloaded above. Every other config already names its model.
+Six applications share one MLA. So this example uses the `w8a8` segmentation model, with 8-bit integer weights and activations, instead of the `w16a16` BF16 build that its config ships with. Set `model.path` in `examples/segmentation/single-stream-instance-segmenter/src/common/config.yaml` to `../../../../../models/yolo26m_seg/w8a8/yolo26m_seg_w8a8_mpk.tar.gz`, the `w8a8` package downloaded above. Every other config already names its model.
 
 To use another model anywhere, follow that example's README and place the file in the container's folder, keeping the path its config names.
 
@@ -124,7 +123,7 @@ Each image holds a copy of its example's `src/common/config.yaml`, the file `exa
 - `input.source` holds `rtsp://<rtsp-source-ip>:<port>/<stream-name>` in the segmentation and detection configs. Set it to the container's RTSP URL from `Prepare the Input`.
 - In the other four configs, `input.source` is a list of placeholders, from `<rtsp-url-1>` on. Set the first entry to the container's RTSP URL and delete the other entries, so every container drives one stream.
 - `output.insight.host` holds `<insight-host-ip>`. Set it to `127.0.0.1` when Insight runs on the DevKit, otherwise to the address of the Insight host as the DevKit reaches it.
-- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`, in all six configs. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. To show the stream on another channel, add the channel's number to both ports. Add each container's channel from the table, so each application has a channel of its own.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`, in all six configs. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Then add the container's channel from the table to both ports, so each application has a channel of its own.
 - If two applications appear on one Insight channel, their configs use the same Insight ports.
 - The config is copied into the image, so after a config change run `build` and `deploy` again.
 - If a container exits at startup, read its log with `dk container logs <container>`. The application reports configuration and model errors as it does in a normal run. After a config edit, the usual cause is a `model.path` that resolves outside `/apps`.

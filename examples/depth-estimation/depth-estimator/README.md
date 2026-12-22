@@ -20,7 +20,7 @@ Estimates the depth of every image in a folder with Depth Anything 3 Small, and 
 
 The application reads the image files one at a time and sends each image to the Depth Anything 3 Small `Model` with `model.run()`, which waits for the image's outputs. The `Model` returns two maps the size of its input: `depth`, and `depth_conf`, the model's confidence in each depth value. The application draws three panels side by side and saves them as one PNG file in `output.dir`: the part of the image the model saw, the depth in the Inferno colormap with nearer points brighter, and the confidence in gray with higher confidence brighter. It scales both maps within each image, so a brightness compares only within one image.
 
-The application sets `preprocess.kind = Image` with `PreprocessColorFormat::BGR`, `ResizeMode::Crop`, and `NormalizePreset::ImageNet`, so it sends each image as OpenCV reads it, at its own size, and does no resizing or normalization of its own. `ResizeMode::Crop` scales each image until it covers the model input and cuts out the center, with no padding.
+The application sets `preprocess.kind = Image` with `ResizeMode::Crop` and `NormalizePreset::ImageNet`, so it sends each image as OpenCV reads it, at its own size, and does no resizing or normalization of its own. `ResizeMode::Crop` scales each image until it covers the model input and cuts out the center, with no padding.
 
 ## Preview
 
@@ -68,13 +68,13 @@ done
 
 To use the 378 x 504 model, set `model.path` in `${APP_DIR}/src/common/config.yaml` to `../../../../../models/depth_anything_3_small_1view_378x504/w8a16/depth_anything_3_small_1view_378x504_w8a16_mpk.tar.gz`. A relative `model.path` starts at the config file.
 
-Both languages print each error with the prefix `[ERR] `, which the messages below leave out. If the model fails to load with `model archive must use .tar.gz`, `model.path` points to the downloaded ZIP file. Set it to the `_mpk.tar.gz` file that `unzip` puts next to the ZIP file. If the run prints `expected depth and depth_conf outputs, got <n> tensors`, `model.path` names a model other than Depth Anything 3 Small. Set it to one of the packages in the table.
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file. If the run prints `expected depth and depth_conf outputs, got <n> tensors`, `model.path` names a model other than Depth Anything 3 Small. Set it to one of the packages in the table.
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml`. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with `input width <w> exceeds configured capacity 1920` or `input height <h> exceeds configured capacity 1080`. Each side is checked on its own, so a portrait image 1920 pixels tall fails too. Resize the image to fit within 1920 x 1080 first. For the Python application, you can instead set `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in `model_options()` of `${APP_DIR}/src/python/main.py` to the size of your largest image.
 - `output.dir` holds `sandbox/depth-estimator`, the folder for the depth PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the depth PNG files as input.
@@ -99,4 +99,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>.png` per image in `input.source`, 21 files for `assets/datasets/coco`, each 1512 x 280 pixels with the 280 x 504 model or 1512 x 378 pixels with the 378 x 504 model. The run prints `[<index>/<total>] <image file> -> <image>.png` for each image and ends with `Done: <total> images -> <output.dir>`. At startup, both languages print `[WARN] Model preprocess planner produced <N> advisory messages`, which is normal, because the `Model` takes the resize size from the model package.
+`output.dir` holds one `<image>.png` per image in `input.source`, 21 files for `assets/datasets/coco`. Each file is 1512 x 280 pixels with the 280 x 504 model or 1512 x 378 pixels with the 378 x 504 model. The run prints `[<index>/<total>] <image file> -> <image>.png` for each image and ends with `Done: <total> images -> <output.dir>`.

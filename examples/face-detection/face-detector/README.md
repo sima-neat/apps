@@ -20,7 +20,7 @@ Finds faces in a folder of images with RetinaFace, then saves annotated results 
 
 The application reads the image files one at a time and sends each image to the RetinaFace `Model` with `model.run()`, which returns the model's 9 output tensors. The application turns the tensors into faces, each with a box, a score, and five landmarks, and drops weak and duplicate faces. It draws each face on a copy of the image and saves the copy as a PNG file in `output.dir`.
 
-The application sets `preprocess.kind = Image` with `PreprocessColorFormat::BGR` as input and output and `ResizeMode::Letterbox`, so it sends each image as OpenCV reads it, at its own size, and does no resizing of its own. It also sets fixed source arithmetic with `rescale_factor = 1`, so the `Model` subtracts RetinaFace's BGR mean from the pixel values, as RetinaFace was trained, and the application does no normalization of its own.
+The application sets `preprocess.kind = Image` with `ResizeMode::Letterbox`, so it sends each image as OpenCV reads it, at its own size, and does no resizing of its own. The `Model` also normalizes the pixel values as RetinaFace was trained, so the application does no normalization of its own.
 
 ## Preview
 
@@ -68,9 +68,9 @@ The shipped `model.path`, `../../../../../models/retinaface_mobilenet25_mod_0_mp
 
 Open `${APP_DIR}/src/common/config.yaml`. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
-- `inference.input_max_width` and `inference.input_max_height` hold `3840` and `2160`, the largest image the model accepts. Each side is checked on its own. Raise both for larger images.
+- `inference.input_max_width` and `inference.input_max_height` hold `3840` and `2160`, the largest image the model accepts. Each side is checked on its own.
 - If the run prints `[ERR] <image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height (<max-width>x<max-height>)`, raise both keys to at least the image's size, such as 4032 x 4032 for 4032 x 3024 phone photos in either orientation. The run goes on with the next image, writes no PNG file for that image, and exits with code 1.
 - `output.dir` holds `sandbox/face-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
 - If faces you expect have no box, lower `inference.min_score`.
