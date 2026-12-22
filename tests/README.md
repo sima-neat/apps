@@ -444,7 +444,6 @@ python3 -m pytest \
 - `SIMANEAT_TEST_RTSP_H265_URLS` (comma-separated RTSP H.265 URLs)
 - `SIMANEAT_TEST_RTSP_MJPEG_URL` (single RTSP MJPEG stream URL)
 - `SIMANEAT_TEST_RTSP_MJPEG_URLS` (comma-separated RTSP MJPEG URLs)
-- `SIMANEAT_TEST_RTSP_FACES_URL` (the face stream for the face-recognizer e2e, see [The face stream](#the-face-stream). When it is unset, the face case does not run, and `--strict` still passes.)
 - `SIMANEAT_TEST_HTTP_MJPEG_URL` (single HTTP MJPEG stream URL)
 - `SIMANEAT_TEST_HTTP_MJPEG_URLS` (comma-separated HTTP MJPEG URLs)
 - `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` (folder of the container images the Docker e2e loads, one `<container>.tar` per container, see [Container images](#container-images). When it is unset, the Docker e2e skips and `--strict` fails.)
@@ -470,24 +469,12 @@ Streaming e2e tests require live reachable sources at test time:
 - `multi-stream-object-detector` (C++/Python)
 - `multi-stream-tracker` (C++/Python)
 - `docker/parallel-apps` (Python): the tracker's container, on a DevKit with Docker
-- `face-recognizer` (C++/Python): the H.264 and H.265 streams, and the face stream below when it is set
 
 Use [Insight](https://developer.sima.ai/software/tools/insight/) to install
 videos directly from its catalog or through YouTube support. Start the required
 streams and set their source URLs in the corresponding test environment
 variables. Strict single-stream coverage uses H.264 RTSP, MJPEG RTSP, and HTTP
 MJPEG URLs.
-
-### The face stream
-
-The face-recognizer e2e test needs a stream that shows the people of its gallery.
-`examples/face-recognition/face-recognizer/tests/make-face-stream.sh <apps root> <out.mp4>`
-builds it with FFmpeg from three images in `assets/datasets/faces/`. The result is 20 s of
-1280x720 H.264 at 30 fps, with no B-frames and a keyframe every second. The repository holds no
-video. Serve the file on an RTSP server, such as Insight's, and set `SIMANEAT_TEST_RTSP_FACES_URL`
-to its URL. The face case builds its gallery from two of the same images. It proves the pipeline,
-not the recognition of a new photo of a person. Without the variable, the face-recognizer e2e runs
-only on the H.264 and H.265 streams.
 
 ## Two-Stage Vulcan CI
 
