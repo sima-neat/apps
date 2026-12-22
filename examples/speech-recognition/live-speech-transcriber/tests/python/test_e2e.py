@@ -2,11 +2,11 @@
 and the default model reads the microphone SIMANEAT_TEST_MICROPHONE names until it is stopped.
 
 tests/test-scope.yaml names the packages, and scripts/download_models.sh stages each one under the
-models folder as the README unzips it, `<name>/w8a16/`. A pull request run uses Parakeet; a run
-with SIMANEAT_APPS_TEST_MODEL_VARIANTS=1 adds the Nemotron and Fluid Speech Pro packages, and the
-transcription test runs once per package. Run them through tests/test.sh, which also installs
-onnxruntime and tokenizers from the example's requirements.txt. The packages need sima-cli 2.1.25
-or newer, the first release whose download policy accepts them.
+models folder as the README unzips it, `<name>/w8a16/`. A pull request run uses Parakeet and
+Nemotron 80 ms; a run with SIMANEAT_APPS_TEST_MODEL_VARIANTS=1 adds Nemotron 320 ms and the Fluid
+Speech Pro packages, and the transcription test runs once per package. Run them through
+tests/test.sh, which also installs onnxruntime and tokenizers from the example's requirements.txt.
+The packages need sima-cli 2.1.25 or newer, the first release whose download policy accepts them.
 """
 
 from __future__ import annotations
