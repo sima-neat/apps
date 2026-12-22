@@ -171,11 +171,11 @@ Every profile kept up with its streams on a DevKit with 8 GB and the accelerator
 
 | Profile | Frames sent per second | Messages per second | CPU without a ROS subscriber | CPU with one on every topic |
 | --- | ---: | ---: | ---: | ---: |
-| 20 streams at 30 FPS | 600 | 600 | 510% | 590% |
-| 30 streams at 20 FPS | 600 | 598 | 475% | 540% |
-| 60 streams at 10 FPS | 600 | 600 | 590% | 660% |
+| 20 streams at 30 FPS | 600 | at least 600 | 510% | 590% |
+| 30 streams at 20 FPS | 600 | at least 598 | 475% | 540% |
+| 60 streams at 10 FPS | 600 | at least 600 | 590% | 660% |
 
-100% is one CPU core, and the DevKit has eight. The subscribers received every message. The native example gave the same rates with the same CPU use, so ROS costs little here, because a message holds only the boxes.
+100% is one CPU core, and the DevKit has eight. The rates hold with and without subscribers, and the subscribers received every message. The native example gave the same rates with the same CPU use, so ROS costs little here, because a message holds only the boxes.
 
 With 28 streams at 30 FPS, more than the model can process, the node sent 655 messages per second without a ROS subscriber and 644 with one on every topic. Subscribe only to the streams you need.
 
