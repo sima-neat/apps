@@ -1,6 +1,6 @@
 ---
 name: apps-write-readme
-description: Write, rewrite, or review Neat example READMEs so a customer can follow each in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
+description: Writes, rewrites, and reviews Neat example READMEs so a customer can follow each in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
 ---
 
 # Write an Example README
@@ -138,7 +138,7 @@ Each item names where its text goes instead.
   what Core does or does not do. Write what the application does.
 - **Sections the contract does not list.** When you rewrite an existing README, handle each
   such section as the list below says, because the
-  [contract](../../../CONTRIBUTING.md#readme-contract) says a rewritten README adds none:
+  [contract](../../../CONTRIBUTING.md#readme-contract) says which ones a rewritten README keeps:
   - `Troubleshooting`: each fix goes in the step where its failure happens, as
     [Fixes beside a step](#section-notes) says. Delete the rest.
   - `Source Files` and `Development From Source`: delete them, because
@@ -150,10 +150,8 @@ Each item names where its text goes instead.
     host and ports in `Configure`.
   - `Performance` in another place: move it after `Expected Result` and keep it as
     [Section notes](#section-notes) says, or move its figures to the pull request.
-  - `Prepare the Memory Bank`, `Prepare the VLM`,
-    `Prepare the Host Application`, `Output Metadata`, `API`, `Container Settings`, and
-    `Use Your Own Model`: leave each as it is, under its name, and ask in the pull request
-    description where it belongs.
+  - `Output Metadata`, `API`, `Container Settings`, and `Use Your Own Model`: leave each as
+    it is, under its name, after `Expected Result`.
 
 ## Section notes
 
@@ -203,7 +201,7 @@ These notes add to the contract and do not repeat it.
   lists the sources and what the section names.
 - `Prepare the Input`: write it only when the run reads an input that must be prepared first,
   such as an RTSP stream from the Insight catalog, with the commands that prepare it. Other
-  `Prepare` sections stay as **Sections the contract does not list** says.
+  `Prepare` sections stay as [Keep](#keep) says.
 - `Configure`: write one bullet per key the customer must set, such as a host, a URL, an input,
   or a placeholder in the config other than `model.path`. Name the inputs the contract asks
   for, and, for an example that sends to Insight, the host and ports that `sima-run-example`

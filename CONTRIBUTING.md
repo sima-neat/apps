@@ -78,7 +78,9 @@ and no later section repeats it.
 A README also keeps, after `Prepare the Model` and before `Configure`, each
 `Prepare` section that makes a file the run reads, such as `Prepare the Memory Bank`,
 `Prepare the VLM`, or `Prepare the Host Application`. An existing README keeps its
-other sections until it is rewritten. A new or rewritten README adds no other.
+other sections until it is rewritten. A rewritten README keeps its
+reference sections, such as `Output Metadata` or `API`, after `Expected Result`. A
+new README adds no other section.
 
 Keep each section minimal and precise. `Concept` starts with the one- or
 two-sentence portal summary, then shows the graph topology as an image,
