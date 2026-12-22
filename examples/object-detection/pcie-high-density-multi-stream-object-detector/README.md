@@ -157,6 +157,7 @@ Open `${APP_DIR}/src/common/config.local.yaml`, set `model.path` as `Prepare the
 From the root of the Apps source checkout on the host, start both programs:
 
 ```bash
+APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
 ./${APP_DIR}/run.sh --config ${APP_DIR}/src/common/config.local.yaml
 ```
 
