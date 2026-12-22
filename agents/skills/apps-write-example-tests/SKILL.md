@@ -101,6 +101,23 @@ model switched off, as `app.describe: false` does, and assert what the README pr
 it, because that needs no model. Unit tests of the code that calls the model run it against a
 stand-in with the model's `run()`, so they need no MLA.
 
+## When the example runs on ROS 2
+
+CI DevKits have no ROS 2, so `tests/test-scope.yaml` sets `enabled: false` for the end-to-end
+suites with that reason, and the pull request records a run by hand on a DevKit that has it.
+CI still runs the unit tests, so they import only files that import neither `rclpy` nor a
+message package: put logic worth a unit test in `utils/` or `support/python/`.
+
+- Source ROS 2 before the Neat environment, and set `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, because
+  ROS 2 adds pytest plugins to the path that fail to load there.
+- Start `ros2 launch` with `stdin=subprocess.DEVNULL`, and stop it with one `SIGINT` to its own
+  process: without a terminal on its input, it passes the signal on to its nodes. A signal to the process group reaches each node twice, and the second
+  one can end a node while it exits. Then assert that the output holds each node's last line and
+  not `has died`.
+- Assert what ROS adds: each topic's messages arrive, a result carries the header of its input,
+  a late subscriber gets the last value of a transient local topic, and an input topic receives
+  from a reliable and from a best effort publisher, because a mismatch raises no error.
+
 ## Where other checks live
 
 - The shared config reader's missing keys, mistyped and unset values, and unknown table values

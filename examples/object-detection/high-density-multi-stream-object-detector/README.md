@@ -38,7 +38,7 @@ The three checked-in profiles use the same application and model:
 | `config-30x720p20fps.yaml` | 30 | 1280×720 at 20 FPS | 20 FPS |
 | `config-60x720p10fps.yaml` | 60 | 1280×720 at 10 FPS | 10 FPS |
 
-The target rate applies to both Insight video and detection metadata after startup. Each profile needs about 600 aggregate FPS, and none is yet validated to sustain its target: a C++ run of the 30-stream profile measured 18.6 to 20.2 FPS per channel.
+The target rate applies to both Insight video and detection metadata after startup. Each profile needs about 600 aggregate FPS. On a DevKit with the accelerator (MLA) at 1 GHz, the Python version sent at least 598 detection messages per second in each profile over 25 seconds. A C++ run of the 30-stream profile measured 18.6 to 20.2 FPS per channel.
 
 ## Preview
 

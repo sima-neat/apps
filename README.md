@@ -93,11 +93,12 @@ examples/<category>/<example>/
 └── src/python/              Python source and requirements.txt
 ```
 
-Each entrypoint, `src/cpp/main.cpp` or `src/python/main.py`, shows graph
-construction, model loading, execution, and teardown with the public Neat API
-and no wrappers. The C++ and Python implementations use the same models,
-thresholds, and outputs. Applications with live output send video and metadata
-to [Insight](https://developer.sima.ai/software/tools/insight/), the Neat
+Each entrypoint, `src/cpp/main.cpp`, `src/python/main.py`, or each node's file in
+an example of several ROS 2 nodes, shows graph construction, model loading,
+execution, and teardown with the public Neat API and no wrappers. The C++ and
+Python implementations use the same models, thresholds, and outputs. Applications
+with live output send video and metadata to
+[Insight](https://developer.sima.ai/software/tools/insight/), the Neat
 visualization UI.
 
 ## Install Apps

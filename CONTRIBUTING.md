@@ -18,13 +18,17 @@ Required:
 - `src/host/` for a second program that runs on the PC a PCIe card is plugged into
 - matching files under `tests/cpp/` or `tests/python/` for enabled coverage
 
+An example of several ROS 2 nodes has one entrypoint per node, `src/python/<node>_node.py`,
+and `src/python/app.launch.py`, which starts them, instead of `src/python/main.py`.
+
 Do not add legacy root-level paths such as `main.py`, `main.cpp`, `common/`,
 `python/`, or `cpp/`.
 
 ## Implementation
 
 Prefer both C++ and Python for standard runtime examples. Python-only examples
-are appropriate for GenAI UI, benchmarking, orchestration, and tooling.
+are appropriate for GenAI UI, benchmarking, orchestration, tooling, and ROS 2
+nodes.
 
 Keep the Neat Library flow visible in each entrypoint, or in each model's class where an
 example picks between models with different orchestration. Readers should be able to

@@ -11,7 +11,8 @@ Place each piece of code by the first question it answers yes to:
 1. Does it create a `Model`, set a Neat option, build a Neat tensor, add or connect a graph
    node, build a `Run`, or push to or pull from one? It is part of the Neat flow and goes in
    the entrypoint, `src/python/main.py` and `src/cpp/main.cpp`, even when other examples hold
-   the same lines.
+   the same lines. In an example of several ROS 2 nodes, the entrypoint is each node's file,
+   which `CONTRIBUTING.md` "Example Layout" names.
 
    Exception: when `model.id` chooses between models whose orchestration differs, such as how
    each splits its input, carries state between calls, and decodes its outputs, each model gets
@@ -69,7 +70,8 @@ Place each piece of code by the first question it answers yes to:
   It also copies each `assets/datasets/<folder>` that the example's files name. A dataset path
   built in code is missing from a fetched example. A new top-level folder that
   `cmake/Packaging.cmake` ships is missing too, until `scripts/get-example.sh` names it in its
-  folder list.
+  folder list. An example's name is unique across categories, because the script finds a bare
+  name in any category.
   The script refuses an example whose files other than `README.md` name another example as
   `<category>/<name>`, because that example needs the whole bundle.
 - Every label file lives in `support/labels/`, named for its class set, even when only one

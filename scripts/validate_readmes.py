@@ -25,6 +25,7 @@ VALID_CATEGORIES = {
     "genai",
     "speech-recognition",
     "multi-model",
+    "ros2",
     "throughput",
     "docker",
 }
