@@ -126,6 +126,7 @@ Parakeet adds words after each encoder call, every 2 s of audio, and Nemotron ev
 - `inference.language: unknown value '<code>' for nemotron`: Nemotron does not support that language. Use a code from the file the error names, such as `en`, or `auto`.
 - `No such file or directory` for `runtime_config.json` or an ONNX file: keep the `model/` folder beside the encoder package, as the ZIP file unpacks them.
 - `No module named 'onnxruntime'` or `'tokenizers'`: install `requirements.txt` into the `pyneat` environment.
+- `'tokenizers.Tokenizer' object has no attribute 'decode'`: the environment has tokenizers 1.0 or newer. Install `requirements.txt` again, which installs a tokenizers release below 1.0.
 - `audio open error: Device or resource busy`: another program records from the microphone, such as Insight's Test microphone. Stop it and run again.
 - `audio open error: No such device`: the microphone is unplugged, or `input.source` names another device. List the names with the `arecord -L` command above.
 

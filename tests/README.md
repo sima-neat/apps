@@ -292,6 +292,7 @@ tests/
     e2e_config.py      # shared example-config and output helpers
     insight_receiver.py # receives a multi-stream run's video and metadata as Insight
     pytest_fixtures.py # shared pytest fixture implementations
+    speech_sample.py   # phrases every speech model writes for the shipped sample
     test_scope.py      # test-scope validation and query helper
   harness/
     test_output_assertions.py  # harness self-tests; run by test.sh --unit
@@ -299,6 +300,7 @@ tests/
     test_config_cases.py       # self-tests for the shared config-test helpers
     test_fake_run.py           # self-tests for the scripted run
     test_model_variants.py     # self-tests for per-model e2e generation
+    test_speech_sample.py      # self-tests for the shared transcript check
   scripts/
     test_*_contract.py         # repository contract tests; need a source checkout,
                                # run with: pytest -c tests/pytest.ini tests/scripts
@@ -448,7 +450,7 @@ python3 -m pytest \
 - `SIMANEAT_TEST_HTTP_MJPEG_URLS` (comma-separated HTTP MJPEG URLs)
 - `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` (folder of the container images the Docker e2e loads, one `<container>.tar` per container, see [Container images](#container-images). When it is unset, the Docker e2e skips and `--strict` fails.)
 - `SIMANEAT_TEST_USB_CAMERA` (USB camera ID from `usb_camera_ids()`; runs the single-stream `usb_camera` and `usb_camera_yuyv` e2e cases on a DevKit with a camera that lists MJPEG 1280x720 and YUYV 640x480 at 30 fps; unset, the C++ cases skip and the Python cases are not collected, with a warning, so `--strict` passes)
-- `SIMANEAT_TEST_MICROPHONE` (ALSA capture device from `arecord -L`; runs the live-speech-transcriber microphone e2e on a DevKit with a microphone; unset, the case skips)
+- `SIMANEAT_TEST_MICROPHONE` (ALSA capture device from `arecord -L`; runs the live-speech-transcriber microphone e2e on a DevKit with a microphone; unset, the case is not collected, so `--strict` passes)
 - `SIMANEAT_APPS_TEST_TIMEOUT_MS` (default: `180000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS` (high-density receiver warmup progress timeout, default: `90000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_STREAM_PROGRESS_TIMEOUT_MS` (high-density receiver measurement progress timeout, default: `30000`)

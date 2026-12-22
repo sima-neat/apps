@@ -103,8 +103,9 @@ measures it, so never write that one works or delivers every frame. The customer
 ## Download it
 
 - `sima-cli models download --id <model-id> --variant <variant>` reads the `main` branch. It
-  writes `models/<model-id>/<variant>/<model-id>_<variant>_default.zip`.
-- Unpack it with `unzip -o <zip> -d models/<model-id>/<variant>` and load the
+  writes `models/<model-id>/<variant>/<model-id>_<variant>_default.zip` for compiled model
+  packages, or a model folder directly for LLiMa models.
+- Unpack a ZIP with `unzip -o <zip> -d models/<model-id>/<variant>` and load the
   `<model-id>_<variant>_mpk.tar.gz` inside, not the ZIP.
   A model with several parts holds one `<model-id>_<variant>_<part>_mpk.tar.gz` for each
   part, beside the files its page names.
