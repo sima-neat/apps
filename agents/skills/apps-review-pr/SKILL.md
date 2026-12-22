@@ -51,14 +51,19 @@ Use isolated examples for actions that would change external state. Distinguish 
   only justified scope. Compared with the nearest shipped example, it has one entrypoint per
   language, one config, and at most one controller or UI.
 - **Simplest form:** every helper, abstraction, dependency, graph, process, and compatibility
-  path has a stated reason. For each guard or fallback, name how a customer following the
-  README reaches the state it handles, and report the ones nobody reaches. For each
-  simplification you propose, show the code to change and the behavior it keeps. Keep guards
-  for failures a customer can hit. Report code that a second example or test repeats outside
-  the Neat flow, and name the place "Where code goes" gives it. Repeated Neat-flow lines in
-  entrypoints are expected.
+  path has a stated reason. Use existing CLIs and APIs directly instead of wrapping them,
+  re-implementing checks they already guarantee, or reinstalling tools the environment already
+  provides. Reject code that adds only marginal value over what the underlying tool or tests
+  already cover. For each guard or fallback, name how a customer following the README reaches
+  the state it handles, and report the ones nobody reaches. For each simplification you
+  propose, show the code to change and the behavior it keeps. Keep guards for failures a
+  customer can hit. Report code that a second example or test repeats outside the Neat flow,
+  and name the place "Where code goes" gives it. Repeated Neat-flow lines in entrypoints are
+  expected.
 - **Code:** the entrypoints, `utils/`, and tests follow `agents/coding-style.md`, and every
-  piece of code sits where `agents/rules.md` "Where code goes" places it. Report each comment
+  piece of code sits where `agents/rules.md` "Where code goes" places it. Report a class per
+  model under the exception to "Where code goes" #1 when the models' orchestration does not
+  really differ. Report each comment
   that restates the code, runs past two lines, or carries evidence that belongs in the pull
   request or a Core API page.
 - **Behavior:** the example meets `agents/rules.md` "Behavior": matched languages, Insight for

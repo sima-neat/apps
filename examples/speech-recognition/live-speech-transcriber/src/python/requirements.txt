@@ -1,0 +1,5 @@
+numpy
+onnxruntime
+PyYAML
+# The decoders call Tokenizer.decode, which tokenizers 1.0 moved to another class.
+tokenizers<1

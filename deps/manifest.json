@@ -1,7 +1,7 @@
 {
   "neat-core": {
-    "ref": "v1.0.0_B3534",
-    "spec": "a9cc55a3618b"
+    "ref": "3.1.0-prep-daily-staging",
+    "spec": "e637a535e763"
   },
   "sdk": {
     "channel": "develop"

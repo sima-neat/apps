@@ -43,7 +43,7 @@ with them instead:
    [requirements](references/requirements.md) says:
    - each model the config names and the commands that download it
    - each other `Prepare` section that makes a file or folder the run reads, such as
-     `Prepare the Memory Bank` or `Prepare the Gallery`, and what it makes
+     `Prepare the Memory Bank`, and what it makes
    - the input kind: RTSP streams, a folder of images, a USB or MIPI camera, or none, as
      [requirements](references/requirements.md#the-input-kind) reads it from the config
    - the input the README names for it, such as a catalog video, its FPS, or an image folder
@@ -86,7 +86,7 @@ with them instead:
 6. **Prepare the models and files.** Run the commands of `Prepare the Model` from the bundle
    root for each model the config names: `model.path`, every `path` of a `model:` list, and
    any other model file or directory the README prepares. Then run every other `Prepare`
-   section that makes a file or folder the run reads, such as a memory bank or a face gallery,
+   section that makes a file or folder the run reads, such as a memory bank,
    in the README's order. Step 7 does the input sections, such as `Prepare Insight`. Skip a
    command whose file or folder already exists. Run each command with
    `SIMA_CLI_CHECK_FOR_UPDATE=0` set, because `sima-cli` otherwise asks whether to update,
@@ -103,7 +103,9 @@ with them instead:
    URL instead, keep it: start no slot for it, and check from the DevKit that it answers, with
    `ffprobe` when the DevKit has it, otherwise by the source and frame size the example prints
    when it starts in step 9. The Insight output still needs its free channels. For a camera, find it as the
-   README's `Configure` section says. If the README tells you to verify a source, such as
+   README's `Configure` section says. For a speech example, the shipped WAV file is already
+   in the bundle; for `live-speech-transcriber`'s microphone, pick a capture device from `arecord -L` on the DevKit,
+   as [requirements](references/requirements.md#the-input-the-readme-names) says. If the README tells you to verify a source, such as
    with `ffprobe` from the DevKit, run that check. Done when every input the config needs
    exists, and each RTSP stream's Insight slot is `playing` or the URL the user gave answers.
 

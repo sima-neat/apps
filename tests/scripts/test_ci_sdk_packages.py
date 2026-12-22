@@ -92,7 +92,8 @@ def test_sdk_package_operations_precede_build(
 
 
 @pytest.mark.parametrize(
-    "broken", [None, "missing-policy", "nine-coco-images", "no-goldfish"]
+    "broken",
+    [None, "missing-policy", "nine-coco-images", "no-goldfish", "missing-container-image"],
 )
 def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
     workflow = yaml.safe_load(
@@ -124,6 +125,14 @@ def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
     validator.parent.mkdir(parents=True)
     validator.write_text("#!/bin/sh\nexit 0\n")
     validator.chmod(0o755)
+    # The container images: one per row of the Docker example's app table.
+    table = tmp_path / "examples/docker/parallel-apps/src/common/parallel-apps.sh"
+    table.parent.mkdir(parents=True)
+    table.write_text("#!/bin/sh\nprintf 'neat-a a/a\\nneat-b b/b\\n'\n")
+    (tmp_path / "_container-images").mkdir()
+    for name in ("neat-a", "neat-b"):
+        if not (broken == "missing-container-image" and name == "neat-b"):
+            (tmp_path / "_container-images" / f"{name}.tar").write_bytes(b"image")
     result = subprocess.run(
         [shutil.which("bash"), "-c", build["post_build_command"]],
         cwd=tmp_path, text=True, capture_output=True,
@@ -136,11 +145,14 @@ def test_build_artifact_has_one_root_and_resolver_policy(tmp_path, broken):
             assert "expected 10 COCO test images, found 9" in result.stderr
         if broken == "no-goldfish":
             assert "goldfish.jpeg" in result.stderr
+        if broken == "missing-container-image":
+            assert "no container image for neat-b" in result.stderr
         return
     assert result.returncode == 0, result.stderr
     resolver_path = workflow["jobs"]["resolve-test-runner"]["with"]["manifest_path"]
     assert (staged / resolver_path).read_bytes() == policy.read_bytes()
     assert sorted(str(p.relative_to(staged)) for p in staged.rglob("*") if p.is_file()) == [
-        "deps/scheduler-sdk-policy.json", runtime_name, "neat-apps-tests.tar.gz"
+        "containers/neat-a.tar", "containers/neat-b.tar", "deps/scheduler-sdk-policy.json",
+        runtime_name, "neat-apps-tests.tar.gz",
     ]
     assert (staged / runtime_name).read_bytes() == (tmp_path / runtime_name).read_bytes()

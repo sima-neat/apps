@@ -156,7 +156,6 @@ close but not right.
 ## Used in
 
 - `single-stream-thermal-face-detector` in the installed examples: one named output, default `OutputOptions`
-- `face-recognizer` in the installed examples: the `detections` output joined with a `Branch` output by `graphs::Combine`
 - `tracked-object-describer` in the installed examples: the `detections` output joined with a `Branch` output by `graphs::Combine`, Python
 - `multi-stream-multi-model` in the installed examples: one named output per stream, and `Latest()` on an output of decoded frames
 - `superpoint-feature-extractor` in the installed examples: `Latest()` on decoded frames the application pulls

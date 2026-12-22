@@ -45,6 +45,8 @@ __all__ = [
     "test_timeout_ms",
     "require_e2e",
     "skip_unless_e2e_ready",
+    "container_image_dir",
+    "process_log_dir",
 ]
 
 
@@ -105,6 +107,18 @@ def _parametrized_model_path(request) -> Path | None:
 def _csv_env(key: str, description: str) -> list[str]:
     raw = _require_env(key, description)
     return [u.strip() for u in raw.split(",") if u.strip()]
+
+
+@pytest.fixture
+def container_image_dir() -> Path:
+    """Resolve SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR, the folder of the container images
+    the Docker e2e suites load, one <container>.tar per container. Skips when unset."""
+    return Path(
+        _require_env(
+            "SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR",
+            "folder of the container images the Docker e2e suites load",
+        )
+    )
 
 
 @pytest.fixture
@@ -208,6 +222,19 @@ def tmp_output_dir(request) -> Path:
             shutil.rmtree(run_dir, ignore_errors=True)
 
 
+def _writes_process_logs() -> bool:
+    """Whether e2e runs keep command.txt, stdout.log and stderr.log. Off with
+    SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS=0."""
+    return os.environ.get("SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS", "1").strip() != "0"
+
+
+@pytest.fixture
+def process_log_dir(tmp_output_dir) -> Path | None:
+    """Where a suite that runs its example itself writes command.txt, stdout.log and
+    stderr.log, beside its config, or None when SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS=0."""
+    return tmp_output_dir.parent if _writes_process_logs() else None
+
+
 @pytest.fixture
 def e2e_config_writer(request, tmp_output_dir, models_dir):
     """Write a per-test config by overlaying overrides onto src/common/config.yaml."""
@@ -234,7 +261,7 @@ def e2e_subprocess_artifacts(request, monkeypatch):
         yield
         return
 
-    write_logs = os.environ.get("SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS", "1").strip() != "0"
+    write_logs = _writes_process_logs()
     base_raw = os.environ.get("SIMANEAT_APPS_TEST_OUTPUT_DIR", "").strip()
     base_root = Path(base_raw) if base_raw else APPS_ROOT / "sandbox-test"
     test_file = Path(str(request.node.fspath))
@@ -349,7 +376,13 @@ def e2e_model_path(request, models_dir, skip_unless_e2e_ready) -> Path:
     return model_path
 
 
-def _model_id(model_path: Path) -> str:
+def _model_id(model_path: Path, models_dir: Path | None = None) -> str:
+    """The name a generated test gets: a flat model file's stem, or a whole package's name,
+    which is the first folder of its `<name>/<variant>/<file>` path under the models dir."""
+    if models_dir is not None and model_path.is_relative_to(models_dir):
+        parts = model_path.relative_to(models_dir).parts
+        if len(parts) > 1:
+            return parts[0]
     name = model_path.name
     return name[: -len(".tar.gz")] if name.endswith(".tar.gz") else model_path.stem
 
@@ -368,14 +401,15 @@ def pytest_generate_tests(metafunc) -> None:
     common_config = common_config_path_for_test(test_file)
     if not common_config.is_file():
         return
-    model_paths = resolve_configured_model_paths(common_config, _models_dir_from_env())
+    models_dir = _models_dir_from_env()
+    model_paths = resolve_configured_model_paths(common_config, models_dir)
     if len(model_paths) < 2:
         return
     metafunc.parametrize(
         "e2e_model_path",
         model_paths,
         indirect=True,
-        ids=[_model_id(path) for path in model_paths],
+        ids=[_model_id(path, models_dir) for path in model_paths],
     )
 
 
@@ -394,7 +428,7 @@ class StoppedProcess(subprocess.CompletedProcess):
 def run_until_output_files(request):
     """Run a process until the requested number of output files exists."""
 
-    write_logs = os.environ.get("SIMANEAT_APPS_TEST_WRITE_PROCESS_LOGS", "1").strip() != "0"
+    write_logs = _writes_process_logs()
     base_raw = os.environ.get("SIMANEAT_APPS_TEST_OUTPUT_DIR", "").strip()
     base_root = Path(base_raw) if base_raw else APPS_ROOT / "sandbox-test"
     test_file = Path(str(request.node.fspath))

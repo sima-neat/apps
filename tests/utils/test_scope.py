@@ -19,7 +19,9 @@ APPS_ROOT = Path(__file__).resolve().parents[2]
 VALID_SOURCES = {"modelzoo", "url", "huggingface", "model-registry"}
 VALID_LANGUAGES = {"python", "cpp"}
 VALID_KINDS = {"unit", "e2e"}
-MODEL_FIELDS = ("source", "name", "url", "file", "repo", "path", "ref", "spec", "variant")
+MODEL_FIELDS = (
+    "source", "name", "url", "file", "repo", "path", "ref", "spec", "variant", "package"
+)
 SCOPE_FILE_NAME = "test-scope.yaml"
 SCOPE_FILE_SUBPATH = Path("tests") / SCOPE_FILE_NAME
 MODEL_VARIANTS_ENV = "SIMANEAT_APPS_TEST_MODEL_VARIANTS"
@@ -241,13 +243,16 @@ def downloadable_models(entry: dict[str, Any], language: str) -> list[str]:
     return models
 
 
-def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
+def validate_scope(
+    scope: dict[str, Any], apps_root: Path, complete: bool = True
+) -> list[str]:
+    """`complete` requires an entry for every example. One example's own file holds only its own."""
     errors: list[str] = []
     scoped_examples = set(scope["examples"])
     actual_examples = example_paths(apps_root)
     registry_destinations: dict[str, tuple[tuple[str, str, str], str]] = {}
 
-    for missing in sorted(actual_examples - scoped_examples):
+    for missing in sorted(actual_examples - scoped_examples) if complete else ():
         errors.append(f"missing scope entry for examples/{missing}")
     for extra in sorted(scoped_examples - actual_examples):
         errors.append(f"scope references missing example: examples/{extra}")
@@ -284,6 +289,16 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
                     errors.append(
                         f"{example_key}: model-registry model {model_id} with a variant "
                         "downloads the latest artifact; set spec: latest"
+                    )
+                package = model.get("package", False)
+                if not isinstance(package, bool):
+                    errors.append(
+                        f"{example_key}: model-registry model {model_id} package must be boolean"
+                    )
+                elif package and not variant:
+                    errors.append(
+                        f"{example_key}: model-registry model {model_id} with package: true "
+                        "needs variant, because a whole package is one build variant"
                     )
                 file_name = str(model.get("file", "") or "")
                 if file_name and (
@@ -359,19 +374,19 @@ def validate_scope(scope: dict[str, Any], apps_root: Path) -> list[str]:
                 errors.append(f"{example_key}: {exc}")
         for model_id in sorted(selected_registry_models):
             model = models[model_id]
-            file_name = str(model.get("file", "") or "")
-            if not file_name:
+            destination = model_destination(model)
+            if not destination:
                 continue
             identity = tuple(
                 str(model.get(field, "") or "")
                 for field in ("name", "ref", "spec", "variant")
             )
             owner = f"{example_key}: model {model_id}"
-            previous = registry_destinations.setdefault(file_name, (identity, owner))
+            previous = registry_destinations.setdefault(destination, (identity, owner))
             if previous[0] != identity:
                 errors.append(
                     f"{owner} conflicts with {previous[1]}: model-registry file "
-                    f"{file_name!r} maps to different name/ref/spec"
+                    f"{destination!r} maps to different name/ref/spec"
                 )
     return errors
 
@@ -423,6 +438,21 @@ def scoped_models(
     return [item for _, item in sorted(result.items())]
 
 
+def selected_models(
+    scope: dict[str, Any], model_ids: list[str]
+) -> list[tuple[str, dict[str, Any]]]:
+    """The named models, whether or not a suite selects them."""
+    models: dict[str, dict[str, Any]] = {}
+    for entry in scope["examples"].values():
+        for model_id, model in (entry.get("models") or {}).items():
+            if models.setdefault(model_id, model) != model and model_id in model_ids:
+                raise ValueError(f"examples define {model_id} differently; name one scope file")
+    unknown = [model_id for model_id in model_ids if model_id not in models]
+    if unknown:
+        raise ValueError(f"no test scope defines the model(s): {', '.join(unknown)}")
+    return [(model_id, models[model_id]) for model_id in dict.fromkeys(model_ids)]
+
+
 def scoped_model_files(
     scope: dict[str, Any], language: str, kind: str
 ) -> list[tuple[str, str]]:
@@ -435,14 +465,25 @@ def scoped_model_files(
             continue
         models = entry.get("models", {})
         for model_id in suite_models(entry, language):
-            file_name = model_field(models[model_id], "file")
-            if file_name:
-                result.append((example_key, file_name))
+            destination = model_destination(models[model_id])
+            if destination:
+                result.append((example_key, destination))
     return result
 
 
 def model_field(model: dict[str, Any], key: str) -> str:
+    if key == "package":
+        return "true" if model.get("package") is True else ""
     return str(model.get(key, "") or "").replace("\t", " ")
+
+
+def model_destination(model: dict[str, Any]) -> str:
+    """Where the downloader puts the model under the models directory: `file`, or for a
+    whole package `<name>/<variant>/<file>`, as the README's unzip command lays it out."""
+    file_name = model_field(model, "file")
+    if not file_name or not model_field(model, "package"):
+        return file_name
+    return f"{model_field(model, 'name')}/{model_field(model, 'variant')}/{file_name}"
 
 
 def model_fields(model: dict[str, Any]) -> tuple[str, ...]:
@@ -480,6 +521,9 @@ def main() -> int:
     models.add_argument(
         "--language", choices=sorted(VALID_LANGUAGES), action="append", required=True
     )
+    models.add_argument(
+        "--model", action="append", help="a key under models:, in place of the suites' selection"
+    )
 
     model_files = sub.add_parser("model-files")
     model_files.add_argument("--kind", choices=sorted(VALID_KINDS), default="e2e")
@@ -489,7 +533,8 @@ def main() -> int:
 
     args = parser.parse_args()
     scope = load_scope(args.scope_file, APPS_ROOT)
-    errors = validate_scope(scope, APPS_ROOT)
+    complete = args.scope_file.name != SCOPE_FILE_NAME
+    errors = validate_scope(scope, APPS_ROOT, complete)
     if errors:
         for error in errors:
             print(f"[scope] {error}", file=sys.stderr)
@@ -525,7 +570,16 @@ def main() -> int:
             print(example_key)
         return 0
     if args.command == "models":
-        for model_id, model in scoped_models(scope, args.language, args.kind):
+        try:
+            rows = (
+                selected_models(scope, args.model)
+                if args.model
+                else scoped_models(scope, args.language, args.kind)
+            )
+        except ValueError as error:
+            print(f"[scope] {error}", file=sys.stderr)
+            return 1
+        for model_id, model in rows:
             fields = [model_id, *model_fields(model)]
             print("\t".join(fields))
         return 0

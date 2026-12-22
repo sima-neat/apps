@@ -23,7 +23,8 @@ page describes, and `sima-cli sdk setup --devkit <devkit-ip>` pairs it with the 
 `dk container` runs every DevKit command over SSH. Prefer `dk container`. When it is blocked,
 because no paired SDK shell is at hand or the DevKit cannot reach the registry, the same work
 runs on the DevKit itself with plain `docker`: the build, without a push or a registry, and the
-run, as [operate](references/operate.md) says.
+run, as [operate](references/operate.md) says. With an SDK shell but no registry the DevKit
+can reach, the SDK builds the image to a file that the DevKit loads, as operate says too.
 
 In the SDK, `~/.devkit-sync.rc` defines `dk`, which is a shell function, and sets the registry
 addresses and the DevKit's address. Only interactive shells load that file. In an agent's
@@ -64,10 +65,12 @@ DevKit is paired.
    `docker buildx build --platform linux/arm64 --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .`
    from that folder. Done when the build log ends with
    `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. On the DevKit itself,
-   `docker build` from the same folder builds the image without a push, as
-   [operate](references/operate.md) says.
+   `docker build` from the same folder builds the image without a push, and
+   `--output type=docker,dest=<image>.tar` in place of `--push` writes it to a file the DevKit
+   loads, as [operate](references/operate.md) says.
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
+   If the DevKit runs rootless Docker, include both [rootless options](references/run.md#rootless-docker).
    `dk container deploy <image>:<tag> --detach --name <name> <settings>` pulls the image onto
    the DevKit and starts it. An application that runs until stopped
    gets `--detach --name <name>`. A one-shot run gets `--rm` and no `--detach`, and its output

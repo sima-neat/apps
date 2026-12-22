@@ -319,8 +319,7 @@ change them.
   `high-density-multi-stream-object-detector` in the installed examples
   (Python),
   `rfdetr-detection-segmentation` in the installed examples,
-  `single-stream-thermal-face-detector` in the installed examples,
-  `face-recognizer` in the installed examples
+  `single-stream-thermal-face-detector` in the installed examples
 - `RouteOptions` passed to `build`:
   `pcb-defect-detector` in the installed examples,
   `rfdetr-detection-segmentation` in the installed examples,
