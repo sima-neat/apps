@@ -107,8 +107,8 @@ check with its output.
 Some examples need their own check:
 
 - A speech example prints its result, the transcript. The first line names the model and the
-  source, and the transcript streams onto one line below it. With the shipped WAV, the words
-  that `Expected Result` quotes appear, from the first to the last, and the run ends with
+  source, and the transcript streams onto one line below it. With the shipped WAV, the transcript
+  starts with the words `Expected Result` quotes and holds the others it names, and the run ends with
   `transcribed in <seconds> s`. With a microphone, the run prints words as the user speaks
   and, once you stop it, `stopped after <seconds> s`.
 - `neat-genai-studio` has no output to count. Check what its `Expected Result` names that a

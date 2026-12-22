@@ -18,7 +18,7 @@
 
 ![<example> graph topology](../../../portal/assets/examples/<category>/<example>/topology.svg)
 
-<The graph topology image, drawn with agents/skills/apps-draw-topology-image. Below it, explain in a few sentences a Neat API choice the reader can reuse and what it saves. For example: for each camera, `Graph::connect()` connects one RTSP source to two branches. One sends the encoded video directly to Insight through `VideoSender`. The other decodes the video and sends frames to a detector shared across streams. Both branches use one RTSP connection per camera, and the video is not re-encoded for Insight.>
+<The graph topology image, drawn with agents/skills/apps-draw-topology-image. Below it, explain in a few sentences a Neat API choice the reader can reuse and what it saves. For example: for each camera, `Graph::connect()` connects one RTSP source to two branches. One sends the encoded video directly to Insight through `VideoSender`. The other decodes the video and sends frames to a detector shared across streams. Both branches use one RTSP connection per camera, and an H.264 video is not re-encoded for Insight.>
 
 ## Preview
 
@@ -87,13 +87,13 @@ Set `model.path` in the example config to the downloaded package.
 
 Keep this section only when the run reads an input that must be prepared first, such as an RTSP stream from the Insight catalog. For an RTSP stream, use this form.
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.mp4` from the catalog, start it at `<fps>` FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.mp4` from the catalog, start it at `<fps>` FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 Name the catalog video by the file name that Insight saves it under, such as `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`. When no catalog video fits, say so, and say what video to use. When no catalog name is confirmed, name none, and say what the video needs, such as its codec, frame size, and rate.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Name only the values users must change, such as the input, output, stream URLs, or Insight host. For an example that reads images, name the packaged folder under `assets/datasets/` that `input.source` holds.
+Open `${APP_DIR}/src/common/config.yaml`. Name only the values users must change, such as the input, output, or stream URLs. For an example that sends to Insight, also name its host and ports, even when the shipped value works. For an example that reads images, name the packaged folder under `assets/datasets/` that `input.source` holds.
 
 Do not copy the packaged configuration into the README. Keep a focused snippet only when the workflow creates an override or generated configuration that the package does not already provide.
 

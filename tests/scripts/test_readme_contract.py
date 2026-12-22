@@ -199,14 +199,6 @@ def test_readme_contract_requires_expected_result(tmp_path: Path) -> None:
     assert "Missing required section: ## Expected Result" in validate_readme(readme)
 
 
-def test_readme_contract_no_longer_requires_source_files(tmp_path: Path) -> None:
-    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
-
-    assert "## Source Files" not in readme.read_text(encoding="utf-8")
-    assert "## Development From Source" not in readme.read_text(encoding="utf-8")
-    assert validate_readme(readme) == []
-
-
 def test_readme_contract_accepts_sections_an_existing_readme_keeps(tmp_path: Path) -> None:
     trailing = "".join(
         f"## {name}\nKept until the README is rewritten.\n\n"

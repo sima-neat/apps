@@ -1,6 +1,6 @@
 ---
 name: apps-write-readme
-description: Writes, rewrites, and reviews Neat example READMEs so a customer can follow each in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
+description: Write, rewrite, or review Neat example READMEs so a customer can follow each in one pass. Use when adding or converting an example, when a change alters what a README says, and when a README repeats text another file owns, lists flags or tuning options, or retells the config.
 ---
 
 # Write an Example README
@@ -121,8 +121,8 @@ Each item names where its text goes instead.
   deprecated alias goes in the commit message or the pull request.
 - **Measurements.** A measured figure, such as a frame rate, latency, or bitrate, goes in
   `Performance` when it helps the customer choose, as [Section notes](#section-notes) says.
-  Otherwise it goes in the pull request description. In both places it comes with the DevKit,
-  the Core release, the input that produced it, and the evidence that
+  Otherwise it goes in the pull request description. In both places it comes with the
+  conditions that `Performance` in [Section notes](#section-notes) names, and the evidence that
   [`apps-review-pr`](../apps-review-pr/SKILL.md#evidence) asks of a performance claim.
   `Concept` explains why the example is efficient without figures. A hardware or protocol limit
   is a condition. It stands beside each input type or mode it applies to, once in each step
@@ -284,8 +284,7 @@ These notes add to the contract and do not repeat it.
 - **A generic check.** Bad: "Check that the network works." Good, in `Prepare the Input`: "If
   the run prints
   `failed to probe RTSP frame size: <url>; set input.width and input.height`, check the URL
-  from the DevKit. If the stream plays but does not report its size, set `input.width` and
-  `input.height`."
+  from the DevKit."
 
 ## Writing
 

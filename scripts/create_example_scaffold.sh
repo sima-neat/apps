@@ -223,6 +223,8 @@ TODO: Draw the graph topology image with \`agents/skills/apps-draw-topology-imag
 ![${example_name} graph topology](../../../portal/assets/examples/${category}/${example_name}/topology.svg)
 \`\`\`
 
+TODO: Below the image, explain in a few sentences a Neat API choice the reader can reuse and what it saves.
+
 ## Preview
 
 TODO: Add an application-specific preview at:
@@ -238,7 +240,7 @@ TODO: Add an application-specific preview at:
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under \`/workspace\` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. \`sima-cli neat install apps\` also offers to install the compatible Neat Library and Insight, and skips them when they are already installed. To keep the Neat Library and Insight you have without being asked, run the install as \`NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps\`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under \`/workspace\` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. \`sima-cli neat install apps\` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as \`NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps\`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -285,6 +287,10 @@ cd ..
 
 Set \`model.path\` in the example config to the downloaded package.
 
+## Prepare the Input
+
+TODO: Keep this section only when the run reads an input that must be prepared first, such as an RTSP stream from the Insight catalog. Name the catalog video, or say what video to use. Otherwise delete it.
+
 ## Configure
 
 Open \`\${APP_DIR}/src/common/config.yaml\` and name only the values users must change.
@@ -294,6 +300,8 @@ Do not copy the packaged configuration into this README. Use a focused snippet o
 When a common mistake stops the run at a step, write the condition and its fix in that step, such as here for a key that is easy to set wrong. The README has no separate troubleshooting section.
 
 ## Run
+
+TODO: Keep a subsection only for a language the example ships. Keep \`pip install\` only when no earlier section ran it.
 
 ### C++
 
@@ -312,6 +320,10 @@ python3 \${APP_DIR}/src/python/main.py
 ## Expected Result
 
 In one to three sentences, say what success looks like: what appears on each Insight channel, or which files to check, by folder and file name pattern. Show no startup log.
+
+## Performance
+
+TODO: Keep this section only when measured figures help the customer choose, such as between model variants or stream counts. Name the DevKit, the Core release, the language, the input and its rate, the run length, and each changed setting. Otherwise delete it.
 EOF_MD
 }
 

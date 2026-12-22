@@ -75,8 +75,10 @@ as a calibration in a `Prepare` section, it runs
 `pip install -r ${APP_DIR}/src/python/requirements.txt` once, before that command,
 and no later section repeats it.
 
-An existing README keeps its other sections until it is rewritten. A new or
-rewritten README adds none.
+A README also keeps, after `Prepare the Model` and before `Configure`, each
+`Prepare` section that makes a file the run reads, such as `Prepare the Memory Bank`,
+`Prepare the VLM`, or `Prepare the Host Application`. An existing README keeps its
+other sections until it is rewritten. A new or rewritten README adds no other.
 
 Keep each section minimal and precise. `Concept` starts with the one- or
 two-sentence portal summary, then shows the graph topology as an image,
@@ -93,7 +95,8 @@ example's title (with mode tabs when an example has `topology-<mode>.svg` varian
 alternate input modes), because `scripts/generate_catalog.py` populates `topologies` and
 `topology_path`. `scripts/validate_readmes.py` requires the spec, the image, and its
 `Concept` link for every example and mode variant, and fails a `Concept` that draws a text flowgraph. `Configure` names only the keys the
-customer edits, one bullet each, with the value or where it comes from. Explain
+customer edits, one bullet each, with the value or where it comes from, and, for an
+example that sends to Insight, its host and ports, even when the shipped value works. Explain
 behavior in `Concept`. When a common mistake stops the run, put its condition and
 fix beside the step where it happens.
 
