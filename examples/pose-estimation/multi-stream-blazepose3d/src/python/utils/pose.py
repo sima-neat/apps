@@ -106,6 +106,11 @@ def crop_rgb(y: np.ndarray, uv: np.ndarray, roi: tuple[int, int, int]) -> np.nda
     return cv2.cvtColorTwoPlane(y_crop, uv_crop, cv2.COLOR_YUV2RGB_NV12)
 
 
+def padded(values: int) -> int:
+    """The MLA pads an output's last axis to a multiple of 8 values."""
+    return (values + 7) // 8 * 8
+
+
 def sigmoid(values: np.ndarray) -> np.ndarray:
     exp = np.exp(-np.abs(values))
     return np.where(values >= 0.0, 1.0 / (1.0 + exp), exp / (1.0 + exp))
@@ -123,7 +128,7 @@ def refine(points: np.ndarray, heatmap: np.ndarray) -> np.ndarray:
     # Every landmark's window, as (landmark, row, column). Its cells past the edge weigh nothing.
     rows, columns = rows[:, :, None], columns[:, None, :]
     last = HEATMAP_SIZE - 1
-    maps = heatmap.reshape(HEATMAP_SIZE, HEATMAP_SIZE, RAW_LANDMARKS)
+    maps = heatmap.reshape(HEATMAP_SIZE, HEATMAP_SIZE, padded(RAW_LANDMARKS))
     logits = maps[rows.clip(0, last), columns.clip(0, last), landmarks[:, None, None]]
     on_map = (rows >= 0) & (rows <= last) & (columns >= 0) & (columns <= last)
     weights = sigmoid(logits.astype(np.float64)) * on_map
@@ -149,7 +154,17 @@ def decode_pose(
     index: int,
 ) -> Pose | None:
     """The 33 body landmarks of one BlazePose result, refined with their heatmaps and mapped from
-    the crop to the frame, or None when a landmark is not finite."""
+    the crop to the frame, or None when a landmark is not finite. The outputs are the MLA's own,
+    with the last axis padded to a multiple of 8."""
+    if (
+        landmarks.size != padded(RAW_LANDMARKS * 5)
+        or world_landmarks.size != padded(RAW_LANDMARKS * 3)
+        or heatmap.size != HEATMAP_SIZE * HEATMAP_SIZE * padded(RAW_LANDMARKS)
+    ):
+        raise RuntimeError("BlazePose returned outputs of an unexpected size")
+    # The padding holds no landmark.
+    landmarks = landmarks[: RAW_LANDMARKS * 5]
+    world_landmarks = world_landmarks[: RAW_LANDMARKS * 3]
     if not (np.isfinite(landmarks).all() and np.isfinite(world_landmarks).all()):
         return None
     values = np.asarray(landmarks, dtype=np.float64).reshape(RAW_LANDMARKS, 5)[: len(LANDMARK_NAMES)]

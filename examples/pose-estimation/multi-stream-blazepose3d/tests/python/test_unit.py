@@ -27,15 +27,21 @@ def person(x1, y1, x2, y2, score=0.9):
 
 def raw_outputs(points):
     """BlazePose landmarks, heatmaps, and world landmarks whose first landmarks sit at `points` in
-    crop pixels, all visible. The heatmaps are too weak to move a landmark."""
+    crop pixels, all visible. The heatmaps are too weak to move a landmark. Each last axis ends in
+    the MLA's padding, here NaN."""
     landmarks = np.zeros((pose.RAW_LANDMARKS, 5), dtype=np.float32)
     landmarks[:, 3:] = 10.0  # Visibility and presence logits: confidence about 1.
     world = np.zeros((pose.RAW_LANDMARKS, 3), dtype=np.float32)
     for index, (x, y) in enumerate(points):
         landmarks[index, :2] = (x, y)
-        world[index] = (x / 100, y / 100, 0.5)
-    heatmap = np.full((pose.HEATMAP_SIZE, pose.HEATMAP_SIZE, pose.RAW_LANDMARKS), -10.0, np.float32)
-    return landmarks.reshape(-1), heatmap, world.reshape(-1)
+        world[index] = (x / 128, y / 128, 0.5)
+    heatmap = np.full((pose.HEATMAP_SIZE, pose.HEATMAP_SIZE, 40), -10.0, np.float32)
+    heatmap[:, :, 39] = math.nan
+    return (
+        np.pad(landmarks.reshape(-1), (0, 5), constant_values=math.nan),
+        heatmap,
+        np.pad(world.reshape(-1), (0, 3), constant_values=math.nan),
+    )
 
 
 def test_shipped_config_loads():
@@ -106,9 +112,13 @@ def test_decode_pose_maps_crop_landmarks_to_the_frame():
     # The 256-pixel crop covers a 512-pixel ROI at (100, 20): crop pixels double.
     assert found.image[:3, :2].tolist() == [[100.0, 20.0], [356.0, 148.0], [612.0, 532.0]]
     assert found.image[0, 2] == pytest.approx(1.0, abs=1e-4)
-    assert found.world[1].tolist() == pytest.approx([1.28, 0.64, 0.5, found.image[1, 2]])
+    assert found.world[1].tolist() == [1.0, 0.5, 0.5, found.image[1, 2]]
     landmarks[7] = math.nan
     assert pose.decode_pose(landmarks, heatmap, world, 0.95, (0, 0, 256), person(0, 0, 1, 1), 0) is None
+    with pytest.raises(RuntimeError, match="unexpected size"):  # Outputs without the padding.
+        pose.decode_pose(
+            landmarks[:195], heatmap, world[:117], 0.95, (0, 0, 256), person(0, 0, 1, 1), 0
+        )
 
 
 def test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap():
@@ -117,9 +127,11 @@ def test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap():
     landmarks, heatmap, world = raw_outputs(
         [(131, 91), (131, 91), (-4, 91), (0, 0), (131, 91), (255, 255), (256, 91)]
     )
-    # Probabilities 0.75 and 0.25 at columns 33 and 35; the cell past the window is ignored.
+    # Probabilities `likely` and 1 - `likely` at columns 33 and 35; the cell past the window is
+    # ignored.
+    likely = 0.7310585786300049  # The sigmoid of 1.
     heatmap[:, :, 0] = -80
-    heatmap[22, 33, 0], heatmap[22, 35, 0], heatmap[22, 36, 0] = math.log(3), -math.log(3), 80
+    heatmap[22, 33, 0], heatmap[22, 35, 0], heatmap[22, 36, 0] = 1, -1, 80
     heatmap[20, 30, 1] = -0.1  # Its best probability is below 0.5.
     heatmap[:, :, 2:4] = 80
     heatmap[22, 32, 4] = math.nan
@@ -129,9 +141,10 @@ def test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap():
         landmarks, heatmap.reshape(-1), world, 0.9, (0, 0, 256), person(0, 0, 1, 1), 0
     )
     assert found.image[:7, :2].ravel().tolist() == pytest.approx(
-        [33.5 * 4, 22 * 4, 131, 91, -4, 91, 1.5 * 4, 1.5 * 4, 131, 91, 61.5 * 4, 61.5 * 4, 256, 91]
+        [(35 - 2 * likely) * 4, 22 * 4, 131, 91, -4, 91, 1.5 * 4, 1.5 * 4, 131, 91]
+        + [61.5 * 4, 61.5 * 4, 256, 91]
     )
-    assert found.world[0, :3].tolist() == pytest.approx([1.31, 0.91, 0.5]), "the heatmap is 2D only"
+    assert found.world[0, :3].tolist() == [131 / 128, 91 / 128, 0.5], "the heatmap is 2D only"
 
 
 def test_smoother_moves_a_continued_pose_halfway_and_keeps_a_new_one():
@@ -177,7 +190,7 @@ def test_tracker_follows_the_landmarks_and_stops_without_a_pose():
 
 
 def test_pose_message_rounds_and_the_world_view_repeats_the_world_landmarks():
-    landmarks, heatmap, world = raw_outputs([(10.26, 20.5), (-0.5, 1.4)])
+    landmarks, heatmap, world = raw_outputs([(10.25, 20.5), (-0.5, 1.375)])
     found = pose.decode_pose(
         landmarks, heatmap, world, 0.98765, (0, 0, 256), person(1.5, 2.4, 12.2, 22.6, 0.91234), 0
     )
@@ -189,7 +202,7 @@ def test_pose_message_rounds_and_the_world_view_repeats_the_world_landmarks():
     assert published["bbox"] == [2, 2, 11, 20]
     assert published["keypoints"][0] == {"name": "nose", "x": 10, "y": 21, "confidence": 1.0}
     assert published["keypoints"][1]["x"] == -1 and published["keypoints"][1]["y"] == 1
-    assert published["world_keypoints"][0]["x"] == 0.1026
+    assert published["world_keypoints"][0]["x"] == 0.080078
     view = pose.world_view_message(data)
     assert view["renderer"] == "blazepose-3d" and view["stream_id"] == "stream1"
     assert view["payload"]["poses"] == [

@@ -29,11 +29,11 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <map>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -106,6 +106,9 @@ neat::Model::Options pose_options() {
   options.preprocess.normalize.has_explicit_stats = true;
   options.preprocess.input_max_width = pose::kInputSize;
   options.preprocess.input_max_height = pose::kInputSize;
+  // Core would convert every output to float32, the segmentation mask nothing reads included. The
+  // pose converts only the values it uses.
+  options.inference_terminal.mla_only = true;
   return options;
 }
 
@@ -195,11 +198,15 @@ std::optional<neat::Sample> pull_frame(neat::Run& run, int timeout_ms) {
   return sample;
 }
 
-std::vector<float> floats(const neat::Tensor& tensor) {
-  const auto bytes = tensor.copy_payload_bytes();
-  std::vector<float> values(bytes.size() / sizeof(float));
-  std::memcpy(values.data(), bytes.data(), values.size() * sizeof(float));
-  return values;
+// A BlazePose output's BF16 values, read in place while the mapping lives.
+std::span<const std::uint16_t> bf16_values(const neat::Tensor& output,
+                                           const neat::Mapping& mapping) {
+  sima_examples::require(output.dtype == neat::TensorDType::BFloat16 && output.is_contiguous() &&
+                             mapping.data != nullptr,
+                         "BlazePose returned an output that is not contiguous BF16: use "
+                         "blazepose_ghum_heavy from the model browser");
+  return {static_cast<const std::uint16_t*>(mapping.data),
+          output.dense_bytes_tight() / sizeof(std::uint16_t)};
 }
 
 // The poses of one frame: YOLO26 refreshes the tracked people when due, and BlazePose runs on a
@@ -234,18 +241,18 @@ std::vector<pose::Pose> estimate_poses(const neat::Tensor& frame, pose::RoiTrack
                                ": use blazepose_ghum_heavy from the model browser");
     // The model's last layer is a sigmoid, so presence is already a probability. A NaN or
     // infinite presence is dropped, because JSON cannot carry it.
-    const float presence = floats(outputs.at(1)).at(0);
+    const auto presence_map = outputs.at(1).map_read();
+    const float presence = pose::bf16_to_float(bf16_values(outputs.at(1), presence_map).front());
     if (!(std::isfinite(presence) && presence >= config.number("app.presence_threshold"))) {
       continue;
     }
-    // The heatmaps are read in place, and the segmentation mask, output 2, is never read.
+    // The segmentation mask, output 2, is never read.
+    const auto landmarks = outputs.at(0).map_read();
     const auto heatmap = outputs.at(3).map_read();
-    sima_examples::require(heatmap.data != nullptr && outputs.at(3).is_contiguous(),
-                           "BlazePose heatmaps could not be read");
-    if (auto found = pose::decode_pose(floats(outputs.at(0)),
-                                       {static_cast<const float*>(heatmap.data),
-                                        outputs.at(3).dense_bytes_tight() / sizeof(float)},
-                                       floats(outputs.at(4)), presence, roi, person, index)) {
+    const auto world = outputs.at(4).map_read();
+    if (auto found = pose::decode_pose(
+            bf16_values(outputs.at(0), landmarks), bf16_values(outputs.at(3), heatmap),
+            bf16_values(outputs.at(4), world), presence, roi, person, index)) {
       poses.push_back(std::move(*found));
     }
   }

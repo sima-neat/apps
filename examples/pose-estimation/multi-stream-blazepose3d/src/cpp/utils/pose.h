@@ -25,6 +25,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -75,10 +76,15 @@ Roi square_roi(const Person& person, double scale);
 cv::Mat crop_rgb(const simaai::neat::Nv12View& frame, const Roi& roi);
 
 // The 33 body landmarks of one BlazePose result, refined with their heatmaps and mapped from the
-// crop to the frame, or nothing when a landmark is not finite.
-std::optional<Pose> decode_pose(std::span<const float> landmarks, std::span<const float> heatmap,
-                                std::span<const float> world_landmarks, float presence,
+// crop to the frame, or nothing when a landmark is not finite. The outputs are the MLA's own: BF16,
+// with the last axis padded to a multiple of 8.
+std::optional<Pose> decode_pose(std::span<const std::uint16_t> landmarks,
+                                std::span<const std::uint16_t> heatmap,
+                                std::span<const std::uint16_t> world_landmarks, float presence,
                                 const Roi& roi, const Person& person, int index);
+
+// The float a BF16 value, its upper half, stands for.
+float bf16_to_float(std::uint16_t bits);
 
 float box_iou(const Person& left, const Person& right);
 

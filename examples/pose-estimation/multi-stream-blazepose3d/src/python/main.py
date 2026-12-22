@@ -73,6 +73,11 @@ def pose_options() -> pyneat.ModelOptions:
     options.preprocess.normalize.has_explicit_stats = True
     options.preprocess.input_max_width = pose.INPUT_SIZE
     options.preprocess.input_max_height = pose.INPUT_SIZE
+    # Core would convert every output to float32, the segmentation mask nothing reads included.
+    # The application converts only the outputs it uses.
+    terminal = options.inference_terminal
+    terminal.mla_only = True
+    options.inference_terminal = terminal
     return options
 
 
@@ -165,6 +170,16 @@ def pull_frame(run: pyneat.Run, timeout_ms: int) -> pyneat.Sample | None:
     return sample
 
 
+def bf16_values(output: pyneat.Tensor) -> np.ndarray:
+    """A BlazePose output's BF16 values as float32."""
+    if output.dtype != pyneat.TensorDType.BFloat16:
+        raise RuntimeError(
+            "BlazePose returned an output that is not BF16: "
+            "use blazepose_ghum_heavy from the model browser"
+        )
+    return output.to_numpy(copy=False).reshape(-1)
+
+
 def estimate_poses(
     frame: pyneat.Tensor,
     tracker: pose.RoiTracker,
@@ -201,10 +216,9 @@ def estimate_poses(
                 f"BlazePose returned {len(outputs)} outputs, expected {pose.MODEL_OUTPUTS}: "
                 "use blazepose_ghum_heavy from the model browser"
             )
-        # Views, because the pose keeps none of the outputs. The segmentation mask, output 2, is
-        # never read.
+        # The segmentation mask, output 2, is never read.
         landmarks, presence, heatmap, world = (
-            outputs[index].to_numpy(copy=False).reshape(-1) for index in (0, 1, 3, 4)
+            bf16_values(outputs[index]) for index in (0, 1, 3, 4)
         )
         # The model's last layer is a sigmoid, so presence is already a probability. A NaN or
         # infinite presence is dropped, because JSON cannot carry it.

@@ -21,7 +21,7 @@ Tracks people in one to four H.264 or H.265 RTSP streams with YOLO26 and BlazePo
 - Each camera is its own run, so a camera that drops or never answers stops only itself: the application reports it and goes on with the others.
 - In each run, `RtspEncodedInput` feeds both `VideoSender`, which passes the video to Insight as received, and `SimaDecode`. `Output "frames"` keeps only the newest frame, so a stream the host is behind on skips frames instead of delaying its video.
 - The application pulls from each camera's run in turn. The ROI tracker runs the YOLO26 runner on it when the stream tracks nobody, and every 0.2 s to find people who enter. Otherwise each person's box comes from the landmarks of the stream's previous frame.
-- The host crops a square around each person, resized to 256x256 and converted to RGB, and the BlazePose runner returns its 33 body landmarks in the frame and in 3D world coordinates. The host refines the frame landmarks with the model's heatmaps, as MediaPipe does, and leaves its segmentation mask unread. Landmarks of the same person are smoothed between frames.
+- The host crops a square around each person, resized to 256x256 and converted to RGB, and the BlazePose runner returns its 33 body landmarks in the frame and in 3D world coordinates. The runner ends at the MLA (`mla_only`), so no time goes into converting the segmentation mask, which the application never reads. The host converts the outputs it uses and refines the frame landmarks with the model's heatmaps, as MediaPipe does. Landmarks of the same person are smoothed between frames.
 - Each frame sends two messages on its stream's `MetadataSender`: the 2D overlay and the 3D Pose panel.
 
 ## Preview
