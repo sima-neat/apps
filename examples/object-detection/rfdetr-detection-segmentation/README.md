@@ -70,7 +70,7 @@ unzip -o models/rf_detr_small/w8a8_mixed_w16a16/rf_detr_small_w8a8_mixed_w16a16_
 
 The download is a ZIP file with the two packages. `unzip` puts `rf_detr_small_w8a8_mixed_w16a16_backbone_mpk.tar.gz` and `rf_detr_small_w8a8_mixed_w16a16_decoder_mpk.tar.gz` next to the ZIP file. Keep both files there. The shipped `model.path` already names the backbone package.
 
-To use another variant, download it in its default build. The first loop downloads the detection variants and the second the segmentation variants. Each loop downloads every model it lists, so delete from each list the IDs that you do not use, and skip a loop whose IDs you need none of:
+To use another variant, download it in its default build. The first loop downloads the detection variants and the second the segmentation variants. Each loop downloads every model it lists, so delete from each list the IDs that you do not use, and skip a loop you do not need:
 
 ```bash
 for id in rf_detr_nano rf_detr_medium rf_detr_large; do

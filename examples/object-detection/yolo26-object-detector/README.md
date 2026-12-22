@@ -63,6 +63,8 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l` | `w8a16`, `w16a16` | Supported |
 | `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
+A variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. The model browser lists the accuracy and speed of each size and variant.
+
 To use another model, download it in the `w16a16` variant. The loop downloads every model it lists, so delete from the list each ID that you do not use:
 
 ```bash
@@ -86,9 +88,7 @@ Both languages print each error with the prefix `[ERR] `. If the model fails to 
 Open `${APP_DIR}/src/common/config.yaml`. Set:
 
 - `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
-- If the run prints `image folder does not exist: <folder>`, set `input.source` to an existing folder, relative to `prebuilt-apps/` or as an absolute path.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
-- If the run prints `cannot read image: <path>`, replace or remove that file, because OpenCV cannot read it.
 - If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Resize the image to fit within 1920x1080 first. Each side is checked on its own, so a portrait image 1920 pixels tall fails too.
 - `output.dir` is the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
 - If objects you expect have no box, lower `inference.min_score`. Keep it below 1, because the build fails at 1.0.
@@ -112,8 +112,6 @@ pip install -r ${APP_DIR}/src/python/requirements.txt
 python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
-
-If the run prints `labels file does not exist: support/labels/coco80.txt`, run the command from `prebuilt-apps/`, because `model.labels` starts at the working directory.
 
 ## Expected Result
 

@@ -65,6 +65,8 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l` | `w8a16`, `w16a16` | Supported |
 | `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
+A variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. The model browser lists the accuracy and speed of each size and variant.
+
 To use another model, download it in the `w8a8` variant. `yolo26l` has no `w8a8`, so download it in `w8a16`. The loop downloads every model it lists, so delete from the list each ID that you do not use, and skip the `yolo26l` commands if you do not use it:
 
 ```bash
@@ -83,13 +85,13 @@ Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of t
 - `yolo26l`: `../../../../../models/yolo26l/w8a16/yolo26l_w8a16_mpk.tar.gz`
 - `yolo26x`: `../../../../../models/yolo26x/w8a8/yolo26x_w8a8_mpk.tar.gz`
 
-All streams share one model, so a slower model gives each stream fewer results per second. The model browser lists the rate of each model and variant.
+All streams share one model, so a slower model gives each stream fewer results per second. For a box on every frame with a larger model, use fewer streams.
 
 ## Prepare the Input
 
 [Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS in four source slots, one for each `input.source` entry, and copy each slot's RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
 
-Every stream needs the same frame size, because the streams share one model. For H.265, use an H.265 video in place of the catalog video above.
+Every stream needs the same frame size, because the streams share one model. For H.265, use `catalog/sj_intersection/sj_intersection_1080p30_30fps_hevc.mp4` instead.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 

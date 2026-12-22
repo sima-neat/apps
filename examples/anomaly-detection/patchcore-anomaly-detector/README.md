@@ -20,9 +20,9 @@ Flags surface defects on parts in an H.264, H.265, or MJPEG RTSP stream or a fol
 
 ![patchcore-anomaly-detector graph topology (Image folder)](../../../portal/assets/examples/anomaly-detection/patchcore-anomaly-detector/topology-image-dir.svg)
 
-In both input modes, the PatchCore `Model` turns each frame or image into patch features, and the application scores them against the memory bank files that `--calibrate` builds. A frame whose score is above the calibrated threshold is anomalous, and each of its regions above the calibrated patch threshold is a defect. With `input.type: rtsp`, `MetadataSender` sends each frame's defects to Insight as `segmentation` polygons labelled `anomaly`, at most `inference.max_detections` per frame, and a normal frame sends none. Insight shows each region's confidence as a percentage, which is 50% at the patch threshold and 100% at twice it or more. With `input.type: image_dir`, the application resizes each image to the model input and converts it to RGB, scores it the same way, and writes it to `output.dir` with its defects outlined in red.
+In both input modes, the PatchCore `Model` turns each frame or image into patch features, and the application scores them against the memory bank that `--calibrate` builds. A frame above the calibrated threshold is anomalous, and each of its regions above the patch threshold is a defect. With `input.type: rtsp`, `MetadataSender` sends each frame's defects to Insight as polygons labelled `anomaly`, with a confidence that reads 50% at the patch threshold. With `input.type: image_dir`, the application writes each image to `output.dir` with its defects outlined in red.
 
-In the RTSP graph, `Graph::connect()` links `RtspEncodedInput` to both `SimaDecode` and `VideoSender`. `VideoSenderOptions::Passthrough` sends the encoded stream to Insight without re-encoding it, so one RTSP connection feeds both the model and the video in Insight. The model's preprocessing, `preprocess.kind = Image` with `ResizeMode::Stretch` and `NormalizePreset::ImageNet`, scales each decoded frame to the model input and normalizes it, so the application has no per-frame preprocessing code. The `features` output uses `OutputOptions::Latest()`, which keeps only the newest result, so scoring that is slower than the stream skips frames instead of holding up the stream and the video in Insight.
+In the RTSP graph, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. One RTSP connection then feeds both the model and Insight, and the DevKit encodes no video for Insight. The `features` output uses `OutputOptions::Latest()`, so scoring that is slower than the stream skips frames instead of holding up the video.
 
 ## Preview
 
@@ -50,7 +50,7 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The model is not in the model browser. The model package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login, as [Models and Datasets](https://github.com/sima-neat/apps/blob/main/README.md#models-and-datasets) says.
+The model is not in the model browser. The model package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
 | Model file | Role |
 | --- | --- |
@@ -76,7 +76,7 @@ The bundled `assets/datasets/patchcore/` set makes the demo reproducible:
 - `held_out_normal/`: 4 more known-good images that calibration never sees.
 - `images/`: one plain image, `plain_0.png`, and four with synthetic scratches, `scratch_0.png` to `scratch_3.png`.
 
-For your own part, set `app.nominal_images_dir` to a folder of at least 5 known-good images of it, taken with the camera, framing, and lighting you run with. Then build the bank with C++:
+For your own part, set `app.nominal_images_dir` to a folder of known-good images of it, a few dozen to start and at least 5, taken with the camera, framing, and lighting you run with. Then build the bank with C++:
 
 ```bash
 ./${APP_DIR}/src/cpp/pre-built/patchcore-anomaly-detector \
