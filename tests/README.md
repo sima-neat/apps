@@ -296,6 +296,7 @@ tests/
     e2e_config.py      # shared example-config and output helpers
     insight_receiver.py # receives a multi-stream run's video and metadata as Insight
     pytest_fixtures.py # shared pytest fixture implementations
+    speech_sample.py   # phrases every speech model writes for the shipped sample
     test_scope.py      # test-scope validation and query helper
   harness/
     test_output_assertions.py  # harness self-tests; run by test.sh --unit
@@ -303,6 +304,7 @@ tests/
     test_config_cases.py       # self-tests for the shared config-test helpers
     test_fake_run.py           # self-tests for the scripted run
     test_model_variants.py     # self-tests for per-model e2e generation
+    test_speech_sample.py      # self-tests for the shared transcript check
   scripts/
     test_*_contract.py         # repository contract tests; need a source checkout,
                                # run with: pytest -c tests/pytest.ini tests/scripts

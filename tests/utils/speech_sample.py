@@ -1,7 +1,8 @@
 """Words of assets/datasets/speech/sample.wav that every scoped speech model writes the same way.
 
-The sample joins four recordings. The models differ in punctuation and in a few misheard words,
-such as "Aristotle" and "wildfires", so the phrases leave those out.
+The sample joins four recordings. The models differ in punctuation and spelling, mishear a few
+words, such as "Aristotle" and "wildfires", and one drops "High winds", so the phrases leave those
+out. Before a model joins a test scope, check its DevKit transcript against the phrases.
 """
 
 from __future__ import annotations
@@ -13,8 +14,8 @@ SAMPLE_PHRASES = (
     ("severe weather is the generic term", "potential to cause damage", "loss of human life"),
     ("hail excessive precipitation", "severe weather as", "and cyclones"),
     (
-        "philosopher theorized that everything",
-        "a mixture of one or more",
+        "philosopher",
+        "that everything is made up of a mixture",
         "they were earth water air and fire",
     ),
     (

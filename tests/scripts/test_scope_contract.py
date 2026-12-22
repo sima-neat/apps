@@ -1174,14 +1174,12 @@ def test_validate_scope_accepts_a_whole_package_with_runtime_files(tmp_path):
     assert fields["runtime_files"] == "model/runtime_config.json"
 
 
-@pytest.mark.parametrize("whole_registry_package", [False, None], ids=["flat-file", "modelzoo"])
-def test_validate_scope_requires_a_whole_package_for_runtime_files(
-    tmp_path, whole_registry_package
-):
+@pytest.mark.parametrize("model_kind", ["registry-flat-file", "modelzoo"])
+def test_validate_scope_requires_a_whole_package_for_runtime_files(tmp_path, model_kind):
     example_key = _write_example(tmp_path)
     _write_cpp_tests(tmp_path, example_key)
     scope = _scope(example_key)
-    if whole_registry_package is False:
+    if model_kind == "registry-flat-file":
         scope = _package_scope(example_key, package=False)
     scope["examples"][example_key]["models"]["demo-model"]["runtime_files"] = [
         "model/runtime_config.json"

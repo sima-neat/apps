@@ -90,6 +90,11 @@ a ZIP package, such as a CPU decoder beside the encoder, list them under the mod
 `runtime_files`, so a package without one fails at the download and names the file.
 `live-speech-transcriber` runs this way.
 
+When a test transcribes the shipped speech sample, assert with `assert_transcript_follows_sample`
+in `tests/utils/speech_sample.py`. Its phrases are words every scoped model writes. Before adding
+a model to a scope, check its DevKit transcript against `SAMPLE_PHRASES` and shorten a phrase the
+model writes differently, because a pull request run covers only each scope's first model.
+
 A GenAI model behind a server the example calls is not downloaded: `scripts/download_models.sh`
 fails on a `source: huggingface` entry. Name the model and its `repo` under `models` in
 `tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
