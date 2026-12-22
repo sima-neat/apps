@@ -26,6 +26,12 @@ EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 MICROPHONE = os.environ.get("SIMANEAT_TEST_MICROPHONE", "").strip()
+# Nemotron 80 ms runs on pull requests too; the remaining variants run only on nightly.
+NEMOTRON_80MS = (
+    Path("nemotron_3_5_asr_streaming_0_6b_80ms")
+    / "w8a16"
+    / "nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz"
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -41,6 +47,20 @@ def test_transcribes_the_sample(e2e_model_path, test_timeout_ms, e2e_config_writ
     config = e2e_config_writer({"model": {"id": model_id, "path": str(e2e_model_path)}})
 
     transcript = read_transcript(run_main(config, test_timeout_ms), model_id)
+
+    assert_transcript_follows_sample(transcript)
+    # Each step prints only the words it adds, so the opening words appear once.
+    assert transcript.count("severe weather is") == 1, transcript
+
+
+def test_nemotron_80ms_transcribes_the_sample(
+    models_dir, test_timeout_ms, skip_unless_e2e_ready, e2e_config_writer
+):
+    model_path = models_dir / NEMOTRON_80MS
+    skip_unless_e2e_ready(model_path.is_file(), f"nemotron_80ms not found: {model_path}")
+    config = e2e_config_writer({"model": {"id": "nemotron", "path": str(model_path)}})
+
+    transcript = read_transcript(run_main(config, test_timeout_ms), "nemotron")
 
     assert_transcript_follows_sample(transcript)
     # Each step prints only the words it adds, so the opening words appear once.
