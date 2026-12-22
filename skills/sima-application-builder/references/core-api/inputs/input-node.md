@@ -189,7 +189,6 @@ does.
 
 ## Used in
 
-- `face-recognizer` in the installed examples (default options, named after the `Branch` output that feeds the model)
 - `tracked-object-describer` in the installed examples (default options, named after the `Branch` output that feeds the model, Python)
 - `multi-stream-multi-model` in the installed examples (`model.input_appsrc_options(false)`, one input per model)
 - `high-density-multi-stream-object-detector` in the installed examples (`model.input_appsrc_options(false)` as the shared model's input)

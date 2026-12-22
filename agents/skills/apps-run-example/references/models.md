@@ -35,5 +35,5 @@ The end-to-end tests download their own copy to `models/` in the repository.
 
 ## Other files
 
-A README section such as `Prepare the Memory Bank` or `Prepare the Gallery` makes a file the run
-reads. Run its commands from `staged-apps/`, as written.
+A README section such as `Prepare the Memory Bank` makes a file the run reads. Run its commands
+from `staged-apps/`, as written.

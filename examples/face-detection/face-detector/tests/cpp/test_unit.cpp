@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <iostream>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -167,6 +168,64 @@ bool test_size_problem_names_an_image_larger_than_the_limit_on_either_axis() {
   return ok;
 }
 
+// The cases of tests/scripts/test_letterbox.py, for the shared letterbox.h.
+bool placed(int frame_width, int frame_height, int input_width, int input_height,
+            const std::array<int, 4>& expected) {
+  const auto fit = sima_examples::letterbox(frame_width, frame_height, input_width, input_height);
+  return expect_true(
+      std::array<int, 4>{fit.width, fit.height, fit.pad_left, fit.pad_top} == expected,
+      std::to_string(frame_width) + "x" + std::to_string(frame_height) + " in " +
+          std::to_string(input_width) + "x" + std::to_string(input_height) + " lands at " +
+          std::to_string(expected[2]) + ", " + std::to_string(expected[3]) + " as " +
+          std::to_string(expected[0]) + "x" + std::to_string(expected[1]));
+}
+
+bool test_letterbox_fills_a_square_input_with_the_long_side() {
+  bool ok = placed(1920, 1080, 640, 640, {640, 360, 0, 140});
+  ok &= placed(1280, 720, 640, 640, {640, 360, 0, 140});
+  ok &= placed(640, 640, 640, 640, {640, 640, 0, 0});
+  return ok;
+}
+
+// 563 * 640 / 1000 is 360.32, so the frame fills 361 rows, with 139 above and 140 below.
+bool test_letterbox_rounds_the_other_axis_up_and_the_top_or_left_bar_down() {
+  bool ok = placed(1000, 563, 640, 640, {640, 361, 0, 139});
+  ok &= placed(563, 1000, 640, 640, {361, 640, 139, 0});
+  return ok;
+}
+
+bool test_letterbox_fills_a_non_square_input_with_the_axis_of_the_smaller_scale() {
+  bool ok = placed(1000, 1000, 800, 600, {600, 600, 100, 0});
+  ok &= placed(1920, 1080, 800, 600, {800, 450, 0, 75});
+  return ok;
+}
+
+bool test_letterbox_scales_map_frame_pixels_to_input_pixels() {
+  const auto hd = sima_examples::letterbox(1920, 1080, 640, 640);
+  const auto odd = sima_examples::letterbox(1000, 563, 640, 640);
+  bool ok =
+      expect_true(near(hd.scale_x, 1.0F / 3.0F, 1e-4F) && near(hd.scale_y, 1.0F / 3.0F, 1e-4F),
+                  "1920x1080 scales by 1/3 on both axes");
+  ok &= expect_true(near(odd.scale_x, 0.64F, 1e-4F) && near(odd.scale_y, 361.0F / 563.0F, 1e-4F),
+                    "1000x563 scales by 0.64 and 361/563");
+  return ok;
+}
+
+bool test_letterbox_rejects_a_size_of_0_or_less() {
+  bool ok = true;
+  for (const auto& sizes : std::vector<std::array<int, 4>>{
+           {0, 1080, 640, 640}, {1920, 0, 640, 640}, {1920, 1080, 0, 640}, {1920, 1080, 640, -1}}) {
+    bool rejected = false;
+    try {
+      sima_examples::letterbox(sizes[0], sizes[1], sizes[2], sizes[3]);
+    } catch (const std::invalid_argument& error) {
+      rejected = std::string(error.what()).find("letterbox needs positive sizes") == 0;
+    }
+    ok &= expect_true(rejected, "a size of 0 or less throws with the sizes");
+  }
+  return ok;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -191,6 +250,15 @@ int main(int argc, char** argv) {
   decode_ok &= test_landmarks_move_as_the_box_corners_do();
   decode_ok &= test_size_problem_names_an_image_larger_than_the_limit_on_either_axis();
   if (!decode_ok) {
+    ++failures;
+  }
+
+  bool letterbox_ok = test_letterbox_fills_a_square_input_with_the_long_side();
+  letterbox_ok &= test_letterbox_rounds_the_other_axis_up_and_the_top_or_left_bar_down();
+  letterbox_ok &= test_letterbox_fills_a_non_square_input_with_the_axis_of_the_smaller_scale();
+  letterbox_ok &= test_letterbox_scales_map_frame_pixels_to_input_pixels();
+  letterbox_ok &= test_letterbox_rejects_a_size_of_0_or_less();
+  if (!letterbox_ok) {
     ++failures;
   }
 

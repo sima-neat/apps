@@ -334,8 +334,6 @@ These calls ask a loaded model about itself. All of them except
   `image-classification-explorer` in the installed examples,
   `patchcore-anomaly-detector` in the installed examples
   (calibration and `image_dir`),
-  `face-recognizer` in the installed examples (SCRFD on the
-  gallery photos, and ArcFace once per face),
   `depth-estimator` in the installed examples
 - `build` and a runner:
   `yolo26-object-detector` in the installed examples,

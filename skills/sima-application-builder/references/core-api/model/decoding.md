@@ -33,8 +33,8 @@ which run the same stage outside the route; Python does not bind them, and no
 shipped example uses them.
 
 Leave `decode_type` unset when no `BoxDecodeType` fits your model, or when you
-want the raw tensors for your own postprocessing. The Face Recognizer does
-this for SCRFD, whose anchors and landmarks it decodes in its own code. The
+want the raw tensors for your own postprocessing. The face detector does
+this for RetinaFace, whose priors and landmarks it decodes in its own code. The
 route then returns the model's output tensors as they leave the MLA stage
 (after dequantize).
 
@@ -429,7 +429,8 @@ payload stores whole pixels, so the floats have no fractional part.
 - `SuperPoint` with `decode_superpoint`:
   `superpoint-feature-extractor` in the installed examples
 - Raw heads decoded in the application:
-  `face-recognizer` in the installed examples (SCRFD)
+  `face-detector` in the installed examples (RetinaFace),
+  `single-stream-thermal-face-detector` in the installed examples (yolov5s-face)
 
 ## Source
 
