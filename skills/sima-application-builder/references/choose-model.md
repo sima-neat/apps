@@ -104,9 +104,7 @@ measures it, so never write that one works or delivers every frame. The customer
 
 - `sima-cli models download --id <model-id> --variant <variant>` reads the `main` branch. It
   writes `models/<model-id>/<variant>/<model-id>_<variant>_default.zip` for compiled model
-  packages, or a model folder directly for LLiMa models such as Whisper.
-- Speech packages under CC-BY-4.0 or OpenMDW-1.1 require `sima-cli` 2.1.25 or newer; older
-  releases refuse them with `not downloadable`.
+  packages, or a model folder directly for LLiMa models.
 - Unpack a ZIP with `unzip -o <zip> -d models/<model-id>/<variant>` and load the
   `<model-id>_<variant>_mpk.tar.gz` inside, not the ZIP.
   A model with several parts holds one `<model-id>_<variant>_<part>_mpk.tar.gz` for each
