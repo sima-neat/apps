@@ -59,17 +59,29 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 
 | ID | Variants | Role |
 | --- | --- | --- |
-| `yolo26m` | `w8a8`, `w16a16` | Default (`w8a8`) |
-| `yolo26n` | `w16a16` | Supported |
+| `yolo26m` | `w8a8`, `w8a16`, `w16a16` | Default (`w8a8`) |
+| `yolo26n` | `w8a8`, `w8a16`, `w16a16` | Supported |
+| `yolo26s` | `w8a8`, `w8a16`, `w16a16` | Supported |
+| `yolo26l` | `w8a16`, `w16a16` | Supported |
+| `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use `yolo26n`, download it and unpack it:
+To use another model, download it in the `w8a8` variant. `yolo26l` has no `w8a8`, so download it in `w8a16`. The loop downloads every model it lists, so delete from the list each ID that you do not use, and skip the `yolo26l` commands if you do not use it:
 
 ```bash
-sima-cli models download --id yolo26n --variant w16a16
-unzip -o models/yolo26n/w16a16/yolo26n_w16a16_default.zip -d models/yolo26n/w16a16
+for id in yolo26n yolo26s yolo26x; do
+  sima-cli models download --id ${id} --variant w8a8
+  unzip -o models/${id}/w8a8/${id}_w8a8_default.zip -d models/${id}/w8a8
+done
+sima-cli models download --id yolo26l --variant w8a16
+unzip -o models/yolo26l/w8a16/yolo26l_w8a16_default.zip -d models/yolo26l/w8a16
 ```
 
-Then set `model.path` to `../../../../../models/yolo26n/w16a16/yolo26n_w16a16_mpk.tar.gz`, the `.tar.gz` file and not the ZIP file.
+Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of the model you use, the `.tar.gz` file and not the ZIP file:
+
+- `yolo26n`: `../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`
+- `yolo26s`: `../../../../../models/yolo26s/w8a8/yolo26s_w8a8_mpk.tar.gz`
+- `yolo26l`: `../../../../../models/yolo26l/w8a16/yolo26l_w8a16_mpk.tar.gz`
+- `yolo26x`: `../../../../../models/yolo26x/w8a8/yolo26x_w8a8_mpk.tar.gz`
 
 All streams share one model, so a slower model gives each stream fewer results per second. The model browser lists the rate of each model and variant.
 

@@ -70,7 +70,7 @@ unzip -o models/rf_detr_small/w8a8_mixed_w16a16/rf_detr_small_w8a8_mixed_w16a16_
 
 The download is a ZIP file with the two packages. `unzip` puts `rf_detr_small_w8a8_mixed_w16a16_backbone_mpk.tar.gz` and `rf_detr_small_w8a8_mixed_w16a16_decoder_mpk.tar.gz` next to the ZIP file. Keep both files there. The shipped `model.path` already names the backbone package.
 
-To use another variant, download it in its default build:
+To use another variant, download it in its default build. The first loop downloads the detection variants and the second the segmentation variants. Each loop downloads every model it lists, so delete from each list the IDs that you do not use, and skip a loop whose IDs you need none of:
 
 ```bash
 for id in rf_detr_nano rf_detr_medium rf_detr_large; do
@@ -109,8 +109,8 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - `input.width`, `input.height`, and `input.fps` hold `0`, so the application reads each value from the RTSP stream. Set a value only for a stream that does not report it.
 - `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
 - `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. To show the stream on another channel, add the channel's number to both ports.
+- If Insight shows no video and no results while the run reports no error, check `output.insight.host` and both ports.
 - If the run ends with `<count> metadata messages dropped`, the socket buffer was full and the results of that many frames did not reach Insight. The run went on with the next frame.
-- If the run prints `config.yaml has unset values:` with a list of keys, set each key in the list.
 - For a `seg-*` variant, set `inference.min_score` to 0.3 and `inference.max_detections` to 24.
 - `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C. Set a positive number of results for a run that ends by itself.
 

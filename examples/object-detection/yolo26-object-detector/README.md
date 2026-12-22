@@ -57,17 +57,27 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 
 | ID | Variants | Role |
 | --- | --- | --- |
-| `yolo26m` | `w8a8`, `w16a16` | Default (`w16a16`) |
-| `yolo26n` | `w8a8`, `w16a16` | Supported |
+| `yolo26m` | `w8a8`, `w8a16`, `w16a16` | Default (`w16a16`) |
+| `yolo26n` | `w8a8`, `w8a16`, `w16a16` | Supported |
+| `yolo26s` | `w8a8`, `w8a16`, `w16a16` | Supported |
+| `yolo26l` | `w8a16`, `w16a16` | Supported |
+| `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use `yolo26n`, download it and unpack it:
+To use another model, download it in the `w16a16` variant. The loop downloads every model it lists, so delete from the list each ID that you do not use:
 
 ```bash
-sima-cli models download --id yolo26n --variant w16a16
-unzip -o models/yolo26n/w16a16/yolo26n_w16a16_default.zip -d models/yolo26n/w16a16
+for id in yolo26n yolo26s yolo26l yolo26x; do
+  sima-cli models download --id ${id} --variant w16a16
+  unzip -o models/${id}/w16a16/${id}_w16a16_default.zip -d models/${id}/w16a16
+done
 ```
 
-Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to `../../../../../models/yolo26n/w16a16/yolo26n_w16a16_mpk.tar.gz`. A relative `model.path` starts at the config file.
+Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of the model you use. A relative `model.path` starts at the config file:
+
+- `yolo26n`: `../../../../../models/yolo26n/w16a16/yolo26n_w16a16_mpk.tar.gz`
+- `yolo26s`: `../../../../../models/yolo26s/w16a16/yolo26s_w16a16_mpk.tar.gz`
+- `yolo26l`: `../../../../../models/yolo26l/w16a16/yolo26l_w16a16_mpk.tar.gz`
+- `yolo26x`: `../../../../../models/yolo26x/w16a16/yolo26x_w16a16_mpk.tar.gz`
 
 Both languages print each error with the prefix `[ERR] `. If the model fails to load with `model archive must use .tar.gz`, `model.path` points to the downloaded ZIP file. Set it to the `_mpk.tar.gz` file that `unzip` puts next to the ZIP file.
 

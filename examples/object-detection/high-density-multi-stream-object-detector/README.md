@@ -64,7 +64,7 @@ sima-cli models download --id yolo26n --variant w8a8
 unzip -o models/yolo26n/w8a8/yolo26n_w8a8_default.zip -d models/yolo26n/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, next to the ZIP file. `Configure` sets `model.path` to that file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, next to the ZIP file. `model.path` in each profile's config under `${APP_DIR}/src/common/` holds `<model-path>`. Set it to `../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, because a relative `model.path` starts at the config file.
 
 If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
@@ -105,13 +105,12 @@ The C++ and the Python application print each error with the prefix `[ERR] `, wh
 
 Open the profile's config under `${APP_DIR}/src/common/` and set:
 
-- `model.path` holds `<model-path>`. Set it to `../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, the package from `Prepare the Model`, because a relative `model.path` starts at the config file.
 - `input.source` holds one placeholder per stream, from `<rtsp-url-1>` to `<rtsp-url-20>`, `<rtsp-url-30>`, or `<rtsp-url-60>`. Set each entry to an RTSP URL from `Prepare the Input`.
-- If the run prints `<config> has unset values:` with a list of keys, set each key in the list.
 - `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
 - `input.width` and `input.height` hold 0, which reads each value from the stream. `input.fps` holds 0 in `config.yaml`, 20 in `config-30x720p20fps.yaml`, and 10 in `config-60x720p10fps.yaml`.
 - `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
 - `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i`, counted from 0, sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If a channel shows no video or no boxes, check `output.insight.host` and the stream's two ports against the ports that Insight listens on.
 - If boxes come and go while the video plays, keep one Insight viewer open, because Insight shows the metadata to one viewer at a time.
 - If a stream's last line reads `stream <i>: <count> metadata messages dropped`, the socket buffer was full and those boxes did not reach Insight. The run went on without them.
 
