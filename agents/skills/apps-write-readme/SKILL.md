@@ -143,6 +143,8 @@ Each item names where its text goes instead.
     [Fixes beside a step](#section-notes) says. Delete the rest.
   - `Source Files` and `Development From Source`: delete them, because
     [Installed Layout](../../../CONTRIBUTING.md#installed-layout) lists what the package holds.
+    Before you delete a section, move each license and source of data it names, such as a
+    dataset and its license, to the sentence that names that data.
   - `Prepare Insight` and `Prepare an RTSP source`: they become `Prepare the Input`. When the
     example only sends its output to Insight, name Insight in one `Prerequisites` line and its
     host and ports in `Configure`.
