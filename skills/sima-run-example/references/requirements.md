@@ -63,7 +63,7 @@ in the sky, ask the user for a video or an RTSP URL.
 
 ## The keys to set
 
-`Configure` names each key the user edits, one bullet each. Set those keys and no others:
+`Configure` names each key the user edits, one bullet each. Set those keys and no others. If `model.path` in the config holds a placeholder, also set it to the value that `Prepare the Model` gives:
 
 - An RTSP `input.source` gets the URL the user gave, unchanged, or else the URL of the
   Insight stream, as the DevKit reaches it. When
