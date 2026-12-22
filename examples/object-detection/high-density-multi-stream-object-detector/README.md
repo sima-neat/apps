@@ -38,8 +38,8 @@ The three profiles run the same application and model:
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - A Modalix DevKit compatible with the selected Apps release, with the decoder service running.
-- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input and shows the result.
-- For H.265, the computer that runs the Insight viewer needs hardware HEVC decoding.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input videos and shows the output. `Configure` names its host and ports.
+- For H.265, the computer that shows Insight needs hardware HEVC decoding.
 
 ## Install Apps
 
@@ -64,7 +64,9 @@ sima-cli models download --id yolo26n --variant w8a8
 unzip -o models/yolo26n/w8a8/yolo26n_w8a8_default.zip -d models/yolo26n/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, next to the ZIP file. The application reads only the `.tar.gz` file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, next to the ZIP file. `Configure` sets `model.path` to that file.
+
+If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Prepare the Input
 
@@ -92,20 +94,26 @@ ffprobe -v error \
 
 The result must report the codec that `input.codec` names, `1280x720`, the profile's FPS, and `has_b_frames=0`.
 
+Every stream needs the same frame size, because the streams share one model.
+
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
+
+- If the run prints `every input.source stream needs the same frame size, because the streams share one model: <url> is <width>x<height>, <url> is <width>x<height>`, use streams of one size.
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
+
 ## Configure
 
 Open the profile's config under `${APP_DIR}/src/common/` and set:
 
-- `model.path` to the `.tar.gz` package, not to the ZIP file. A relative `model.path` starts at the config file, so it is `../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`. If the run cannot open the model, check that `model.path` leads to that file.
-- Every entry under `input.source` to an RTSP URL from Prepare the Input.
-- `input.codec` to `h264` or `h265`, to match the streams.
-- `output.insight.host` to the Insight host.
-
-`input.width`, `input.height`, and `input.fps` stay at 0 to be read from each stream. The 30- and 60-stream configs set `input.fps` to 20 and 10. Every stream needs the same frame size, because the streams share one model. If the run reports `every input.source stream needs the same frame size`, use streams of one size. If it reports `failed to probe RTSP frame size` or `failed to probe RTSP frame rate`, check that the URL opens from the DevKit, then set the value that the message names.
-
-Stream `i`, counted from 0, goes to Insight channel `i`. Its video uses port `9000 + i` and its metadata port `9100 + i`, from `output.insight.video_port_base` and `output.insight.metadata_port_base`.
-
-Both languages print an error with the prefix `[ERR] `. `<config> is missing <key>` or `<key> must be <kind>, got '<value>'` names a key that the config lacks or sets to the wrong type. Compare it with the packaged config.
+- `model.path` holds `<model-path>`. Set it to `../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, the package from `Prepare the Model`, because a relative `model.path` starts at the config file.
+- `input.source` holds one placeholder per stream, from `<rtsp-url-1>` to `<rtsp-url-20>`, `<rtsp-url-30>`, or `<rtsp-url-60>`. Set each entry to an RTSP URL from `Prepare the Input`.
+- If the run prints `<config> has unset values:` with a list of keys, set each key in the list.
+- `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
+- `input.width` and `input.height` hold 0, which reads each value from the stream. `input.fps` holds 0 in `config.yaml`, 20 in `config-30x720p20fps.yaml`, and 10 in `config-60x720p10fps.yaml`.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i`, counted from 0, sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If boxes come and go while the video plays, keep one Insight viewer open, because Insight shows the metadata to one viewer at a time.
+- If a stream's last line reads `stream <i>: <count> metadata messages dropped`, the socket buffer was full and those boxes did not reach Insight. The run went on without them.
 
 ## Run
 
@@ -132,12 +140,12 @@ CONFIG="$APP_DIR/src/common/config-60x720p10fps.yaml"
 
 ```bash
 source ~/pyneat/bin/activate
-python3 -m pip install -r "$APP_DIR/src/python/requirements.txt"
-python3 "$APP_DIR/src/python/main.py" --config "$CONFIG"
+pip install -r ${APP_DIR}/src/python/requirements.txt
+python3 ${APP_DIR}/src/python/main.py --config "$CONFIG"
 ```
 
-Stop the application with `Ctrl-C`. If boxes come and go while the video plays, keep one Insight viewer open, because Insight shows the metadata to one viewer at a time.
+The run goes on until you stop it with Ctrl-C.
 
 ## Expected Result
 
-Insight shows one channel per `input.source` entry, channel `i` for entry `i`, with that stream's video and its detection boxes. A frame with no object shows no box, and the application writes no file.
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select, with that stream's video and a box and a class label on each detected object. A frame with no object shows no box, and the application writes no file.
