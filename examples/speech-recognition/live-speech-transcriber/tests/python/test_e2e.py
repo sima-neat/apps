@@ -20,12 +20,12 @@ from pathlib import Path
 
 import pytest
 
+from tests.utils.speech_sample import assert_transcript_follows_sample
+
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 MICROPHONE = os.environ.get("SIMANEAT_TEST_MICROPHONE", "").strip()
-# Words every package gets right in the sample.
-EXPECTED_WORDS = ("severe weather", "thunderstorms", "philosopher", "copper")
 
 pytestmark = pytest.mark.e2e
 
@@ -42,8 +42,7 @@ def test_transcribes_the_sample(e2e_model_path, test_timeout_ms, e2e_config_writ
 
     transcript = read_transcript(run_main(config, test_timeout_ms), model_id)
 
-    missing = [word for word in EXPECTED_WORDS if word not in transcript]
-    assert not missing, f"missing {missing} in: {transcript}"
+    assert_transcript_follows_sample(transcript)
     # Each step prints only the words it adds, so the opening words appear once.
     assert transcript.count("severe weather is") == 1, transcript
 
