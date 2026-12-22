@@ -23,6 +23,7 @@ The link to the model keeps the latest frames of each stream, so a stream the mo
 The link to the video sender sends every encoded frame, so each tracking message has its frame in Insight.
 A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
 `inference.max_inflight_per_stream` and `inference.max_inflight_total` bound the frames the model holds at once.
+The run uses the Realtime preset's two-frame queue to keep tracks recent under load. The detections output can hold four results while the tracker processes them.
 The application pulls each frame's boxes, and the stream's tracker gives every object of a configured class an ID that lasts across frames.
 Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
 

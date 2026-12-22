@@ -1,12 +1,21 @@
-models: {}
+models:
+  yolo26m_w8a8_mpk:
+    source: model-registry
+    name: yolo26m
+    ref: main
+    spec: latest
+    variant: w8a8
+    file: yolo26m_w8a8_mpk.tar.gz
 unit:
   python: true
   cpp: false
 e2e:
   python:
-    enabled: false
-    reason: Requires Docker on the Modalix target; the README run is the end-to-end check.
-    models: []
+    # Runs neat-tracking, the multi-stream tracker's image, on a DevKit with Docker.
+    enabled: true
+    requires_rtsp: true
+    models:
+    - yolo26m_w8a8_mpk
   cpp:
     enabled: false
     reason: No C++ source; the containers run the packaged C++ binaries of other examples.
