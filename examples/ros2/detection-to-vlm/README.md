@@ -169,8 +169,8 @@ A `detections` message holds one JSON object of this form, on one line. `bbox` i
   "pts_ns": 4000000000,
   "dts_ns": -1,
   "duration_ns": 33333333,
-  "input_seq": -1,
-  "orig_input_seq": -1,
+  "input_seq": 101,
+  "orig_input_seq": 101,
   "data": {
     "objects": [
       {"id": "obj_1", "label": "person", "confidence": 0.87, "bbox": [412.0, 233.0, 96.0, 258.0]}
