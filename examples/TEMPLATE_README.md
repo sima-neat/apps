@@ -89,11 +89,11 @@ Keep this section only when the run reads an input that must be prepared first, 
 
 [Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.mp4` from the catalog, start it at `<fps>` FPS, and copy its RTSP URL into `input.source`. Use a host and port that the DevKit can reach, not `localhost`.
 
-Name the catalog video by the file name that Insight saves it under, such as `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`. When no catalog video fits, say so, and say what video to use.
+Name the catalog video by the file name that Insight saves it under, such as `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`. When no catalog video fits, say so, and say what video to use. When no catalog name is confirmed, name none, and say what the video needs, such as its codec, frame size, and rate.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Name only the values users must change, such as the model path, input, output, stream URLs, or Insight host. For an example that reads images, name the packaged folder under `assets/datasets/` that `input.source` holds.
+Open `${APP_DIR}/src/common/config.yaml`. Name only the values users must change, such as the input, output, stream URLs, or Insight host. For an example that reads images, name the packaged folder under `assets/datasets/` that `input.source` holds.
 
 Do not copy the packaged configuration into the README. Keep a focused snippet only when the workflow creates an override or generated configuration that the package does not already provide.
 
@@ -123,7 +123,7 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-<In one to three sentences, say what success looks like. For Insight, say what appears on each channel, such as the video with detection boxes. For files, name the output folder and the file name pattern, such as one `<image>_<model>.png` in `output.dir` per input image. Show no startup log.>
+<In one to three sentences, say what success looks like. For Insight, say what appears on each channel, such as the video with detection boxes. For files, name the output folder and the file name pattern, such as one `<image>_<model>.png` in `output.dir` per input image. For an example that prints its result, such as a transcript, say what each result line holds. Show no startup log.>
 
 ## Performance
 

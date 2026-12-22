@@ -61,11 +61,14 @@ findings. Leave the README unchanged.
    video and its FPS for a stream, the folder under `assets/datasets/` that `input.source` or
    `io.input_dir` holds, how to find the camera for a camera input, every `Prepare` section
    that makes a file the run reads, and what `Expected Result` says to check. When no catalog
-   video fits a stream, the README names the video to use instead. When no source names the
-   catalog video, choose one as
+   video fits a stream, the README names the video to use instead. Take a catalog video's
+   saved file name only from a live Insight catalog or from a catalog list the user gives,
+   and choose it as
    [Choose a catalog video](../../../skills/sima-run-example/references/insight.md#choose-a-catalog-video)
-   says. Mark the choice `not verified` in the pull request. For any other input kind,
-   the README gives what the table of requirements asks for.
+   says. When you have neither, name no video. Write what the video needs instead, such as its
+   codec, frame size, rate, and content, and say in the pull request or the handover message
+   that no name was confirmed. For any other input kind, the README gives what the table of
+   requirements asks for.
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and
    tables outside code blocks and inline code hold no semicolon and no em dash, and each fact
@@ -187,9 +190,12 @@ These notes add to the contract and do not repeat it.
   model's variant. Write a full command block for each model, or one `for` loop over those
   models. Do not write "replace `<a>` with `<b>`" in place of a command. For each model ID in
   the table, give the full `model.path` value of the variant its command downloads. Write no
-  placeholder in it.
-  When the table names variants, such as `w8a8` or `w16a16`, explain each in one sentence at
-  its first use, as the [language rules](../../references/writing.md#language) ask. For a
+  placeholder in it. When the shipped `model.path` holds a placeholder, say here once which
+  value to set, and write no `Configure` bullet for it.
+  When the table names variants, such as `w8a8` or `w16a16`, explain each variant whose
+  meaning a source gives, such as the model browser or a Core API page, in one sentence at
+  its first use, as the [language rules](../../references/writing.md#language) ask. Give a
+  variant that no source explains by its name alone, and say so in the pull request. For a
   direct artifact, an example's own installer, or a GenAI setup script, write that source's
   commands in its place. [Model Documentation](../../../CONTRIBUTING.md#model-documentation)
   lists the sources and what the section names.
@@ -197,8 +203,9 @@ These notes add to the contract and do not repeat it.
   such as an RTSP stream from the Insight catalog, with the commands that prepare it. Other
   `Prepare` sections stay as **Sections the contract does not list** says.
 - `Configure`: write one bullet per key the customer must set, such as a host, a URL, an input,
-  or a placeholder in the config. Name the inputs the contract asks for, and, for an example
-  that sends to Insight, the host and ports that `sima-run-example` sets, as
+  or a placeholder in the config other than `model.path`. Name the inputs the contract asks
+  for, and, for an example that sends to Insight, the host and ports that `sima-run-example`
+  sets, as
   [The keys to set](../../../skills/sima-run-example/references/requirements.md#the-keys-to-set)
   says, even when their shipped value works. When a shipped value makes the run read the value
   elsewhere, such as 0 for a size read from the stream, say so. For an example with several
@@ -210,7 +217,9 @@ These notes add to the contract and do not repeat it.
   that section, except an input that the contract asks `Configure` to name. That input gets
   its `Configure` bullet, which names the `Prepare` section its value comes from.
 - `Expected Result`: in one to three sentences, say what success looks like: what each Insight
-  channel shows, or which files to check, by folder and file name pattern. Name the output
+  channel shows, which files to check, by folder and file name pattern, or, for an example
+  that prints its result, such as a transcript, what each result line on stdout holds. Quote
+  such a line from the code, with a placeholder for each part that changes. Name the output
   folder by its key, not by its shipped value. Each sentence states one thing to check. When
   more than three remain, delete the ones the customer needs least, and do not join them into
   one sentence. Show no startup log. When every run prints a warning at startup that is

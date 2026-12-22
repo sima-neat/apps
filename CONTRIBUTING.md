@@ -104,12 +104,14 @@ the README states every input the run needs:
   made for by the file name that Insight saves it under, such as
   `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`, and the
   FPS to stream it at.
-  When no catalog video fits, it says so and says what video to use.
+  When no catalog video fits, it says so and says what video to use. When no
+  catalog name is confirmed, it names none and says what the video needs, such
+  as its codec, frame size, and rate.
 - An image example names its folder under `assets/datasets/`, and the config's
   `input.source` holds the same folder.
 - `Expected Result` says in one to three sentences what success looks like: what
-  appears on each Insight channel, or which files to check, by folder and file name
-  pattern. It shows no startup log.
+  appears on each Insight channel, which files to check, by folder and file name
+  pattern, or what each result line the run prints holds. It shows no startup log.
 
 The installed workflow must:
 
