@@ -63,7 +63,7 @@ in the sky, ask the user for a video or an RTSP URL.
 
 ## The keys to set
 
-`Configure` names each key the user edits, one bullet each. Set those keys and no others. If `model.path` in the config holds a placeholder, also set it to the value that `Prepare the Model` gives:
+`Configure` names each key the user edits, one bullet each. Set those keys and no others:
 
 - An RTSP `input.source` gets the URL the user gave, unchanged, or else the URL of the
   Insight stream, as the DevKit reaches it. When
@@ -78,6 +78,8 @@ in the sky, ask the user for a video or an RTSP URL.
   DevKit must send to, plus the first free channel. Stream `i` then shows on channel
   `first + i`, not on channel `i` as the config comments say. Report the channels you used.
 - `output.dir`, or `io.output_dir`, keeps its packaged value unless the folder is not writable.
+- A `model.path` that holds a placeholder in the config gets the value that `Prepare the Model`
+  gives, even though `Configure` does not name it.
 
 ## Check the run
 
