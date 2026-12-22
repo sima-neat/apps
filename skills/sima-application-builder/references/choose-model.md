@@ -179,3 +179,6 @@ accuracy evaluation crops it, as [Match the measured route](#match-the-measured-
   says. The page's Pitfalls cover a tracker behind the decoder, classes, pose, and oriented
   boxes.
 - **Any other output:** read it as [Tensor](core-api/run/tensors.md#reading-and-writing) says.
+  Take the outputs' number and order from the model's page, and check the number before you read
+  one by position. The Model Zoo and the model browser can ship a package of the same name with
+  different outputs, as they do for BlazePose GHUM Heavy.
