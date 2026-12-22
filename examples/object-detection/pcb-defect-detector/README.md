@@ -47,7 +47,7 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The model is not in the model browser. Its package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
+The model package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
 | Model file | Role |
 | --- | --- |
@@ -76,7 +76,7 @@ Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application pri
 - If the run prints `<image>: not a readable image`, the file has an image extension but OpenCV cannot decode it. Replace or remove the file. The run goes on with the next image and exits with 1.
 - `inference.input_max_width` and `inference.input_max_height` set the largest image the model accepts. Raise both for larger scans.
 - If the run prints `<image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height (<max width>x<max height>)`, raise both keys to at least that image's size. The run goes on with the next image and exits with 1.
-- `output.dir` is the folder for the annotated images. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated images as input.
+- `output.dir` holds `sandbox/pcb-defect-detector`, the folder for the annotated images. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated images as input.
 - If the run prints `<output path>: could not be written`, check that `output.dir` is writable. The run goes on with the next image and exits with 1.
 - If a board shows no box on a defect you expect, lower `inference.min_score`. Keep it below 1, because the build fails at 1.0.
 - If a board shows boxes on defects that are not there, raise `inference.min_score`.

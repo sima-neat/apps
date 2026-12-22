@@ -50,7 +50,7 @@ Run the remaining commands from `prebuilt-apps/`.
 
 Magic Leap licenses SuperPoint under the [SuperPoint Software License Agreement](https://github.com/magicleap/SuperPointPretrainedNetwork/blob/master/LICENSE). It restricts the software to noncommercial research use and prohibits its distribution to third parties. Redistribution of a compiled SuperPoint model package is therefore prohibited, and the model browser does not offer one for download. To run this example, compile the model from its recipe in the [models repository](https://github.com/sima-neat/models/tree/main/models/superpoint). Use a machine with the Model Compiler, such as the Neat SDK. Review the license terms to confirm that they permit your intended use.
 
-Follow [Getting started](https://github.com/sima-neat/models/blob/main/docs/getting-started.md) in the models repository with model ID `superpoint` and build profile `w16a16`. That guide converts the checkpoint to ONNX and compiles it into a model package. `w16a16` declares no calibration dataset, so the build needs only the public checkpoint the recipe pins and no SiMa.ai access.
+Follow [Getting started](https://github.com/sima-neat/models/blob/main/docs/getting-started.md) in the models repository with model ID `superpoint` and build profile `w16a16`. A profile names the number format the model is compiled with: `w16a16` stores the weights and the activations in BF16, a 16-bit floating-point format. That guide converts the checkpoint to ONNX and compiles it into a model package. `w16a16` declares no calibration dataset, so the build needs only the public checkpoint the recipe pins and no SiMa.ai access.
 
 The compile writes `build/superpoint/w16a16/model/superpoint_w16a16_mpk.tar.gz`.
 
@@ -89,7 +89,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. To show the stream on another channel, add the channel's number to both ports.
 - If Insight shows no video or no feature points, check `output.insight.host` and both ports.
 - If the run ends with `<count> metadata messages dropped`, the socket buffer was full and the points of that many frames did not reach Insight. The run went on with the next frame.
-- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl+C. Set a positive number of frames, such as `200`, for a run that ends by itself.
+- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C. Set a positive number of frames, such as `200`, for a run that ends by itself.
 
 ## Run
 

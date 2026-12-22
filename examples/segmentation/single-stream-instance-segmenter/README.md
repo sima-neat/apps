@@ -14,7 +14,7 @@
 
 ## Concept
 
-Segment the objects in one H.264, H.265, or MJPEG RTSP stream with a YOLO26 segmentation model and view each instance's outline in Insight.
+Segments the objects in one H.264, H.265, or MJPEG RTSP stream with a YOLO26 segmentation model, and sends the video and each instance's outline to Insight.
 
 ![single-stream-instance-segmenter graph topology](../../../portal/assets/examples/segmentation/single-stream-instance-segmenter/topology.svg)
 
@@ -106,7 +106,7 @@ Open `${APP_DIR}/src/common/config.yaml` and set:
 - If duplicate outlines remain on one object, lower `inference.nms_iou`.
 - If a crowded frame shows fewer outlines than objects, raise `inference.max_detections`, the number of instances the application keeps per frame.
 - If the closing line counts segments over the metadata budget, a frame held more outlines than fit in 32 KB of metadata. The application left out the outlines with the lowest scores, and the run went on.
-- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl+C. Set a positive number of results for a run that ends by itself.
+- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C. Set a positive number of results for a run that ends by itself.
 
 ## Run
 

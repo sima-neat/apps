@@ -18,7 +18,7 @@ Segments whatever a text prompt names, such as a person or a red car, in one RTS
 
 ![efficientsam3-promptable-segmenter graph topology](../../../portal/assets/examples/segmentation/efficientsam3-promptable-segmenter/topology.svg)
 
-At startup, the application turns `app.prompt` into tokens with a CLIP tokenizer, and the EfficientSAM3 text encoder `Model` turns the tokens into text features once. The tokenizer and its vocabulary, `src/common/bpe_simple_vocab_16e6.txt.gz`, follow OpenAI CLIP and come under the MIT license in `src/common/LICENSE-CLIP.txt`. Whenever the EfficientSAM3 `Model` has room, the application pushes it the newest frame with the text features. `MetadataSender` sends Insight the outline of the largest region of each instance, labelled with the prompt. The model segments only some of the frames, so the application sends every video frame the result of the segmented frame nearest to it in time. The outlines then follow the video and change at the model's rate.
+At startup, the application turns `app.prompt` into tokens with a CLIP tokenizer, and the EfficientSAM3 text encoder `Model` turns the tokens into text features once. Whenever the EfficientSAM3 `Model` has room, the application pushes it the newest frame with the text features. `MetadataSender` sends Insight the outline of the largest region of each instance, labelled with the prompt. The model segments only some of the frames, so the application sends every video frame the result of the segmented frame nearest to it in time. The outlines then follow the video and change at the model's rate.
 
 The application connects `RtspDecodedInput` to both `VideoSender` and the `frames` `Output` with `Graph::connect()`. One RTSP connection and one decode then feed both Insight and the application. `VideoSender` encodes the decoded frames as H.264 with `VideoSenderOptions::FromRaw`, for an H.265 stream too. The video and the outlines carry the timestamps of the same frames, so Insight draws each outline on its frame.
 
@@ -80,7 +80,7 @@ The C++ and the Python application print each error with the prefix `[ERR] `, wh
 
 Open `${APP_DIR}/src/common/config.yaml` and set:
 
-- `app.prompt` holds `person`. Set it to what to segment, a short noun phrase such as `red car` or `traffic sign`. The text encoder reads at most 14 CLIP tokens, about ten words. The application stops at startup on an empty prompt or a longer one.
+- `app.prompt` holds `person`. Set it to what to segment, a short noun phrase such as `red car` or `traffic sign`. The text encoder reads at most 14 CLIP tokens, about ten words. The application stops at startup on an empty prompt or a longer one. The tokenizer and its vocabulary, `src/common/bpe_simple_vocab_16e6.txt.gz`, follow OpenAI CLIP and come under the MIT license in `src/common/LICENSE-CLIP.txt`.
 - If Insight outlines nothing that the prompt names, use a more specific prompt, or lower `inference.min_score`.
 - If Insight outlines things that the prompt does not name, raise `inference.min_score`.
 - `input.source` holds `rtsp://<rtsp-source-ip>:<port>/<stream-name>`. Set it to the RTSP URL from `Prepare the Input`.

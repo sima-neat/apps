@@ -78,7 +78,13 @@ If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file
 - no B-frames
 - a short, regular IDR interval
 
-In the Insight Web UI, install the profile's video from the catalog: `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4` at 30 FPS for `config.yaml`, `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`, or `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`. For H.265, use the file of the same name that ends in `_hevc.mp4`. Start it, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. Use a host and port that the DevKit can reach, not `localhost`.
+In the Insight Web UI, install the profile's video from the catalog:
+
+- `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4` at 30 FPS for `config.yaml`
+- `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`
+- `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`
+
+For H.265, use the file of the same name that ends in `_hevc.mp4`. Start it, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. Use a host and port that the DevKit can reach, not `localhost`.
 
 The application starts all streams together, so start every stream before you run it. If channels do not start, check that every stream was reachable before the start, and restart the application after you restart a stream.
 

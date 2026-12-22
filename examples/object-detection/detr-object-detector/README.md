@@ -71,6 +71,20 @@ unzip -o models/detr_resnet_101/w16a16/detr_resnet_101_w16a16_default.zip -d mod
 
 Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to `../../../../../models/detr_resnet_101/w16a16/detr_resnet_101_w16a16_mpk.tar.gz`. A relative `model.path` starts at the config file.
 
+To use the `w8a8_mixed` variant, download it in the same way. The loop downloads it for both models, so delete from the list the ID that you do not use:
+
+```bash
+for id in detr_resnet_50 detr_resnet_101; do
+  sima-cli models download --id ${id} --variant w8a8_mixed
+  unzip -o models/${id}/w8a8_mixed/${id}_w8a8_mixed_default.zip -d models/${id}/w8a8_mixed
+done
+```
+
+Then set `model.path` to the package of the model you use:
+
+- `detr_resnet_50`: `../../../../../models/detr_resnet_50/w8a8_mixed/detr_resnet_50_w8a8_mixed_mpk.tar.gz`
+- `detr_resnet_101`: `../../../../../models/detr_resnet_101/w8a8_mixed/detr_resnet_101_w8a8_mixed_mpk.tar.gz`
+
 If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Configure
@@ -79,7 +93,7 @@ Open `${APP_DIR}/src/common/config.yaml`. Set:
 
 - `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - The C++ and the Python application print each error with the prefix `[ERR] `, which the message below leaves out. If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
-- `output.dir` is the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
+- `output.dir` holds `sandbox/detr-object-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
 - If objects you expect have no box, lower `inference.min_score`.
 - If an image's detection count equals `inference.max_detections` and objects remain without a box, raise `inference.max_detections`.
 

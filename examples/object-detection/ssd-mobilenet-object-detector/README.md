@@ -73,7 +73,7 @@ Open `${APP_DIR}/src/common/config.yaml`. Both languages print each error with t
 - `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order, and skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Resize the image to fit within 1920x1080 first. Each side is checked on its own, so a portrait image 1920 pixels tall fails too.
-- `output.dir` is the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
+- `output.dir` holds `sandbox/ssd-mobilenet-object-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
 - If objects you expect have no box, lower `inference.min_score`.
 - If one object gets two boxes of the same class, lower `inference.nms_iou`.
 - If an image's detection count equals `inference.max_detections` and objects remain without a box, raise `inference.max_detections`.

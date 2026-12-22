@@ -62,7 +62,6 @@ cd ..
 
 The shipped `model.path`, `../../../../../models/retinaface_mobilenet25_mod_0_mpk.tar.gz`, names this file, so the default model needs no edit. A relative `model.path` starts at the folder of the config file.
 
-- If the run prints `Model file does not exist: <path>` in Python or `Error: model does not exist: <path>` in C++, download the package as above, or set `model.path` to the package you downloaded.
 - If the run stops with `Error during inference for <image>: Expected 9 output tensors, got <count>` in Python or `Error: expected exactly 9 tensors for RetinaFace (got <count>)` in C++, `model.path` names another model. Set it to the RetinaFace package.
 
 ## Configure
