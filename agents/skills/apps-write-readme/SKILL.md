@@ -84,8 +84,8 @@ findings. Leave the README unchanged.
   fix in the section where the customer sets what causes it, as
   [Fixes beside a step](#section-notes) says.
 - Keep every key the customer edits, with its value or the place the value comes from.
-- Keep every `Prepare` section that makes a file or folder the run reads, such as a memory bank
-  or a gallery, with its commands as written, because `sima-run-example` runs each one.
+- Keep every `Prepare` section that makes a file or folder the run reads, such as a memory bank,
+  with its commands as written, because `sima-run-example` runs each one.
 - Keep the inputs and what `Expected Result` says to check, which `sima-run-example` reads, as
   [its requirements](../../../skills/sima-run-example/references/requirements.md) say.
 - Keep the first paragraph of `Concept` as the portal summary, which
@@ -145,7 +145,7 @@ Each item names where its text goes instead.
     host and ports in `Configure`.
   - `Performance` in another place: move it after `Expected Result` and keep it as
     [Section notes](#section-notes) says, or move its figures to the pull request.
-  - `Prepare the Gallery`, `Prepare the Memory Bank`, `Prepare the VLM`,
+  - `Prepare the Memory Bank`, `Prepare the VLM`,
     `Prepare the Host Application`, `Output Metadata`, `API`, `Container Settings`, and
     `Use Your Own Model`: leave each as it is, under its name, and ask in the pull request
     description where it belongs.

@@ -5,7 +5,7 @@ run. Every Apps README has the sections `Prerequisites`, `Install Apps`, `Prepar
 `Configure`, `Run`, and `Expected Result`, in that order. A `Prepare the Input` section may
 follow `Prepare the Model`. A `Performance` section may follow `Expected Result`. It gives
 measured figures, and the run needs nothing from it. An older README can have other
-sections, such as `Prepare Insight` for the input, `Prepare the Gallery`, or
+sections, such as `Prepare Insight` for the input, `Prepare the Memory Bank`, or
 `Troubleshooting`. Read them too.
 
 **Contents**

@@ -503,7 +503,7 @@ function DetailPage({ catalog }) {
     const setup = new Set([
       "prerequisites", "install-apps", "configure", "build-the-host-application",
     ]);
-    // Every Prepare section, such as Prepare the Input or Prepare the Gallery, is a setup step.
+    // Every Prepare section, such as Prepare the Input or Prepare the Memory Bank, is a setup step.
     const isSetup = (slug) => setup.has(slug) || slug.startsWith("prepare-");
     const run = new Set(["run", "expected-result", "benchmark-results", "performance"]);
     return [

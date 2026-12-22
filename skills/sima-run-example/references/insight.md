@@ -122,7 +122,7 @@ for different videos.
      -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/import/media-catalog"
    ```
 
-   When the README makes its own video instead, such as a face stream from a script, upload
+   When the README asks for a video of your own instead, such as a drone video, upload
    that file. It then shows in `/api/media-files` under its file name:
 
    ```bash
