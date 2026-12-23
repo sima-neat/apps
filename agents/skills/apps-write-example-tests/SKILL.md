@@ -79,27 +79,32 @@ test checks only a clean start and stop, because nobody need speak: it runs when
 
 ## When the example needs a GenAI model
 
-A GenAI model the example loads itself, such as Whisper through `ASRModel`, comes from the Model
-Registry like any other model. Name it in `tests/test-scope.yaml` with `source: model-registry`,
-its `variant`, and `package: true`, and set `file` to a file inside the package, such as
-`manifest.json` for a LLiMa model folder. `scripts/download_models.sh` stages the whole package
-under `models/<name>/<variant>/`, as the README's unzip command lays it out, so its suites list
-the model like any other. `speech-transcriber` and `live-speech-transcriber` run this way.
+Choose the test setup by how the model reaches the DevKit. The setup is the same whether the
+example loads the model in its own process or calls a server that loads it.
+
+**The Model Registry has the model.** `scripts/download_models.sh` downloads it like any other
+model. Name it in `tests/test-scope.yaml` with `source: model-registry`, its `variant`, and
+`package: true`, and set `file` to a file inside the package, such as `manifest.json` for a LLiMa
+model folder. The script stages the whole package under `models/<name>/<variant>/`, as the
+README's unzip command lays it out, so the example's suites list the model like any other.
+`speech-transcriber` and `live-speech-transcriber` run this way.
+
+**A person downloads the model by hand**, such as from Hugging Face. The script fails on a
+`source: huggingface` entry. Name the model with that source and its `repo` under `models` in
+`tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
+that needs the model skips, with `skip_unless_e2e_ready`, unless the model directory the shipped
+config names, such as in `genai.model_dir`, exists. The pull request records its run by hand on a
+DevKit with the model downloaded. The other end-to-end tests run the example with the model
+switched off, as `app.describe: false` does, and assert what the README promises without it.
+`tracked-object-describer` runs this way: it loads its vision-language model in its own process.
 
 When a test transcribes the shipped speech sample, assert with `assert_transcript_follows_sample`
 in `tests/utils/speech_sample.py`. Its phrases are words every scoped model writes. Before adding
 a model to a scope, check its DevKit transcript against `SAMPLE_PHRASES` and shorten a phrase the
 model writes differently, because a pull request run covers only each scope's first model.
 
-A GenAI model behind a server the example calls is not downloaded: `scripts/download_models.sh`
-fails on a `source: huggingface` entry. Name the model and its `repo` under `models` in
-`tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
-that needs the model skips, with `skip_unless_e2e_ready`, unless the model directory the
-shipped config names in `genai.model_dir` exists, and the pull request records its run by hand
-on a DevKit with the model downloaded. The other end-to-end tests run the example with the
-model switched off, as `app.describe: false` does, and assert what the README promises without
-it, because that needs no model. Unit tests of the code that calls the model run it against a
-stand-in with the model's `run()`, so they need no MLA.
+Unit tests of the code that calls a GenAI model run it against a stand-in, such as an object with
+the model's `run()`, so they need no MLA.
 
 ## Where other checks live
 
