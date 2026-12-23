@@ -180,7 +180,7 @@ These notes add to the contract and do not repeat it.
   other sections state only the conditions and the output that follow from it. Name each part
   as its topology image names it. Take each Core limit or condition the customer needs, such
   as a size limit, and what an API choice saves, from the API's page in
-  `skills/sima-application-builder/references/core-api/` or from public Core source, never
+  `skills/sima-build-app/references/core-api/` or from public Core source, never
   from the example's code, as
   [Where the facts come from](../../references/core-api-pages.md#where-the-facts-come-from)
   says.

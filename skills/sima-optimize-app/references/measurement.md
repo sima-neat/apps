@@ -6,7 +6,7 @@ A plan review reads only [Where each KPI is counted](#where-each-kpi-is-counted)
 section is for an application that runs, and its details stay out of a review's answer.
 
 From the Palette SDK, deploy, run, and stop the application on the DevKit as the
-`sima-application-builder` skill's `build-and-run.md` reference says ("From the Palette SDK to
+`sima-build-app` skill's `build-and-run.md` reference says ("From the Palette SDK to
 the DevKit"). That skill's `choose-topology.md` reference ("Python spellings") converts the C++
 names used here.
 
@@ -146,7 +146,7 @@ Only a measurement on the DevKit needs these. Check them before the baseline:
 
 - Run the application's route on labeled inputs and score the metric the plan names. The
   inputs can be the customer's own recordings, or the dataset that the
-  `sima-application-builder` skill's `scripts/model_numbers.py` names.
+  `sima-build-app` skill's `scripts/model_numbers.py` names.
 - Compare the result with the Model Browser's accuracy only on the same dataset. Use the
   settings that the builder's `choose-model.md` reference lists under "Match the measured
   route".

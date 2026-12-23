@@ -1,9 +1,9 @@
 ---
-name: sima-application-builder
+name: sima-build-app
 description: Plan and build a Neat application for a SiMa Modalix DevKit in C++ or Python. Use when someone wants an application that detects, counts, tracks, classifies, segments, or estimates pose in camera, RTSP, or video streams. Also use it for an application that runs an LLM, VLM, or speech model. Use it when they ask which model to use, or how many streams or what frame rate one DevKit can handle. Use it when they ask whether a model meets their frame rate, latency, accuracy, or power targets. Use it when they want to change a Neat application. Use it to deploy and run the customer's own application on the DevKit. Only when the customer names an Apps example to run unchanged, use the sima-run-example skill instead.
 ---
 
-# SiMa Application Builder
+# SiMa Build App
 
 Meet the customer's measurable targets (KPIs) on a Modalix DevKit. Examples include streams
 times frames per second, latency, accuracy and SoM power. Without a target, design for the highest
@@ -16,7 +16,7 @@ To build or change an application, follow steps 1 to 5 in order. For a change, e
 only what the change touches. Run none of the steps for a question or a plan review. Answer a
 question, such as which model fits or how many streams one DevKit handles, from
 `scripts/model_numbers.py` and the references. Review a plan that the customer supplies with
-the `sima-application-optimizer` skill's "Review a plan".
+the `sima-optimize-app` skill's "Review a plan".
 
 Three rules hold in every step:
 
@@ -106,7 +106,7 @@ has, as [Check the installed version](#check-the-installed-version) says.
 Write the plan in `neat-plan.md` in the application's folder. It holds:
 
 - the goal, in the customer's words
-- each KPI with where and how it is measured, as the `sima-application-optimizer` skill's
+- each KPI with where and how it is measured, as the `sima-optimize-app` skill's
   measurement reference says ("Where each KPI is counted"), or the measure to maximize when
   there is no target. If a measurement needs something you lack, name it, and name the part you
   can measure without it. A delay from the camera to the screen, for example, needs a person who
@@ -138,7 +138,7 @@ so with a thin margin the delay after start can take tens of seconds to settle.
 video, estimate the decode load too, as
 [Probe each live feed](references/choose-topology.md#probe-each-live-feed) says.
 
-Then review the plan as the `sima-application-optimizer` skill's "Review a plan" says, fix
+Then review the plan as the `sima-optimize-app` skill's "Review a plan" says, fix
 what it finds, and write the verdict and each finding into the plan. That review is your own
 step, so the customer sees only its result. Show the customer the plan once, only after the
 plan holds that review, and write no application code before they confirm it. Nothing they
@@ -180,7 +180,7 @@ Repeat these steps until step 5 holds. End every pass on the DevKit.
    says.
 4. **Check the output** against the application's contract as
    [Run on the DevKit](references/build-and-run.md#run-on-the-devkit) says.
-5. **Measure each KPI** of the plan as step 1 of the `sima-application-optimizer` skill's "The
+5. **Measure each KPI** of the plan as step 1 of the `sima-optimize-app` skill's "The
    measurement loop" says, and write each result into the plan.
 6. **Fix** the first failure, and repeat from the step that it belongs to. For a missed KPI,
    continue the optimizer's loop from its step 2.
@@ -230,7 +230,7 @@ lacks `OutputPlacement`, the RTSP input options `reconnect_interval_sec` and
 - **Core source and docs:** `/neat-resources/core-src` in Palette SDK images that bundle Core, otherwise the [Core source](https://github.com/sima-neat/core) at the installed version's tag. Paths that the references and pages give start at that source root. `docs/reference/` holds the generated C++ and Python reference. For Python, read the binding in Core's `python/src/module.cpp` or run `help(pyneat.<Name>)` on the DevKit. `docs/reference/pythonapi/` documents the binding when the installed docs include it.
 - **An API with no Core API page:** the installed headers under `include/nodes/io/`, `include/nodes/groups/`, `include/nodes/common/`, and `include/nodes/sima/`, which holds `SimaEncode` and the other fixed-function nodes. Core's `docs/reference/lidar_bev_kernel_nodes.md` covers LiDAR voxelization and bird's-eye view.
 - **Examples to read:** `.neat-apps/prebuilt-apps/examples/<category>/<example>/`. A reference or page that names an example "in the installed examples" means that folder. Each `README.md` opens with a Metadata table that names the example's tags and model. The entrypoints are `src/python/main.py` and `src/cpp/main.cpp`. The bundle's `deps/neat-core.json` names the Core version its examples were built for. For example, `object-detection/high-density-multi-stream-object-detector` runs many RTSP streams on one shared model, and `object-detection/rfdetr-detection-segmentation` runs two models with work in the application between them. If the install failed, read `/neat-resources/apps-src/examples` in Palette SDK images that bundle Core, or the [Apps examples](https://github.com/sima-neat/apps/tree/main/examples).
-- **Measuring and packaging:** the `sima-application-optimizer` skill measures a KPI and makes the application faster. The `sima-application-containerizer` skill packages the application as a Docker image and runs it as a container on the DevKit.
+- **Measuring and packaging:** the `sima-optimize-app` skill measures a KPI and makes the application faster. The `sima-containerize-app` skill packages the application as a Docker image and runs it as a container on the DevKit.
 - **Insight setup and device operations:** the `sima-use-neat-insight` skill when it is installed, otherwise the Insight documentation. Device operations are in the Neat Development Environment documentation.
 - **A PCIe host application:** the `simaai::neat::pcie` and `pyneatpcie` APIs, which this skill does not cover. Core's PCIe host installation ships its own skill for them.
 
