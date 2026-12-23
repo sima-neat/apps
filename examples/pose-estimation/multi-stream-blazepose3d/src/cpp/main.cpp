@@ -106,8 +106,7 @@ neat::Model::Options pose_options() {
   options.preprocess.normalize.has_explicit_stats = true;
   options.preprocess.input_max_width = pose::kInputSize;
   options.preprocess.input_max_height = pose::kInputSize;
-  // Core would convert every output to float32, the segmentation mask nothing reads included. The
-  // pose converts only the values it uses.
+  // The pose reads four of the five outputs and converts them itself.
   options.inference_terminal.mla_only = true;
   return options;
 }

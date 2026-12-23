@@ -136,10 +136,10 @@ cv::Mat crop_rgb(const simaai::neat::Nv12View& frame, const Roi& roi) {
   cv::Mat y_crop;
   cv::Mat uv_crop;
   cv::warpAffine(y, y_crop, cv::Matx23d(scale, 0.0, roi.x + offset, 0.0, scale, roi.y + offset),
-                 cv::Size(kInputSize, kInputSize), kFlags, cv::BORDER_CONSTANT, cv::Scalar(16));
-  cv::warpAffine(
-      uv, uv_crop, cv::Matx23d(scale, 0.0, roi.x * 0.5 + offset, 0.0, scale, roi.y * 0.5 + offset),
-      cv::Size(kInputSize / 2, kInputSize / 2), kFlags, cv::BORDER_CONSTANT, cv::Scalar(128, 128));
+                 cv::Size(kInputSize, kInputSize), kFlags, cv::BORDER_REPLICATE);
+  cv::warpAffine(uv, uv_crop,
+                 cv::Matx23d(scale, 0.0, roi.x * 0.5 + offset, 0.0, scale, roi.y * 0.5 + offset),
+                 cv::Size(kInputSize / 2, kInputSize / 2), kFlags, cv::BORDER_REPLICATE);
   cv::Mat rgb;
   cv::cvtColorTwoPlane(y_crop, uv_crop, rgb, cv::COLOR_YUV2RGB_NV12);
   return rgb;

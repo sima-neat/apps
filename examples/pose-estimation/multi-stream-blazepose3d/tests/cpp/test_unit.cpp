@@ -17,6 +17,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -140,7 +141,7 @@ bool test_square_roi_is_the_scaled_longer_side_around_the_center() {
                      "square_roi is the scaled longer side around the center");
 }
 
-bool test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black() {
+bool test_crop_rgb_resizes_the_roi_and_repeats_the_frame_edge_outside() {
   // A 128x128 frame: white where x < 64, black elsewhere, with neutral chroma.
   cv::Mat y(128, 128, CV_8UC1, cv::Scalar(16));
   y(cv::Rect(0, 0, 64, 128)).setTo(cv::Scalar(235));
@@ -153,13 +154,14 @@ bool test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black() {
   bool ok = expect_true(inside.rows == pose::kInputSize && inside.cols == pose::kInputSize &&
                             inside.channels() == 3 && low >= 250,
                         "an ROI inside the white half crops white at the BlazePose size");
-  // The ROI starts 32 pixels left of the frame, so its left half is outside and black.
-  const cv::Mat across = pose::crop_rgb(frame, {-32, 16, 64});
-  const int half = pose::kInputSize / 2;
-  cv::minMaxLoc(across(cv::Rect(0, 0, half - 4, pose::kInputSize)).reshape(1), &low, &high);
-  ok &= expect_true(high <= 5, "the part of the ROI outside the frame is black");
-  cv::minMaxLoc(across(cv::Rect(half + 4, 0, half - 4, pose::kInputSize)).reshape(1), &low, &high);
-  ok &= expect_true(low >= 250, "the part of the ROI inside the frame keeps its pixels");
+  // The ROI ends 32 pixels right of the frame, whose right edge is black, and starts 32 pixels
+  // left of it in the second crop, whose left edge is white.
+  const cv::Mat right = pose::crop_rgb(frame, {96, 16, 64});
+  cv::minMaxLoc(right.reshape(1), &low, &high);
+  ok &= expect_true(high <= 5, "past the right edge the crop repeats its black pixels");
+  const cv::Mat left = pose::crop_rgb(frame, {-32, 16, 64});
+  cv::minMaxLoc(left.reshape(1), &low, &high);
+  ok &= expect_true(low >= 250, "past the left edge the crop repeats its white pixels");
   // At scale 1 the crop is the frame's pixels: a line at frame column 200 is crop column 100.
   cv::Mat line(256, 512, CV_8UC1, cv::Scalar(16));
   line.col(200).setTo(cv::Scalar(235));
@@ -194,13 +196,26 @@ bool test_decode_pose_maps_crop_landmarks_to_the_frame() {
   raw.landmarks[7] = std::numeric_limits<float>::quiet_NaN();
   ok &= expect_true(!decode(raw, 0.95F, {0, 0, 256}, person(0, 0, 1, 1), 0),
                     "a non-finite landmark drops the pose");
-  raw.landmarks.resize(195); // An output without the padding.
-  try {
-    decode(raw, 0.95F, {0, 0, 256}, person(0, 0, 1, 1), 0);
-    return expect_true(false, "decode_pose rejects outputs of another size");
-  } catch (const std::runtime_error&) {
-    return ok;
+  return ok;
+}
+
+bool test_decode_pose_rejects_an_output_without_the_padding() {
+  bool ok = true;
+  for (const auto& [output, size] : {std::pair{&RawOutputs::landmarks, std::size_t{39 * 5}},
+                                     std::pair{&RawOutputs::heatmap, std::size_t{64 * 64 * 39}},
+                                     std::pair{&RawOutputs::world, std::size_t{39 * 3}}}) {
+    auto raw = raw_outputs({});
+    (raw.*output).resize(size);
+    std::string error;
+    try {
+      decode(raw, 0.95F, {0, 0, 256}, person(0, 0, 1, 1), 0);
+    } catch (const std::runtime_error& caught) {
+      error = caught.what();
+    }
+    ok &= expect_true(error.find("unexpected size") != std::string::npos,
+                      "decode_pose rejects an output of " + std::to_string(size) + " values");
   }
+  return ok;
 }
 
 bool test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap() {
@@ -216,7 +231,7 @@ bool test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap() {
   for (std::size_t row = 0; row < 64; ++row) {
     for (std::size_t column = 0; column < 64; ++column) {
       raw.heat(row, column, 0) = -80.0F;
-      for (const std::size_t landmark : {2, 3, 5, 6}) {
+      for (const std::size_t landmark : {2, 3, 4, 5, 6}) {
         raw.heat(row, column, landmark) = 80.0F;
       }
     }
@@ -228,7 +243,7 @@ bool test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap() {
   raw.heat(22, 35, 0) = -1.0F;
   raw.heat(22, 36, 0) = 80.0F;
   raw.heat(20, 30, 1) = -0.1F; // Its best probability is below 0.5.
-  raw.heat(22, 32, 4) = std::numeric_limits<float>::quiet_NaN();
+  raw.heat(20, 30, 4) = std::numeric_limits<float>::quiet_NaN(); // One NaN keeps the landmark.
   // At this ROI, frame pixels are crop pixels.
   const auto found = decode(raw, 0.9F, {0, 0, 256}, person(0, 0, 1, 1), 0);
   const std::vector<std::array<double, 2>> expected = {{(35 - 2 * kLikely) * 4, 22.0 * 4},
@@ -350,8 +365,9 @@ int main() {
   bool ok = test_shipped_config_loads();
   ok &= test_people_keeps_the_highest_scoring_persons();
   ok &= test_square_roi_is_the_scaled_longer_side_around_the_center();
-  ok &= test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black();
+  ok &= test_crop_rgb_resizes_the_roi_and_repeats_the_frame_edge_outside();
   ok &= test_decode_pose_maps_crop_landmarks_to_the_frame();
+  ok &= test_decode_pose_rejects_an_output_without_the_padding();
   ok &= test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap();
   ok &= test_smoother_moves_a_continued_pose_halfway_and_keeps_a_new_one();
   ok &= test_tracker_detects_when_nobody_is_tracked_and_every_period();

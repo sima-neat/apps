@@ -83,7 +83,7 @@ def test_square_roi_is_the_scaled_longer_side_around_the_center():
     assert pose.square_roi(person(100, 50, 140, 150), 1.5) == (45, 25, 150)
 
 
-def test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black():
+def test_crop_rgb_resizes_the_roi_and_repeats_the_frame_edge_outside():
     # A 128x128 frame: white where x < 64, black elsewhere, with neutral chroma.
     y = np.full((128, 128), 16, dtype=np.uint8)
     y[:, :64] = 235
@@ -91,11 +91,10 @@ def test_crop_rgb_resizes_the_roi_and_fills_outside_the_frame_black():
     inside = pose.crop_rgb(y, uv, (16, 16, 32))
     assert inside.shape == (pose.INPUT_SIZE, pose.INPUT_SIZE, 3)
     assert inside.min() >= 250
-    # The ROI starts 32 pixels left of the frame, so its left half is outside and black.
-    across = pose.crop_rgb(y, uv, (-32, 16, 64))
-    half = pose.INPUT_SIZE // 2
-    assert across[:, : half - 4].max() <= 5
-    assert across[:, half + 4 :].min() >= 250
+    # The ROI ends 32 pixels right of the frame, whose right edge is black, and starts 32 pixels
+    # left of it in the second crop, whose left edge is white.
+    assert pose.crop_rgb(y, uv, (96, 16, 64)).max() <= 5
+    assert pose.crop_rgb(y, uv, (-32, 16, 64)).min() >= 250
     # At scale 1 the crop is the frame's pixels: a line at frame column 200 is crop column 100.
     line = np.full((256, 512), 16, dtype=np.uint8)
     line[:, 200] = 235
@@ -115,10 +114,14 @@ def test_decode_pose_maps_crop_landmarks_to_the_frame():
     assert found.world[1].tolist() == [1.0, 0.5, 0.5, found.image[1, 2]]
     landmarks[7] = math.nan
     assert pose.decode_pose(landmarks, heatmap, world, 0.95, (0, 0, 256), person(0, 0, 1, 1), 0) is None
-    with pytest.raises(RuntimeError, match="unexpected size"):  # Outputs without the padding.
-        pose.decode_pose(
-            landmarks[:195], heatmap, world[:117], 0.95, (0, 0, 256), person(0, 0, 1, 1), 0
-        )
+
+
+@pytest.mark.parametrize(("output", "size"), [(0, 39 * 5), (1, 64 * 64 * 39), (2, 39 * 3)])
+def test_decode_pose_rejects_an_output_without_the_padding(output, size):
+    outputs = [values.reshape(-1) for values in raw_outputs([])]
+    outputs[output] = outputs[output][:size]
+    with pytest.raises(RuntimeError, match="unexpected size"):
+        pose.decode_pose(*outputs, 0.95, (0, 0, 256), person(0, 0, 1, 1), 0)
 
 
 def test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap():
@@ -133,9 +136,8 @@ def test_decode_pose_moves_a_landmark_to_the_center_of_its_heatmap():
     heatmap[:, :, 0] = -80
     heatmap[22, 33, 0], heatmap[22, 35, 0], heatmap[22, 36, 0] = 1, -1, 80
     heatmap[20, 30, 1] = -0.1  # Its best probability is below 0.5.
-    heatmap[:, :, 2:4] = 80
-    heatmap[22, 32, 4] = math.nan
-    heatmap[:, :, 5:7] = 80
+    heatmap[:, :, 2:7] = 80
+    heatmap[20, 30, 4] = math.nan  # One NaN keeps the landmark.
     # At this ROI, frame pixels are crop pixels.
     found = pose.decode_pose(
         landmarks, heatmap.reshape(-1), world, 0.9, (0, 0, 256), person(0, 0, 1, 1), 0

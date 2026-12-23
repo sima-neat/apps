@@ -72,18 +72,17 @@ std::vector<Person> people(const std::vector<simaai::neat::Box>& boxes, int max_
 Roi square_roi(const Person& person, double scale);
 
 // The ROI of an NV12 frame resized to the BlazePose input and converted to RGB. The part of the
-// ROI outside the frame is black.
+// ROI outside the frame repeats its edge pixels, as MediaPipe does.
 cv::Mat crop_rgb(const simaai::neat::Nv12View& frame, const Roi& roi);
 
-// The 33 body landmarks of one BlazePose result, refined with their heatmaps and mapped from the
-// crop to the frame, or nothing when a landmark is not finite. The outputs are the MLA's own: BF16,
-// with the last axis padded to a multiple of 8.
+// One BlazePose result's 33 body landmarks, refined with their heatmaps, in frame pixels. Nothing
+// when a landmark is not finite. The outputs are the MLA's: BF16, last axis padded to 8 values.
 std::optional<Pose> decode_pose(std::span<const std::uint16_t> landmarks,
                                 std::span<const std::uint16_t> heatmap,
                                 std::span<const std::uint16_t> world_landmarks, float presence,
                                 const Roi& roi, const Person& person, int index);
 
-// The float a BF16 value, its upper half, stands for.
+// Core gap: a C++ Tensor has no read that converts BF16 to float.
 float bf16_to_float(std::uint16_t bits);
 
 float box_iou(const Person& left, const Person& right);

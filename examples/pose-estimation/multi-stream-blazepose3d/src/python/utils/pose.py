@@ -89,19 +89,18 @@ def square_roi(person: Person, scale: float) -> tuple[int, int, int]:
 
 def crop_rgb(y: np.ndarray, uv: np.ndarray, roi: tuple[int, int, int]) -> np.ndarray:
     """The ROI resized to the BlazePose input and converted to RGB. The part of the ROI outside
-    the frame is black."""
+    the frame repeats its edge pixels, as MediaPipe does."""
     x, top, side = roi
     scale = side / INPUT_SIZE
     offset = 0.5 * scale - 0.5  # Aligns pixel centers.
     flags = cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP
     y_crop = cv2.warpAffine(
         y, np.array([[scale, 0.0, x + offset], [0.0, scale, top + offset]]),
-        (INPUT_SIZE, INPUT_SIZE), flags=flags, borderMode=cv2.BORDER_CONSTANT, borderValue=(16,),
+        (INPUT_SIZE, INPUT_SIZE), flags=flags, borderMode=cv2.BORDER_REPLICATE,
     )
     uv_crop = cv2.warpAffine(
         uv, np.array([[scale, 0.0, x * 0.5 + offset], [0.0, scale, top * 0.5 + offset]]),
-        (INPUT_SIZE // 2, INPUT_SIZE // 2), flags=flags, borderMode=cv2.BORDER_CONSTANT,
-        borderValue=(128, 128),
+        (INPUT_SIZE // 2, INPUT_SIZE // 2), flags=flags, borderMode=cv2.BORDER_REPLICATE,
     )
     return cv2.cvtColorTwoPlane(y_crop, uv_crop, cv2.COLOR_YUV2RGB_NV12)
 
@@ -153,9 +152,8 @@ def decode_pose(
     person: Person,
     index: int,
 ) -> Pose | None:
-    """The 33 body landmarks of one BlazePose result, refined with their heatmaps and mapped from
-    the crop to the frame, or None when a landmark is not finite. The outputs are the MLA's own,
-    with the last axis padded to a multiple of 8."""
+    """One BlazePose result's 33 body landmarks, refined with their heatmaps, in frame pixels. None
+    when a landmark is not finite. The outputs' last axis is padded to 8 values, as the MLA's."""
     if (
         landmarks.size != padded(RAW_LANDMARKS * 5)
         or world_landmarks.size != padded(RAW_LANDMARKS * 3)

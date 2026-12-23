@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import threading
 import time
@@ -73,11 +74,8 @@ def pose_options() -> pyneat.ModelOptions:
     options.preprocess.normalize.has_explicit_stats = True
     options.preprocess.input_max_width = pose.INPUT_SIZE
     options.preprocess.input_max_height = pose.INPUT_SIZE
-    # Core would convert every output to float32, the segmentation mask nothing reads included.
-    # The application converts only the outputs it uses.
-    terminal = options.inference_terminal
-    terminal.mla_only = True
-    options.inference_terminal = terminal
+    # The pose reads four of the five outputs and converts them itself.
+    options.inference_terminal.mla_only = True
     return options
 
 
@@ -216,18 +214,14 @@ def estimate_poses(
                 f"BlazePose returned {len(outputs)} outputs, expected {pose.MODEL_OUTPUTS}: "
                 "use blazepose_ghum_heavy from the model browser"
             )
-        # The segmentation mask, output 2, is never read.
-        landmarks, presence, heatmap, world = (
-            bf16_values(outputs[index]) for index in (0, 1, 3, 4)
-        )
         # The model's last layer is a sigmoid, so presence is already a probability. A NaN or
         # infinite presence is dropped, because JSON cannot carry it.
-        threshold = config.number("app.presence_threshold")
-        if not (np.isfinite(presence[0]) and presence[0] >= threshold):
+        presence = float(bf16_values(outputs[1])[0])
+        if not (math.isfinite(presence) and presence >= config.number("app.presence_threshold")):
             continue
-        found = pose.decode_pose(
-            landmarks, heatmap, world, float(presence[0]), roi, person, index
-        )
+        # The segmentation mask, output 2, is never read.
+        landmarks, heatmap, world = (bf16_values(outputs[output]) for output in (0, 3, 4))
+        found = pose.decode_pose(landmarks, heatmap, world, presence, roi, person, index)
         if found is not None:
             poses.append(found)
     tracker.observe(poses, max_people)
