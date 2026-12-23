@@ -61,7 +61,7 @@ tensor = pyneat.Tensor.from_numpy(
     memory=pyneat.TensorMemory.CPU,
 )
 run.push([tensor])
-# Reading back: a view. Pass copy=True to keep the array after the tensor.
+# Reading back: a view of a CPU tensor. Pass copy=True to keep the array after the tensor.
 arr = out_tensor.to_numpy(copy=False)
 ```
 
@@ -160,8 +160,9 @@ copy helpers.
 ## Language differences
 
 **There is no `Mapping` or `MapMode` in Python.** Python reads either through
-DLPack without a copy (`to_numpy(copy=False)`, `to_torch`, `__dlpack__`) or by
-copying (`copy_dense_bytes_tight`, `copy_payload_bytes`).
+DLPack (`to_numpy(copy=False)`, `to_torch`, `__dlpack__`), which copies only a
+`BFloat16` tensor or one that is not on the CPU, or by copying
+(`copy_dense_bytes_tight`, `copy_payload_bytes`).
 
 **`__dlpack__` only supports dense tensors** and raises for composite ones, so
 an NV12 output cannot go straight to numpy. Use `copy_payload_bytes()` and do
