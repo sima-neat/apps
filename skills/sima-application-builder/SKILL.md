@@ -74,8 +74,11 @@ starts only when every line has the customer's answer or a default that they saw
    Insight. For a batch, the result for one item and what counts as a match.
 4. **Rate:** the results per second each input needs at the receiver, and whether every frame
    needs a result or the newest is enough.
-5. **Delay:** the longest delay the customer accepts between an input and its result at the
-   receiver.
+5. **Delay:** the longest delay the customer accepts, and whether it ends when the result
+   reaches the receiver or when it shows on the screen. If the customer named no limit, the
+   default is the lowest delay the design reaches, with no limit in numbers. When the result
+   shows on a screen, this line also gives the milliseconds that the viewer adds. For Insight,
+   find them as [Insight](references/output.md#insight) says.
 6. **Accuracy:** whether accuracy or spare capacity matters more, and how the customer will
    check that the output is right.
 7. **Model:** the Model Browser model you would use, with its rate and license, or a model
@@ -103,7 +106,11 @@ has, as [Check the installed version](#check-the-installed-version) says.
 Write the plan in `neat-plan.md` in the application's folder. It holds:
 
 - the goal, in the customer's words
-- each KPI and how the DevKit measures it, or the measure to maximize when there is no target
+- each KPI with where and how it is measured, as the `sima-application-optimizer` skill's
+  measurement reference says ("Where each KPI is counted"), or the measure to maximize when
+  there is no target. If a measurement needs something you lack, name it, and name the part you
+  can measure without it. A delay from the camera to the screen, for example, needs a person who
+  films both.
 - the model and variant with its numbers, license, and margin, and the alternatives, as
   [Choose a model](references/choose-model.md#choose-a-model) says
 - the design, with the API shape from
@@ -179,14 +186,17 @@ Repeat these steps until step 5 holds. End every pass on the DevKit.
    continue the optimizer's loop from its step 2.
 
 Ask the customer again only when the plan must change in a way they would notice: another
-model, a lower KPI, another DevKit, or a promised check that you replace or loosen. Review
-that change as in step 3 first. Report a check that you could not run as unverified.
+model, a lower KPI, another DevKit, or a promised check or measurement that you replace, loosen,
+or drop. Review that change as in step 3 first. Ask as soon as you know of the change, and
+continue the work that does not depend on the answer. Report a check as unverified without
+asking only when the confirmed plan names what it needs and that is still missing.
 
 ## 5. Done
 
 The work is done when the output matches the application's contract on the DevKit and the plan
 shows every KPI's result. Each KPI is met, its limit is accepted by the customer, or it is
-named with the missing prerequisite that kept it from being measured. When that holds, stop
+named with the missing prerequisite that kept it from being measured, which the customer
+already knows from the plan or from your question. When that holds, stop
 changing the application. Name what you would tune next and what it could gain, and let the
 customer choose. Report each estimate
 against its limit as it is: one above the limit exceeds it, so say that and name the setting
