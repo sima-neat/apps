@@ -46,7 +46,9 @@ Check these points:
     the margin are planning estimates. Report
     them as estimates that the DevKit measurement decides, never as limits.
 - **Each KPI is counted where the customer observes it,** as
-  [Measurement](references/measurement.md#where-each-kpi-is-counted) lists.
+  [Measurement](references/measurement.md#where-each-kpi-is-counted) lists. A delay that
+  ends on the screen counts the milliseconds that the viewer adds, and its limit is above them.
+  For Insight, the builder's `output.md` reference says under "Insight" how to find them.
 - **Core does the work.** The design uses the model's own preprocessing and box decoding and
   Core's source, decoder, and sender nodes. Streams of one model and one frame size share it in one graph.
 - **Copies.** Decoded frames reach the model as NV12, and video that the application does not
