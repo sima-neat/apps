@@ -1,0 +1,12 @@
+models: {}
+unit:
+  python: false
+  cpp: true
+e2e:
+  python:
+    enabled: false
+    reason: The issue that asked for this example asks for a simple C++ example, so it has no Python version.
+  cpp:
+    enabled: false
+    reason: The KITTI license keeps the PointPillars packages, the point clouds, and the reference detections out of CI, so the e2e runs by hand with SIMANEAT_APPS_TEST_POINT_CLOUD_DIR, as test_e2e.cpp says.
+    requires_rtsp: false

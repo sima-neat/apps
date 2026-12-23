@@ -15,6 +15,7 @@ VALID_CATEGORIES = {
     "anomaly-detection",
     "classification",
     "object-detection",
+    "3d-object-detection",
     "tracking",
     "segmentation",
     "anomaly-detection",
