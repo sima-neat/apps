@@ -45,10 +45,13 @@ finish the independent checks and record what remains unverified.
    config reader makes. Inline a helper that has one caller and hides nothing. Identify who
    needs each remaining function and option.
 7. Write the tests with `agents/skills/apps-write-example-tests/SKILL.md`.
-8. Update the README for every changed key, argument, and output, in the sections and order
+8. Write the README with `agents/skills/apps-write-readme/SKILL.md`, in the sections and order
    `CONTRIBUTING.md` "README Contract" sets, and draw or update the graph topology image in
-   `Concept` with `agents/skills/apps-draw-topology-image/SKILL.md`. Change only the lines the
-   change affects. Check the image against every part and link `main` connects.
+   `Concept` with `agents/skills/apps-draw-topology-image/SKILL.md`. For a new example or a
+   conversion, apply the skill to the whole README. For a later change to an example added or
+   converted earlier, change only the lines that each changed key, argument, and output
+   affects, and mark only the sentences in those lines. Check the image against every part
+   and link `main` connects.
 9. List what the work taught, and place each lesson as `agents/rules.md` "Skills and Core API
    pages" describes. Write each lesson, briefly and generally, in the one file that owns it.
    If there are none, record
