@@ -57,8 +57,16 @@ REQUIRED_SECTION_ORDER = (
     "Prepare the Model",
     "Configure",
     "Run",
-    "Source Files",
-    "Development From Source",
+    "Expected Result",
+)
+# Prepare the Input and Performance are optional. When present, Prepare the Input goes
+# between the model and Configure, and Performance goes after Expected Result.
+CONFIGURE_INDEX = REQUIRED_SECTION_ORDER.index("Configure")
+SECTION_ORDER = (
+    *REQUIRED_SECTION_ORDER[:CONFIGURE_INDEX],
+    "Prepare the Input",
+    *REQUIRED_SECTION_ORDER[CONFIGURE_INDEX:],
+    "Performance",
 )
 
 # Docker examples install the Apps bundle in the Neat SDK, pack its examples
@@ -69,7 +77,6 @@ DOCKER_RUN_SCRIPT = "src/common/parallel-apps.sh"
 
 INSTALL_COMMAND = "sima-cli neat install apps"
 STANDALONE_INSTALL_SCRIPT = "scripts/get-example.sh"
-CONTRIBUTING_URL = "https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md"
 SOURCE_ONLY_COMMANDS = (
     "git clone ",
     "build.sh",
@@ -388,8 +395,6 @@ def validate_docker_workflow(
     )
     if not any(path in run for path in script_paths):
         errors.append(f"Run must use '{script_paths[0]}'")
-    if CONTRIBUTING_URL not in sections.get("Development From Source", ""):
-        errors.append("Development From Source must link to CONTRIBUTING.md")
     return errors
 
 
@@ -403,7 +408,6 @@ def validate_install_workflow(
     errors: list[str] = []
     install = sections.get("Install Apps", "")
     run = sections.get("Run", "")
-    development = sections.get("Development From Source", "")
 
     parts = readme_path.parts
     try:
@@ -477,16 +481,13 @@ def validate_install_workflow(
     if repeated_path in run_without_assignment:
         errors.append("Run must reuse APP_DIR instead of repeating the example path")
 
-    if CONTRIBUTING_URL not in development:
-        errors.append("Development From Source must link to CONTRIBUTING.md")
-
     return errors
 
 
 def validate_readme(readme_path: Path) -> list[str]:
     """Validate a single README.md. Returns list of error strings."""
     errors = []
-    content = readme_path.read_text()
+    content = readme_path.read_text(encoding="utf-8")
 
     # Check required sections
     sections, section_order = parse_sections(content)
@@ -496,14 +497,14 @@ def validate_readme(readme_path: Path) -> list[str]:
         if section not in sections:
             errors.append(f"Missing required section: ## {section}")
 
-    present_required_sections = [
-        section for section in section_order if section in required_order
+    present_ordered_sections = [
+        section for section in section_order if section in SECTION_ORDER
     ]
-    expected_order = [section for section in required_order if section in sections]
-    if present_required_sections != expected_order:
+    expected_order = [section for section in SECTION_ORDER if section in sections]
+    if present_ordered_sections != expected_order:
         errors.append(
             "Required sections are out of order. Expected: "
-            + ", ".join(required_order)
+            + ", ".join(SECTION_ORDER)
         )
 
     if "Get The Apps Repo" in sections:

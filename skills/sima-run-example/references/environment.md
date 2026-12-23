@@ -173,6 +173,9 @@ Start a run that does not end by itself in the background, and keep the printed 
 dk shell "cd <bundle root on the DevKit> || exit 1; setsid nohup stdbuf -oL -eL ./${APP_DIR}/src/cpp/pre-built/<binary> --config ${APP_DIR}/src/common/config.yaml > /tmp/<example>.log 2>&1 < /dev/null & echo \$!"
 ```
 
+`stdbuf -oL -eL` writes each line to the log when the program prints it. Without it, an error that a
+C++ example prints is missing from the log while it runs.
+
 Keep `||` and `;` as written: after `&&`, the SSH command does not return. For Python, replace
 `stdbuf -oL -eL <binary>` with `~/pyneat/bin/python3 -u <script>`, because the system Python has no
 PyNeat. If you installed the requirements with `--target`, put `env PYTHONPATH=<folder>` before it.
@@ -188,4 +191,5 @@ dk shell "ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -I
 dk shell "sleep 10; ps -p <pid> -o args= | grep -q <binary, main.py, or run.sh> && kill -TERM <pid>"
 ```
 
-Read the log after the process exits. A last line can be missing from it.
+Read the log after the process exits, because an example that prints a summary, such as
+`processed=`, prints it then. A last line can be missing from it.

@@ -46,6 +46,7 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
 | place code, name config keys, register tests, package, or publish | [agents/rules.md](agents/rules.md) |
 | write or check the wording of any text a person or agent reads | [agents/references/writing.md](agents/references/writing.md) |
 | draw or review an example's graph topology | [`apps-draw-topology-image`](agents/skills/apps-draw-topology-image/SKILL.md), for the image the README, the Apps Portal, and pull request descriptions show |
+| write or review an example README | [`apps-write-readme`](agents/skills/apps-write-readme/SKILL.md), for what each README section keeps and what it leaves out |
 | use, set, or change a Core API in an example | its [Core API page](skills/sima-application-builder/references/core-api/), checked as [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) says |
 | change `skills/`, or judge whether a change should | [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) |
 | write or change a Core API page | [agents/references/core-api-pages.md](agents/references/core-api-pages.md) |

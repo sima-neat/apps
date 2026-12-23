@@ -14,19 +14,13 @@
 
 ## Concept
 
-Batch visual inspection of printed circuit boards with a custom-trained YOLO26n detector. Every image in a folder is run on the MLA and saved annotated with its defect boxes and labels.
+Finds defects on printed circuit boards in a folder of images with a custom-trained YOLO26n model, and saves copies annotated with the defect boxes and labels.
 
 ![pcb-defect-detector graph topology](../../../portal/assets/examples/object-detection/pcb-defect-detector/topology.svg)
 
-- `model.build` makes one `Model::Runner` (Python `pyneat.ModelRunner`) for the whole folder, seeded with an image of the largest accepted size, `inference.input_max_width` x `inference.input_max_height`. Images of any size up to that, mixed in one folder, go through it: Core letterboxes each one to the model input on the device and returns the boxes in the image's own pixels, so the application does no geometry.
-- `runner.run` sends one image and waits for its result. The run uses the `Realtime` preset, the only one that applies a new input size on the first frame.
-- `draw_boxes` (in `src/*/utils/overlay.*`) draws each defect in its class's color on the source image.
+The application reads the image files one at a time and sends each image to the YOLO26n `Model` with `runner.run`, which waits for its result. `model.build()` builds the run once, and every image goes through that run. The application draws each defect in its class's color with its label and score, and saves the copy in `output.dir`.
 
-Six manufacturing defect classes are detected:
-
-```text
-missing_hole, mouse_bite, open_circuit, short, spur, spurious_copper
-```
+The application sets `preprocess.kind = Image` with `NormalizePreset::COCO_YOLO` and `input_max_width` and `input_max_height` from the config. Images of any size up to that size can then share one folder, and the application sends each image as OpenCV reads it, with no resizing of its own. It also sets `BoxDecodeType::YoloV26`, so the `Model` returns the boxes in each image's pixels, and the application only draws them.
 
 ## Preview
 
@@ -39,7 +33,7 @@ missing_hole, mouse_bite, open_circuit, short, spur, spurious_copper
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -53,11 +47,11 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-| Model | Role | Source |
-| --- | --- | --- |
-| `yolo26n_plc_mpk.tar.gz` | Default | Direct artifact |
+The model package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
-Model packages come from the Model Zoo release below, which can differ from the installed platform version.
+| Model file | Role |
+| --- | --- |
+| `yolo26n_plc_mpk.tar.gz` | Default |
 
 ```bash
 export MODELZOO_VERSION="3.0.0"
@@ -67,25 +61,26 @@ sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/mod
 cd ..
 ```
 
-The shipped `model.path` points at this file, `models/yolo26n_plc_mpk.tar.gz` under `prebuilt-apps/`.
+The shipped `model.path`, `../../../../../models/yolo26n_plc_mpk.tar.gz`, names this file. A relative `model.path` starts at the config file.
 
-The detector is trained on a custom PCB defect dataset rather than published in
-Model Zoo. The pack is a BF16 build with MLA tessellation, compiled from the
-trained YOLO26n ONNX export with the raw detection heads exposed and C2PSA
-attention rewritten to BF16-friendly Einsum nodes. Class order is fixed by the
-checkpoint and must match `support/labels/pcb6.txt`.
+The package is a BF16 build of a YOLO26n model trained on a PCB defect dataset. BF16 is a 16-bit floating-point format. The [PCB defects detection](https://platform.ultralytics.com/muhammadrizwanmunawar/datasets/pcb-defects-detection) page on the Ultralytics platform describes the dataset and the source model.
 
-Dataset and source-model reference:
-[PCB defects detection](https://platform.ultralytics.com/muhammadrizwanmunawar/datasets/pcb-defects-detection).
+The model finds six defect classes. `model.labels` holds `support/labels/pcb6.txt`, which names them in the model's class order: `missing_hole`, `mouse_bite`, `open_circuit`, `short`, `spur`, and `spurious_copper`. If `model.labels` names a file with a different number of classes than the model, the model fails to load.
 
 ## Configure
 
-Five sample boards ship under `assets/datasets/pcb/`, so the example runs with the shipped `${APP_DIR}/src/common/config.yaml` once the model is in place. To inspect your own boards, set:
+Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source`: the folder of `.jpg`, `.jpeg`, `.png`, or `.bmp` images. The application reads the images directly in it, in file-name order, and not those in subfolders.
-- `output.dir`: the folder for the annotated images, not `input.source`.
-- `inference.input_max_width` and `inference.input_max_height`: the largest image size, 3840 x 2160 as shipped. A larger image is reported as failed; raise both for larger scans.
-- `inference.min_score`: lower it to show more defects, raise it to show fewer.
+- `input.source` holds `assets/datasets/pcb`, a folder of five sample boards, each named after the defect it shows. Set it to your own folder to inspect your own boards. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
+- If the run prints `<image>: not a readable image`, the file has an image extension but OpenCV cannot decode it. Replace or remove the file. The run goes on with the next image and exits with 1.
+- `inference.input_max_width` and `inference.input_max_height` set the largest image the model accepts. Raise both for larger scans.
+- If the run prints `<image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height (<max width>x<max height>)`, raise both keys to at least that image's size. The run goes on with the next image and exits with 1.
+- `output.dir` holds `sandbox/pcb-defect-detector`, the folder for the annotated images. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated images as input.
+- If the run prints `<output path>: could not be written`, check that `output.dir` is writable. The run goes on with the next image and exits with 1.
+- If a board shows no box on a defect you expect, lower `inference.min_score`. Keep it below 1, because the build fails at 1.0.
+- If a board shows boxes on defects that are not there, raise `inference.min_score`.
+- If boxes overlap heavily on one defect, lower `inference.nms_iou`.
 
 ## Run
 
@@ -107,41 +102,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-Each input image produces one annotated copy in `output.dir`, named `<stem>_pcb` with the source extension kept:
-
-```text
-pcb_01_missing_hole.jpg -> pcb_01_missing_hole_pcb.jpg
-```
-
-Each image prints one line with its defect count and classes, and the run ends with the totals:
-
-```text
-[1/5] pcb_01_missing_hole.jpg -> pcb_01_missing_hole_pcb.jpg (<n> defects) {missing_hole: <n>}
-...
-Done: 5/5 images in <seconds> s | images_with_defects=<n> total_defects=<n> failed=0
-Per-class totals: {<class>: <n>, ...}
-```
-
-## Troubleshooting
-
-- `[ERR] <image>: not a readable image`: the file has an image extension but does not decode. The run continues and exits 1.
-- `[ERR] <image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height`: raise both keys to at least the image's size.
-- `[ERR] image folder does not exist: <folder>`: set `input.source` to an existing folder; a relative path starts at the working directory.
-- `[ERR] no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
-- `[ERR] <output path>: could not be written`: check that `output.dir` is writable. The run continues and exits 1.
-- If no defects are reported, lower `inference.min_score`; if boxes overlap heavily, lower `inference.nms_iou`.
-- Class names in `support/labels/pcb6.txt` follow the model's class order. Loading fails when the file lists a different number of classes than the model.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/images.*` and `src/cpp/utils/overlay.*`
-- Python source: `src/python/main.py`, with `src/python/utils/images.py` and `src/python/utils/overlay.py`
-- Shared config: `src/common/config.yaml`
-- Class labels: `support/labels/pcb6.txt` at the root of the installed bundle
-- Sample images: `assets/datasets/pcb/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+`output.dir` holds one `<image>_pcb.<extension>` per image in `input.source`, five files for `assets/datasets/pcb`. Each file keeps the extension of its source image and shows its defect boxes, labels, and scores. The run ends with `Done: <saved>/<total> images in <seconds> s | images_with_defects=<count> total_defects=<count> failed=0` and `Per-class totals: {<class>: <count>, ...}`.

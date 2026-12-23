@@ -277,7 +277,7 @@ int run_case(const Case& test_case, const std::string& url, const std::string& c
       sima_examples::testing::shipped_config(app_root / "src" / "common" / test_case.profile);
   const int streams = static_cast<int>(profile.string_list("input.source").size());
   // The card cannot probe the stream, so the test sets input.fps to the stream's whole frame rate,
-  // which the Colo step exports, as the README's Troubleshooting says.
+  // which the Colo step exports, as the README's `Configure` says.
   const int fps = env_int_or_default("SIMANEAT_TEST_RTSP_H264_FPS", profile.integer("input.fps"));
   const double min_score = profile.number("inference.min_score");
   const auto label_list = sima_examples::load_labels(profile.string("model.labels"));

@@ -86,7 +86,8 @@ the host PC, not in the SDK. It removes the SDK container and creates it again, 
 
 ## Choose a catalog video
 
-The README names the catalog asset to use. Use it, and skip this section.
+The README names the catalog asset to use, by the file name that Insight saves it under. Use
+it, and skip this section.
 
 If the README names none, read the catalog with `curl -k -s "${INSIGHT}/api/media-catalog"`.
 Its `sources` describe each scene, and its `assets` list each scene's encodings, with `path`,
@@ -115,8 +116,11 @@ for different videos.
    `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<container>`, such as
    `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`. If that file exists, use it
    and skip the import.
-2. **Import the asset.** The call prints its progress and ends with
-   `Saved catalog asset to <file>`, or with a line that starts `Catalog import failed:`:
+2. **Import the asset.** The import takes the asset's catalog `path`, not the saved file name.
+   Find the asset in `curl -k -s "${INSIGHT}/api/media-catalog"`: its `source_id`, `profile`,
+   `fps`, and `codec` are the parts of the saved file name. The call prints its progress and
+   ends with `Saved catalog asset to <file>`, or with a line that starts
+   `Catalog import failed:`:
 
    ```bash
    curl -k -sN -X POST -H 'Content-Type: application/json' \

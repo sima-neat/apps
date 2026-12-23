@@ -19,7 +19,7 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
    named none, list the bundle's examples and ask which one to run. With no bundle, use the
    [Apps catalog](https://github.com/sima-neat/apps#examples).
 
-3. **Read the example.** Read its `README.md` from `Prerequisites` to `Troubleshooting`, and
+3. **Read the example.** Read its `README.md` from `Prerequisites` to the end, and
    `src/common/config.yaml` with its comments, or the other config the user named or the README's
    `Run` section reads. Note the models, each `Prepare` section, the input, the keys `Configure`
    names, the run command, and `Expected Result`, as [requirements](references/requirements.md)
@@ -72,8 +72,8 @@ example runs on the DevKit. The agent works on the DevKit, or in the Palette SDK
 
 10. **Check the results**, as [requirements](references/requirements.md#check-the-run) says. A
     running process and rising counters are not enough: the results must fit what the input shows.
-    If a check fails, read `Troubleshooting`, fix the cause, and run again, or report the check with
-    its output.
+    If a check fails, apply the fix the README gives beside the step that failed, or in an older
+    README's `Troubleshooting`, and run again, or report the check with its output.
 
 11. **Report.** Print the example, the command, each check with its numbers, and what you could not
     check. Print the Insight link, or the output folder and its file count. For a run that goes on,
