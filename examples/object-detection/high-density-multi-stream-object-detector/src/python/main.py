@@ -52,17 +52,18 @@ def model_options(config: Config, max_detections: int) -> pyneat.ModelOptions:
     return options
 
 
+def detection_output_options(config: Config) -> pyneat.OutputOptions:
+    depth = config.integer("inference.queue_depth")
+    return pyneat.OutputOptions() if depth == -1 else pyneat.OutputOptions.every_frame(depth)
+
+
 def detector_graph(model: pyneat.Model, config: Config) -> pyneat.Graph:
     """The model every stream shares: "detector_frame" input -> model -> "detections" output."""
     frames = pyneat.Graph()
     frames.add(pyneat.nodes.input("detector_frame", model.input_appsrc_options(False)))
 
     detections = pyneat.Graph()
-    detections.add(
-        pyneat.nodes.output(
-            "detections", pyneat.OutputOptions.every_frame(config.integer("inference.queue_depth"))
-        )
-    )
+    detections.add(pyneat.nodes.output("detections", detection_output_options(config)))
 
     model_graph = model.graph()
     graph = pyneat.Graph()

@@ -81,7 +81,18 @@ repository branch (`ref`) and the catalog spec (`spec`), and is installed with
 downloads only that build variant's latest artifact with `sima-cli models download
 --id <name> --variant <variant> --branch <ref>`; such a model must use
 `spec: latest`. Either way, `file` is the flat filename the E2E tests read from
-the models directory.
+the models directory. A variant model with `package: true` is staged whole instead,
+under `<name>/<variant>/` in the models directory, as the README's `unzip` command
+lays it out: a packaged model's ZIP is unpacked there, with the encoder tar.gz beside
+its `model/` folder of runtime files, and a LLiMa model's folder is moved there as the
+CLI delivers it. Then `file` is the file inside the package the tests check for, such as
+the encoder tar.gz or `manifest.json`, and the E2E tests read `<name>/<variant>/<file>`.
+Whole packages are downloaded on every run; the CI model cache holds flat files only.
+
+Before the Python e2e tests, `tests/test.sh` runs `pip install -r` on each enabled
+example's `src/python/requirements.txt` with the test interpreter, so an example that
+imports more than pyneat, such as onnxruntime for a CPU decoder, gets it the way the
+README installs it. Set `NEAT_APPS_SKIP_PYTHON_REQUIREMENTS=1` to skip this step.
 
 The README `Model` row remains customer-facing metadata. Test selection and
 test model downloads are controlled by `examples/*/*/tests/test-scope.yaml`, so large
@@ -245,6 +256,27 @@ Vulcan overlays an ephemeral internal test bundle and lets `tests/test.sh`
 download the models selected by the test scope. Only the customer runtime is
 published after the activated tests pass.
 
+### Container images
+
+The Docker example's e2e, `examples/docker/parallel-apps/tests/python/test_e2e.py`,
+runs the multi-stream tracker's container, `neat-tracking`, on the DevKit with the
+settings its `deploy` uses, and checks it as the tracker's own suite does. The
+build job builds the images in the SDK container, which has `buildx`, with
+`scripts/ci/build_container_images.sh`: from the packaged runtime, one
+`<container>.tar` per row of `parallel-apps.sh apps`, without a model, to
+`containers/` of the build artifact, because the build host has no container
+registry. Each shard sets `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` to that folder.
+The test loads the image with `docker load`, mounts the shard's model folder and
+its generated config over the image's, runs the container attached as the runner
+user, and removes the container and the image afterwards. Before its tests, a
+shard removes every container and image labelled `neat-apps-test` that an
+interrupted run left. The e2e needs Docker on the DevKit, usable by the runner
+user. Without it, the suite fails under `--strict` and names the cause.
+
+To run it elsewhere, build the images from a runtime archive on a host with
+Docker, `scripts/ci/build_container_images.sh <archive> <folder>`, copy the folder
+to the DevKit, and set `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` to it there.
+
 ## Test Layout
 
 ```text
@@ -258,13 +290,17 @@ tests/
     .env.local         # ignored local runtime overrides
   utils/
     e2e_config.py      # shared example-config and output helpers
+    insight_receiver.py # receives a multi-stream run's video and metadata as Insight
     pytest_fixtures.py # shared pytest fixture implementations
+    speech_sample.py   # phrases every speech model writes for the shipped sample
     test_scope.py      # test-scope validation and query helper
   harness/
     test_output_assertions.py  # harness self-tests; run by test.sh --unit
+    test_insight_receiver.py   # self-tests for the Insight receiver
     test_config_cases.py       # self-tests for the shared config-test helpers
     test_fake_run.py           # self-tests for the scripted run
     test_model_variants.py     # self-tests for per-model e2e generation
+    test_speech_sample.py      # self-tests for the shared transcript check
   scripts/
     test_*_contract.py         # repository contract tests; need a source checkout,
                                # run with: pytest -c tests/pytest.ini tests/scripts
@@ -366,7 +402,9 @@ shared under `/workspace`.
 
 ## Run Individual Tests
 
-Use native runners when you need one specific test.
+`./tests/test.sh --example <name>` runs the tests of one example. Use native runners when you
+need one specific test. They set no models or streams, so an end-to-end test skips until you
+set its variables, and CTest counts a skipped test as passed.
 
 ### C++ (CTest)
 
@@ -408,10 +446,11 @@ python3 -m pytest \
 - `SIMANEAT_TEST_RTSP_H265_URLS` (comma-separated RTSP H.265 URLs)
 - `SIMANEAT_TEST_RTSP_MJPEG_URL` (single RTSP MJPEG stream URL)
 - `SIMANEAT_TEST_RTSP_MJPEG_URLS` (comma-separated RTSP MJPEG URLs)
-- `SIMANEAT_TEST_RTSP_FACES_URL` (the face stream for the face-recognizer e2e, see [The face stream](#the-face-stream). When it is unset, the face case does not run, and `--strict` still passes.)
 - `SIMANEAT_TEST_HTTP_MJPEG_URL` (single HTTP MJPEG stream URL)
 - `SIMANEAT_TEST_HTTP_MJPEG_URLS` (comma-separated HTTP MJPEG URLs)
+- `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` (folder of the container images the Docker e2e loads, one `<container>.tar` per container, see [Container images](#container-images). When it is unset, the Docker e2e skips and `--strict` fails.)
 - `SIMANEAT_TEST_USB_CAMERA` (USB camera ID from `usb_camera_ids()`; runs the single-stream `usb_camera` and `usb_camera_yuyv` e2e cases on a DevKit with a camera that lists MJPEG 1280x720 and YUYV 640x480 at 30 fps; unset, the C++ cases skip and the Python cases are not collected, with a warning, so `--strict` passes)
+- `SIMANEAT_TEST_MICROPHONE` (ALSA capture device from `arecord -L`; runs the live-speech-transcriber microphone e2e on a DevKit with a microphone; unset, the case is not collected, so `--strict` passes)
 - `SIMANEAT_APPS_TEST_TIMEOUT_MS` (default: `180000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS` (high-density receiver warmup progress timeout, default: `90000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_STREAM_PROGRESS_TIMEOUT_MS` (high-density receiver measurement progress timeout, default: `30000`)
@@ -431,24 +470,13 @@ Streaming e2e tests require live reachable sources at test time:
 - `single-stream-instance-segmenter` (C++/Python)
 - `multi-stream-object-detector` (C++/Python)
 - `multi-stream-tracker` (C++/Python)
-- `face-recognizer` (C++/Python): the H.264 and H.265 streams, and the face stream below when it is set
+- `docker/parallel-apps` (Python): the tracker's container, on a DevKit with Docker
 
 Use [Insight](https://developer.sima.ai/software/tools/insight/) to install
 videos directly from its catalog or through YouTube support. Start the required
 streams and set their source URLs in the corresponding test environment
 variables. Strict single-stream coverage uses H.264 RTSP, MJPEG RTSP, and HTTP
 MJPEG URLs.
-
-### The face stream
-
-The face-recognizer e2e test needs a stream that shows the people of its gallery.
-`examples/face-recognition/face-recognizer/tests/make-face-stream.sh <apps root> <out.mp4>`
-builds it with FFmpeg from three COCO images in `assets/datasets/coco/`. The result is 20 s of
-1280x720 H.264 at 30 fps, with no B-frames and a keyframe every second. The repository holds no
-video. Serve the file on an RTSP server, such as Insight's, and set `SIMANEAT_TEST_RTSP_FACES_URL`
-to its URL. The face case builds its gallery from two of the same images. It proves the pipeline,
-not the recognition of a new photo of a person. Without the variable, the face-recognizer e2e runs
-only on the H.264 and H.265 streams.
 
 ## Two-Stage Vulcan CI
 

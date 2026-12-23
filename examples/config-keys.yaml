@@ -12,7 +12,7 @@
 
 model.path:
   type: string
-  meaning: Compiled model package (.tar.gz). A relative path starts at the config file.
+  meaning: Compiled model package (.tar.gz), or the model folder of a GenAI model such as Whisper. A relative path starts at the config file.
 model.id:
   type: string
   meaning: Which model variant model.path holds, when an example supports several, such as det-small, or which stage a model entry runs, when an example chains models, such as detector or pose. The example's config lists its IDs.
@@ -26,10 +26,10 @@ model:
 
 input.type:
   type: string
-  meaning: Input kind the config sets, such as rtsp, http, or usb, for an example that takes several. Only the keys of that kind are read, and the config's comments list the keys of the others.
+  meaning: Input kind the config sets, such as rtsp, http, or usb, or file or microphone for one that reads audio, for an example that takes several. Only the keys of that kind are read, and the config's comments list the keys of the others.
 input.source:
   type: string_list
-  meaning: Input streams, one RTSP URL per stream. The same URL may repeat. With input.type http or usb, an http:// or https:// MJPEG URL or a USB camera ID. For an example that reads image files, the folder that holds them, read relative to the working directory.
+  meaning: Input streams, one RTSP URL per stream. The same URL may repeat. With input.type http or usb, an http:// or https:// MJPEG URL or a USB camera ID. For an example that reads image files, the folder that holds them, and for one that reads audio, the WAV file, each read relative to the working directory. With input.type microphone, an ALSA capture device such as plughw:CARD=I3000,DEV=0.
 input.codec:
   type: string
   meaning: Encoded video format of every input stream, such as h264, h265, or mjpeg. The example's config lists the formats it decodes.
@@ -64,6 +64,12 @@ input.pcie.pool_size:
 inference.frames:
   type: integer
   meaning: Frames to process before the application stops, counted per stream where an example says so. 0 runs until interrupted, and so does a value below 0 where the example says so.
+inference.language:
+  type: string
+  meaning: Spoken language of the audio, a code from the model's language-label file in support/labels/, such as en or fr-CA, or auto to let the model detect it. A model that detects the language itself ignores it.
+inference.task:
+  type: string
+  meaning: What a speech model writes, transcribe for the words in the spoken language or translate for English text.
 inference.min_score:
   type: number
   meaning: Lowest score a detection needs, from 0 to 1.
@@ -87,7 +93,7 @@ inference.internal_queue_depth:
   meaning: Frames queued between the model's stages, so its stages overlap. 0 keeps one chain.
 inference.queue_depth:
   type: integer
-  meaning: Frames the run queues at its input and between its stages. An example that pulls results from a named Output also keeps this many results there.
+  meaning: Frames the run and its named output each queue. With -1, the run uses its preset and the output uses its own default.
 inference.input_max_width:
   type: integer
   meaning: Width of the largest image the model's preprocessing accepts, in pixels. A larger image fails.
@@ -146,18 +152,9 @@ output.insight.metadata_port_base:
   type: integer
   meaning: UDP port of stream 0's metadata. Stream i uses this port + i.
 
-genai.host:
-  type: string
-  meaning: Address of the machine running the GenAI server.
-genai.port:
-  type: integer
-  meaning: Port the GenAI server listens on.
-genai.model:
-  type: string
-  meaning: Name the GenAI server serves the model under, and the name a request asks for.
 genai.model_dir:
   type: string
-  meaning: Unpacked LLiMa model directory the GenAI server loads, used as written. Read by the server, not by the application that calls it.
+  meaning: Unpacked LLiMa model directory the application loads, used as written.
 genai.max_tokens:
   type: integer
   meaning: Generated tokens per request, which caps how long the answer is.

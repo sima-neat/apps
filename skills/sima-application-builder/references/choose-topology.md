@@ -32,7 +32,8 @@ deployed LLiMa model directory.
 | Supplies images or tensors and waits for each result | `Model::run(...)` | [Model](core-api/model/model.md#running-run-build-and-the-runner) |
 | Supplies inputs and pushes and pulls many of them | `Model::build(...)`, which returns a `Model::Runner` | [Model](core-api/model/model.md#running-run-build-and-the-runner) |
 | Lets Neat own a camera, file, or RTSP source, or chains several stages, streams, or models | `Graph`, whose `build(...)` returns a `Run` | [Graph](core-api/graph/graph.md#options), then [Pick the input](#pick-the-input) |
-| Runs an LLM, VLM, or ASR model, or serves one over HTTP | `GenAIModel`, `VisionLanguageModel`, `ASRModel`, or `GenAIServer` | [GenAI](core-api/outputs/genai.md#options) |
+| Runs an LLM, VLM, or Whisper ASR model, or serves one over HTTP | `GenAIModel`, `VisionLanguageModel`, `ASRModel`, or `GenAIServer` | [GenAI](core-api/outputs/genai.md#options) |
+| Transcribes speech with an encoder package, such as Parakeet, Nemotron, or Fluid Speech Pro | A `Graph` of `Input`, the encoder `Model`, and `Output`, with features prepared and text decoded on the CPU | [GenAI](genai.md#choose-the-handle) |
 
 C++ includes `<neat.h>`. Python imports `pyneat`, and `pyneat.genai` for GenAI.
 
@@ -159,6 +160,15 @@ Choose the model's preprocessing by what the frames are. Then open
   [Decode and caps](core-api/inputs/decode-and-caps.md#pitfalls) says.
 - **Tensors that already match `input_specs()`:** leave preprocessing unset, as
   [Model](core-api/model/model.md#options) says.
+- **A model with several inputs the application fills itself:** one `Input` node takes a
+  tensor list with one tensor per model input, in the model's input order, and `Run::run`
+  returns the outputs in the model's output order. The list may use at most 16 allocations,
+  so give a streaming encoder's state tensors views of one allocation, as
+  [Tensor](core-api/run/tensors.md#pitfalls) says.
+- **A BF16 model run on the MLA alone:** set `inference_terminal.mla_only = true`, and push
+  each input as uint16 BF16 bits with `dtype` `BFloat16` through an `Input` whose
+  `payload_type` is `Tensor` and `format` is `BF16`; `to_numpy()` reads a BF16 output as
+  float32, as [Model](core-api/model/model.md#options) says.
 
 ## Keep every frame or the newest
 

@@ -17,6 +17,12 @@ main_module = load_example_main(EXAMPLE_DIR, "multi_stream_tracker_main")
 pytestmark = pytest.mark.unit
 
 
+def test_tracker_uses_realtime_queue_depth():
+    options = main_module.run_options()
+    assert options.preset == main_module.pyneat.RunPreset.Realtime
+    assert options.queue_depth == main_module.pyneat.RunOptions().queue_depth
+
+
 def test_shipped_config_is_usable():
     """The checks the application leaves to its config: the values it reads are usable."""
     config = shipped_config(COMMON_DIR / "config.yaml")

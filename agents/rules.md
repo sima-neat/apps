@@ -12,6 +12,13 @@ Place each piece of code by the first question it answers yes to:
    node, build a `Run`, or push to or pull from one? It is part of the Neat flow and goes in
    the entrypoint, `src/python/main.py` and `src/cpp/main.cpp`, even when other examples hold
    the same lines.
+
+   Exception: when `model.id` chooses between models whose orchestration differs, such as how
+   each splits its input, carries state between calls, and decodes its outputs, each model gets
+   one class in `utils/`, named for the model. The class holds everything that model needs: its
+   Neat options, `Model`, graph, run, and its own pre- and postprocessing. Code repeated between
+   the classes is expected. `main` loads the config, picks the class from `model.id`, and runs
+   it. The README's Concept names each class's file.
 2. Would every example need it around a Neat API call? It is a Core gap: write the smallest
    workaround in the example with a one-line comment naming what Core lacks. The review
    reports it as a Core candidate, and the maintainer decides which become Core issues. An
@@ -23,7 +30,7 @@ Place each piece of code by the first question it answers yes to:
 
 | Place | Holds | Examples |
 |---|---|---|
-| Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown | `main.py`, `main.cpp` |
+| Entrypoint | The Neat flow: models, the whole graph, the run, and its teardown, or each model's class under the exception to #1 | `main.py`, `main.cpp` |
 | `src/*/utils/` | The example's own logic, such as postprocessing or tracking | RF-DETR `postprocess.*`, the tiny drone tracker's `tracker.*` |
 | `src/host/`, `src/host/utils/` | A second program that runs on the PC a PCIe card is plugged into, built there from source and not packaged, and its own logic | PCIe high-density `main.cpp`, `frame_tracker.h` |
 | `support/python/sima_examples/`, `support/cpp/sima_examples/` | The shared library: code two or more examples need. It may read and convert Neat data types, such as `Tensor`, `Sample`, and `PullStatus`, and never creates a model, graph, or run | `config`, `labels`, `rtsp_probe`, `stop_signals`, `detection_egress` |
@@ -69,6 +76,9 @@ Place each piece of code by the first question it answers yes to:
   example's model uses those classes. An example keeps no label file of its own: one that
   still has a copy deletes it and names the shared file in its conversion pull request. A
   config names it as `model.labels: support/labels/<file>`, read from the working directory.
+  A language-label file is named for its model, `support/labels/<model>_languages.txt`, and the
+  example's code that runs that model names it, because the model decides which languages it
+  reads.
   A label set with another order or count, such as COCO's 80 classes and its 91 class IDs, is
   its own file. A class ID that names no class has the line `N/A`.
 - Platform tooling owns provisioning, recovery, and setup of the host, network, mounts,
@@ -127,24 +137,14 @@ Place each piece of code by the first question it answers yes to:
   Tests for `skills/*/scripts/` live in `tests/scripts/` and run on the source checkout too.
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
-  validation for a pull request description, resolve the Core the branch uses. A detached
-  checkout resolves `develop`, so name the branch:
-
-  ```bash
-  NEAT_APPS_DEPENDENCY_BRANCH=<branch> ./build.sh --only-resolve-neat-core
-  ```
-
-  It prints `<ref>-<revision>`. Compare it with the board's Core in `neat --json`:
-  `components.core.provenance.vulcanRef` is the ref and `components.core.tag` the revision. On
-  a mismatch, stop, report both, and print the install command with the resolved values
-  filled in:
-
-  ```bash
-  sima-cli neat install core@<ref>:<revision>
-  ```
-
-  Run it on the board only after the user agrees, because binaries built against one Core can
+  validation for a pull request description, run
+  `agents/skills/apps-build/scripts/check_dependencies.sh`. It resolves the Core the branch uses
+  and compares it with the installed one. On a mismatch, stop and report both. Run the install
+  command it prints only after the user agrees, because binaries built against one Core can
   fail to load on another Core's `libsima_neat`.
+- After each change, run the tests it can break before you report it done, not the whole suite,
+  which CI runs. `agents/skills/apps-test/SKILL.md` names them for each kind of change. Report a
+  test that could not run, such as for lack of a DevKit, as `not verified`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   A test that needs a PCIe card sets the key `CONTRIBUTING.md` "Test Scope" names. Push runs

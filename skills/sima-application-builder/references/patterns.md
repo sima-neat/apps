@@ -22,7 +22,9 @@ this (Python, and `main.cpp` makes the same calls):
 frames = pyneat.Graph()
 frames.add(pyneat.nodes.input("detector_frame", model.input_appsrc_options(False)))
 results = pyneat.Graph()
-results.add(pyneat.nodes.output("detections", pyneat.OutputOptions.every_frame(queue_depth)))
+depth = run_options.queue_depth
+output = pyneat.OutputOptions() if depth == -1 else pyneat.OutputOptions.every_frame(depth)
+results.add(pyneat.nodes.output("detections", output))
 model_graph = model.graph()
 detector = pyneat.Graph()
 detector.connect(frames, model_graph)
@@ -63,19 +65,19 @@ run = graph.build(run_options)
   `queue_depth`, and `output_memory = pyneat.OutputMemory.ZeroCopy`.
 - The sender's link stays plain, as [GraphLinkOptions](core-api/graph/links.md#pitfalls) says.
 
-That example's three profiles set these values, with `OutputOptions::EveryFrame(n)` on
-`detections` equal to `RunOptions::queue_depth`. They are that example's starting settings,
-not the DevKit's capacity, which only a measurement shows. Start from the closest row.
-Sharing one model needs none of them. In an application that already runs, change them one
-at a time, each after a measurement points at it.
+The 30-stream profile sets `inference.queue_depth` to `-1` so [Realtime](core-api/run/run.md)
+selects a run depth of 2. The [detections output](core-api/outputs/output-node.md) keeps
+its default limit of four results. Passing `-1` to `every_frame()` would remove that limit.
+The other profiles use a positive value for both limits.
 
-Changing these values for speed belongs to the `sima-application-optimizer` skill.
+| Streams and rate | `max_inflight_per_stream` | `max_inflight_total` | Run `queue_depth` | Output `max_buffers` | `internal_queue_depth` | Decoder `num_buffers` |
+|---|---|---|---|---|---|---|
+| 20 at 30 FPS | 1 | 8 | 16 | 16 | 2 | 8 |
+| 30 at 20 FPS | 4 | 30 | -1 (Realtime selects 2) | 4 | 2 | 16 |
+| 60 at 10 FPS | 1 | 8 | 1 | 1 | 2 | 4 |
 
-| Streams and rate | `max_inflight_per_stream` | `max_inflight_total` | `EveryFrame(n)` and `queue_depth` | `internal_queue_depth` | Decoder `num_buffers` |
-|---|---|---|---|---|---|
-| 20 at 30 FPS | 1 | 8 | 16 | 2 | 8 |
-| 30 at 20 FPS | 4 | 30 | 4 | 2 | 16 |
-| 60 at 10 FPS | 1 | 8 | 1 | 2 | 4 |
+Start with the closest profile and measure what your DevKit can sustain. Use
+`sima-application-optimizer` to tune one setting at a time.
 
 ## Two models with host work between them
 

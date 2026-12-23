@@ -9,6 +9,8 @@
 #   ./scripts/download_models.sh
 #   ./scripts/download_models.sh --language python --language cpp
 #   ./scripts/download_models.sh --scope-file examples --kind e2e
+#   ./scripts/download_models.sh --scope-file examples/<category>/<example>/tests/test-scope.yaml \
+#     --model yolo26m-w8a8
 #   ./scripts/download_models.sh resnet_50
 
 set -euo pipefail
@@ -20,6 +22,7 @@ SIMA_CLI_BIN="${SIMA_CLI_BIN:-}"
 SCOPE_FILE="${ROOT}/examples"
 KIND="e2e"
 LANGUAGES=()
+SELECTED_MODELS=()
 POSITIONAL_MODELS=()
 SCOPE_PYTHON="${TEST_SCOPE_PYTHON_BIN:-${PYTHON_TEST_BIN:-python3}}"
 VERSION_PYTHON="${PYTHON_TEST_BIN:-python3}"
@@ -73,6 +76,8 @@ Options:
   --scope-file <path>   Test scope source file or directory (default: examples)
   --kind <kind>         Scope kind to resolve (default: e2e)
   --language <lang>     Scope language to include; repeatable (python, cpp)
+  --model <key>         Download this key of the scope's models, whether or not a test
+                        selects it; repeatable
   NEAT_APPS_MODELZOO_VERSION can override the Model Zoo version.
   -h, --help            Show help
 EOF
@@ -128,6 +133,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --language)
             LANGUAGES+=("$2")
+            shift 2
+            ;;
+        --model)
+            SELECTED_MODELS+=("$2")
             shift 2
             ;;
         -h|--help)
@@ -400,7 +409,12 @@ download_model_registry_variant() {
     local registry_ref="$3"
     local variant="$4"
     local expected_file="$5"
+    local package="${6:-}"
     local destination="${MODELS_DIR}/${expected_file}"
+    if [[ "$package" == "true" ]]; then
+        # A whole package lands where the README's unzip command puts it.
+        destination="${MODELS_DIR}/${registry_name}/${variant}/${expected_file}"
+    fi
     if [[ -f "$destination" ]]; then
         echo "[skip] $model_id already exists"
         return 0
@@ -408,7 +422,7 @@ download_model_registry_variant() {
     ensure_sima_cli_bin || return 1
 
     local tmpdir
-    if ! tmpdir="$(mktemp -d)"; then
+    if ! mkdir -p "$MODELS_DIR" || ! tmpdir="$(mktemp -d "${MODELS_DIR}/.download.tmp.XXXXXX")"; then
         echo "[error] failed to create temporary directory for $registry_name/$variant" >&2
         return 1
     fi
@@ -421,10 +435,24 @@ download_model_registry_variant() {
     # retry: 60 s, 120 s, then 180 s by default.
     local attempt=1
     local retry_wait="${SIMANEAT_APPS_MODEL_DOWNLOAD_RETRY_WAIT:-60}"
+    # The report names what the CLI wrote: a ZIP for a packaged model, or a folder
+    # for a LLiMa model, which a whole-package download stages as it is.
     until "$SIMA_CLI_BIN" models download "${environment_args[@]}" \
             --id "$registry_name" --variant "$variant" --branch "$registry_ref" \
-            --output "$tmpdir" --json; do
+            --output "$tmpdir" --json > "${tmpdir}/download.json"; do
+        # The report carries the registry's reason, such as a download policy that does
+        # not list the model's licence; no retry changes that answer.
+        if [[ -s "${tmpdir}/download.json" ]]; then
+            cat "${tmpdir}/download.json" >&2
+        fi
+        if grep -q "not downloadable" "${tmpdir}/download.json" 2>/dev/null; then
+            rm -rf "$tmpdir"
+            echo "[error] the registry refuses $registry_name/$variant@$registry_ref with this sima-cli" >&2
+            return 1
+        fi
         if [[ "$attempt" -ge 4 ]]; then
+            # The CLI reports why on stdout, which the report file holds.
+            cat "${tmpdir}/download.json" >&2 || true
             rm -rf "$tmpdir"
             echo "[error] failed to download model $registry_name/$variant@$registry_ref" >&2
             return 1
@@ -434,6 +462,13 @@ download_model_registry_variant() {
         rm -rf "${tmpdir:?}/${registry_name}"
         attempt=$((attempt + 1))
     done
+    if [[ "$package" == "true" ]]; then
+        local staged=0
+        stage_model_registry_package "$model_id" "$expected_file" "$tmpdir" \
+            "$(dirname "$destination")" || staged=1
+        rm -rf "$tmpdir"
+        return "$staged"
+    fi
 
     local downloaded_file="${tmpdir}/${registry_name}/${variant}/${expected_file}"
     local package
@@ -478,6 +513,77 @@ PY
     return 1
 }
 
+stage_model_registry_package() {
+    local model_id="$1"
+    local expected_file="$2"
+    local tmpdir="$3"
+    local destination_dir="$4"
+    local parent_dir
+    parent_dir="$(dirname "$destination_dir")"
+    if ! mkdir -p "$parent_dir"; then
+        echo "[error] $model_id: failed to create model directory $parent_dir" >&2
+        return 1
+    fi
+    local staged_dir
+    if ! staged_dir="$(mktemp -d "${destination_dir}.tmp.XXXXXX")"; then
+        echo "[error] $model_id: failed to stage the package in $parent_dir" >&2
+        return 1
+    fi
+    if "$VERSION_PYTHON" - "$tmpdir" "$expected_file" "$staged_dir" <<'PY'
+import json
+import pathlib
+import shutil
+import sys
+import zipfile
+
+tmpdir, expected, staged = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
+# sima-cli --json reports the path it wrote; an older CLI leaves one ZIP or one folder.
+artifact = None
+report = tmpdir / "download.json"
+if report.is_file():
+    try:
+        reported = json.loads(report.read_text()).get("path")
+    except (ValueError, AttributeError):
+        reported = None
+    if reported and pathlib.Path(reported).exists():
+        artifact = pathlib.Path(reported)
+if artifact is None:
+    zips = sorted(tmpdir.rglob("*.zip"))
+    folders = sorted(p for p in tmpdir.iterdir() if p.is_dir())
+    if len(zips) == 1:
+        artifact = zips[0]
+    elif not zips and len(folders) == 1:
+        artifact = folders[0]
+if artifact is None:
+    raise SystemExit(f"{tmpdir} holds no single package ZIP or folder")
+if artifact.is_dir():
+    for item in artifact.iterdir():
+        shutil.move(str(item), str(staged / item.name))
+else:
+    with zipfile.ZipFile(artifact) as archive:
+        root = staged.resolve()
+        for member in archive.namelist():
+            if not (root / member).resolve().is_relative_to(root):
+                raise SystemExit(f"{artifact} holds an unsafe member {member}")
+        archive.extractall(staged)
+if not (staged / expected).is_file():
+    found = sorted(path.name for path in staged.iterdir())
+    raise SystemExit(f"expected {expected} in the package, found {found}")
+PY
+    then
+        rm -rf "$destination_dir"
+        if mv "$staged_dir" "$destination_dir"; then
+            echo "[ok] $model_id"
+            return 0
+        fi
+        echo "[error] $model_id: failed to publish the package into $destination_dir" >&2
+    else
+        echo "[error] $model_id: requested file $expected_file was not downloaded" >&2
+    fi
+    rm -rf "$staged_dir"
+    return 1
+}
+
 split_tsv_row() {
     local row="$1"
     local -n out="$2"
@@ -499,6 +605,10 @@ download_scoped_models() {
     local lang
     for lang in "${LANGUAGES[@]}"; do
         args+=(--language "$lang")
+    done
+    local model
+    for model in "${SELECTED_MODELS[@]+"${SELECTED_MODELS[@]}"}"; do
+        args+=(--model "$model")
     done
 
     local scope_output
@@ -553,7 +663,7 @@ download_scoped_models() {
                     failed=1
                 elif [[ -n "${fields[9]:-}" ]]; then
                     download_model_registry_variant "$model_id" "$name" "${fields[7]:-}" \
-                        "${fields[9]}" "$expected_file" || failed=1
+                        "${fields[9]}" "$expected_file" "${fields[10]:-}" || failed=1
                 else
                     registry_rows+=("$row")
                 fi

@@ -223,7 +223,6 @@ parser. The tables above describe what Core does.
 - `high-density-multi-stream-object-detector` in the installed examples (`RtspEncodedInput` with fixed `SimaDecode` tuning)
 - `yolo26-tiny-drone-tracker` in the installed examples (`RtspEncodedInput` with `SimaDecode`, one to four streams, encoded stream to Insight)
 - `multi-stream-multi-model` in the installed examples (`RtspEncodedInput`)
-- `face-recognizer` in the installed examples (`RtspEncodedInput`)
 - `patchcore-anomaly-detector` in the installed examples (`RtspEncodedInput` with `SimaDecode`, encoded stream to Insight)
 - `single-stream-thermal-face-detector` in the installed examples (`RtspEncodedInput` with `SimaDecode`, H.264 stream to Insight)
 

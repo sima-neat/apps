@@ -83,7 +83,12 @@ def registry_identities(models):
             command.insert(3, "--stg")
         try:
             response = subprocess.run(
-                command, text=True, capture_output=True, timeout=120, check=True
+                command,
+                text=True,
+                capture_output=True,
+                timeout=120,
+                check=True,
+                env={**os.environ, "SIMA_CLI_CHECK_FOR_UPDATE": "0"},
             )
             # sima-cli can print notices before the JSON document.
             start = response.stdout.index("{")
@@ -271,8 +276,11 @@ def _prepare_models(root, scope, scope_file, destination, cache_root, storage):
             for model_id in selected:
                 model = entry["models"][model_id]
                 filename = model.get("file")
-                if not filename:
-                    continue  # Still acquired by the normal scoped downloader.
+                if not filename or model.get("package"):
+                    # Still acquired by the normal scoped downloader. A whole package
+                    # is a folder under <name>/<variant>/, which this file cache does
+                    # not hold.
+                    continue
                 if Path(filename).name != filename or filename in {".", ".."}:
                     raise ValueError("Model cache destinations must be plain filenames")
                 if filename in models and models[filename] != model:
