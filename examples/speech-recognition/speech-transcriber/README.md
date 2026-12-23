@@ -10,7 +10,7 @@
 | Languages | Python |
 | Status | stable |
 | Binary Name | speech-transcriber |
-| Model | simaai/whisper-small-a16w8 |
+| Model | whisper_small (w8a16) |
 
 ## Concept
 
@@ -29,7 +29,7 @@ Each clip goes to `ASRModel.stream()` as the `audio` of a `GenerationRequest`, a
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- Internet access, to download the model with `pip` and `hf`.
+- Internet access, to download the model.
 
 ## Install Apps
 
@@ -47,26 +47,24 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-Whisper comes as a model folder from SiMa.ai's [Speech & Audio collection](https://huggingface.co/collections/simaai/speech-and-audio-models) on Hugging Face. The default model is Whisper small. Download it:
+The [model browser](https://developer.sima.ai/models/) has both models below in the `w8a16` variant. A variant names the number format the model was compiled with: `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. The default model is Whisper small, `whisper_small`. Download it with `sima-cli` 2.1.19 or newer:
 
 ```bash
-source ~/pyneat/bin/activate
-pip install huggingface_hub
-hf download simaai/whisper-small-a16w8 --local-dir models/whisper-small-a16w8
+sima-cli models download --id whisper_small --variant w8a16
 ```
 
 To use Whisper large-v3-turbo, download it as well:
 
 ```bash
-hf download simaai/whisper-large-v3-turbo-a16w8 --local-dir models/whisper-large-v3-turbo-a16w8
+sima-cli models download --id whisper_large_v3_turbo --variant w8a16
 ```
 
-`model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
+Whisper comes as a model folder, so there is no ZIP file to unpack. `sima-cli` names the folder after the model's display name, with spaces, such as `models/Whisper Small`. The shipped `model.path` already names the default model. A relative `model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
 
-| Model | `model.path` | Role |
+| ID | `model.path` | Role |
 | --- | --- | --- |
-| `simaai/whisper-small-a16w8` | `../../../../../models/whisper-small-a16w8` | Default |
-| `simaai/whisper-large-v3-turbo-a16w8` | `../../../../../models/whisper-large-v3-turbo-a16w8` | Supported |
+| `whisper_small` | `../../../../../models/Whisper Small` | Default |
+| `whisper_large_v3_turbo` | `../../../../../models/Whisper Large v3 Turbo` | Supported |
 
 ## Configure
 
