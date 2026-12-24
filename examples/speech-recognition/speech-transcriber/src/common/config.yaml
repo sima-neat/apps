@@ -1,7 +1,7 @@
 # Speech transcription or translation of a WAV file with Whisper.
 model:
-  # Whisper's model folder. A relative path starts at this file.
-  path: ../../../../../models/whisper-small-a16w8
+  # Whisper's model folder, as sima-cli names it. A relative path starts at this file.
+  path: ../../../../../models/Whisper Small
 
 input:
   # 16 kHz mono 16-bit PCM WAV file; a relative path starts at the working directory.
