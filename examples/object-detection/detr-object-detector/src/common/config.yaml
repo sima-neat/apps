@@ -7,7 +7,7 @@ model:
   labels: support/labels/coco91.txt
 
 input:
-  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
+  source: assets/datasets/scenes  # Folder of .jpg, .jpeg, .png, and .bmp images.
 
 inference:
   min_score: 0.70               # Lowest score a detection needs.

@@ -19,7 +19,7 @@ model:                          # One entry per model to compare, run in this or
     labels: support/labels/imagenet1k.txt
 
 input:
-  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
+  source: assets/datasets/scenes  # Folder of .jpg, .jpeg, .png, and .bmp images.
 
 output:
   dir: sandbox/image-classification-explorer  # Folder for classifications.csv.

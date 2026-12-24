@@ -116,7 +116,12 @@ the README states every input the run needs:
   as its codec, frame size, and rate. For every example whose config reads RTSP,
   `scripts/validate_readmes.py` checks that `Prepare the Input` holds one of these.
 - An image example names its folder under `assets/datasets/`, and the config's
-  `input.source` holds the same folder.
+  `input.source` holds the same folder. Prefer an existing set, such as `scenes/`
+  or `faces/`. A new image goes in the set its content fits, with a row in
+  `assets/datasets/SOURCES.md` that names its source and license. Use only images
+  whose license allows any use, commercial included, such as CC BY or CC0. For a
+  CC BY image, such as a CC BY 2.0 photo from Flickr, give the creator, the
+  source URL, a link to the license, and the title when the creator gave one.
 - `Expected Result` says in one to three sentences what success looks like: what
   appears on each Insight channel, which files to check, by folder and file name
   pattern, or what each result line the run prints holds. It shows no startup log.
@@ -364,9 +369,8 @@ to compile source or run the Apps test suite.
 | `support/` | The shared library: code two or more examples need, under the same file and function names in each language, and in `support/labels/` every label file. `support/README.md` lists the modules and label files, and `agents/rules.md` says what goes there instead of an example's `utils/` or `src/common/` |
 | `skills/` | Customer skills that sima-cli installs |
 | `agents/` | Rules and skills for contributors' agents and the automatic review |
-| `assets/datasets/` | Runtime datasets shipped with Apps |
-| `assets/datasets-test/` | Repository-only test fixtures |
-| `assets/datasets.txt` | Runtime and test sample list packaged by CMake |
+| `assets/datasets/` | Sample inputs shipped with Apps and read by the e2e tests: the image sets `scenes/`, `goldfish/`, `faces/`, `pcb/`, and `patchcore/`, and the recording in `speech/`. `SOURCES.md` records the source and license of each file |
+| `assets/datasets.txt` | Every file under `assets/datasets/`, which CMake packages into both bundles |
 | `models/` | Ignored user-managed model packages |
 | `tests/` | Test runner and repository test support |
 | `deps/manifest.json` | Source dependency and platform declaration |

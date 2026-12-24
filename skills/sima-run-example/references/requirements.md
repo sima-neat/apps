@@ -28,7 +28,7 @@ the keys its config has, and read `source` as `input` here.
 | The config has | The input kind is | The input comes from |
 |---|---|---|
 | `input.type: rtsp`, or an `rtsp://` URL in `input.source` | RTSP streams, one per `input.source` entry | a catalog video that Insight streams |
-| `input.source` set to a folder, such as `assets/datasets/coco` | a folder of images | the folder under `assets/datasets/` |
+| `input.source` set to a folder, such as `assets/datasets/scenes` | a folder of images | the folder under `assets/datasets/` |
 | `io.input_dir` set to a folder | a folder of images | the folder under `assets/datasets/` |
 | `input.type: usb` or `mipi` | a camera on the DevKit | the camera, found as `Configure` says |
 | `input` with only `width`, `height`, and `fps` | the MIPI camera the README names, one stream | the camera, found as `Configure` says |

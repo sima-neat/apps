@@ -186,15 +186,15 @@ int main(int argc, char** argv) {
   }
 
   const char* input_dir_raw = env_or_null("SIMANEAT_APPS_TEST_INPUT_DIR");
-  const std::string input_dir = input_dir_raw ? input_dir_raw : "assets/datasets-test/coco";
+  const std::string input_dir = input_dir_raw ? input_dir_raw : "assets/datasets/scenes";
   if (!fs::exists(input_dir) || fs::is_empty(input_dir)) {
     env_or_skip("SIMANEAT_APPS_TEST_INPUT_DIR",
-                "directory containing test images (defaults to assets/datasets-test/coco)");
+                "directory containing test images (defaults to assets/datasets/scenes)");
     return kSkipCode;
   }
   const char* goldfish_raw = env_or_null("SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE");
   const fs::path goldfish =
-      goldfish_raw ? goldfish_raw : "assets/datasets-test/imagenet/goldfish.jpeg";
+      goldfish_raw ? goldfish_raw : "assets/datasets/goldfish/goldfish.jpg";
   if (!fs::is_regular_file(goldfish)) {
     return skip_or_fail("goldfish test image not found: " + goldfish.string());
   }

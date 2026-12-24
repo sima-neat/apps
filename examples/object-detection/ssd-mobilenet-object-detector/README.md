@@ -70,7 +70,7 @@ If the model fails to load, check that `model.path` names the downloaded `_mpk.t
 
 Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/scenes`, a folder of 16 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Resize the image to fit within 1920x1080 first. Each side is checked on its own, so a portrait image 1920 pixels tall fails too.
 - `output.dir` holds `sandbox/ssd-mobilenet-object-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
@@ -98,4 +98,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>_<extension>.png` per image in `input.source`, such as `000000081061_jpg.png` for `000000081061.jpg`, 21 files for `assets/datasets/coco`. Each file shows its boxes, labels, and scores. The run prints `[<index>/<total>] <image file> -> <image>_<extension>.png (<count> detections)` for each image and ends with `Done: <total> images processed`.
+`output.dir` holds one `<image>_<extension>.png` per image in `input.source`, such as `000000064084_jpg.png` for `000000064084.jpg`, 16 files for `assets/datasets/scenes`. Each file shows its boxes, labels, and scores. The run prints `[<index>/<total>] <image file> -> <image>_<extension>.png (<count> detections)` for each image and ends with `Done: <total> images processed`.

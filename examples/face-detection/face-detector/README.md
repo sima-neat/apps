@@ -68,7 +68,7 @@ The shipped `model.path`, `../../../../../models/retinaface_mobilenet25_mod_0_mp
 
 Open `${APP_DIR}/src/common/config.yaml`. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/faces`, a folder of 8 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - `inference.input_max_width` and `inference.input_max_height` hold `3840` and `2160`, the largest image the model accepts. Each side is checked on its own.
 - If the run prints `[ERR] <image>: <width>x<height> is larger than inference.input_max_width x inference.input_max_height (<max-width>x<max-height>)`, raise both keys to at least the image's size, such as 4032 x 4032 for 4032 x 3024 phone photos in either orientation. The run goes on with the next image, writes no PNG file for that image, and exits with code 1.
@@ -97,4 +97,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>_retinaface.png` per image in `input.source`, 21 files for `assets/datasets/coco`, each with the box, the score, and the five landmarks of every face found. The run prints `[<index>/<total>] <image file>: <count> detections -> <image>_retinaface.png` for each image and ends with `Done: <count> images processed`. An image with `0 detections` is normal, because many images in `assets/datasets/coco` are general photographs with no face.
+`output.dir` holds one `<image>_retinaface.png` per image in `input.source`, 8 files for `assets/datasets/faces`, each with the box, the score, and the five landmarks of every face found. The run prints `[<index>/<total>] <image file>: <count> detections -> <image>_retinaface.png` for each image and ends with `Done: <count> images processed`. Every image in `assets/datasets/faces` shows people, but the model can miss small, turned, or covered faces, so a count can be lower than the number of people.
