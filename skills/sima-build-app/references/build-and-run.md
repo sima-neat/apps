@@ -152,7 +152,7 @@ results.
   folder and from a live stream, or with and without Insight, run each of them on the DevKit.
   Report a way that never ran as unverified.
 - **Insight:** check that video and the expected overlays appear on every stream.
-- **Rates, delivery, and delay** are KPIs. Measure them as the `sima-application-optimizer`
+- **Rates, delivery, and delay** are KPIs. Measure them as the `sima-optimize-app`
   skill's measurement reference says ("Where each KPI is counted").
 - **Recovery,** when the plan promises it: interrupt one test feed and restore it. Check the
   other feeds during the outage, and that the returning feed resumes on its own channel.

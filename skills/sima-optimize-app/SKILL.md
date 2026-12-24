@@ -1,13 +1,13 @@
 ---
-name: sima-application-optimizer
+name: sima-optimize-app
 description: Review a written plan for a Neat application, and measure a running one against its KPIs and make it faster. Use when someone wants a plan, design, or pipeline reviewed before it is built. Use it when they ask why a running application is slow or drops frames. Use it when they want more frames per second, more streams, lower latency, or lower power from a C++ or Python Neat application.
 ---
 
-# SiMa Application Optimizer
+# SiMa Optimize App
 
-Read the KPIs from the application's `neat-plan.md`. The `sima-application-builder` skill writes
+Read the KPIs from the application's `neat-plan.md`. The `sima-build-app` skill writes
 that plan and builds or fixes the application. Find its references by title in
-`../sima-application-builder/references/`. Speeding up a model graph itself
+`../sima-build-app/references/`. Speeding up a model graph itself
 belongs to the `sima-model-optimization` skill when it is installed, otherwise to the Model
 Compiler documentation.
 
