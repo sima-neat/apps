@@ -39,8 +39,8 @@ def assert_each_board_reports_its_defect(fixtures: list[Path], stdout: str) -> N
     """Each fixture is named after the defect it contains, so that board's own
     result must report it. Checking per image rather than the run's totals
     catches class outputs swapped or misattributed between boards."""
-    # pcb_<n>_<class>[_rotated]: a rotated board still shows the defect it is named for.
-    named = {path.name: path.stem.split("_", 2)[2].removesuffix("_rotated") for path in fixtures
+    # pcb_<n>_<class>
+    named = {path.name: path.stem.split("_", 2)[2] for path in fixtures
              if path.stem.count("_") >= 2}
     # Without this the loop below asserts nothing and the test passes vacuously.
     # A fixture renamed to fewer than two underscores would otherwise drop out.

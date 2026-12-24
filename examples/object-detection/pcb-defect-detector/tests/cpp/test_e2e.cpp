@@ -81,13 +81,8 @@ std::string board_defect_problem(const fs::path& fixture_dir, const std::string&
       continue;
     }
     ++named;
-    // pcb_<n>_<class>[_rotated]: a rotated board still shows the defect it is named for.
-    std::string defect = stem.substr(second + 1);
-    const std::string rotated = "_rotated";
-    if (defect.size() > rotated.size() &&
-        defect.compare(defect.size() - rotated.size(), rotated.size(), rotated) == 0) {
-      defect.resize(defect.size() - rotated.size());
-    }
+    // pcb_<n>_<class>
+    const std::string defect = stem.substr(second + 1);
     // "[i/N] <image> [-> <output>] (<n> defects) {class: n, ...}"
     const std::size_t at = stdout_text.find("] " + name + " ");
     if (at == std::string::npos) {

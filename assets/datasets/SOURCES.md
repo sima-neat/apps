@@ -63,13 +63,10 @@ are unchanged COCO 2017 validation images under
 
 ## `pcb/`
 
-Five sample boards for `pcb-defect-detector`, from the
-[PCB defects detection](https://platform.ultralytics.com/muhammadrizwanmunawar/datasets/pcb-defects-detection)
-dataset, which builds on the PKU-Market-PCB dataset of the
-[Peking University Open Lab on Human Robot Interaction](https://robotics.pkusz.edu.cn/resources/datasetENG).
-The Ultralytics page lists the dataset under
-[AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). The laboratory's page states no license
-for PKU-Market-PCB.
+Synthetic boards generated for `pcb-defect-detector`: green circuit boards with drawn pads and
+traces. Each file is named after the defect drawn on it, three times per board. No photo or
+other dataset was used. They are part of this repository and licensed under the repository's
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 ## `patchcore/`
 

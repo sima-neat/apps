@@ -47,7 +47,8 @@ PCB_IMAGES = {
     "pcb_02_open_circuit.jpg",
     "pcb_03_spur.jpg",
     "pcb_04_spurious_copper.jpg",
-    "pcb_05_spurious_copper_rotated.jpg",
+    "pcb_05_short.jpg",
+    "pcb_06_mouse_bite.jpg",
 }
 
 
@@ -92,11 +93,9 @@ def source_problems(sources: str) -> list[str]:
         rows = [
             [cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]] for line in table
         ]
-        if folder in ("pcb", "patchcore"):  # One source and license for the whole set.
+        if folder in ("pcb", "patchcore"):  # Generated for this repository: one license.
             if not LICENSE_LINK.search(prose):
                 problems.append(f"{folder}/: no license link")
-            if folder == "pcb" and not SOURCE_LINK.search(LICENSE_LINK.sub("", prose)):
-                problems.append(f"{folder}/: no source link")
             continue
         header = rows[0] if rows else []
         credits = {row[0].strip("`"): dict(zip(header, row)) for row in rows[2:]}
@@ -128,8 +127,8 @@ def test_sources_credit_every_shipped_file():
         (r"\[CC BY 2\.0\]\(\S+\)(?=, scaled)", "CC BY 2.0", "goldfish/goldfish.jpg: no license link"),
         (r"\[CC BY 4\.0\]\(\S+\)", "", "speech/sample.wav: no license link"),
         (r"\[CC BY 2\.0\]\(\S+\)(?= by its author)", "CC BY 2.0", "scenes/000000064084.jpg: no license link"),
-        (r"\[AGPL-3\.0\]\(\S+\)", "AGPL-3.0", "pcb/: no license link"),
-        (r"\[Apache License 2\.0\]\(\S+\)", "Apache License 2.0", "patchcore/: no license link"),
+        (r"(?<=repository's\n)\[Apache License 2\.0\]\(\S+\)", "Apache License 2.0", "pcb/: no license link"),
+        (r"(?<=its\n)\[Apache License 2\.0\]\(\S+\)", "Apache License 2.0", "patchcore/: no license link"),
     ],
 )
 def test_sources_reject_a_missing_credit(removed, replacement, problem):

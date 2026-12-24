@@ -37,7 +37,8 @@ assets/datasets/pcb/pcb_01_missing_hole.jpg
 assets/datasets/pcb/pcb_02_open_circuit.jpg
 assets/datasets/pcb/pcb_03_spur.jpg
 assets/datasets/pcb/pcb_04_spurious_copper.jpg
-assets/datasets/pcb/pcb_05_spurious_copper_rotated.jpg
+assets/datasets/pcb/pcb_05_short.jpg
+assets/datasets/pcb/pcb_06_mouse_bite.jpg
 assets/datasets/scenes/000000064084.jpg
 assets/datasets/scenes/000000065350.jpg
 assets/datasets/scenes/000000132796.jpg
