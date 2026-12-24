@@ -95,7 +95,7 @@ If the model fails to load, check that `model.path` names the `_backbone_mpk.tar
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and results. In the Insight Web UI, install `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and results. In the Insight Web UI, install `catalog/sj_highway/sj_highway_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, the DevKit cannot read that value from the stream. Open the URL from the DevKit itself, because the URL Insight shows is not always reachable from it. If the stream plays but does not report the value, set the keys the message names.
 

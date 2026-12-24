@@ -642,3 +642,65 @@ def test_readme_contract_accepts_multiple_mode_topologies(tmp_path: Path) -> Non
     (asset_dir / "topology-usb.svg").write_text("<svg/>", encoding="utf-8")
 
     assert validate_readme(readme) == []
+
+
+def write_input_example(tmp_path: Path, *, source: str, prepare: str | None) -> Path:
+    """A README whose config reads `source`, with a Prepare the Input section when given."""
+    readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
+    config = readme.parent / "src" / "common" / "config.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text(f"input:\n  source: {source}\n")
+    if prepare is not None:
+        content = readme.read_text()
+        readme.write_text(
+            content.replace("## Configure\n", f"## Prepare the Input\n\n{prepare}\n\n## Configure\n", 1)
+        )
+    return readme
+
+
+def input_errors(readme: Path) -> list[str]:
+    return [error for error in validate_readme(readme) if "Prepare the Input" in error or "folder" in error]
+
+
+@pytest.mark.parametrize(
+    "prepare",
+    [
+        "This example was made for `catalog/sj_highway/sj_highway_1080p30_30fps_h264.mp4`, streamed at 30 FPS.",
+        "No catalog video fits, because the model finds drones. Use a drone video.",
+        "The Insight catalog has no video that shows drones. Use a drone video.",
+        "No catalog video is confirmed. Use an H.264 video at 1920x1080 and 30 FPS.",
+    ],
+)
+def test_readme_contract_accepts_named_rtsp_input(tmp_path: Path, prepare: str) -> None:
+    readme = write_input_example(
+        tmp_path, source="rtsp://<rtsp-source-ip>:<port>/<stream-name>", prepare=prepare
+    )
+
+    assert input_errors(readme) == []
+
+
+@pytest.mark.parametrize(
+    "prepare",
+    [
+        None,
+        "In the Insight Web UI, start a stream and copy its URL.",
+        "This example was made for `catalog/sj_highway/sj_highway_1080p30_30fps_h264.mp4`.",
+        "This example was made for `sj_highway/1080p30/1080p30_h264.mp4`, streamed at 30 FPS.",
+    ],
+)
+def test_readme_contract_requires_catalog_video_and_fps_for_rtsp(
+    tmp_path: Path, prepare: str | None
+) -> None:
+    readme = write_input_example(tmp_path, source="'<rtsp-url-1>'", prepare=prepare)
+
+    assert len(input_errors(readme)) == 1
+
+
+def test_readme_contract_requires_the_image_folder_its_config_reads(tmp_path: Path) -> None:
+    readme = write_input_example(tmp_path, source="assets/datasets/scenes", prepare=None)
+
+    assert input_errors(readme) == [
+        "README must name the image folder its config reads: assets/datasets/scenes"
+    ]
+    readme.write_text(readme.read_text() + "\nThe packaged `assets/datasets/scenes` folder.\n")
+    assert input_errors(readme) == []

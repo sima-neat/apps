@@ -91,7 +91,14 @@ If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and tracks. In the Insight Web UI, install `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. Use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and tracks. In the Insight Web UI, install one catalog video per stream. Start each at 30 FPS in its own source slot, and copy the RTSP URLs into `input.source` in this order:
+
+1. `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`: a city intersection
+2. `catalog/sj_intersection_san_carlos/sj_intersection_san_carlos_1080p30_30fps_h264.mp4`: an intersection by a hotel
+3. `catalog/sj_train_cars/sj_train_cars_1080p30_30fps_h264.mp4`: a light-rail crossing from above
+4. `catalog/sj_highway3/sj_highway3_1080p30_30fps_h264.mp4`: a wide highway
+
+For fewer streams, use the first videos of the list. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 Every stream needs the same frame size, because the streams share one model. For streams of different sizes, run one application per size.
 

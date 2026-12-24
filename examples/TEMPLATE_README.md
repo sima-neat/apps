@@ -89,7 +89,7 @@ Keep this section only when the run reads an input that must be prepared first, 
 
 [Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.mp4` from the catalog, start it at `<fps>` FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
-Name the catalog video by the file name that Insight saves it under, such as `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`. When no catalog video fits, say so, and say what video to use. When no catalog name is confirmed, name none, and say what the video needs, such as its codec, frame size, and rate.
+Name the catalog video by the file name that Insight saves it under, such as `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`. When the streams need different videos, list one file name per stream, in `input.source` order. When no catalog video fits, write "No catalog video fits", and say what video to use. When no catalog name is confirmed, write "No catalog video is confirmed", and say what the video needs, such as its codec, frame size, and rate.
 
 ## Configure
 
