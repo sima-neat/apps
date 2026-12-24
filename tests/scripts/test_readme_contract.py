@@ -30,6 +30,9 @@ def write_readme(
     install_section: str = "Install Apps",
     topology_svg: bool = True,
     topology_spec: bool = True,
+    expected_result: str | None = "Insight channel 0 shows the image with its class label.",
+    prepare_sections: str = "",
+    trailing_sections: str = "",
 ) -> Path:
     if concept is None:
         concept = (
@@ -40,6 +43,9 @@ def write_readme(
     readme.parent.mkdir(parents=True)
     configure_section = (
         f"## Configure\n{configure}\n\n" if configure is not None else ""
+    )
+    expected_section = (
+        f"## Expected Result\n{expected_result}\n\n" if expected_result is not None else ""
     )
     readme.write_text(
         f"""# Sample
@@ -70,15 +76,10 @@ def write_readme(
 ## Prepare the Model
 Download the sample model.
 
-{configure_section}## Run
+{prepare_sections}{configure_section}## Run
 {run}
 
-## Source Files
-- C++ source: `src/cpp/main.cpp`
-
-## Development From Source
-See [CONTRIBUTING.md](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
-""",
+{expected_section}{trailing_sections}""",
         encoding="utf-8",
     )
     preview = (
@@ -119,6 +120,8 @@ VALID_RUN = """```bash
 ./${APP_DIR}/src/cpp/pre-built/sample
 python3 ${APP_DIR}/src/python/main.py
 ```"""
+
+PREPARE_THE_INPUT = "## Prepare the Input\nStart the catalog video in Insight.\n\n"
 
 
 def test_installed_readme_contract_accepts_packaged_commands(tmp_path: Path) -> None:
@@ -183,6 +186,91 @@ def test_readme_contract_requires_configure(tmp_path: Path) -> None:
     )
 
     assert "Missing required section: ## Configure" in validate_readme(readme)
+
+
+def test_readme_contract_requires_expected_result(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        expected_result=None,
+    )
+
+    assert "Missing required section: ## Expected Result" in validate_readme(readme)
+
+
+def test_readme_contract_accepts_sections_an_existing_readme_keeps(tmp_path: Path) -> None:
+    trailing = "".join(
+        f"## {name}\nKept until the README is rewritten.\n\n"
+        for name in (
+            "Troubleshooting",
+            "Output Metadata",
+            "API",
+            "Container Settings",
+            "Use Your Own Model",
+            "Source Files",
+            "Development From Source",
+        )
+    )
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        prepare_sections="## Prepare Insight\nStart the catalog video.\n\n",
+        trailing_sections=trailing,
+    )
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_accepts_prepare_the_input_before_configure(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        prepare_sections=PREPARE_THE_INPUT,
+    )
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_rejects_prepare_the_input_after_configure(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        trailing_sections=PREPARE_THE_INPUT,
+    )
+
+    assert any("out of order" in error for error in validate_readme(readme))
+
+
+PERFORMANCE = "## Performance\nThroughput measured on a Modalix DevKit.\n\n"
+
+
+@pytest.mark.parametrize("trailing", ["", PERFORMANCE], ids=["without", "with"])
+def test_readme_contract_accepts_an_optional_performance_section(
+    tmp_path: Path, trailing: str
+) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        trailing_sections=trailing,
+    )
+
+    assert validate_readme(readme) == []
+
+
+def test_readme_contract_rejects_performance_before_expected_result(tmp_path: Path) -> None:
+    readme = write_readme(
+        tmp_path,
+        install=VALID_INSTALL,
+        run=VALID_RUN,
+        prepare_sections=PERFORMANCE,
+    )
+
+    assert any("out of order" in error for error in validate_readme(readme))
 
 
 def test_installed_readme_contract_requires_latest_install(tmp_path: Path) -> None:
@@ -557,7 +645,7 @@ def test_readme_contract_accepts_multiple_mode_topologies(tmp_path: Path) -> Non
 
 
 def write_input_example(tmp_path: Path, *, source: str, prepare: str | None) -> Path:
-    """A README whose config reads `source`, with a Prepare Insight section when given."""
+    """A README whose config reads `source`, with a Prepare the Input section when given."""
     readme = write_readme(tmp_path, install=VALID_INSTALL, run=VALID_RUN)
     config = readme.parent / "src" / "common" / "config.yaml"
     config.parent.mkdir(parents=True)
@@ -565,20 +653,22 @@ def write_input_example(tmp_path: Path, *, source: str, prepare: str | None) -> 
     if prepare is not None:
         content = readme.read_text()
         readme.write_text(
-            content.replace("## Configure\n", f"## Prepare Insight\n\n{prepare}\n\n## Configure\n", 1)
+            content.replace("## Configure\n", f"## Prepare the Input\n\n{prepare}\n\n## Configure\n", 1)
         )
     return readme
 
 
 def input_errors(readme: Path) -> list[str]:
-    return [error for error in validate_readme(readme) if "Prepare Insight" in error or "folder" in error]
+    return [error for error in validate_readme(readme) if "Prepare the Input" in error or "folder" in error]
 
 
 @pytest.mark.parametrize(
     "prepare",
     [
-        "This example was made for `sj_highway/1080p30/1080p30_h264.mp4`, streamed at 30 FPS.",
-        "No Insight catalog video fits this example: it needs drones. Use a drone video.",
+        "This example was made for `catalog/sj_highway/sj_highway_1080p30_30fps_h264.mp4`, streamed at 30 FPS.",
+        "No catalog video fits, because the model finds drones. Use a drone video.",
+        "The Insight catalog has no video that shows drones. Use a drone video.",
+        "No catalog video is confirmed. Use an H.264 video at 1920x1080 and 30 FPS.",
     ],
 )
 def test_readme_contract_accepts_named_rtsp_input(tmp_path: Path, prepare: str) -> None:
@@ -594,7 +684,8 @@ def test_readme_contract_accepts_named_rtsp_input(tmp_path: Path, prepare: str) 
     [
         None,
         "In the Insight Web UI, start a stream and copy its URL.",
-        "This example was made for `sj_highway/1080p30/1080p30_h264.mp4`.",
+        "This example was made for `catalog/sj_highway/sj_highway_1080p30_30fps_h264.mp4`.",
+        "This example was made for `sj_highway/1080p30/1080p30_h264.mp4`, streamed at 30 FPS.",
     ],
 )
 def test_readme_contract_requires_catalog_video_and_fps_for_rtsp(

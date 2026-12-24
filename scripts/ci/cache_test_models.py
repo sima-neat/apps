@@ -83,7 +83,12 @@ def registry_identities(models):
             command.insert(3, "--stg")
         try:
             response = subprocess.run(
-                command, text=True, capture_output=True, timeout=120, check=True
+                command,
+                text=True,
+                capture_output=True,
+                timeout=120,
+                check=True,
+                env={**os.environ, "SIMA_CLI_CHECK_FOR_UPDATE": "0"},
             )
             # sima-cli can print notices before the JSON document.
             start = response.stdout.index("{")

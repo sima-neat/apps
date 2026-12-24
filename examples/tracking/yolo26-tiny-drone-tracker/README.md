@@ -18,23 +18,9 @@ Tracks tiny drones in up to four RTSP streams with one shared YOLO26 model, and 
 
 ![yolo26-tiny-drone-tracker graph topology](../../../portal/assets/examples/tracking/yolo26-tiny-drone-tracker/topology.svg)
 
-Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
-The link to the model keeps the latest frames of each stream.
-When the model falls behind, a stream drops frames instead of slowing the others.
-The link to the video sender sends every encoded frame, so each tracking message has its frame in Insight.
-A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
-The application pulls each frame's boxes, and the stream's `ObjectTracker` gives every drone an ID that lasts across frames.
-Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from.
-Insight colors each track by its ID and draws its trail.
+The application pulls each frame's box tensor from the `detections` output and turns it into boxes. The stream's tracker gives every drone an ID that lasts across frames, and track IDs count from 1 in each stream. A tiny box rarely overlaps its last position, so the tracker matches each box to the position that the track's motion predicts. A track appears in Insight once `tracking.min_confirmed_hits` detections matched it. A drone gets a new ID when no detection matched it for more than `tracking.max_missing_frames` frames, and frames that the model skipped count too. `MetadataSender` sends each stream's tracks with the frame's timestamp, so Insight draws them on the frame they came from.
 
-The tracker matches boxes in two passes. First, a box at or above `tracking.high_score_threshold` can continue any track.
-Then a box with a lower score can continue only a confirmed track.
-An unmatched box at or above both thresholds starts a new track.
-A track is confirmed at its `tracking.min_confirmed_hits`-th detection, counting the one that started it.
-Only confirmed tracks go to Insight.
-A tiny box rarely overlaps its previous position, so the tracker matches by the distance to the position its velocity predicts.
-It counts frames by their timestamps, so frames the model's link dropped still age a track.
-Each stream's track IDs start at 1.
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`. A stream that the model falls behind on then drops frames instead of slowing the other streams.
 
 ## Preview
 
@@ -43,14 +29,13 @@ Each stream's track IDs start at 1.
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- One to four H.264 or H.265 RTSP streams of one frame size that show small drones in the sky.
-  The Insight video catalog has no drone video, so you provide one.
-- An [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
-- For H.265, a computer whose browser decodes HEVC in hardware to view Insight. Chromium has no software decoder for WebRTC H.265.
+- An H.264 or H.265 video that shows small drones in the sky, for Insight to stream.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input videos and shows the output. `Configure` names its host and ports.
+- For H.265, the computer that shows Insight needs hardware HEVC decoding.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -64,44 +49,50 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The drone detector is not in the model browser yet. Download it from the Model Zoo release below:
+The drone detector's package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
+
+| Model file | Role |
+| --- | --- |
+| `yolo26n_p2_tiny_drone_int8_qat_b1_mpk.tar.gz` | Default |
 
 ```bash
 export MODELZOO_VERSION="3.0.0"
 mkdir -p models
 cd models
-sima-cli download \
-  "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/yolo26n_p2_tiny_drone_int8_qat_b1_mpk.tar.gz"
+sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/yolo26n_p2_tiny_drone_int8_qat_b1_mpk.tar.gz"
 cd ..
 ```
 
-The command stores `models/yolo26n_p2_tiny_drone_int8_qat_b1_mpk.tar.gz`.
-The packaged `model.path` already points to it: a relative `model.path` starts at the config file.
-`../../../../../models/` from `${APP_DIR}/src/common/` is `prebuilt-apps/models/`.
+The command stores the package as `models/yolo26n_p2_tiny_drone_int8_qat_b1_mpk.tar.gz`. The shipped `model.path`, `../../../../../models/yolo26n_p2_tiny_drone_int8_qat_b1_mpk.tar.gz`, names this file, so the default model needs no edit. A relative `model.path` starts at the folder of the config file.
 
-## Prepare Insight
+If the model fails to load, check that `model.path` names the downloaded `_mpk.tar.gz` file.
 
-No Insight catalog video fits this example: the catalog has no video of drones in flight. Use a video of small drones against the sky, imported from YouTube or your own file, at 30 FPS.
+## Prepare the Input
 
-In the Insight Web UI, open Media Sources and upload a drone video.
-Insight's YouTube import also works.
-Under Streaming Sources, assign the video to a source slot for each stream, start them, and copy their URLs into `input.source`.
-Several slots may play the same video.
-Use a host and port that the target can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and tracks. The Insight catalog has no video that shows drones. Use an H.264 or H.265 video of your own that shows small drones in the sky. In the Insight Web UI, open Media Sources and upload the video, or bring it in with Insight's YouTube import. Under Streaming Sources, start the video in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+
+Every stream needs the same frame size and codec, because the streams share one model and one `input.codec`. For streams of different sizes, run one application per size.
+
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
+
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
+- If the run stops with `detections output closed unexpectedly`, a stream ended or dropped. The message names the cause after it when the run reports one. Check that each source slot still plays and that the DevKit reaches its URL, then run again.
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml` and set:
 
-- `input.source`: one to four RTSP URLs, one per line. Stream `i` goes to Insight channel `i`.
-- `input.codec`: `h264` or `h265`, for every stream.
-- `output.insight.host`, and the Insight ports of stream 0, `output.insight.video_port_base` and `output.insight.metadata_port_base`. Stream `i` uses each port plus `i`.
-
-Leave `input.width`, `input.height`, and `input.fps` at 0 to read them from each stream.
-Keep `inference.frames` at `0` to run until you stop the application.
-The `tracking` keys tune the tracker, as Concept describes.
-`tracking.max_missing_frames` counts frames at `input.fps`, or at the probed rate when `input.fps` is 0.
-A wrong rate changes how fast tracks age.
+- `input.source` holds two placeholders, `<rtsp-url-1>` and `<rtsp-url-2>`. Set one to four RTSP URLs, one per line, from `Prepare the Input`, and delete each line you do not use.
+- `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
+- `input.width`, `input.height`, and `input.fps` hold 0, which reads each value from the stream. `tracking.max_missing_frames` counts frames at `input.fps`, or at the probed rate when `input.fps` is 0. If you set `input.fps`, set the stream's real rate, because a wrong rate changes how fast tracks age.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i` sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If a channel shows no video or no tracks, check `output.insight.host` and the stream's two ports against the ports that Insight listens on.
+- If the run stops with `metadata send failed: <reason>`, a send failed for a reason other than a full network buffer. Check `output.insight.host` and `output.insight.metadata_port_base`.
+- If a stream's last line reads `[stream <i>] <n> metadata messages dropped`, the network buffer was full and those tracking messages did not reach Insight. The run went on without them.
+- If Insight shows the video but no tracks, check that the video shows small drones in the sky, because the model detects only drones. If drones are in view, lower `tracking.new_track_threshold` and `tracking.high_score_threshold`, because a track starts only at or above both thresholds.
+- If drones get a new ID after they were hidden for a moment, raise `tracking.max_missing_frames`.
+- `inference.frames` holds 0, which runs until you press Ctrl-C. Set it to a positive number, such as 200, to stop after each stream tracked that many frames.
 
 ## Run
 
@@ -123,56 +114,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application prints each source on startup.
-When it stops, it prints the frames each stream processed and the tracks it started:
-
-```text
-[stream 0] rtsp=rtsp://<rtsp-source-ip>:<port>/<stream-name> stream=640x512@30 insight=<insight-host-ip> video=9000 metadata=9100
-[stream 1] rtsp=rtsp://<rtsp-source-ip>:<port>/<stream-name> stream=640x512@30 insight=<insight-host-ip> video=9001 metadata=9101
-[stream 0] processed=<frames> tracks_started=<tracks>
-[stream 1] processed=<frames> tracks_started=<tracks>
-```
-
-On a Modalix DevKit, the streams share about 50 results/s from the model.
-One stream runs at its source rate, such as 30 frames/s.
-Two 30 fps streams get about 25 results/s each, and four streams about 13 each.
-
-The packaged config runs until Ctrl-C, and the `processed=` lines print when you stop it.
-For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
-A full network buffer drops tracking messages.
-A stream's last line then counts them, such as `[stream 0] 3 metadata messages dropped`.
-
-Insight shows each stream on its own channel, with a box, an ID, and a trail on every confirmed drone.
-
-## Troubleshooting
-
-- `[ERR] failed to probe RTSP frame size: <url>; set input.width and input.height` or `[ERR] failed to probe RTSP frame rate: <url>; set input.fps`: the board cannot read that value.
-  The stream is unreachable from the board, or it does not report the value.
-  Verify the URL from the board. For a reachable stream, set the keys the message names.
-- `[ERR] every input.source stream needs the same frame size, because the streams share one model: ...`: the streams differ in size.
-  Use streams of one size, or run one application per size.
-- `[ERR] detections output closed unexpectedly: <reason>`: the run stopped, for example because a stream ended or dropped.
-  The reason names the cause. Verify the streams from the board and run again.
-- `[ERR] metadata send failed: <reason>`: a metadata send failed for a reason other than a full socket buffer.
-  Verify `output.insight.host` and `output.insight.metadata_port_base`.
-- `[ERR] input.codec: unknown value '<value>' (expected h264, h265)`: set `input.codec` to the streams' codec.
-- `[ERR] <config> is missing <key>` or `[ERR] <key> must be <type>`: the config lacks a key or has a value of the wrong type. Compare it with the packaged config.
-- Video without tracks: the model finds only small drones in the sky. Check that the video shows them, and check `inference.min_score`.
-- No video or tracks on a channel: verify `output.insight.host` and the ports of that stream.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- C++ tracker: `src/cpp/utils/tracker.h` and `src/cpp/utils/tracker.cpp`
-- Python source: `src/python/main.py`
-- Python tracker: `src/python/utils/tracker.py`
-- Shared config: `src/common/config.yaml`
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle.
-  `main.py` finds that folder above itself.
-  Their C++ reference source is in `support/cpp/sima_examples/`.
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`. The installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+Each stream's Insight channel shows its video with a box, an ID, and a trail on every confirmed drone track. When the run stops, it prints `[stream <i>] processed=<frames> tracks_started=<tracks>` for each stream, and `<frames>` is above 0.

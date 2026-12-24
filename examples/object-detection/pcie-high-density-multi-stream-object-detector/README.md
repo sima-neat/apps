@@ -18,14 +18,11 @@ Runs YOLO26 object detection across 20, 30, or 60 RTSP streams with a host PC an
 
 ![pcie-high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/pcie-high-density-multi-stream-object-detector/topology.svg)
 
-The example has two programs. The host program receives the RTSP streams and sends the encoded video to the card and to Insight. The card program decodes every stream, runs one shared model, and returns each stream's boxes to the host, which sends them to Insight.
+The example has two programs. The host program receives each RTSP stream once and sends its encoded frames unchanged to Insight as RTP video, and over PCIe to the card. The card program decodes every stream, runs one shared YOLO26 model, and sends each stream's boxes back over PCIe. The host turns them into JSON and sends them to that stream's Insight channel with the frame's timestamp, so Insight draws them on the frame they came from.
 
-- `rtspsrc` receives each stream once. Its encoded frames go to `rtph264pay`, which sends them to Insight unchanged, and to `neatpciehost`, which sends them to the card on that stream's PCIe channel.
-- The host stamps each frame with a frame ID before it goes to the card. Its queue to the card holds `inference.max_inflight_per_stream` frames and drops new ones while full. `send_detections` uses the ID the card returns to find the frame's presentation time, which Insight uses to pair the boxes with the video.
-- On the card, `PCIeSrc` has one output per stream. The link into the shared model keeps only the latest frame of each stream, so a slow stream cannot hold back the others.
-- `PcieResultSink` sends each stream's boxes back on that stream's PCIe channel. Core's `PCIeSink` takes one stream, so the card program provides this node.
+On the card, one `PCIeSrc` receives every stream and gives each stream its own output, `src_<i>`, which `Graph::connect()` connects to that stream's `SimaDecode`. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`. A stream that the model falls behind on then drops frames instead of slowing the other streams. The card program sends each stream's boxes back on that stream's PCIe channel through its own node, `PcieResultSink`.
 
-The three configs use the same programs and model:
+The three profiles run the same programs and model:
 
 | Config | Streams | Input |
 | --- | ---: | --- |
@@ -39,17 +36,19 @@ The three configs use the same programs and model:
 
 ## Prerequisites
 
+- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix PCIe Card and on the host.
 - An x86-64 Ubuntu 22.04 or 24.04 host with a Modalix PCIe Card and the [SiMa.ai PCIe driver](https://developer.sima.ai/hardware/getting-started/pcie-mode/driver-installation).
 - The Neat Library on the card, compatible with the selected Apps release.
 - Passwordless SSH from the host to the card with `~/.ssh/sima_neat_pcie_ed25519`. The PCIe host package installer in `Prepare the Host Application` sets it up.
 - `cmake`, a C++20 compiler, and `libyaml-cpp-dev` on the host: `sudo apt install cmake g++ libyaml-cpp-dev`.
 - A source checkout of this Apps repository on the host, at the revision of the card's Apps package. The installed bundle does not include the host program's source.
-- 20, 30, or 60 H.264 RTSP streams reachable from the host, each with exactly the frame size and a whole-number frame rate that the config sets, such as 30, not 29.97. Every profile uses 1280×720.
-- An [Insight](https://developer.sima.ai/software/tools/insight/) instance reachable from the host.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a machine the host can reach. It streams the input videos and shows the output. `Configure` names its host and ports.
 
 ## Install Apps
 
-Install the precompiled card program on the Modalix PCIe Card:
+Install on the Modalix PCIe Card, from the home folder of the card user, because the launcher on the host looks for the card program under `prebuilt-apps/` in that folder. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+
+Install the latest Neat Apps runtime and enter the installed bundle:
 
 ```bash
 cd "$HOME"
@@ -58,25 +57,32 @@ cd prebuilt-apps
 APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
 ```
 
-The card program is installed at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector`, which is where the launcher on the host looks for it.
+Run `Prepare the Model` from `prebuilt-apps/` on the card. The sections after it run on the host.
 
 ## Prepare the Model
 
-On the card, download the YOLO26 nano detection model, `yolo26n`, with the `w8a8` variant, and unpack it. The download needs `sima-cli` 2.1.20 or newer:
+On the card, the application uses the YOLO26 nano detection model, `yolo26n`, with the `w8a8` variant, which stores weights and activations as 8-bit integers. Find it in the [model browser](https://developer.sima.ai/models/). Download it with `sima-cli` 2.1.20 or newer, and unpack it:
 
 ```bash
 sima-cli models download --id yolo26n --variant w8a8
 unzip -o models/yolo26n/w8a8/yolo26n_w8a8_default.zip -d models/yolo26n/w8a8
 ```
 
-The ZIP file holds the model package and its license. Set `model.path` to the absolute path of the unpacked package on the card, such as `/home/sima/prebuilt-apps/models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, because the launcher copies the config to another folder on the card.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, next to the ZIP file. `model.path` in each profile's config under `${APP_DIR}/src/common/` holds `<model-path>`. In the copy of the config that `Configure` makes on the host, set it to `/home/sima/prebuilt-apps/models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, the package's absolute path on the card for the card user `sima`. Use an absolute path, because the launcher copies the config to another folder on the card.
+
+If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Prepare the Host Application
 
-On the host, install the Neat PCIe host development package of the card's Neat version, which `dpkg -s sima-neat` prints on the card. Use the line for the host's Ubuntu release:
+On the host, install the Neat PCIe host development package of the card's Neat version, which `dpkg -s sima-neat` prints on the card. For an Ubuntu 22.04 host:
 
 ```bash
 sima-cli neat install core/pciehost/ubuntu22/amd64@v<neat-version>
+```
+
+For an Ubuntu 24.04 host:
+
+```bash
 sima-cli neat install core/pciehost/ubuntu24/amd64@v<neat-version>
 ```
 
@@ -88,26 +94,36 @@ cmake -S "${APP_DIR}/src/host" -B build-host-pcie -DCMAKE_BUILD_TYPE=Release
 cmake --build build-host-pcie --parallel
 ```
 
-## Prepare Insight
+## Prepare the Input
 
-This example was made for 20 streams of the ten Insight catalog street and traffic videos below, each played twice, at 720p and 30 FPS. Install each from the catalog in the Insight Web UI, start one stream per video at 30 FPS, and copy the RTSP URLs into `input.source` in this order:
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and boxes. Use H.264 streams with:
 
-1. `sj_highway/720p30/720p30_h264.mp4`: highway traffic
-2. `sj_highway2/720p30/720p30_h264.mp4`: highway traffic from above
-3. `sj_highway3/720p30/720p30_h264.mp4`: a wide highway
-4. `sj_highway4/720p30/720p30_h264.mp4`: an interchange
-5. `sj_intersection/720p30/720p30_h264.mp4`: a city intersection
-6. `sj_intersection_san_carlos/720p30/720p30_h264.mp4`: an intersection by a hotel
-7. `sj_intersection_san_carlos2/720p30/720p30_h264.mp4`: a wide intersection
-8. `sj_almaden_street/720p30/720p30_h264.mp4`: a street corner
-9. `sj_train_cars/720p30/720p30_h264.mp4`: a light-rail crossing from above
-10. `parking_garage_cars/720p30/720p30_h264.mp4`: a parking garage
+- exactly the frame size that `input.width` and `input.height` set, 1280×720 in every profile
+- the whole-number frame rate that `input.fps` sets, such as 30, not 29.97
+- no B-frames
 
-Start each video in two source slots, so that streams 11 to 20 repeat streams 1 to 10. Other videos work too. For a video of your own, prepare it at 1280×720 and the FPS of the config you run, in H.264 without B-frames, before you upload it.
+In the Insight Web UI, install these ten videos from the catalog. The names are for `config.yaml`, which runs at 30 FPS:
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos from the Insight catalog, start the streams in the Insight Web UI, and copy their RTSP URLs into `input.source`. One URL may repeat in every entry, so a single Insight stream can feed all 20, 30, or 60 channels. The host receives the streams and sends the results, so use URLs and an Insight address that the host can reach, not `localhost` on another machine.
+1. `catalog/sj_highway/sj_highway_720p30_30fps_h264.mp4`: highway traffic
+2. `catalog/sj_highway2/sj_highway2_720p30_30fps_h264.mp4`: highway traffic from above
+3. `catalog/sj_highway3/sj_highway3_720p30_30fps_h264.mp4`: a wide highway
+4. `catalog/sj_highway4/sj_highway4_720p30_30fps_h264.mp4`: an interchange
+5. `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4`: a city intersection
+6. `catalog/sj_intersection_san_carlos/sj_intersection_san_carlos_720p30_30fps_h264.mp4`: an intersection by a hotel
+7. `catalog/sj_intersection_san_carlos2/sj_intersection_san_carlos2_720p30_30fps_h264.mp4`: a wide intersection
+8. `catalog/sj_almaden_street/sj_almaden_street_720p30_30fps_h264.mp4`: a street corner
+9. `catalog/sj_train_cars/sj_train_cars_720p30_30fps_h264.mp4`: a light-rail crossing from above
+10. `catalog/parking_garage_cars/parking_garage_cars_720p30_30fps_h264.mp4`: a parking garage
 
-Verify each source from the host, or from any workstation with FFmpeg installed:
+Start each video at the profile's FPS, and copy the RTSP URLs into `input.source` in the order of the list. Then repeat the whole list until `input.source` has one entry per stream:
+
+| Config | Streams | Files to install | FPS to start each at | Times the list repeats |
+| --- | ---: | --- | ---: | ---: |
+| `config.yaml` | 20 | the ten files above | 30 | 2 |
+| `config-30x720p20fps.yaml` | 30 | the same names with `720p20_20fps` for `720p30_30fps` | 20 | 3 |
+| `config-60x720p10fps.yaml` | 60 | the same names with `720p10_10fps` for `720p30_30fps` | 10 | 6 |
+
+One URL can repeat in several entries, so ten source slots feed every channel. With fewer free slots, start fewer of the videos and repeat their URLs. When Insight runs on another machine, use a host and port that the host can reach, not `localhost`. Check each stream from the host, or from any computer with FFmpeg:
 
 ```bash
 ffprobe -v error \
@@ -117,31 +133,39 @@ ffprobe -v error \
   <rtsp-url>
 ```
 
-The result must report `h264`, `1280x720`, the selected profile's frame rate as a whole number, and no B-frames.
+The result must report `h264`, `1280x720`, the profile's FPS as a whole number, and `has_b_frames=0`.
 
 ## Configure
 
-On the host, copy `config.yaml`, the profile of the 20 streams at 30 FPS from [Prepare Insight](#prepare-insight):
+From the root of the Apps source checkout on the host, copy the profile's config. The 20-stream profile uses `config.yaml`:
 
 ```bash
 cp "${APP_DIR}/src/common/config.yaml" "${APP_DIR}/src/common/config.local.yaml"
 ```
 
-To run another profile, copy its config instead, and start the ten videos at its rate:
+For 30 streams, copy this config instead:
 
-| Config | Streams | FPS to start each video at | Entries per video in `input.source` |
-| --- | ---: | ---: | ---: |
-| `config.yaml` | 20 | 30 | 2 |
-| `config-30x720p20fps.yaml` | 30 | 20 | 3 |
-| `config-60x720p10fps.yaml` | 60 | 10 | 6 |
+```bash
+cp "${APP_DIR}/src/common/config-30x720p20fps.yaml" "${APP_DIR}/src/common/config.local.yaml"
+```
 
-Edit `config.local.yaml` and set:
+For 60 streams, copy this config instead:
 
-- `model.path`: the absolute path of the model package on the card.
-- `input.source`: one RTSP URL per stream, as many as the profile lists. The same URL may repeat.
-- `input.width`, `input.height`, `input.fps`: the size and rate of your streams, if they differ from the profile's. The card cannot reach the streams, so these values are not probed.
-- `output.insight.host`: the address of the machine running Insight.
-- `app.card_id`: the card's number, if the host has more than one card.
+```bash
+cp "${APP_DIR}/src/common/config-60x720p10fps.yaml" "${APP_DIR}/src/common/config.local.yaml"
+```
+
+Open `${APP_DIR}/src/common/config.local.yaml`, set `model.path` as `Prepare the Model` says, and set:
+
+- `input.source` holds one placeholder per stream, from `<rtsp-url-1>` to `<rtsp-url-20>`, `<rtsp-url-30>`, or `<rtsp-url-60>`. Set each entry to an RTSP URL from `Prepare the Input`.
+- `input.width` and `input.height` hold 1280 and 720. `input.fps` holds 30 in `config.yaml`, 20 in `config-30x720p20fps.yaml`, and 10 in `config-60x720p10fps.yaml`. If your streams have another size or rate, set these keys to it. The card cannot reach the streams to read these values, so 0 does not work here.
+- If the run fails with `[host] failed: ... not-negotiated` on every start, a stream's frame size or frame rate differs from `input.width`, `input.height`, and `input.fps`. Set them to the stream's values.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the host PC reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i`, counted from 0, sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If a channel shows no video or no boxes, check `output.insight.host` and the stream's two ports against the ports that Insight listens on.
+- If the host's final line shows `metadata_dropped` above 0, the host's send buffer or result queue was full and those boxes did not reach Insight. The run went on without them.
+- `app.card_id` holds 0. If the host has more than one card, set it to the number of the card you use.
+- If `CmaFree` in the card's `/proc/meminfo` nears zero, lower `input.decoder_buffers` or `input.pcie.pool_size`.
 
 ## Run
 
@@ -152,31 +176,23 @@ APP_DIR=examples/object-detection/pcie-high-density-multi-stream-object-detector
 ./${APP_DIR}/run.sh --config ${APP_DIR}/src/common/config.local.yaml
 ```
 
-The launcher copies the config to the card, starts the card program at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector` on the card, waits for its graph, and then starts the host program built in `build-host-pcie`. Run `./${APP_DIR}/run.sh --help` for the card's address, user, key, and the paths of both programs. An error from the card names the card's copy of the config. Fix the file you passed to `run.sh` and run it again.
+The launcher copies the config to the card. It starts the card program at `${APP_DIR}/src/cpp/pre-built/pcie-high-density-multi-stream-object-detector` under `prebuilt-apps/` on the card and waits for its graph. Then it starts the host program that `Prepare the Host Application` built in `build-host-pcie`. It reaches the card as `sima@10.0.0.2` with the key `~/.ssh/sima_neat_pcie_ed25519`. To use another address, user, key, or program path, see `./${APP_DIR}/run.sh --help`. The run goes on until you stop it. Press `Ctrl-C` once. The launcher stops the host program first and the card program second.
 
-Press `Ctrl-C` once. The launcher stops the host program first and the card program second, and prints the host's final counts.
+An error from the card names the card's copy of the config. Fix the file you passed to `run.sh`, and run it again. The launcher keeps the card program's log. Read it from the host:
+
+```bash
+ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@10.0.0.2 tail -n 100 tmp/pcie-high-density/card.log
+```
+
+- If the run fails with `[host] failed: stream <i> stopped returning results for <seconds> s`, the card returned no result for that stream while it had frames to process, and the launcher stops. A card in this state does not recover. Reboot the card before the next session.
+- If the host prints `[host] teardown did not finish within 10 s, exiting without waiting for the card`, the card stopped answering. Reboot the card before the next session.
+- If the launcher prints `The previous session did not stop cleanly`, a previous session had to kill the card program, which can leave the card's PCIe endpoint in a state that makes later sessions stall or crash the card. Reboot the card.
+- If the 60-stream profile fails right after a start, with `[host] failed: ... not-negotiated` or with `stream <i> stopped returning results` after 60 s, while the card's kernel log shows `Ran out of output buffers`, start the launcher again.
+- If the host's kernel log shows `SoC Kernel Crashed` and the host has no `veth-simaai` interface, power-cycle the host to recover the card. The card keeps its previous kernel log, which `journalctl -b -1 -k` shows on the card.
 
 ## Expected Result
 
-- Insight shows each stream's video with its detection boxes, on channel 0 for the first stream, channel 1 for the second, and so on.
-- On a Modalix PCIe Card with the `yolo26n` `w8a8` model, every profile returns about 600 results per second: 30 per stream with 20 streams, 20 with 30, and 10 with 60.
-- When stopped, the host prints `[host] final` with seven counts, summed over all streams: `frames_received` from the RTSP sources, `frames_admitted` to the card, `frames_dropped` while the queue to the card was full, before a stream's first keyframe, or after a stop, `frames_without_result` that got no result within 30 s, `results_matched` to their frame, `metadata_sent` to Insight, and `metadata_dropped` because the host's send buffer or result queue was full. While the card runs, a frame without a result is one it replaced with a newer frame of the same stream before the model reached it.
-
-## Troubleshooting
-
-The launcher keeps the card program's log. Read it from the host:
-
-```bash
-ssh -i ~/.ssh/sima_neat_pcie_ed25519 sima@<card-address> tail -n 100 tmp/pcie-high-density/card.log
-```
-
-- `[host] failed: stream N stopped returning results for 60 s`: the card returned no result for stream `N` while it had frames to process. A card in this state does not recover. Stop the launcher and reboot the card before the next session.
-- `[host] teardown did not finish within 10 s, exiting without waiting for the card`: the card stopped answering. Reboot the card before the next session.
-- `The previous session did not stop cleanly`: a previous session had to kill the card program, which can leave the card's PCIe endpoint in a state that makes later sessions stall or crash the card. Reboot the card. `--allow-dirty-card` starts anyway, for debugging.
-- `[host] failed: ... not-negotiated` on every start: a stream's frame size or frame rate differs from `input.width`, `input.height`, and `input.fps`. Set them to the stream's values.
-- The 60-stream profile can fail right after a start, with `[host] failed: ... not-negotiated` or with `stream N stopped returning results` after 60 s, while the card's kernel log shows `Ran out of output buffers`. Stop the launcher and start it again.
-- `SoC Kernel Crashed` in the host's kernel log and no `veth-simaai` interface: power-cycle the host to recover the card. The card keeps its previous kernel log, which `journalctl -b -1 -k` shows on the card.
-- `CmaFree` near zero in the card's `/proc/meminfo`: lower `input.decoder_buffers` or `input.pcie.pool_size`.
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object. When you stop the run, the host prints `[host] final frames_received=<n> frames_admitted=<n> frames_dropped=<n> frames_without_result=<n> results_matched=<n> metadata_sent=<n> metadata_dropped=<n>`, summed over all streams, and `results_matched` is above 0.
 
 ## Performance
 
@@ -187,23 +203,3 @@ Measured with `yolo26n` (`w8a8`) on a Modalix PCIe Card with the MLA at 1 GHz, P
 | 20 × 720p30 | 599.9 | 29.99 to 30.02 | 0.6 GB |
 | 30 × 720p20 | 600.1 | 19.99 to 20.01 | 1.3 GB |
 | 60 × 720p10 | 596.8 | 9.95 to 9.96 | 1.6 GB |
-
-## Source Files
-
-- `run.sh`: the launcher the host runs.
-- `src/common/`: the three configs.
-- `src/cpp/`: the card program, as reference source. `src/cpp/pre-built/` holds its binary.
-
-## Development From Source
-
-The host program's source is in `src/host/` of the source checkout, and the card program's in `src/cpp/`. To build the card program and its unit test, follow the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
-
-The host build from `Prepare the Host Application` also builds the host's unit and end-to-end tests. The end-to-end test starts both programs through `run.sh` with the 20-stream config, once with video and once without, and needs the card program and model on the card, one 720p H.264 stream at a whole frame rate, and UDP ports 9000 to 9019 and 9100 to 9119 free on the host:
-
-```bash
-ctest --test-dir build-host-pcie -L unit --output-on-failure
-SIMANEAT_TEST_RTSP_H264_URL=<rtsp-url> \
-SIMANEAT_TEST_RTSP_H264_FPS=<stream-fps> \
-SIMANEAT_APPS_PCIE_CARD_MODEL=<model-path-on-card> \
-ctest --test-dir build-host-pcie -L e2e --output-on-failure
-```

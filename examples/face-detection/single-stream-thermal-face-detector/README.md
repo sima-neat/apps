@@ -1,6 +1,7 @@
 # Single-Stream Thermal Face Detector
 
 ## Metadata
+
 | Field | Value |
 | --- | --- |
 | Category | face-detection |
@@ -12,33 +13,30 @@
 | Model | yolov5s_face_raw_split |
 
 ## Concept
+
 Detects faces and five facial landmarks in a live thermal RTSP stream with YOLOv5s-Face, then sends the overlay to Insight.
 
 ![single-stream-thermal-face-detector graph topology](../../../portal/assets/examples/face-detection/single-stream-thermal-face-detector/topology.svg)
 
-The H.264 stream goes to Insight as received, while the decoder feeds the model. Plain links
-pass every received frame to both, so each face message carries the timestamp of a frame sent to
-Insight, and Insight draws the landmarks on the frame they came from.
+The `Model` runs YOLOv5s-Face on each decoded frame, and the application turns its raw head tensors into faces. Each face has five landmarks: the left eye, the right eye, the nose tip, and both mouth corners. `MetadataSender` sends them in one `pose-estimation` message per frame with the frame's timestamp, so Insight draws them as dots on the frame they came from. The application sends no face boxes, because Insight shows one metadata type per channel at a time.
 
-Each frame sends one `pose-estimation` message with the left eye, right eye, nose tip, and both mouth corners. Insight draws them as labeled dots. The application sends one metadata type because Insight shows only one type per channel at a time.
-
-YOLOv5s-Face returns raw box and landmark outputs. The C++ and Python applications decode
-those outputs with the same math, in `src/cpp/utils/yolov5_face.h` and
-`src/python/utils/yolov5_face.py`, before sending the five points to Insight.
+The application connects `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. One RTSP connection then feeds both the model and Insight, and the DevKit encodes no video for Insight.
 
 ## Preview
+
 ![Thermal face detector reference preview](../../../portal/assets/examples/face-detection/single-stream-thermal-face-detector/image.png)
+
+The preview is a reference visualization. It pairs the thermal stream with its visible-light source and draws face, eye, and mouth boxes. The application sends only the five landmarks of each face, not those boxes.
 
 ## Prerequisites
 
-- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/))
-  on the Modalix DevKit, or in a Neat SDK container paired with it.
-- A running [Neat Insight](https://developer.sima.ai/software/tools/insight/)
-  instance reachable from the target, with an RTSP source containing faces.
+- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
+- An H.264 video with faces in view, thermal or visible-light, for Insight to stream.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input video and shows the output. `Configure` names its host and ports.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -52,75 +50,61 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-Primary model: `yolov5s_face_raw_split`
+The model package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
 
-Model packages come from the Model Zoo release below, which can differ from the
-installed platform version.
+| Model file | Role |
+| --- | --- |
+| `yolov5s_face_raw_split_mpk.tar.gz` | Default |
 
 ```bash
 export MODELZOO_VERSION="3.0.0"
 mkdir -p models
 cd models
-sima-cli download \
-  "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/yolov5s_face_raw_split_mpk.tar.gz"
+sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/yolov5s_face_raw_split_mpk.tar.gz"
 cd ..
 ```
 
-The command stores the package under `models/`, where the shipped `model.path` points. A
-relative `model.path` starts at the config file.
+The command stores the package as `models/yolov5s_face_raw_split_mpk.tar.gz`. The shipped `model.path`, `../../../../../models/yolov5s_face_raw_split_mpk.tar.gz`, names this file, so the default model needs no edit. A relative `model.path` starts at the folder of the config file.
 
-## Prepare Insight
+If the model fails to load, check that `model.path` names the downloaded `_mpk.tar.gz` file.
 
-This example was made for the Insight catalog video `person_gym_workout/1080p30/1080p30_h264.mp4`, streamed at 30 FPS: one person facing the camera. The catalog has no thermal video, so this is visible light; a thermal clip of your own shows what the model was trained for. In the Insight Web UI, install it from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog video, before you upload it.
+## Prepare the Input
 
-[Neat Insight](https://developer.sima.ai/software/tools/insight/) can host an RTSP source, receive video from `VideoSender`, receive landmark metadata from `MetadataSender`, and show rendered overlays plus runtime metrics in the browser.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. It is a visible-light video of one person, because the catalog has no thermal video. To see the model on the images it was trained for, upload an H.264 thermal video of your own with faces in view. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
-Install videos directly from the Insight catalog or through Insight's YouTube support. This
-example expects faces in frame, so upload a thermal or visible-light face clip of your own when
-the catalog videos do not contain any.
+When Insight runs in a Neat SDK container, the RTSP URL that the Web UI shows carries the container's own port, `8554`. Replace its host with the address of the SDK host and its port with the published RTSP port that `neat --json` reports under `exposedPorts`.
 
-To create a reproducible RTSP input:
-1. Run `neat` in the Palette SDK and open the reported `Insight Web UI`.
-2. In Insight, open `RTSP Source`.
-3. Pick a catalog video with faces, or upload your own.
-4. Start the stream and copy the RTSP URL.
-5. Put that RTSP URL into `input.source`.
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 
-Use the same `neat` output to set `output.insight.host`, `video_port_base`, and
-`metadata_port_base` from the reported `videoUDP` and `metadataUDP` ranges.
-
-**Ports when the app runs on a board.** Insight runs inside the SDK container and
-builds its URLs from the container's own view, so the RTSP link copied from the UI
-carries the container-internal port (`8554`). An app running on a DevKit is
-outside that container and must use the SDK host IP plus the **published** host
-port instead. Read the mapping from `exposedPorts` in `neat --json` and never
-assume the defaults:
-
-| Endpoint | Container port (shown in the UI) | Host port (use this from a board) |
-| --- | --- | --- |
-| RTSP | 8554 | `rtsp.tcp` → `hostPortStart` |
-| Video UDP | 9000 | `videoUDP` → `hostPortStart` |
-| Metadata UDP | 9100 | `metadataUDP` → `hostPortStart` |
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit, not from the machine that runs Insight. If the stream plays but does not report its size or rate, set the keys that the message names, as `Configure` says.
+- If the run stops with `detections output closed unexpectedly`, the stream ended or dropped. The message names the cause after it when the run reports one. Check that the source slot still plays and that the DevKit reaches its URL, then run again.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `input.source` to the H.264 RTSP URL and
-`output.insight.host` to the machine running Insight. If Insight uses nondefault ports, also set
-`output.insight.video_port_base` and `output.insight.metadata_port_base` to the ports reported
-by `neat --json`.
+Open `${APP_DIR}/src/common/config.yaml`. Set:
 
-`input.width`, `input.height`, and `input.fps` stay at 0 to read the stream's frame size and
-rate with a probe; set them only for a stream that does not report them. The shipped thresholds
-are ready for a first run.
+- `input.source` holds `rtsp://<rtsp-source-ip>:<port>/<stream-name>`. Set it to the H.264 RTSP URL from `Prepare the Input`.
+- `input.width`, `input.height`, and `input.fps` hold `0`, so the application reads each value from the RTSP stream. Set a value only for a stream that does not report it.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. To show the stream on another channel, add the channel's number to both ports.
+- If Insight shows no video, check `output.insight.host` and `output.insight.video_port_base`. Insight's `/api/ingest/stats` shows whether the video arrives in `rtp.packets_received` and `media.seen_sps`.
+- If Insight shows the video but no landmarks, check `output.insight.host` and `output.insight.metadata_port_base` against the metadata port of the Insight channel. Insight's `/api/ingest/stats` counts the messages it received in `metadata.messages_received`.
+- If the run ends with `<count> metadata messages dropped`, the socket buffer was full and the landmarks of that many frames did not reach Insight. The run went on with the next frame.
+- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C, `SIGTERM`, or a closed ssh session. Set a positive number of frames, such as `200`, for a run that ends by itself.
+- If Insight shows no landmarks on faces in view, lower `inference.min_score`.
+- If duplicate landmarks remain on one face, lower `inference.nms_iou`.
 
 ## Run
+
 ### C++
+
 ```bash
 ./${APP_DIR}/src/cpp/pre-built/single-stream-thermal-face-detector \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
 ### Python
+
 ```bash
 source ~/pyneat/bin/activate
 pip install -r ${APP_DIR}/src/python/requirements.txt
@@ -128,69 +112,6 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Open the Insight video viewer for the channel (e.g. `/api/viewer-url?src=0`) to
-watch the annotated stream.
-
 ## Expected Result
 
-This application writes nothing to disk; its output is the Insight video channel
-plus the landmark metadata channel. It prints the source on startup and a count when it
-stops:
-
-```text
-source=rtsp://<host>:<port>/<stream> stream=1280x720@30 insight=<insight-host> video=9000 metadata=9100
-processed=200 video_sender=<insight-host>:9000
-```
-
-The packaged config ships `inference.frames: 0`, which runs until Ctrl-C, SIGTERM, or a closed
-ssh session stops it; the count prints then too. For a bounded check that ends by itself, set
-a positive limit:
-
-```yaml
-inference:
-  frames: 200
-```
-
-When the metadata socket is full, a message is dropped rather than delaying the stream, and the
-count of dropped messages prints after `processed=`.
-
-Either way, `processed` reports frames pushed through the pipeline, not faces
-found, so a healthy count does not by itself confirm detections. Confirm those
-in Insight, which draws the five landmarks as labeled dots on the stream.
-
-The preview image is a reference visualization: it pairs the thermal stream
-with its visible-light source and draws face, eye, and mouth boxes. The
-application publishes only the five landmarks, not those boxes.
-
-## Troubleshooting
-
-- A missing or mistyped config key stops the application with the key's name, such as
-  `input.source`. An unedited placeholder, such as `<insight-host-ip>`, stops the application
-  when it reads that key, with an error that lists every unset key and the config file.
-- `failed to probe RTSP frame size` means the stream did not report its size from the target;
-  verify the RTSP URL from the board itself, or set `input.width`, `input.height`, and
-  `input.fps`.
-- If the run reports no frames at all, verify the RTSP URL from the board itself
-  rather than from the machine running Insight. The URL Insight displays is not
-  always reachable from the target, and the ports table above explains why.
-- If the viewer shows video but no overlays, confirm `output.insight.host` and the
-  metadata port are reachable and match the viewer's channel. Use Insight's
-  `/api/ingest/stats` to check `metadata.messages_received`.
-- If the viewer shows no video, verify the video UDP port and that RTP is arriving
-  (`/api/ingest/stats` -> `rtp.packets_received`, `media.seen_sps`).
-- Use `inference.min_score` and `inference.nms_iou` to tune detection sensitivity.
-
-## Source Files
-- C++ reference source: `src/cpp/main.cpp`, `src/cpp/utils/yolov5_face.h`
-- Python source: `src/python/main.py`, `src/python/utils/yolov5_face.py`
-- Shared config: `src/common/config.yaml`
-- Class label: `support/labels/face.txt` at the root of the installed bundle
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable
-under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the
-[Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+The Insight channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select shows the video of the stream with five dots on each face found. When the run stops, it prints `processed=<frames> video_sender=<host>:<port>`, where `<frames>` counts the frames it processed, not the faces it found.

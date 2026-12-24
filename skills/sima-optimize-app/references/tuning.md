@@ -3,7 +3,7 @@
 Make one change that addresses the limit the measurement found.
 
 Read an option's default in its installed header before you set it. The
-`sima-application-builder` skill's `choose-topology.md` reference shows how these graphs are
+`sima-build-app` skill's `choose-topology.md` reference shows how these graphs are
 built, and its `patterns.md` reference gives the high-density example's starting values. Its
 `choose-topology.md` reference ("Python spellings") converts the C++ names used here.
 

@@ -575,6 +575,21 @@ def test_release_and_portal_still_depend_on_all_shards():
     )
 
 
+def test_devkit_shards_use_the_runners_sima_cli_and_do_not_install_one():
+    # DevKit runners already ship sima-cli. Reinstalling it per shard wastes fleet time and adds
+    # live PyPI coupling across every PR.
+    workflow = yaml.load(
+        (ROOT / ".github/workflows/vulcan-ci.yml").read_text(), Loader=yaml.BaseLoader
+    )
+    steps = workflow["jobs"]["test-runtime-shard"]["steps"]
+    for step in steps:
+        run = step.get("run", "")
+        env = step.get("env", {}) or {}
+        assert "install_sima_cli_main.sh" not in run, step.get("name")
+        assert "SIMA_CLI_VENV_DIR" not in env and "SIMA_CLI_VENV_DIR" not in run, step.get("name")
+        assert "pip install" not in run or "sima-cli" not in run, step.get("name")
+
+
 def test_oversized_model_runs_without_persistent_publication(acquisition, monkeypatch, tmp_path):
     monkeypatch.setenv("SIMANEAT_APPS_MODEL_CACHE_MAX_BYTES", "1")
     prepare, downloads, _, _ = acquisition

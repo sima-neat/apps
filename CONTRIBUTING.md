@@ -56,19 +56,38 @@ The validator requires these sections in order:
 6. `Prepare the Model`
 7. `Configure`
 8. `Run`
-9. `Source Files`
-10. `Development From Source`
+9. `Expected Result`
 
 Each section is one step the customer takes, in that order, and every command
-runs as written from `prebuilt-apps/`. Optional sections go in these places:
+runs as written from `prebuilt-apps/`. A `Prepare the Input` section goes after
+`Prepare the Model` only when the run reads an input that must be prepared first,
+such as an RTSP stream from the Insight catalog. When the example only sends its
+output to Insight, `Prerequisites` names Insight in one line, and `Configure` names
+its host and ports.
 
-- a `Prepare <input>` section, such as `Prepare Insight`, after `Prepare the Model`
-- `Expected Result`, `Troubleshooting`, and `Performance` after `Run`
+A `Performance` section goes after `Expected Result` only when measured figures help
+the customer choose, such as between model variants or stream counts. It names the
+conditions of the measurement and gives figures from a DevKit run.
+`agents/skills/apps-write-readme` says when to write it and what it names.
+
+When a section runs a Python command that needs the example's dependencies, such
+as a calibration in a `Prepare` section, it runs
+`pip install -r ${APP_DIR}/src/python/requirements.txt` once, before that command,
+and no later section repeats it.
+
+A README also keeps, after `Prepare the Model` and before `Configure`, each
+`Prepare` section that makes a file the run reads, such as `Prepare the Memory Bank`,
+`Prepare the VLM`, or `Prepare the Host Application`. An existing README keeps its
+other sections until it is rewritten. A rewritten README keeps its
+reference sections, such as `Output Metadata` or `API`, after `Expected Result`. A
+new README adds no other section.
 
 Keep each section minimal and precise. `Concept` starts with the one- or
 two-sentence portal summary, then shows the graph topology as an image,
 `topology.svg`: the Neat APIs the entrypoint connects, the application code between
-them, and what is outside the application, such as Insight.
+them, and what is outside the application, such as Insight. Below the image,
+`Concept` explains a Neat API choice the reader can reuse and what it saves, such as
+one RTSP connection per camera that feeds both the detector and Insight.
 `agents/skills/apps-draw-topology-image` says what the image shows and draws it from
 its spec, `topology.json`, which is the source of the graph. `Concept` draws no text
 flowgraph beside the image. The image and its spec live in
@@ -78,25 +97,29 @@ example's title (with mode tabs when an example has `topology-<mode>.svg` varian
 alternate input modes), because `scripts/generate_catalog.py` populates `topologies` and
 `topology_path`. `scripts/validate_readmes.py` requires the spec, the image, and its
 `Concept` link for every example and mode variant, and fails a `Concept` that draws a text flowgraph. `Configure` names only the keys the
-customer edits, one bullet each, with the value or where it comes from. Explain
-behavior in `Concept`, and list error messages with their fixes in
-`Troubleshooting`.
+customer edits, one bullet each, with the value or where it comes from, and, for an
+example that sends to Insight, its host and ports, even when the shipped value works. Explain
+behavior in `Concept`. When a common mistake stops the run, put its condition and
+fix beside the step where it happens.
 
 The `sima-run-example` customer skill runs an example from its README alone, so
 the README states every input the run needs:
 
-- An RTSP example names, in `Prepare Insight`, the Insight catalog asset it was
-  made for by its `path` in `/api/media-catalog`, such as
-  `parking_garage_cars/1080p30/1080p30_h264.mp4`, and the FPS to stream it at.
-  When no catalog video fits, it says "No Insight catalog video fits this
-  example", why, and what video to use. A stream of several videos lists one
-  catalog path per stream, in `input.source` order. For every example whose
-  config reads RTSP, `scripts/validate_readmes.py` checks that `Prepare Insight`
-  names a catalog path and an FPS, or says that no catalog video fits.
+- An RTSP example names, in `Prepare the Input`, the Insight catalog asset it was
+  made for by the file name that Insight saves it under, such as
+  `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`, and the
+  FPS to stream it at. An example whose streams need different videos lists one
+  file name per stream, in `input.source` order.
+  When no catalog video fits, it says "No catalog video fits" or what the catalog
+  has no video of, and says what video to use. When no catalog name is confirmed,
+  it says "No catalog video is confirmed" and says what the video needs, such
+  as its codec, frame size, and rate. For every example whose config reads RTSP,
+  `scripts/validate_readmes.py` checks that `Prepare the Input` holds one of these.
 - An image example names its folder under `assets/datasets/`, and the config's
   `input.source` holds the same folder.
-- `Expected Result` shows the lines the run prints, and for files, the folder
-  and the file name pattern, so an agent can check the run.
+- `Expected Result` says in one to three sentences what success looks like: what
+  appears on each Insight channel, which files to check, by folder and file name
+  pattern, or what each result line the run prints holds. It shows no startup log.
 
 The installed workflow must:
 
@@ -105,12 +128,8 @@ The installed workflow must:
 - run subsequent commands from `prebuilt-apps/`, or from the fetched folder
 - use `src/cpp/pre-built/<binary>` for C++
 - use packaged `src/python/` entrypoints or supported wrappers for Python
+- for a Python-only example, show no C++ commands and no compile step
 - keep clone, CMake, build, and test commands out of the primary workflow
-
-The installed package excludes CMake files and tests. List only packaged files
-under `Source Files`, and describe C++ source as implementation reference.
-Link `Development From Source` back to this guide instead of copying build and
-test instructions into every example.
 
 ## Model Documentation
 

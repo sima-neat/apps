@@ -28,11 +28,11 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
 - Repository skills live in [`agents/skills/`](agents/skills/). Each one's description says
   when to use it.
 - Customer skills, used here too:
-  [`sima-application-builder`](skills/sima-application-builder/SKILL.md) to judge how an
+  [`sima-build-app`](skills/sima-build-app/SKILL.md) to judge how an
   example uses inputs, graphs, runs, and options,
-  [`sima-application-optimizer`](skills/sima-application-optimizer/SKILL.md) to judge copies,
+  [`sima-optimize-app`](skills/sima-optimize-app/SKILL.md) to judge copies,
   queues, buffers, and throughput,
-  [`sima-application-containerizer`](skills/sima-application-containerizer/SKILL.md) to judge
+  [`sima-containerize-app`](skills/sima-containerize-app/SKILL.md) to judge
   how an example is packaged and run in Docker on a DevKit, and
   [`sima-run-example`](skills/sima-run-example/SKILL.md) to run an example on a DevKit the way
   its README says. Here, read the builder's references to judge an example. Skip its install,
@@ -46,7 +46,8 @@ with `sima-`, because Claude Code lets a personal skill of the same name hide a 
 | place code, name config keys, register tests, package, or publish | [agents/rules.md](agents/rules.md) |
 | write or check the wording of any text a person or agent reads | [agents/references/writing.md](agents/references/writing.md) |
 | draw or review an example's graph topology | [`apps-draw-topology-image`](agents/skills/apps-draw-topology-image/SKILL.md), for the image the README, the Apps Portal, and pull request descriptions show |
-| use, set, or change a Core API in an example | its [Core API page](skills/sima-application-builder/references/core-api/), checked as [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) says |
+| write or review an example README | [`apps-write-readme`](agents/skills/apps-write-readme/SKILL.md), for what each README section keeps and what it leaves out |
+| use, set, or change a Core API in an example | its [Core API page](skills/sima-build-app/references/core-api/), checked as [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) says |
 | change `skills/`, or judge whether a change should | [Skills and Core API pages](agents/rules.md#skills-and-core-api-pages) |
 | write or change a Core API page | [agents/references/core-api-pages.md](agents/references/core-api-pages.md) |
 | change an example's layout, README, test registration, or build | [CONTRIBUTING.md](CONTRIBUTING.md) |

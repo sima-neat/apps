@@ -18,11 +18,9 @@ Transcribes a microphone or a 16 kHz mono WAV file with Parakeet TDT or Nemotron
 
 ![live-speech-transcriber graph topology](../../../portal/assets/examples/speech-recognition/live-speech-transcriber/topology.svg)
 
-- `model.id` picks the model's class, and each class holds that model's whole Neat flow: `ParakeetTdt_0_6b_v3` in `utils/parakeet.py` and `Nemotron_3_5_AsrStreaming_0_6b` in `utils/nemotron.py`. Each model splits the audio, carries state, and decodes in its own way, so `main.py` only reads the config, picks the audio source, and prints the words each step adds.
-- `input.type` picks the audio source in `utils/audio_source.py`: `file_blocks` reads the WAV file, and `microphone_blocks` records from the microphone with `arecord`. Both hand the model 100 ms blocks, and each model's class collects them until a chunk or a window is complete. Recording starts before the model loads, and a thread reads `arecord`, so no words are lost while a model loads or decodes.
-- Both models run their encoder MPK on the MLA through a `Graph` built from `model.inference()` with `mla_only`. The application converts the inputs to BF16 itself, so the encoder takes them without a cast stage, sends them as one tensor list in the MPK's input order, and reads the encoded rows back as float32 for the decoder.
-- Parakeet reads a 14 s window every 2 s, 10 s before the new audio and 2 s after it, and keeps no state. Nemotron reads the audio in 320 ms or 80 ms chunks, depending on the model you download, and each call's state outputs go back in as inputs on the next call.
-- The predictor and the joiner of each package decode the encoded rows on the CPU with ONNX Runtime: greedy RNN-T for Nemotron, greedy token-and-duration (TDT) for Parakeet.
+The application reads the WAV file, or records from the microphone with `arecord` from before the model loads, so nothing said while the model loads is lost. It turns the audio into features, runs the encoder `Model` on the MLA, and decodes the text on the CPU with ONNX Runtime. Parakeet reads a 14 s window every 2 s and adds words after each window. Nemotron reads the audio in 320 ms or 80 ms chunks, as the downloaded model sets, and passes each call's state outputs back in as inputs on the next call. The application prints only the words each step adds, so the transcript grows on one line.
+
+The encoder runs in a `Graph` of an `Input`, `model.inference()`, and an `Output`. The `Model` stops its route after the MLA, so it returns the encoder's output and the application decodes it on the CPU without a second model.
 
 ## Preview
 
@@ -33,12 +31,12 @@ The preview is Parakeet transcribing the shipped WAV file on a Modalix DevKit.
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- Internet access from the DevKit, to install ONNX Runtime and the tokenizer library with `pip`.
+- Internet access from the DevKit, to download the model and to install ONNX Runtime and the tokenizer library with `pip`.
 - For live transcription, a USB microphone or headset on the DevKit.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Run the example itself on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -52,47 +50,51 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The default model is Parakeet TDT 0.6B v3. Download it from the [model browser](https://developer.sima.ai/models/) and unpack it with `sima-cli` 2.1.25 or newer, the first release whose licence check accepts the speech packages:
+The [model browser](https://developer.sima.ai/models/) has every model below in the `w8a16` variant. A variant names the number format the model was compiled with: `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. The default model is Parakeet TDT 0.6B v3, `parakeet_tdt_0_6b_v3`. Download it and unpack it with `sima-cli` 2.1.25 or newer, because older releases refuse the licenses of these packages:
 
 ```bash
 sima-cli models download --id parakeet_tdt_0_6b_v3 --variant w8a16
-```
-
-```bash
 unzip -o models/parakeet_tdt_0_6b_v3/w8a16/parakeet_tdt_0_6b_v3_w8a16_default.zip -d models/parakeet_tdt_0_6b_v3/w8a16
 ```
 
-The ZIP file holds the encoder package, `parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz`, and beside it a `model/` folder with the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder, `predictor_cpu_int8.onnx` and `joiner_cpu_int8.onnx`. Keep them as the ZIP file unpacks them.
+`unzip` puts the encoder package, `parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz`, next to the ZIP file. Beside it, the `model/` folder holds the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder, `predictor_cpu_int8.onnx` and `joiner_cpu_int8.onnx`. The shipped `model.id` and `model.path` already name the default model.
 
-For Nemotron, replace `parakeet_tdt_0_6b_v3` with `nemotron_3_5_asr_streaming_0_6b_320ms` or `nemotron_3_5_asr_streaming_0_6b_80ms` in both commands. The 80 ms model returns text sooner, and the 320 ms model is more accurate.
+If the run fails because it cannot find `runtime_config.json` or an ONNX file, the `model/` folder is not beside the encoder package. Keep both as `unzip` lays them out.
 
-For Fluid Speech Pro, a Parakeet TDT 0.6B v3 fine-tune, replace `parakeet_tdt_0_6b_v3` with `fluid_speech_pro_verbatim` or `fluid_speech_pro_clean` in both commands, and keep `model.id: parakeet`. Verbatim writes every word, fillers and repeats included, and clean leaves them out.
+To use another model, download it in the `w8a16` variant. The loop downloads every model it lists, so delete from the list each ID that you do not use:
 
-`model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
+```bash
+for id in fluid_speech_pro_verbatim fluid_speech_pro_clean nemotron_3_5_asr_streaming_0_6b_320ms nemotron_3_5_asr_streaming_0_6b_80ms; do
+  sima-cli models download --id ${id} --variant w8a16
+  unzip -o models/${id}/w8a16/${id}_w8a16_default.zip -d models/${id}/w8a16
+done
+```
 
-| `model.id` | Model | `model.path` | Role |
+Then set `model.id` and `model.path` in `${APP_DIR}/src/common/config.yaml` to the row of the model you use. A relative `model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
+
+| `model.id` | ID | `model.path` | Role |
 | --- | --- | --- | --- |
-| `parakeet` | `parakeet_tdt_0_6b_v3` (`w8a16`) | `../../../../../models/parakeet_tdt_0_6b_v3/w8a16/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz` | Default |
-| `parakeet` | `fluid_speech_pro_verbatim` (`w8a16`) | `../../../../../models/fluid_speech_pro_verbatim/w8a16/fluid_speech_pro_verbatim_w8a16_mpk.tar.gz` | Supported |
-| `parakeet` | `fluid_speech_pro_clean` (`w8a16`) | `../../../../../models/fluid_speech_pro_clean/w8a16/fluid_speech_pro_clean_w8a16_mpk.tar.gz` | Supported |
-| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_320ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_320ms/w8a16/nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz` | Supported |
-| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_80ms` (`w8a16`) | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_80ms/w8a16/nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz` | Supported |
+| `parakeet` | `parakeet_tdt_0_6b_v3` | `../../../../../models/parakeet_tdt_0_6b_v3/w8a16/parakeet_tdt_0_6b_v3_w8a16_mpk.tar.gz` | Default |
+| `parakeet` | `fluid_speech_pro_verbatim` | `../../../../../models/fluid_speech_pro_verbatim/w8a16/fluid_speech_pro_verbatim_w8a16_mpk.tar.gz` | Supported |
+| `parakeet` | `fluid_speech_pro_clean` | `../../../../../models/fluid_speech_pro_clean/w8a16/fluid_speech_pro_clean_w8a16_mpk.tar.gz` | Supported |
+| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_320ms` | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_320ms/w8a16/nemotron_3_5_asr_streaming_0_6b_320ms_w8a16_mpk.tar.gz` | Supported |
+| `nemotron` | `nemotron_3_5_asr_streaming_0_6b_80ms` | `../../../../../models/nemotron_3_5_asr_streaming_0_6b_80ms/w8a16/nemotron_3_5_asr_streaming_0_6b_80ms_w8a16_mpk.tar.gz` | Supported |
+
+Fluid Speech Pro is a fine-tune of Parakeet TDT 0.6B v3, so it runs with `model.id` set to `parakeet`. The verbatim model writes every word, fillers and repeats included, and the clean model leaves them out. Of the Nemotron models, the 80 ms model returns text sooner, and the 320 ms model is more accurate.
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml`.
 
-- `model.id`: `parakeet` for Parakeet and Fluid Speech Pro, or `nemotron`.
-- `model.path`: the model's encoder package, with its runtime files in the `model/` folder beside it. The table above lists each.
-- `input.type`: `file` or `microphone`.
-- `input.source`: for `file`, a 16 kHz mono 16-bit PCM WAV file. The shipped `assets/datasets/speech/sample.wav` is 42 s of English speech. For `microphone`, a capture device name such as `plughw:CARD=I3000,DEV=0`. List the names on the DevKit:
+The application prints each error with the prefix `[ERR] `, which the messages below leave out.
 
-  ```bash
-  arecord -L | grep -A1 '^plughw'
-  ```
-- `inference.language`: for Nemotron, the spoken language, a code from `support/labels/nemotron_languages.txt` such as `en`, `de`, or `fr-CA`, or `auto` to let Nemotron detect it; Nemotron reads its language input from the code's line. Keep the value quoted, as the packaged config does: YAML reads a bare Norwegian `no` as `false`, so write `language: "no"`. Parakeet detects the language itself and ignores the key.
-
-To convert another recording, run `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
+- `input.type` holds `file`, which reads the WAV file that `input.source` names.
+- `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them. Each is scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set `input.source` to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
+- If the run prints `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`, convert the file with `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
+- For live transcription, set `input.type` to `microphone` and `input.source` to a capture device name, such as `plughw:CARD=I3000,DEV=0`. List the names on the DevKit with `arecord -L | grep -A1 '^plughw'`.
+- If `arecord` prints `audio open error: Device or resource busy`, another program records from the microphone, such as Insight's Test microphone. Stop that program and run again.
+- If `arecord` prints `audio open error: No such device`, the microphone is unplugged, or `input.source` names another device. Plug in the microphone, or set `input.source` to a name that `arecord -L` lists.
+- `inference.language` holds `"auto"`, which lets Nemotron detect the spoken language. Parakeet and Fluid Speech Pro detect the language themselves. If Nemotron writes the text in the wrong language, set it to a code from `support/labels/nemotron_languages.txt`, such as `"en"`, `"de"`, or `"fr-CA"`. Keep the code in quotes. YAML reads the bare Norwegian code `no` as false, and the run then prints `inference.language must be a string, got 'False'`.
 
 ## Run
 
@@ -103,42 +105,10 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-With a microphone, the application transcribes until you stop it. Stop it with Ctrl-C, or with `SIGTERM`; it stops after the current step and prints `stopped after <seconds> s`.
+If the run prints `'tokenizers.Tokenizer' object has no attribute 'decode'`, the environment has tokenizers 1.0 or newer, so run the `pip install` command again, which installs a tokenizers release below 1.0.
+
+With `input.type` set to `microphone`, the application transcribes until you stop it. To stop a run, press Ctrl-C or send `SIGTERM`. The application then stops after the current step and prints `stopped after <seconds> s`.
 
 ## Expected Result
 
-The application prints the model and the source, then streams the transcript onto one line as each step adds words, and ends with the time the run took, model loading included:
-
-```text
-model=parakeet source=assets/datasets/speech/sample.wav
-Severe weather is the generic term for any dangerous weather phenomenon ... relatively simple to mine with primitive tools.
-transcribed in <seconds> s
-```
-
-The recording says: "Severe weather is the generic term for any dangerous weather phenomenon with the potential to cause damage, serious social disruption, or loss of human life. High winds, hail, excessive precipitation, and wildfires are forms and effects of severe weather, as are thunderstorms, tornadoes, waterspouts, and cyclones. Aristotle, a philosopher, theorised that everything is made up of a mixture of one or more of four elements. They were earth, water, air, and fire. People have known about basic chemical elements such as gold, silver, and copper from antiquity, as these can all be discovered in nature in native form and are relatively simple to mine with primitive tools." Each model writes spelling and punctuation its own way.
-
-Parakeet adds words after each encoder call, every 2 s of audio, and Nemotron every 320 ms or 80 ms. The first call waits for the encoder to load, which took 17 s for Parakeet on a DevKit. From a microphone, Parakeet's text follows the speech by about 4 s.
-
-## Troubleshooting
-
-- `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`: convert the file with the ffmpeg command above.
-- `model.id: unknown value`: set `parakeet` or `nemotron`.
-- `inference.language: unknown value '<code>' for nemotron`: Nemotron does not support that language. Use a code from the file the error names, such as `en`, or `auto`.
-- `No such file or directory` for `runtime_config.json` or an ONNX file: keep the `model/` folder beside the encoder package, as the ZIP file unpacks them.
-- `No module named 'onnxruntime'` or `'tokenizers'`: install `requirements.txt` into the `pyneat` environment.
-- `audio open error: Device or resource busy`: another program records from the microphone, such as Insight's Test microphone. Stop it and run again.
-- `audio open error: No such device`: the microphone is unplugged, or `input.source` names another device. List the names with the `arecord -L` command above.
-
-## Source Files
-
-- Application: `src/python/main.py`
-- The WAV file and microphone blocks: `src/python/utils/audio_source.py`
-- Parakeet's windows, log-mel frontend, encoder run, and TDT decoder: `src/python/utils/parakeet.py`
-- Nemotron's chunks, log-mel frontend, encoder run with state feedback, and RNN-T decoder: `src/python/utils/nemotron.py`
-- Shared runtime files: `src/common/`
-
-The shipped `assets/datasets/speech/sample.wav` joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them, each scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-
-## Development From Source
-
-To modify or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+Below the line `model=<model.id> source=<input.source>`, the application streams the transcript onto one line as each step adds words. With the shipped WAV file, the transcript starts with "Severe weather is" and holds the words "thunderstorms", "philosopher", and "copper". The run ends with `transcribed in <seconds> s`, a time that includes loading the model.

@@ -6,7 +6,7 @@ A plan review reads only [Where each KPI is counted](#where-each-kpi-is-counted)
 section is for an application that runs, and its details stay out of a review's answer.
 
 From the Palette SDK, deploy, run, and stop the application on the DevKit as the
-`sima-application-builder` skill's `build-and-run.md` reference says ("From the Palette SDK to
+`sima-build-app` skill's `build-and-run.md` reference says ("From the Palette SDK to
 the DevKit"). That skill's `choose-topology.md` reference ("Python spellings") converts the C++
 names used here.
 
@@ -44,8 +44,13 @@ stream with its own target. An average can hide a silent stream.
   [Latency](#latency) says. It excludes capture before the graph and display after the pull.
 - **Camera to display:** the same frame matched at capture and at presentation. Use
   synchronized clocks, or film a running timer and compare it with the same timer on the live
-  display. Frame spacing and stage timings cannot establish this delay. If either endpoint is
-  missing, report the measured interval and its endpoints.
+  display. Filming takes a person at the camera and the screen. Frame spacing and stage timings
+  cannot establish this delay. If either endpoint is missing, report the measured interval and
+  its endpoints. Insight reports two such intervals:
+  - `video_first_lag_recent_median_ms` in `/api/ingest/stats`: from a frame's arrival at Insight
+    to its metadata's arrival.
+  - `average_jitter_buffer_delay_ms` in `/api/egress/stats`: how long H.264 or H.265 video waits
+    in the browser's buffer, averaged since the viewer connected.
 - **Power and accuracy:** the SoM power as an average over the window, and the plan's metric
   on labeled inputs through the application's route.
 
@@ -141,7 +146,7 @@ Only a measurement on the DevKit needs these. Check them before the baseline:
 
 - Run the application's route on labeled inputs and score the metric the plan names. The
   inputs can be the customer's own recordings, or the dataset that the
-  `sima-application-builder` skill's `scripts/model_numbers.py` names.
+  `sima-build-app` skill's `scripts/model_numbers.py` names.
 - Compare the result with the Model Browser's accuracy only on the same dataset. Use the
   settings that the builder's `choose-model.md` reference lists under "Match the measured
   route".

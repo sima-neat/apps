@@ -14,31 +14,15 @@
 
 ## Concept
 
-Tracks up to five object classes in up to four RTSP streams with one shared YOLO26 model and a ByteTrack tracker per class, and sends each stream's video and tracks to Insight.
+Tracks up to five classes in up to four RTSP streams with one YOLO26 model and ByteTrack, and sends the video and tracks to Insight.
 
 ![multi-stream-tracker graph topology](../../../portal/assets/examples/tracking/multi-stream-tracker/topology.svg)
 
-Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
-The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.
-The link to the video sender sends every encoded frame, so each tracking message has its frame in Insight.
-A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
-`inference.max_inflight_per_stream` and `inference.max_inflight_total` bound the frames the model holds at once.
-The run uses the Realtime preset's two-frame queue to keep tracks recent under load. The detections output can hold four results while the tracker processes them.
-The application pulls each frame's boxes, and the stream's tracker gives every object of a configured class an ID that lasts across frames.
-Each tracking message carries the frame's timestamp, so Insight draws the tracks on the frame they came from, colors each track by its ID, and draws its trail.
+The application pulls each frame's box tensor from the `detections` output and turns it into boxes. The stream's tracker gives every object of a class under `tracking` an ID that lasts across frames. `MetadataSender` sends each stream's tracks with the frame's timestamp, so Insight draws them on the frame they came from.
 
-Each stream runs one ByteTrack tracker per class under `tracking`, so a detection matches only a track of its own class, and a track never changes class.
-Track IDs count from 1 in each stream, across its classes.
-For each frame, a class's tracker:
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`. A stream that the model falls behind on then drops frames instead of slowing the other streams.
 
-1. Predicts each track's box with a constant-velocity Kalman filter, using the class's `position_noise` and `velocity_noise`.
-2. Matches detections at or above `high_score_threshold` to tracks by optimal (Hungarian) assignment on the overlap with the predicted box, at least `match_iou_threshold`. Lost tracks take part, so a track survives a short occlusion.
-3. Lets detections between `low_score_threshold` and `high_score_threshold` continue only tracks that are still active, at an overlap of at least `low_match_iou_threshold`.
-4. Starts a track from an unmatched detection at or above `new_track_threshold`, and publishes it once `min_confirmed_hits` detections matched it.
-5. Ends a track that missed more than `max_missing_frames` frames.
-
-The tracker counts the frames it receives, so frames the model's link dropped do not age a track.
-There is no appearance model: an object hidden longer than `max_missing_frames`, one that crosses another object of its class while both are hidden, or a scene cut gets a new ID.
+Each stream runs one ByteTrack tracker per class under `tracking`, so a track never changes class, and track IDs count from 1 in each stream. A track appears in Insight once `min_confirmed_hits` detections matched it. An object gets a new ID when it stays hidden for more than `max_missing_frames` frames. It also gets one when it crosses another object of its class while both are hidden, and after a scene cut.
 
 ## Preview
 
@@ -47,12 +31,12 @@ There is no appearance model: an object hidden longer than `max_missing_frames`,
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- H.264 or H.265 RTSP sources matching `input.codec`, and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
-- For H.265, the computer running the Insight viewer must support hardware HEVC decoding; Chromium does not provide a software decoder fallback for WebRTC H.265.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input videos and shows the output. `Configure` names its host and ports.
+- For H.265, the computer that shows Insight needs hardware HEVC decoding.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -66,14 +50,14 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection models in five sizes, from n (nano) to x (extra large). The default is `yolo26m` with the `w8a8` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
+The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection models in five sizes, from `yolo26n` (nano) to `yolo26x` (extra large). The default model is `yolo26m` with the `w8a8` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
 
 ```bash
 sima-cli models download --id yolo26m --variant w8a8
 unzip -o models/yolo26m/w8a8/yolo26m_w8a8_default.zip -d models/yolo26m/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. The packaged config's `model.path` already names that `.tar.gz` file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. The shipped `model.path` already names that file.
 
 | ID | Variants | Role |
 | --- | --- | --- |
@@ -83,40 +67,63 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l` | `w8a16`, `w16a16` | Supported |
 | `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use another model, replace `yolo26m` and `w8a8` in both commands and in `model.path`, which names the `.tar.gz` file, not the ZIP file. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+The variant is the number format that the model was compiled with. `w8a8` stores weights and activations as 8-bit integers. `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format. `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
 
-## Prepare Insight
+To use another model, download it in the `w8a8` variant. `yolo26l` has no `w8a8`, so download it in `w8a16`:
 
-This example was made for four Insight catalog videos of moving traffic, one per camera. Install each from the catalog in the Insight Web UI, start one stream per video at 30 FPS, and copy the RTSP URLs into `input.source` in this order:
+```bash
+for model in yolo26n yolo26s yolo26x; do
+  sima-cli models download --id "${model}" --variant w8a8
+  unzip -o "models/${model}/w8a8/${model}_w8a8_default.zip" -d "models/${model}/w8a8"
+done
+sima-cli models download --id yolo26l --variant w8a16
+unzip -o models/yolo26l/w8a16/yolo26l_w8a16_default.zip -d models/yolo26l/w8a16
+```
 
-1. `sj_intersection/1080p30/1080p30_h264.mp4`: a city intersection
-2. `sj_intersection_san_carlos/1080p30/1080p30_h264.mp4`: an intersection by a hotel
-3. `sj_train_cars/1080p30/1080p30_h264.mp4`: a light-rail crossing from above
-4. `sj_highway3/1080p30/1080p30_h264.mp4`: a wide highway
+Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of the model you use:
 
-Other videos work too. For a video of your own, prepare it at 1920×1080 and 30 FPS, like the catalog videos, before you upload it.
+- `yolo26n`: `../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`
+- `yolo26s`: `../../../../../models/yolo26s/w8a8/yolo26s_w8a8_mpk.tar.gz`
+- `yolo26l`: `../../../../../models/yolo26l/w8a16/yolo26l_w8a16_mpk.tar.gz`
+- `yolo26x`: `../../../../../models/yolo26x/w8a8/yolo26x_w8a8_mpk.tar.gz`
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the tracks. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
-Use a host and port that the target can reach, not `localhost`.
+If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
+
+## Prepare the Input
+
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and tracks. In the Insight Web UI, install one catalog video per stream. Start each at 30 FPS in its own source slot, and copy the RTSP URLs into `input.source` in this order:
+
+1. `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`: a city intersection
+2. `catalog/sj_intersection_san_carlos/sj_intersection_san_carlos_1080p30_30fps_h264.mp4`: an intersection by a hotel
+3. `catalog/sj_train_cars/sj_train_cars_1080p30_30fps_h264.mp4`: a light-rail crossing from above
+4. `catalog/sj_highway3/sj_highway3_1080p30_30fps_h264.mp4`: a wide highway
+
+For fewer streams, use the first videos of the list. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+
+Every stream needs the same frame size, because the streams share one model. For streams of different sizes, run one application per size.
+
+The application prints each error after `[ERR] `, in C++ and in Python. The messages below leave that prefix out.
+
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
+- If the run stops with `detections output closed unexpectedly`, a stream ended or dropped. The message names the cause after it when the run reports one. Check that each source slot still plays and that the DevKit reaches its URL, then run again.
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml` and set:
 
-- `input.source`: one to four RTSP URLs, one per line. Stream `i` goes to Insight channel `i`.
-- `input.codec`: `h264` or `h265`, for every stream.
-- `output.insight.host`, and the Insight ports of stream 0, `output.insight.video_port_base` and `output.insight.metadata_port_base`. Stream `i` uses each port plus `i`.
-- `tracking`: one to five classes, each a label from `model.labels`, with its tracker settings.
-
-Leave `input.width`, `input.height`, and `input.fps` at 0 to read them from each stream.
-Every stream needs the same frame size, because the streams share one model.
-Keep `inference.frames` at `0` to run until you stop the application.
-Keep `inference.min_score` at or below every class's `low_score_threshold`, or the model drops the weak detections that keep tracks alive.
-
-The packaged config tracks people and cars with settings suited to the default `yolo26m` `w8a8` model.
-Cars score lower than people on it, so their score thresholds are lower.
-A car at road speed overlaps its previous box too little for a `low_match_iou_threshold` of 0.50, so cars use 0.25, and they wait 20 frames instead of 30 before a lost track ends.
-To track another class, copy an entry and change `class` to its label.
+- `input.source` holds four placeholders, from `<rtsp-url-1>` to `<rtsp-url-4>`. Set one to four RTSP URLs, one per line, from `Prepare the Input`, and delete each line you do not use.
+- If the run prints `config.yaml has unset values:` with a list of keys, replace each placeholder in the list or delete its `input.source` line.
+- `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
+- `input.width`, `input.height`, and `input.fps` hold 0, which reads each value from the stream.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i` sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If a channel shows no video or no tracks, check `output.insight.host` and the stream's two ports against the ports that Insight listens on.
+- If a stream's last line reads `stream <i>: <n> metadata messages dropped`, the network buffer was full and those tracking messages did not reach Insight. The run went on without them.
+- `tracking` holds one entry for `person` and one for `car`. Set one to five entries, each with a `class` from `model.labels` and its tracker settings. Each entry needs all ten keys of a packaged entry. To track another class, copy an entry and change `class` to its label. The packaged settings suit the default `yolo26m` `w8a8` model.
+- Keep `inference.min_score` at or below every class's `low_score_threshold`. Otherwise the model drops the weak detections that keep tracks alive.
+- If tracks of fast objects change IDs often, lower the class's `match_iou_threshold`.
+- If objects get a new ID after they were hidden, raise the class's `max_missing_frames`.
+- `inference.frames` holds 0, which runs until you press Ctrl-C. Set it to a positive number, such as 200, to stop after each stream tracked that many frames.
 
 ## Run
 
@@ -138,46 +145,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application prints the streams and classes on startup, and each stream's tracked frames when it stops:
-
-```text
-streams=4 classes=person,car insight=<insight-host-ip> video_ports=9000+ metadata_ports=9100+
-stream 0: frames=<frames>
-stream 1: frames=<frames>
-stream 2: frames=<frames>
-stream 3: frames=<frames>
-```
-
-The packaged config runs until Ctrl-C, and the `frames=` lines print when you stop it.
-For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
-A full network buffer drops tracking messages, and a stream's line then counts them, such as `stream 0: 3 metadata messages dropped`.
-
-Insight shows each stream on its own channel, with a box, a label, an ID, and a trail on every confirmed track.
-
-## Troubleshooting
-
-- `[ERR] failed to probe RTSP frame size: <url>; set input.width and input.height` or `[ERR] failed to probe RTSP frame rate: <url>; set input.fps`: the board cannot read that value.
-  The stream is unreachable from the board, or it does not report the value.
-  Verify the URL from the board. For a reachable stream, set the keys the message names.
-- `[ERR] every input.source stream needs the same frame size, because the streams share one model: ...`: the streams differ in size.
-  Use streams of one size, or run one application per size.
-- `[ERR] tracking[<i>].class: unknown value '<value>' (expected ...)`: the class is not a label of `model.labels`. Use a label from the list.
-- `[ERR] detections output closed unexpectedly: <reason>`: the run stopped, for example because a stream ended or dropped.
-  The reason names the cause. Verify the streams from the board and run again.
-- `[ERR] <config> is missing <key>` or `[ERR] <key> must be <type>`: the config lacks a key or has a value of the wrong type. Every class entry needs all its keys. Compare it with the packaged config.
-- Tracks change IDs often: lower the class's `match_iou_threshold` for fast objects, or raise its `max_missing_frames` for objects hidden longer.
-- No video or tracks on a channel: verify `output.insight.host` and the ports of that stream.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- C++ tracker: `support/cpp/sima_examples/tracker.h` and `support/cpp/sima_examples/tracker.cpp`
-- Python source: `src/python/main.py`
-- Python tracker: `support/python/sima_examples/tracker.py`
-- Shared config: `src/common/config.yaml`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+Each stream's Insight channel shows its video with a box, a label, an ID, and a trail on every confirmed track. When the run stops, it prints `stream <i>: frames=<frames>` for each stream, and `<frames>` is above 0.

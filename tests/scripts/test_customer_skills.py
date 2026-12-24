@@ -15,8 +15,8 @@ import pytest
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 SKILLS = APPS_ROOT / "skills"
-BUILDER = SKILLS / "sima-application-builder"
-OPTIMIZER = SKILLS / "sima-application-optimizer"
+BUILDER = SKILLS / "sima-build-app"
+OPTIMIZER = SKILLS / "sima-optimize-app"
 CORE_API = BUILDER / "references" / "core-api"
 STRUCTURED_SKILLS = (BUILDER, OPTIMIZER)
 # Markdown files a skill names that are not references: the plan and the entry file.

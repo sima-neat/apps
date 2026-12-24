@@ -33,8 +33,10 @@ the RTSP URL.
 
 ## Stream a video
 
-The README's `Prepare Insight` names the catalog video and the FPS. If it names none, choose one whose
-scene, size, and codec fit what the README asks for, and put it in the plan. The catalog lists them:
+The README's `Prepare the Input`, or `Prepare Insight` in an older README, names the catalog video,
+by the file name that Insight saves it under, and the FPS. If it names none, choose one whose
+scene, size, and codec fit what the README asks for, and put it in the plan. The catalog lists
+them:
 
 ```bash
 curl -k -sS "$INSIGHT/api/media-catalog"
@@ -50,8 +52,9 @@ curl -k -sS "$INSIGHT/api/media-catalog"
    curl -k -sS "$INSIGHT/api/mediasrc/videos"
    ```
 
-   If the list does not have it, import it. The answer ends with
-   `Saved catalog asset to <file>`:
+   If the list does not have it, import it by the asset's catalog `path`, not by the saved file
+   name. In `/api/media-catalog`, the asset's `source_id`, `profile`, `fps`, and `codec` are the
+   parts of the saved file name. The answer ends with `Saved catalog asset to <file>`:
 
    ```bash
    post /api/import/media-catalog '{"path": "<catalog asset path>"}'
