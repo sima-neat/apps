@@ -43,6 +43,13 @@ For lower latency on live input to a model, use a latest-only control from the b
 - A `cv::Mat` or NumPy input is copied into device memory when pushed. Create the tensor in the
   `TensorMemory` its first stage runs on. Keep the default placement, `TensorMemory::DSP`, for a
   model with preprocessing, `MLA` for direct model input, `CPU` for CPU work.
+- A model call converts every output, also one the application never reads. When a BF16 model
+  has a large output you do not need, and the package only slices and casts after the MLA, end
+  the route there with `inference_terminal.mla_only = true` and convert only the outputs you
+  read, as the builder's Core API page `core-api/model/model.md` ("Options") describes. On a
+  DevKit with the MLA at 1 GHz, a pose model whose 256 × 256 mask nobody read took 5.2 ms
+  instead of 6.9 ms per Python call, reading its other outputs included. In C++, `map_read()`
+  reads single values in place. Python's `to_numpy()` converts the whole output.
 - `EV74`, `A65`, `CVU`, `APU`, and `cvu()` are deprecated aliases. Use `DSP`, `CPU`, and
   `dsp()`.
 

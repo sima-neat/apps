@@ -22,6 +22,8 @@ For each stream, the application finds people with YOLO26 and runs BlazePose Hea
 
 Each stream is its own run. Its `RtspEncodedInput` connects to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and `VideoSenderOptions::Passthrough` sends the video to Insight as received. A stream that drops or never answers then stops only itself, and the others go on. The `frames` output uses `OutputOptions::Latest()`, which keeps only the newest frame, so a stream the application falls behind on skips frames instead of delaying its video.
 
+The BlazePose model sets `inference_terminal.mla_only`, which ends its run at the machine learning accelerator (MLA) and returns the outputs unconverted. The application then converts only the outputs it reads, so no time goes into the segmentation mask.
+
 ## Preview
 
 ![Multi-stream BlazePose 3D preview](../../../portal/assets/examples/pose-estimation/multi-stream-blazepose3d/image.png)
@@ -48,38 +50,28 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The example uses two models, one per entry of `model` in the config. The person detector comes from the [model browser](https://developer.sima.ai/models/), and BlazePose comes from the Model Zoo.
+The example uses two models from the [model browser](https://developer.sima.ai/models/), one per entry of `model` in the config.
 
 | ID | Variants | Role |
 | --- | --- | --- |
 | `yolo26m` | `w8a8` | Person detector (`model` entry `detector`) |
+| `blazepose_ghum_heavy` | `w16a16` | 2D and 3D landmarks (`model` entry `pose`) |
 
-The person detector is `yolo26m` with the `w8a8` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
+Download both and unpack them with `sima-cli` 2.1.20 or newer:
 
 ```bash
 sima-cli models download --id yolo26m --variant w8a8
 unzip -o models/yolo26m/w8a8/yolo26m_w8a8_default.zip -d models/yolo26m/w8a8
+sima-cli models download --id blazepose_ghum_heavy --variant w16a16
+unzip -o models/blazepose_ghum_heavy/w16a16/blazepose_ghum_heavy_w16a16_default.zip -d models/blazepose_ghum_heavy/w16a16
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, next to the ZIP file. The shipped `path` of the `detector` entry, `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`, already names that file, because a relative `path` starts at the folder of the config file.
+Each download is a ZIP file with the model package and its license. `unzip` puts the model package, the `_mpk.tar.gz` file, next to the ZIP file. A relative `path` starts at the folder of the config file, so the shipped `path` of each entry already names its package:
 
-The BlazePose package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
+- `detector`: `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`
+- `pose`: `../../../../../models/blazepose_ghum_heavy/w16a16/blazepose_ghum_heavy_w16a16_mpk.tar.gz`
 
-| Model file | Role |
-| --- | --- |
-| `blazepose_ghum_heavy_w16a16_mpk.tar.gz` | 2D and 3D landmarks (`model` entry `pose`) |
-
-```bash
-export MODELZOO_VERSION="3.0.0"
-mkdir -p models
-cd models
-sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/blazepose_ghum_heavy_w16a16_mpk.tar.gz"
-cd ..
-```
-
-The shipped `path` of the `pose` entry, `../../../../../models/blazepose_ghum_heavy_w16a16_mpk.tar.gz`, names this file, so neither model needs an edit.
-
-If a model fails to load, check that the `detector` entry's `path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file. Check that the `pose` entry's `path` names the downloaded `_mpk.tar.gz` file.
+If a model fails to load, check that its entry's `path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Prepare the Input
 

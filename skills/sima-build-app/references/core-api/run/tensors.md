@@ -61,8 +61,8 @@ tensor = pyneat.Tensor.from_numpy(
     memory=pyneat.TensorMemory.CPU,
 )
 run.push([tensor])
-# Reading back: no Mapping in Python, so copy out.
-arr = np.frombuffer(out_tensor.copy_dense_bytes_tight(), dtype=np.float32)
+# Reading back: a view of a CPU tensor. Pass copy=True to keep the array after the tensor.
+arr = out_tensor.to_numpy(copy=False)
 ```
 
 Complete flow: `high-density-multi-stream-object-detector` in the installed examples
@@ -118,7 +118,7 @@ integer value.
 | Map for access | `map(MapMode)` | not available | — | Opens a scoped CPU window over the bytes. | The zero-copy read path in C++. |
 | Map for reading | `map_read()` | not available | — | `map(MapMode::Read)`. | The common case; the framework may skip cache invalidation when the buffer is known clean. |
 | View | `view(MapMode = Read)` | not available | `Read` | Mapping variant respecting named-segment view bounds. | Segmented buffers. |
-| Copy dense bytes | `copy_dense_bytes_tight()` | `copy_dense_bytes_tight()` | — | Returns a tight copy of a dense tensor's bytes. | The simple read path, and the only one in Python. Pair with `dense_bytes_tight()` to size a buffer. |
+| Copy dense bytes | `copy_dense_bytes_tight()` | `copy_dense_bytes_tight()` | — | Returns a tight copy of a dense tensor's bytes. | The simple read path when you keep the bytes. Pair with `dense_bytes_tight()` to size a buffer. |
 | Copy payload bytes | `copy_payload_bytes()` | `copy_payload_bytes()` | — | Copies the payload including composite planes. | NV12 or I420 output you want as one block. |
 | Copy into your buffer | `copy_dense_bytes_tight_to(dst, n)`, `copy_payload_bytes_to(dst, n)` | not available | — | Same, into memory you own. | Avoiding an allocation per frame in C++. |
 | To numpy | not available | `to_numpy(copy=False)` | `copy=False` | Views the tensor as a numpy array through DLPack. A `BFloat16` tensor comes back as an independent `float32` copy, which holds no loan. The view holds the tensor's zero-copy loan for as long as any array sharing its memory lives, and `np.ascontiguousarray` or `astype(copy=False)` of an array that already has the layout and dtype returns that memory. | The idiomatic Python read. Pass `copy=True` when the array must outlive the tensor: a run whose outputs are still viewed stops delivering once its loan credits are used, with `zero-copy output loan credits are exhausted`, after six `Model.run` results with the default options. |
@@ -159,9 +159,10 @@ copy helpers.
 
 ## Language differences
 
-**There is no `Mapping` or `MapMode` in Python.** Zero-copy reads are a C++
-capability. Python reads either through DLPack (`to_numpy`, `to_torch`,
-`__dlpack__`) or by copying (`copy_dense_bytes_tight`, `copy_payload_bytes`).
+**There is no `Mapping` or `MapMode` in Python.** Python reads either through
+DLPack (`to_numpy(copy=False)`, `to_torch`, `__dlpack__`), which copies only a
+`BFloat16` tensor or one that is not on the CPU, or by copying
+(`copy_dense_bytes_tight`, `copy_payload_bytes`).
 
 **`__dlpack__` only supports dense tensors** and raises for composite ones, so
 an NV12 output cannot go straight to numpy. Use `copy_payload_bytes()` and do

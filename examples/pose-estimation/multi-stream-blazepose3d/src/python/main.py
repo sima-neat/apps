@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import threading
 import time
@@ -73,6 +74,8 @@ def pose_options() -> pyneat.ModelOptions:
     options.preprocess.normalize.has_explicit_stats = True
     options.preprocess.input_max_width = pose.INPUT_SIZE
     options.preprocess.input_max_height = pose.INPUT_SIZE
+    # The pose reads four of the five outputs and converts them itself.
+    options.inference_terminal.mla_only = True
     return options
 
 
@@ -165,6 +168,16 @@ def pull_frame(run: pyneat.Run, timeout_ms: int) -> pyneat.Sample | None:
     return sample
 
 
+def bf16_values(output: pyneat.Tensor) -> np.ndarray:
+    """A BlazePose output's BF16 values as float32."""
+    if output.dtype != pyneat.TensorDType.BFloat16:
+        raise RuntimeError(
+            "BlazePose returned an output that is not BF16: "
+            "use blazepose_ghum_heavy from the model browser"
+        )
+    return output.to_numpy(copy=False).reshape(-1)
+
+
 def estimate_poses(
     frame: pyneat.Tensor,
     tracker: pose.RoiTracker,
@@ -195,16 +208,20 @@ def estimate_poses(
         crop = pyneat.Tensor.from_numpy(
             pose.crop_rgb(y, uv, roi), image_format=pyneat.PixelFormat.RGB
         )
-        landmarks, presence, world = (
-            tensor.to_numpy(copy=True).reshape(-1)
-            for tensor in blazepose.run([crop], timeout_ms=INFERENCE_TIMEOUT_MS)
-        )
+        outputs = blazepose.run([crop], timeout_ms=INFERENCE_TIMEOUT_MS)
+        if len(outputs) != pose.MODEL_OUTPUTS:
+            raise RuntimeError(
+                f"BlazePose returned {len(outputs)} outputs, expected {pose.MODEL_OUTPUTS}: "
+                "use blazepose_ghum_heavy from the model browser"
+            )
         # The model's last layer is a sigmoid, so presence is already a probability. A NaN or
         # infinite presence is dropped, because JSON cannot carry it.
-        threshold = config.number("app.presence_threshold")
-        if not (np.isfinite(presence[0]) and presence[0] >= threshold):
+        presence = float(bf16_values(outputs[1])[0])
+        if not (math.isfinite(presence) and presence >= config.number("app.presence_threshold")):
             continue
-        found = pose.decode_pose(landmarks, world, float(presence[0]), roi, person, index)
+        # The segmentation mask, output 2, is never read.
+        landmarks, heatmap, world = (bf16_values(outputs[output]) for output in (0, 3, 4))
+        found = pose.decode_pose(landmarks, heatmap, world, presence, roi, person, index)
         if found is not None:
             poses.append(found)
     tracker.observe(poses, max_people)
