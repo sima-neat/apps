@@ -64,8 +64,8 @@ From the Palette SDK, send each command through `dk shell`, as
 
    [Running](references/running.md) shows both.
 
-8. **Check the output** of this run, without starting it again. Compare the log with
-   `Expected Result`, and check the files it wrote or the channels it sends to, as
+8. **Check the output** of this run, without starting it again. Check the result that
+   `Expected Result` describes, the files it wrote or the channels it sends to, as
    [running](references/running.md#check-the-output) says.
 
 9. **Report.** Print the commit and local changes, the Core, the language, each check with its

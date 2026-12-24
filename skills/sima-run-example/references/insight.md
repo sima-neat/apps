@@ -13,6 +13,7 @@ reaches it, and build the link the user opens. Insight serves an HTTPS API on it
 - [Choose a catalog video](#choose-a-catalog-video)
 - [Start the input stream](#start-the-input-stream)
 - [Check the output](#check-the-output)
+- [Read the metadata](#read-the-metadata)
 - [The link to open](#the-link-to-open)
 
 ## Find Insight
@@ -85,7 +86,8 @@ the host PC, not in the SDK. It removes the SDK container and creates it again, 
 
 ## Choose a catalog video
 
-The README names the catalog asset to use. Use it, and skip this section.
+The README names the catalog asset to use, by the file name that Insight saves it under. Use
+it, and skip this section.
 
 If the README names none, read the catalog with `curl -k -s "${INSIGHT}/api/media-catalog"`.
 Its `sources` describe each scene, and its `assets` list each scene's encodings, with `path`,
@@ -97,11 +99,15 @@ Its `sources` describe each scene, and its `assets` list each scene's encodings,
 - the asset in the codec the config's `input.codec` reads, where `hevc` is `h265`
 - the `1080p30` profile, unless the README asks for another size or rate anywhere, such as in
   `Prerequisites` or a profile table
-- for an example that runs several tasks on the same streams, a scene that serves all of them,
-  such as a street with people and vehicles
+- for an example that runs several tasks on the same streams, a scene that serves all of them
 
-An example with several streams can use one video on every stream, unless its README asks
-for different videos.
+A title can promise more than the video shows. `sj_walking_street` is mostly empty pavement,
+and person, pose, and segmentation models find almost nothing in it. `sj_intersection` shows
+vehicles and pedestrians on most frames, and `person_gym_workout` shows one person close up,
+for poses, faces, and person masks.
+
+An example with several streams can use one video on every stream only when its README lists
+no videos. A README's list names one video per stream, in `input.source` order, and wins.
 
 ## Start the input stream
 
@@ -110,15 +116,18 @@ for different videos.
    `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<container>`, such as
    `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`. If that file exists, use it
    and skip the import.
-2. **Import the asset.** The call prints its progress and ends with
-   `Saved catalog asset to <file>`, or with a line that starts `Catalog import failed:`:
+2. **Import the asset.** The import takes the asset's catalog `path`, not the saved file name.
+   Find the asset in `curl -k -s "${INSIGHT}/api/media-catalog"`: its `source_id`, `profile`,
+   `fps`, and `codec` are the parts of the saved file name. The call prints its progress and
+   ends with `Saved catalog asset to <file>`, or with a line that starts
+   `Catalog import failed:`:
 
    ```bash
    curl -k -sN -X POST -H 'Content-Type: application/json' \
      -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/import/media-catalog"
    ```
 
-   When the README makes its own video instead, such as a face stream from a script, upload
+   When the README asks for a video of your own instead, such as a drone video, upload
    that file. It then shows in `/api/media-files` under its file name:
 
    ```bash
@@ -128,13 +137,18 @@ for different videos.
 3. **Choose a source slot per stream.** Read the slots again now, not only when you made the
    plan, because another program may have taken one since. If a slot or channel of the plan
    is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
-   slots with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
+   slots, numbered from 1, with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
    its own slot with no `file` and the `stopped` state, even when the streams play the same
-   file. If the README or the config says that one URL may repeat in every `input.source`
-   entry, such as a high-density example with 20 or more streams, start one slot and put its
-   URL in every entry. A stopped slot that you set up earlier, for this or another example,
-   counts as free. Never use a slot that another program set up, whatever its state, and never one that
-   is `external` or `pulled`.
+   file. When the README lists videos for the streams, give each stream the video the list
+   names for it, in `input.source` order. Share a slot between entries only when the README or
+   the config says that one URL may repeat: start one slot per different video, or one slot
+   when the README lists none, and repeat its URL in the entries that play that video. With
+   fewer free slots than videos, start as many of the list's videos as there are slots, repeat
+   their URLs in list order, and tell the user which videos you left out. A stopped slot that
+   you set up earlier, for this or another example, counts as free. When too few slots have no
+   `file`, the plan may name `stopped` slots that already hold one and ask the user for them.
+   Write down their `file` and `fps` first, and assign both again after the run. Never use such
+   a slot without the user's yes, and never one that is `playing`, `external`, or `pulled`.
 4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
    none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
    `Rendition ready:`, `Reusing rendition:`, `Source frame rate matches`, or `Error:`:
@@ -153,12 +167,15 @@ for different videos.
    `8554`. Replace it when it differs.
 
 The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
-5 once per slot. Keep the list of slots you started, because step 11 of the skill prints how
+5 once per slot. Keep the list of slots you started, because the report prints how
 to stop them:
 
 ```bash
 curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/stop"
 ```
+
+A stopped slot keeps its file. If nobody will use it again, empty it: assign it once more with
+`"file": ""`.
 
 ## Check the output
 
@@ -171,6 +188,31 @@ so judge each one by its rise between the two readings. For each channel the exa
 - `metadata.messages_received` rises, for an example that sends metadata.
 - For H.264, `media.seen_sps` and `media.seen_pps` are true. For H.265, `media.seen_vps` is
   true too.
+
+## Read the metadata
+
+Insight counts the metadata messages and does not return their content. To see the results, receive
+them in Insight's place in a short second run:
+
+1. Stop the run. Copy its config to `check.yaml` in the same folder. In the copy, set
+   `output.insight.host` to `127.0.0.1`, and the video and metadata ports to free ones, such as
+   `19000` and `19100`. If the run saves frames, give the copy another folder.
+2. On the DevKit, receive UDP on the metadata port of each stream, with a short Python script that
+   ends by itself, for about 20 seconds after the first message, or for the whole video when you
+   expect no results. Start it before the example, because the example loads its models first.
+3. Run the example with `check.yaml`, and stop it when the script ends. Remove `check.yaml` and the
+   script. If the user wants to watch, start the example again with its own config.
+
+Each message is JSON. `type` names the kind, and `data` holds a list of results, such as
+`objects`, `tracks`, `poses`, or `segments`, or the same list inside `data.payload`. An empty
+list means that the frame gave no result, and so does a pose with empty `keypoints`. An entry can
+have a `label`, a `confidence`, and a `bbox` of `[x, y, width, height]` in pixels of the video.
+
+A large message arrives in several datagrams that start with the bytes `N` and `0x01`. Bytes 2 to 9
+are the message number, byte 10 the index of the part, byte 11 the number of parts, and the JSON
+text follows from byte 12. Join the parts of one message number in index order.
+
+Report per stream how many messages held results, out of how many, and the labels.
 
 ## The link to open
 

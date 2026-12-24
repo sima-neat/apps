@@ -422,7 +422,7 @@ download_model_registry_variant() {
     ensure_sima_cli_bin || return 1
 
     local tmpdir
-    if ! tmpdir="$(mktemp -d)"; then
+    if ! mkdir -p "$MODELS_DIR" || ! tmpdir="$(mktemp -d "${MODELS_DIR}/.download.tmp.XXXXXX")"; then
         echo "[error] failed to create temporary directory for $registry_name/$variant" >&2
         return 1
     fi
@@ -557,7 +557,8 @@ if artifact is None:
 if artifact is None:
     raise SystemExit(f"{tmpdir} holds no single package ZIP or folder")
 if artifact.is_dir():
-    shutil.copytree(artifact, staged, dirs_exist_ok=True)
+    for item in artifact.iterdir():
+        shutil.move(str(item), str(staged / item.name))
 else:
     with zipfile.ZipFile(artifact) as archive:
         root = staged.resolve()

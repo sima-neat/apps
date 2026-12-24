@@ -196,6 +196,19 @@ def test_main_names_the_key_the_model_and_its_file_for_an_unknown_language(
         main_module.main(["--config", str(_config(tmp_path, model_id, language))])
 
 
+def test_legacy_config_without_model_id_uses_whisper(tmp_path):
+    path = tmp_path / "config.yaml"
+    path.write_text("model:\n  path: whisper-small-a16w8\n", encoding="utf-8")
+    assert main_module.model_id(main_module.Config.load(path)) == "whisper"
+
+
+@pytest.mark.parametrize("value", ["false", "null", "unknown", "<model-id>"])
+def test_explicit_invalid_model_id_never_selects_whisper(tmp_path, monkeypatch, value):
+    monkeypatch.setattr(main_module.sys, "stdout", main_module.sys.stdout)
+    with pytest.raises(ValueError, match=r"model\.id"):
+        main_module.main(["--config", str(_config(tmp_path, value, "en"))])
+
+
 def test_main_names_the_tasks_cohere_takes_when_asked_to_translate(tmp_path, monkeypatch):
     monkeypatch.setattr(main_module.sys, "stdout", main_module.sys.stdout)
     with pytest.raises(

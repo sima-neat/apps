@@ -93,9 +93,7 @@ bool nv16_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) 
   return true;
 }
 
-namespace {
-
-bool nv12_convert(const simaai::neat::Tensor& t, int code, cv::Mat& out, std::string& err) {
+bool nv12_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) {
   const auto nv12 = t.map_nv12_read();
   if (!nv12.has_value()) {
     err = "expected NV12 tensor";
@@ -108,18 +106,8 @@ bool nv12_convert(const simaai::neat::Tensor& t, int code, cv::Mat& out, std::st
                   static_cast<std::size_t>(view.y_stride));
   const cv::Mat uv(view.height / 2, view.width / 2, CV_8UC2, const_cast<std::uint8_t*>(view.uv),
                    static_cast<std::size_t>(view.uv_stride));
-  cv::cvtColorTwoPlane(y, uv, out, code);
+  cv::cvtColorTwoPlane(y, uv, out, cv::COLOR_YUV2BGR_NV12);
   return true;
-}
-
-} // namespace
-
-bool nv12_to_bgr(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) {
-  return nv12_convert(t, cv::COLOR_YUV2BGR_NV12, out, err);
-}
-
-bool nv12_to_rgb(const simaai::neat::Tensor& t, cv::Mat& out, std::string& err) {
-  return nv12_convert(t, cv::COLOR_YUV2RGB_NV12, out, err);
 }
 
 std::vector<float> tensor_to_floats(const simaai::neat::Tensor& t) {

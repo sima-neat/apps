@@ -31,7 +31,6 @@ CONFIG_ENV_VARS=(
   SIMANEAT_TEST_RTSP_H265_URLS
   SIMANEAT_TEST_RTSP_MJPEG_URL
   SIMANEAT_TEST_RTSP_MJPEG_URLS
-  SIMANEAT_TEST_RTSP_FACES_URL
   SIMANEAT_TEST_HTTP_MJPEG_URL
   SIMANEAT_TEST_HTTP_MJPEG_URLS
   SIMANEAT_TEST_USB_CAMERA
@@ -118,7 +117,6 @@ Environment:
   SIMANEAT_TEST_RTSP_H265_URLS      Comma-separated RTSP H.265 URLs
   SIMANEAT_TEST_RTSP_MJPEG_URL      Single RTSP MJPEG stream URL
   SIMANEAT_TEST_RTSP_MJPEG_URLS     Comma-separated RTSP MJPEG URLs
-  SIMANEAT_TEST_RTSP_FACES_URL      Face stream for the face-recognizer e2e
   SIMANEAT_TEST_HTTP_MJPEG_URL      Single HTTP MJPEG stream URL
   SIMANEAT_TEST_HTTP_MJPEG_URLS     Comma-separated HTTP MJPEG URLs
   SIMANEAT_TEST_USB_CAMERA          USB camera ID for the single-stream usb_camera and usb_camera_yuyv e2e (DevKit only)
@@ -250,7 +248,6 @@ resolve_test_runtime_env() {
   export SIMANEAT_TEST_RTSP_H265_URLS="${SIMANEAT_TEST_RTSP_H265_URLS:-}"
   export SIMANEAT_TEST_RTSP_MJPEG_URL="${SIMANEAT_TEST_RTSP_MJPEG_URL:-}"
   export SIMANEAT_TEST_RTSP_MJPEG_URLS="${SIMANEAT_TEST_RTSP_MJPEG_URLS:-}"
-  export SIMANEAT_TEST_RTSP_FACES_URL="${SIMANEAT_TEST_RTSP_FACES_URL:-}"
   export SIMANEAT_TEST_HTTP_MJPEG_URL="${SIMANEAT_TEST_HTTP_MJPEG_URL:-}"
   export SIMANEAT_TEST_HTTP_MJPEG_URLS="${SIMANEAT_TEST_HTTP_MJPEG_URLS:-}"
   export SIMANEAT_APPS_TEST_INSIGHT_HOST="${SIMANEAT_APPS_TEST_INSIGHT_HOST:-127.0.0.1}"
@@ -307,16 +304,6 @@ if [[ -n "${EXAMPLE}" ]]; then
     exit 1
   fi
   export SIMANEAT_APPS_TEST_SCOPE_FILE="${example_scopes[0]}"
-  # Without --cpp or --python, an example written in one language runs only that one, so
-  # --strict does not fail on a suite the example cannot have.
-  example_source="${example_scopes[0]%/tests/test-scope.yaml}/src"
-  if [[ "${LANGUAGE_CHOSEN}" -eq 0 ]]; then
-    if [[ -d "${example_source}/python" && ! -d "${example_source}/cpp" ]]; then
-      RUN_CPP=0
-    elif [[ -d "${example_source}/cpp" && ! -d "${example_source}/python" ]]; then
-      RUN_PYTHON=0
-    fi
-  fi
   # The harness self-tests check the shared test helpers, not the example.
   export SIMANEAT_APPS_TEST_RUN_HARNESS="${SIMANEAT_APPS_TEST_RUN_HARNESS:-0}"
 fi
@@ -440,7 +427,6 @@ preflight_e2e_env() {
   local rtsp_h265_urls="${SIMANEAT_TEST_RTSP_H265_URLS:-}"
   local rtsp_mjpeg_url="${SIMANEAT_TEST_RTSP_MJPEG_URL:-}"
   local rtsp_mjpeg_urls="${SIMANEAT_TEST_RTSP_MJPEG_URLS:-}"
-  local rtsp_faces_url="${SIMANEAT_TEST_RTSP_FACES_URL:-}"
   local http_mjpeg_url="${SIMANEAT_TEST_HTTP_MJPEG_URL:-}"
   local http_mjpeg_urls="${SIMANEAT_TEST_HTTP_MJPEG_URLS:-}"
   local models_dir="${models_dir_raw:-${ROOT_DIR}/models}"
@@ -483,7 +469,6 @@ preflight_e2e_env() {
   echo "  SIMANEAT_TEST_RTSP_H265_URLS   : $(format_env_status "${rtsp_h265_urls}") -> $(format_env_value "${rtsp_h265_urls}")"
   echo "  SIMANEAT_TEST_RTSP_MJPEG_URL   : $(format_env_status "${rtsp_mjpeg_url}") -> $(format_env_value "${rtsp_mjpeg_url}")"
   echo "  SIMANEAT_TEST_RTSP_MJPEG_URLS  : $(format_env_status "${rtsp_mjpeg_urls}") -> $(format_env_value "${rtsp_mjpeg_urls}")"
-  echo "  SIMANEAT_TEST_RTSP_FACES_URL   : $(format_env_status "${rtsp_faces_url}") -> $(format_env_value "${rtsp_faces_url}")"
   echo "  SIMANEAT_TEST_HTTP_MJPEG_URL   : $(format_env_status "${http_mjpeg_url}") -> $(format_env_value "${http_mjpeg_url}")"
   echo "  SIMANEAT_TEST_HTTP_MJPEG_URLS  : $(format_env_status "${http_mjpeg_urls}") -> $(format_env_value "${http_mjpeg_urls}")"
 
@@ -568,7 +553,7 @@ preflight_e2e_env() {
         -z "${rtsp_mjpeg_urls}" && -z "${http_mjpeg_url}" && -z "${http_mjpeg_urls}" ]]; then
     echo "  [WARN] no codec stream env configured; stream e2e tests will skip."
     echo "  [WARN] stream e2e tests: single-stream-object-detector, single-stream-instance-segmenter,"
-    echo "         multi-stream-object-detector, multi-stream-tracker, face-recognizer."
+    echo "         multi-stream-object-detector, multi-stream-tracker."
     echo "  [WARN] start the required streams in Insight before e2e:"
     echo "         https://developer.sima.ai/software/tools/insight/"
     echo "         export SIMANEAT_TEST_RTSP_H264_URL=<rtsp-h264-url>"
@@ -598,9 +583,6 @@ preflight_e2e_env() {
     fi
     if [[ -z "${rtsp_mjpeg_url}" ]]; then
       echo "  [WARN] SIMANEAT_TEST_RTSP_MJPEG_URL is unset; single-stream RTSP MJPEG tests may skip."
-    fi
-    if [[ -z "${rtsp_faces_url}" ]]; then
-      echo "  [WARN] SIMANEAT_TEST_RTSP_FACES_URL is unset; the face-recognizer face-stream e2e is not run, even under --strict."
     fi
     if [[ -z "${http_mjpeg_url}" ]]; then
       echo "  [WARN] SIMANEAT_TEST_HTTP_MJPEG_URL is unset; single-stream HTTP MJPEG tests may skip."
@@ -704,9 +686,39 @@ resolve_pytest_python() {
   return 1
 }
 
+# The "<language>:<kind>" suites to run. Empty runs every suite the options select.
+EXAMPLE_SUITES=""
+
+suite_selected() {
+  [[ -z "${EXAMPLE_SUITES}" || " ${EXAMPLE_SUITES} " == *" $1:$2 "* ]]
+}
+
+# Without --cpp or --python, --example runs only the suites the example's test scope enables,
+# so --strict does not fail on a language the example has no tests in. When the scope enables
+# neither language, both stay selected and the run reports, or with --strict fails, as usual.
+select_example_suites() {
+  local kinds=() kind language examples enabled
+  [[ "${RUN_UNIT}" -eq 0 ]] || kinds+=(unit)
+  [[ "${RUN_E2E}" -eq 0 ]] || kinds+=(e2e)
+  for kind in "${kinds[@]}"; do
+    enabled=""
+    for language in cpp python; do
+      examples="$(scope_tool enabled-examples --kind "${kind}" --language "${language}")" || return 1
+      [[ -z "${examples}" ]] || enabled+=" ${language}:${kind}"
+    done
+    EXAMPLE_SUITES+="${enabled:- cpp:${kind} python:${kind}}"
+  done
+  [[ "${EXAMPLE_SUITES}" == *" cpp:"* ]] || RUN_CPP=0
+  [[ "${EXAMPLE_SUITES}" == *" python:"* ]] || RUN_PYTHON=0
+}
+
 if ! validate_test_scope; then
   echo "  [FAIL] test scope validation failed."
   exit 1
+fi
+
+if [[ -n "${EXAMPLE}" && "${LANGUAGE_CHOSEN}" -eq 0 ]]; then
+  select_example_suites || exit 1
 fi
 
 if [[ "${RUN_E2E}" -eq 1 ]]; then
@@ -864,10 +876,10 @@ run_ctest() {
 }
 
 if [[ "${RUN_CPP}" -eq 1 ]]; then
-  if [[ "${RUN_UNIT}" -eq 1 ]]; then
+  if [[ "${RUN_UNIT}" -eq 1 ]] && suite_selected cpp unit; then
     run_ctest "unit"
   fi
-  if [[ "${RUN_E2E}" -eq 1 ]]; then
+  if [[ "${RUN_E2E}" -eq 1 ]] && suite_selected cpp e2e; then
     run_ctest "e2e"
   fi
 fi
@@ -1045,9 +1057,11 @@ if [[ "${RUN_PYTHON}" -eq 1 && "${PYTHON_READY}" -eq 1 ]]; then
     if [[ "${SIMANEAT_APPS_TEST_RUN_HARNESS:-1}" == "1" ]]; then
       run_harness_pytest
     fi
-    run_pytest "unit"
+    if suite_selected python unit; then
+      run_pytest "unit"
+    fi
   fi
-  if [[ "${RUN_E2E}" -eq 1 ]]; then
+  if [[ "${RUN_E2E}" -eq 1 ]] && suite_selected python e2e; then
     run_pytest "e2e"
   fi
 fi

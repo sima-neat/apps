@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.utils.speech_sample import assert_transcript_follows_sample
+
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
@@ -102,6 +104,8 @@ def test_whisper_small_translates_the_sample(
 def assert_words_once_in_order(transcript: str) -> None:
     """Each expected word appears once, in the order the sample says them. A clip that is left out
     or read twice drops or repeats the words around its cut."""
+    assert_transcript_follows_sample(transcript)
+    assert transcript.count("severe weather is") == 1, transcript
     counts = {word: transcript.count(word) for word in EXPECTED_WORDS}
     assert set(counts.values()) == {1}, f"{counts} in: {transcript}"
     positions = [transcript.index(word) for word in EXPECTED_WORDS]

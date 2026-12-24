@@ -20,7 +20,7 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
-from sima_examples.config import Config
+from sima_examples.config import Config, lookup
 from sima_examples.labels import load_labels
 from sima_examples.stop_signals import stop_on_signals
 from sima_examples.wav import read_wav
@@ -40,12 +40,22 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def model_id(config: Config) -> str:
+    """Configs written when Whisper was the only model have no model.id."""
+    try:
+        return config.string("model.id")
+    except ValueError as error:
+        if str(error) != f"{config.path} is missing model.id":
+            raise
+        return "whisper"
+
+
 def model_language(Transcriber: type, config: Config) -> str:  # noqa: N803 - a class
     """inference.language, after checking that it is a label of the model's language-label file."""
     language = config.string("inference.language")
     if language not in load_labels(LABELS_DIR / Transcriber.LANGUAGES):
         raise ValueError(
-            f"inference.language: unknown value '{language}' for {config.string('model.id')} "
+            f"inference.language: unknown value '{language}' for {model_id(config)} "
             f"(expected a label from support/labels/{Transcriber.LANGUAGES})"
         )
     return language
@@ -57,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout = open(os.dup(sys.stdout.fileno()), "w", buffering=1)
     args = parse_args(argv)
     config = Config.load(args.config)
-    Transcriber = config.choice("model.id", TRANSCRIBERS)  # noqa: N806 - holds a class
+    Transcriber = lookup("model.id", model_id(config), TRANSCRIBERS)  # noqa: N806
     model_path = args.config.absolute().parent / config.string("model.path")
     source = config.string("input.source")
     language = model_language(Transcriber, config)

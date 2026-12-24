@@ -21,7 +21,6 @@ VALID_CATEGORIES = {
     "pose-estimation",
     "depth-estimation",
     "face-detection",
-    "face-recognition",
     "feature-extraction",
     "genai",
     "speech-recognition",
@@ -58,8 +57,16 @@ REQUIRED_SECTION_ORDER = (
     "Prepare the Model",
     "Configure",
     "Run",
-    "Source Files",
-    "Development From Source",
+    "Expected Result",
+)
+# Prepare the Input and Performance are optional. When present, Prepare the Input goes
+# between the model and Configure, and Performance goes after Expected Result.
+CONFIGURE_INDEX = REQUIRED_SECTION_ORDER.index("Configure")
+SECTION_ORDER = (
+    *REQUIRED_SECTION_ORDER[:CONFIGURE_INDEX],
+    "Prepare the Input",
+    *REQUIRED_SECTION_ORDER[CONFIGURE_INDEX:],
+    "Performance",
 )
 
 # Docker examples install the Apps bundle in the Neat SDK, pack its examples
@@ -70,7 +77,6 @@ DOCKER_RUN_SCRIPT = "src/common/parallel-apps.sh"
 
 INSTALL_COMMAND = "sima-cli neat install apps"
 STANDALONE_INSTALL_SCRIPT = "scripts/get-example.sh"
-CONTRIBUTING_URL = "https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md"
 SOURCE_ONLY_COMMANDS = (
     "git clone ",
     "build.sh",
@@ -357,6 +363,44 @@ def validate_topology_image(*, concept: str, readme_path: Path, asset_dir: Path)
     return errors
 
 
+# An Insight catalog asset by its saved file name:
+# catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<ext>.
+CATALOG_ASSET_RE = re.compile(
+    r"`catalog/(?P<source>[a-z0-9_]+)/(?P=source)_[a-z0-9]+_\d+fps_(?:h264|hevc|mjpeg)\.(?:mp4|avi)`"
+)
+STREAM_FPS_RE = re.compile(r"\b\d+ FPS\b")
+NO_CATALOG_VIDEO_RE = re.compile(
+    r"\bno catalog video (?:fits|is confirmed)\b|\bcatalog has no\b", re.IGNORECASE
+)
+RTSP_SOURCE_RE = re.compile(r"^\s*(?:source:\s*|-\s*)['\"]?(?:rtsp://|<rtsp-url)", re.MULTILINE)
+DATASET_SOURCE_RE = re.compile(r"^\s*source:\s*(assets/datasets/[A-Za-z0-9_./-]+)", re.MULTILINE)
+
+
+def validate_input_guidance(*, sections: dict[str, str], readme_path: Path) -> list[str]:
+    """Check that the README names the input its config reads, as CONTRIBUTING.md asks."""
+    config_path = readme_path.parent / "src" / "common" / "config.yaml"
+    if not config_path.is_file():
+        return []
+    config = config_path.read_text(encoding="utf-8")
+    errors = []
+    if RTSP_SOURCE_RE.search(config):
+        prepare = strip_fenced_code(sections.get("Prepare the Input", ""))
+        names_video = CATALOG_ASSET_RE.search(prepare) and STREAM_FPS_RE.search(prepare)
+        if not names_video and not NO_CATALOG_VIDEO_RE.search(prepare):
+            errors.append(
+                "Prepare the Input must name the Insight catalog asset the example was made for, "
+                "such as `catalog/sj_highway/sj_highway_1080p30_30fps_h264.mp4`, and the FPS to "
+                "stream it at, or say 'No catalog video fits' and what video to use, or "
+                "'No catalog video is confirmed' and what the video needs"
+            )
+    content = readme_path.read_text(encoding="utf-8")
+    for match in DATASET_SOURCE_RE.finditer(config):
+        folder = match.group(1).rstrip("/")
+        if folder not in content:
+            errors.append(f"README must name the image folder its config reads: {folder}")
+    return errors
+
+
 def required_section_order(category: str) -> tuple[str, ...]:
     """Return the required sections, in order, for an example category."""
     return REQUIRED_SECTION_ORDER
@@ -389,8 +433,6 @@ def validate_docker_workflow(
     )
     if not any(path in run for path in script_paths):
         errors.append(f"Run must use '{script_paths[0]}'")
-    if CONTRIBUTING_URL not in sections.get("Development From Source", ""):
-        errors.append("Development From Source must link to CONTRIBUTING.md")
     return errors
 
 
@@ -404,7 +446,6 @@ def validate_install_workflow(
     errors: list[str] = []
     install = sections.get("Install Apps", "")
     run = sections.get("Run", "")
-    development = sections.get("Development From Source", "")
 
     parts = readme_path.parts
     try:
@@ -478,16 +519,13 @@ def validate_install_workflow(
     if repeated_path in run_without_assignment:
         errors.append("Run must reuse APP_DIR instead of repeating the example path")
 
-    if CONTRIBUTING_URL not in development:
-        errors.append("Development From Source must link to CONTRIBUTING.md")
-
     return errors
 
 
 def validate_readme(readme_path: Path) -> list[str]:
     """Validate a single README.md. Returns list of error strings."""
     errors = []
-    content = readme_path.read_text()
+    content = readme_path.read_text(encoding="utf-8")
 
     # Check required sections
     sections, section_order = parse_sections(content)
@@ -497,14 +535,14 @@ def validate_readme(readme_path: Path) -> list[str]:
         if section not in sections:
             errors.append(f"Missing required section: ## {section}")
 
-    present_required_sections = [
-        section for section in section_order if section in required_order
+    present_ordered_sections = [
+        section for section in section_order if section in SECTION_ORDER
     ]
-    expected_order = [section for section in required_order if section in sections]
-    if present_required_sections != expected_order:
+    expected_order = [section for section in SECTION_ORDER if section in sections]
+    if present_ordered_sections != expected_order:
         errors.append(
             "Required sections are out of order. Expected: "
-            + ", ".join(required_order)
+            + ", ".join(SECTION_ORDER)
         )
 
     if "Get The Apps Repo" in sections:
@@ -575,6 +613,7 @@ def validate_readme(readme_path: Path) -> list[str]:
             readme_path=readme_path,
         )
     )
+    errors.extend(validate_input_guidance(sections=sections, readme_path=readme_path))
 
     # Verify the example directory matches its category
     parts = readme_path.parts

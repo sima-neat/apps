@@ -292,6 +292,7 @@ tests/
     e2e_config.py      # shared example-config and output helpers
     insight_receiver.py # receives a multi-stream run's video and metadata as Insight
     pytest_fixtures.py # shared pytest fixture implementations
+    speech_sample.py   # phrases every speech model writes for the shipped sample
     test_scope.py      # test-scope validation and query helper
   harness/
     test_output_assertions.py  # harness self-tests; run by test.sh --unit
@@ -299,6 +300,7 @@ tests/
     test_config_cases.py       # self-tests for the shared config-test helpers
     test_fake_run.py           # self-tests for the scripted run
     test_model_variants.py     # self-tests for per-model e2e generation
+    test_speech_sample.py      # self-tests for the shared transcript check
   scripts/
     test_*_contract.py         # repository contract tests; need a source checkout,
                                # run with: pytest -c tests/pytest.ini tests/scripts
@@ -444,12 +446,11 @@ python3 -m pytest \
 - `SIMANEAT_TEST_RTSP_H265_URLS` (comma-separated RTSP H.265 URLs)
 - `SIMANEAT_TEST_RTSP_MJPEG_URL` (single RTSP MJPEG stream URL)
 - `SIMANEAT_TEST_RTSP_MJPEG_URLS` (comma-separated RTSP MJPEG URLs)
-- `SIMANEAT_TEST_RTSP_FACES_URL` (the face stream for the face-recognizer e2e, see [The face stream](#the-face-stream). When it is unset, the face case does not run, and `--strict` still passes.)
 - `SIMANEAT_TEST_HTTP_MJPEG_URL` (single HTTP MJPEG stream URL)
 - `SIMANEAT_TEST_HTTP_MJPEG_URLS` (comma-separated HTTP MJPEG URLs)
 - `SIMANEAT_APPS_TEST_CONTAINER_IMAGE_DIR` (folder of the container images the Docker e2e loads, one `<container>.tar` per container, see [Container images](#container-images). When it is unset, the Docker e2e skips and `--strict` fails.)
 - `SIMANEAT_TEST_USB_CAMERA` (USB camera ID from `usb_camera_ids()`; runs the single-stream `usb_camera` and `usb_camera_yuyv` e2e cases on a DevKit with a camera that lists MJPEG 1280x720 and YUYV 640x480 at 30 fps; unset, the C++ cases skip and the Python cases are not collected, with a warning, so `--strict` passes)
-- `SIMANEAT_TEST_MICROPHONE` (ALSA capture device from `arecord -L`; runs the live-speech-transcriber microphone e2e on a DevKit with a microphone; unset, the case skips)
+- `SIMANEAT_TEST_MICROPHONE` (ALSA capture device from `arecord -L`; runs the live-speech-transcriber microphone e2e on a DevKit with a microphone; unset, the case is not collected, so `--strict` passes)
 - `SIMANEAT_APPS_TEST_TIMEOUT_MS` (default: `180000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_INITIAL_PROGRESS_TIMEOUT_MS` (high-density receiver warmup progress timeout, default: `90000`)
 - `SIMANEAT_APPS_HIGH_DENSITY_STREAM_PROGRESS_TIMEOUT_MS` (high-density receiver measurement progress timeout, default: `30000`)
@@ -470,24 +471,12 @@ Streaming e2e tests require live reachable sources at test time:
 - `multi-stream-object-detector` (C++/Python)
 - `multi-stream-tracker` (C++/Python)
 - `docker/parallel-apps` (Python): the tracker's container, on a DevKit with Docker
-- `face-recognizer` (C++/Python): the H.264 and H.265 streams, and the face stream below when it is set
 
 Use [Insight](https://developer.sima.ai/software/tools/insight/) to install
 videos directly from its catalog or through YouTube support. Start the required
 streams and set their source URLs in the corresponding test environment
 variables. Strict single-stream coverage uses H.264 RTSP, MJPEG RTSP, and HTTP
 MJPEG URLs.
-
-### The face stream
-
-The face-recognizer e2e test needs a stream that shows the people of its gallery.
-`examples/face-recognition/face-recognizer/tests/make-face-stream.sh <apps root> <out.mp4>`
-builds it with FFmpeg from three COCO images in `assets/datasets/coco/`. The result is 20 s of
-1280x720 H.264 at 30 fps, with no B-frames and a keyframe every second. The repository holds no
-video. Serve the file on an RTSP server, such as Insight's, and set `SIMANEAT_TEST_RTSP_FACES_URL`
-to its URL. The face case builds its gallery from two of the same images. It proves the pipeline,
-not the recognition of a new photo of a person. Without the variable, the face-recognizer e2e runs
-only on the H.264 and H.265 streams.
 
 ## Two-Stage Vulcan CI
 

@@ -24,7 +24,9 @@ Detects objects in one RTSP, HTTP MJPEG, or USB camera stream with YOLO26 and se
 
 ![single-stream-object-detector graph topology (USB YUYV)](../../../portal/assets/examples/object-detection/single-stream-object-detector/topology-usb-yuyv.svg)
 
-An RTSP stream, H.264, H.265, or MJPEG, goes to Insight as received, while the decoder feeds the model; MJPEG travels as RTP/JPEG, at most 2040 pixels per side. An HTTP MJPEG stream is decoded once and its frames are encoded as H.264 for Insight, because Core has no HTTP input that keeps the stream encoded. A USB camera's own JPEG goes to Insight unchanged, and only the model reads the decoded frame. With `input.usb.format: yuyv`, the camera sends uncompressed frames instead: the model reads them as captured, and `ColorConvert` lays them out as NV12 for the `VideoSender`, which encodes them as H.264. Each detection message carries the frame's timestamp, which Insight uses to draw the boxes on the frame they came from.
+For every input, the `Model` runs YOLO26 on each frame, and the application turns the box tensor into boxes. `MetadataSender` sends the boxes with the frame's timestamp, so Insight draws them on the frame they came from. `VideoSender` sends the video to Insight beside them.
+
+For RTSP and for a USB camera in MJPEG, the application connects the source to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. One RTSP connection or one open camera then feeds both the model and Insight, and the DevKit encodes no video for Insight. `HttpMjpegDecodedInput` decodes an HTTP MJPEG stream, and `VideoSender` encodes its frames as H.264. A USB camera's YUYV frames go to the model's `Preproc` as captured, and `ColorConvert` converts them for `VideoSender`, which encodes them as H.264.
 
 ## Preview
 
@@ -33,11 +35,12 @@ An RTSP stream, H.264, H.265, or MJPEG, goes to Insight as received, while the d
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- An RTSP H.264, RTSP H.265, RTSP MJPEG, or HTTP MJPEG source, or a USB (UVC) camera with MJPEG or YUYV modes plugged into the DevKit, and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
+- An input: an RTSP stream in H.264, H.265, or MJPEG, or an HTTP or HTTPS MJPEG stream. A USB (UVC) camera with MJPEG or YUYV modes, plugged into the DevKit, works too.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. `Configure` names its host and ports.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -51,14 +54,14 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection models in five sizes, from n (nano) to x (extra large). The default is `yolo26m` with the `w16a16` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
+The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection models in five sizes, from `yolo26n` (nano) to `yolo26x` (extra large). The default model is `yolo26m` with the `w16a16` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
 
 ```bash
 sima-cli models download --id yolo26m --variant w16a16
 unzip -o models/yolo26m/w16a16/yolo26m_w16a16_default.zip -d models/yolo26m/w16a16
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz`, next to the ZIP file. The packaged `model.path` already points to that `.tar.gz` file: a relative `model.path` starts at the config file, and `../../../../../models/` from `${APP_DIR}/src/common/` is `prebuilt-apps/models/`.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz`, next to the ZIP file. The shipped `model.path` already names that file.
 
 | ID | Variants | Role |
 | --- | --- | --- |
@@ -68,38 +71,64 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l` | `w8a16`, `w16a16` | Supported |
 | `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use another model, replace `yolo26m` and `w16a16` in both commands and in `model.path`, or set `model.path` to the absolute path of the `.tar.gz` file. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+A variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. The model browser lists the accuracy and speed of each size and variant.
 
-## Prepare Insight
+To use another model, download it in the `w16a16` variant:
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and render the video and detection metadata. Install videos directly from the Insight catalog or through Insight's YouTube support.
+```bash
+for id in yolo26n yolo26s yolo26l yolo26x; do
+  sima-cli models download --id ${id} --variant w16a16
+  unzip -o models/${id}/w16a16/${id}_w16a16_default.zip -d models/${id}/w16a16
+done
+```
 
-In the Insight Web UI, start the required stream and copy its source URL into `input.source`. Use RTSP for H.264 or H.265; for MJPEG, Insight supports both RTSP and HTTP URLs. For RTSP, set `input.codec` to `h264`, `h265`, or `mjpeg`; an HTTP stream is MJPEG and takes no codec. RTSP streams and a USB camera's JPEG go to Insight as received; HTTP MJPEG frames and a USB camera's YUYV frames are encoded as H.264, as Concept shows. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running; the application prints the source and its frame size on startup.
+Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of the model you use:
+
+- `yolo26n`: `../../../../../models/yolo26n/w16a16/yolo26n_w16a16_mpk.tar.gz`
+- `yolo26s`: `../../../../../models/yolo26s/w16a16/yolo26s_w16a16_mpk.tar.gz`
+- `yolo26l`: `../../../../../models/yolo26l/w16a16/yolo26l_w16a16_mpk.tar.gz`
+- `yolo26x`: `../../../../../models/yolo26x/w16a16/yolo26x_w16a16_mpk.tar.gz`
+
+If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
+
+## Prepare the Input
+
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/sj_almaden_street/sj_almaden_street_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. For the HTTP MJPEG input, start an MJPEG stream in Insight and copy its HTTP URL into `input.source` instead.
+
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report its size or rate, set the keys that the message names, as `Configure` says.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. It sets one input type, `input.type: rtsp`, with only the keys that type reads. Set:
+Open `${APP_DIR}/src/common/config.yaml`. The shipped `input.type: rtsp` reads one RTSP stream. Set:
 
-- `input.source`: the RTSP URL.
-- `input.codec`: `h264`, `h265`, or `mjpeg`.
-- `input.width`, `input.height`, and `input.fps`: leave each at 0 to read it from the RTSP stream, so a stream of another size needs no config change. Set a value only for a stream that does not report it.
-- `output.insight.host`, and the Insight ports `output.insight.video_port_base` and `output.insight.metadata_port_base`.
+- `input.source` holds `rtsp://<rtsp-source-ip>:<port>/<stream-name>`. Set it to the RTSP URL from `Prepare the Input`.
+- `input.codec` holds `h264`. Set it to the codec of the stream: `h264`, `h265`, or `mjpeg`.
+- `input.width`, `input.height`, and `input.fps` hold `0`, so the application reads each value from the RTSP stream. Set a value only for a stream that does not report it. The application uses a value set here as it is, so it must match the stream.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. To show the stream on another channel, add the channel's number to both ports.
+- If Insight shows no video and no boxes while the run reports no error, check `output.insight.host` and both ports.
+- If the run ends with `<count> metadata messages dropped`, the socket buffer was full and the boxes of that many frames did not reach Insight. The run went on with the next frame.
+- If the run prints `config.yaml has unset values:` with a list of keys, set each key in the list.
+- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl+C. Set a positive number of frames for a run that ends by itself.
+- If Insight shows the video without boxes on the objects in view, lower `inference.min_score`.
+- If duplicate boxes remain on one object, lower `inference.nms_iou`.
+- For an HTTP or HTTPS MJPEG stream, set `input.type: http` and `input.source` to its URL, and delete `input.codec` and `input.rtsp`. Set `input.width`, `input.height`, and `input.fps` to the frame size and rate of the stream, because the application reads them only from an RTSP stream. Add an `app:` section with `ssl_strict: true`, or with `ssl_strict: false` only for a server with a self-signed certificate.
 
-Keep `inference.frames` at `0` to run until you stop the application.
-
-For an HTTP or HTTPS MJPEG stream, set `input.type: http` and `input.source` to its URL, delete `input.codec` and `input.rtsp`, set `input.width`, `input.height`, and `input.fps` to the stream's frame size and rate, such as `1280`, `720`, and `30`, and add an `app:` section with `ssl_strict: true`, or `false` only for a self-signed certificate, as the comment under `input.type` shows.
-
-To use a USB camera, set `input.type: usb` and `input.source` to its stable ID, delete `input.codec` and `input.rtsp`, add `input.usb.format: mjpeg`, and set `input.width`, `input.height`, and `input.fps` to an MJPEG mode the camera lists. List the connected camera IDs and modes on the DevKit:
+To find a USB camera, list the connected camera IDs and each camera's modes on the DevKit:
 
 ```bash
 source ~/pyneat/bin/activate
 python3 -c "import pyneat; print(pyneat.usb_camera_ids())"
-v4l2-ctl --list-devices && v4l2-ctl -d /dev/video<N> --list-formats-ext
+v4l2-ctl --list-devices
+for dev in /dev/video*; do v4l2-ctl -d "$dev" --list-formats-ext; done
 ```
 
-With `mjpeg`, the camera's own JPEG goes to Insight unchanged as RTP/JPEG, with no re-encoding, so view it with an Insight version that shows JPEG channels. The same JPEG is decoded on the hardware decoder only for the model, in the camera's own sampling: most webcams send 4:2:2 MJPEG, which decodes to NV16, and the model reads it directly. RTP/JPEG carries sizes up to 2040 pixels per side in multiples of 8, so pick a mode within that, not a 4K one. A 1080p webcam's MJPEG is about 66-90 Mbit/s on the network.
-
-For uncompressed frames, set `input.usb.format: yuyv` and set `input.width`, `input.height`, and `input.fps` to a YUYV mode the camera lists, with an even width and height, as the comment under `input.type` shows. Uncompressed frames need more USB bandwidth than MJPEG, so cameras usually list YUYV at lower resolutions or frame rates.
+- For a USB camera in MJPEG, set `input.type: usb` and `input.source` to the camera's ID, and delete `input.codec` and `input.rtsp`. Add `usb:` under `input:` with `format: mjpeg`, and set `input.width`, `input.height`, and `input.fps` to one of the camera's MJPEG modes. Insight receives the camera's JPEG as RTP/JPEG, which carries each side in multiples of 8 up to 2040 pixels. Choose a mode within that, not a 4K one.
+- With `input.codec: mjpeg` for RTSP or `format: mjpeg` for a USB camera, view the video with an Insight version that shows JPEG channels.
+- If the run fails at startup with a message that names the camera ID, read the connected IDs or the camera's modes that it lists. Set `input.source` or the mode from that list. If the camera is in use, close the other program that holds it.
+- For a USB camera in YUYV, set the keys as for MJPEG, but with `format: yuyv`. Set one of the camera's YUYV modes, with an even width and height. Uncompressed frames need more USB bandwidth than MJPEG, so cameras usually list YUYV at lower resolutions or frame rates.
+- If the run prints `has no YUYV capture node`, the camera sends no YUYV. Set `format: mjpeg`.
+- If a YUYV run fails when the camera starts streaming, run `dmesg` on the DevKit. If it shows `Failed to submit URB 0 (-28)`, the USB controller cannot reserve the bandwidth the mode needs. Choose a mode with a lower resolution or frame rate, or set `format: mjpeg`.
 
 ## Run
 
@@ -121,46 +150,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application prints the source on startup and, when it stops, the number of
-frames it processed. Each one's detections went to Insight unless the socket was full and dropped them:
-
-```text
-source=rtsp://<rtsp-source-ip>:<port>/<stream-name> type=rtsp codec=h264 stream=1280x720@30 insight=<insight-host-ip> video=9000 metadata=9100
-processed=200 video_sender=<insight-host-ip>:9000
-```
-
-The packaged config ships `inference.frames: 0`, which runs until Ctrl-C; the
-`processed=` line then prints when you stop it. For a bounded check that ends by
-itself, set a positive limit first:
-
-```yaml
-inference:
-  frames: 200
-```
-
-Insight shows the video with a box and label on every detected object.
-
-## Troubleshooting
-
-- Verify stream reachability if the first frame times out.
-- For a USB camera, an unknown ID or an unsupported mode fails at startup with the connected IDs or the camera's modes in the configured format; close other programs that hold the camera.
-- `has no YUYV capture node` means the camera sends no YUYV. Set `input.usb.format: mjpeg`.
-- If a YUYV run fails when the camera starts streaming, run `dmesg` on the DevKit. `Failed to submit URB 0 (-28)` means the USB controller cannot reserve the bandwidth the mode needs. Pick a lower resolution or frame rate, or set `input.usb.format: mjpeg`.
-- Verify the Insight host and UDP ports if video and detections are absent.
-- Check model loading and score thresholds when video arrives without boxes.
-- If the model fails to load, check that `model.path` points to the `_mpk.tar.gz` file unpacked from the download, not to the ZIP file.
-- `failed to probe RTSP frame size: <url>` or `failed to probe RTSP frame rate: <url>` appears when a value left at 0 cannot be read: the source is unreachable from the board, or it does not report that value. Verify the URL from the board itself; for a reachable source, set the value the message names. A size set in the config is used as is, so it must match the stream's.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
-- Shared config: `src/common/config.yaml`
-- Class labels: `support/labels/coco80.txt` in `prebuilt-apps/`, shared with the other examples that score the same classes
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+Insight shows the video of the stream with a box and a class label on each detected object. The stream appears on the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. When the run stops, it prints `processed=<frames> video_sender=<host>:<port>`, where `<frames>` counts the frames it processed.

@@ -18,12 +18,9 @@ Runs a different YOLO model on each of up to four RTSP cameras. Insight shows ea
 
 ![multi-stream-multi-model graph topology](../../../portal/assets/examples/multi-model/multi-stream-multi-model/topology.svg)
 
-- One graph and one `Run` hold every stream. Each stream has its own `SimaDecode`, its own model, and its own `Output "results_i"`. A slow model slows only its own stream.
-- `RtspEncodedInput` sends each stream's encoded video to Insight unchanged. The link to the video sender sends every encoded frame, so each result has its frame in Insight. The link waits for the sender, so a sender that falls behind holds back the decoder too. Insight draws every overlay from the metadata.
-- The link into each model keeps the newest decoded frames. Core does not hold each model to the link's in-flight limit here, so the decoder's 12 buffers bound the frames a model holds.
-- `Output "frames_i"` keeps only the newest decoded frame. The pull loop reads it to know that the decoder is sending. The RTSP input feeds only the decoder and the video sender, so Core runs the three as one pipeline.
-- One pull loop reads every output in turn. It turns each result into Insight metadata and sends it on the stream's channel.
-- Decoded frames that arrive with no result for 10 seconds stop the application with an error, because a stalled model would otherwise leave its stream without results and without an error. The application gives the first result 30 seconds, because Core builds the rest of the pipeline on the first frame. A camera that pauses sends no frames, so it may wait without a limit.
+Each stream has its own `SimaDecode`, its own `Model`, and its own `Output` `results_i`, all in one graph and one `Run`. The application pulls each result, turns its tensors into objects, segments, or poses, and the stream's `MetadataSender` sends them to the stream's Insight channel. It also pulls the newest frame from `Output` `frames_i` to watch for a stalled model. If a stream's decoder sends frames and its model returns no result for 10 seconds, or 30 seconds for the first result, the application stops with an error. A paused stream sends no frames, so it can wait without a limit.
+
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. These plain links send every encoded frame, so each result has its frame in Insight, and a sender that falls behind holds back its stream's decoder. The link from each `SimaDecode` to its `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`, so a slow model drops frames of its own stream and does not slow the other streams.
 
 ## Preview
 
@@ -31,14 +28,13 @@ Runs a different YOLO model on each of up to four RTSP cameras. Insight shows ea
 
 ## Prerequisites
 
-- `sima-cli` 2.1.20 or newer ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- One to four RTSP streams, all H.264 or all H.265. Several streams may use the same URL. Each one still gets its own decoder and model.
-- An [Insight](https://developer.sima.ai/software/tools/insight/) host that the DevKit can reach.
-- Source frame rates that fit the decoder. Four 1920x1080@30 streams fit a DevKit. Four 1920x1080@60 H.265 streams exceed what the decoder admits. Lower the rate at the camera, or use fewer streams.
+- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input videos and shows the output. `Configure` names its host and ports.
+- For H.265, the computer that shows Insight needs hardware HEVC decoding.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -52,44 +48,74 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The four default packages come from the [model browser](https://developer.sima.ai/models/). Download and unpack each one:
+The four default models come from the [model browser](https://developer.sima.ai/models/), one per stream. These four are the tested set.
+
+| Stream | Task | ID | Variant | `id` in the `model` entry |
+| --- | --- | --- | --- | --- |
+| 0 | Detection | `yolo11s` | `w8a8` | `yolov8` |
+| 1 | Segmentation | `yolo26s_seg` | `w8a16` | `yolo26-seg` |
+| 2 | Pose | `yolo26m_pose` | `w8a8` | `yolo26-pose` |
+| 3 | Detection | `yolo26m` | `w8a8` | `yolo26` |
+
+The variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format.
+
+Download and unpack the models with `sima-cli` 2.1.20 or newer. The loop downloads every model it lists, so delete from the list each ID that no `model` entry uses. Skip the `yolo26s_seg` commands if no entry uses it:
 
 ```bash
-sima-cli models download --id yolo11s --variant w8a8
-unzip -o models/yolo11s/w8a8/yolo11s_w8a8_default.zip -d models/yolo11s/w8a8
+for id in yolo11s yolo26m_pose yolo26m; do
+  sima-cli models download --id ${id} --variant w8a8
+  unzip -o models/${id}/w8a8/${id}_w8a8_default.zip -d models/${id}/w8a8
+done
 sima-cli models download --id yolo26s_seg --variant w8a16
 unzip -o models/yolo26s_seg/w8a16/yolo26s_seg_w8a16_default.zip -d models/yolo26s_seg/w8a16
-sima-cli models download --id yolo26m_pose --variant w8a8
-unzip -o models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_default.zip -d models/yolo26m_pose/w8a8
-sima-cli models download --id yolo26m --variant w8a8
-unzip -o models/yolo26m/w8a8/yolo26m_w8a8_default.zip -d models/yolo26m/w8a8
 ```
 
-Each download is a ZIP file with the model package and its license. `unzip` puts the model package next to the ZIP file. The packaged `model` entries already point to these four files. A relative `path` starts at the config file, and `../../../../../models/` from `${APP_DIR}/src/common/` is `prebuilt-apps/models/`.
+Each download is a ZIP file with the model package and its license. `unzip` puts the model package, the `_mpk.tar.gz` file, next to the ZIP file. A relative `path` starts at the config file, so the shipped `model` entries already point to these packages:
 
-| Stream | Task | Model package | `id` |
-| --- | --- | --- | --- |
-| 0 | Detection | `models/yolo11s/w8a8/yolo11s_w8a8_mpk.tar.gz` | `yolov8` |
-| 1 | Segmentation | `models/yolo26s_seg/w8a16/yolo26s_seg_w8a16_mpk.tar.gz` | `yolo26-seg` |
-| 2 | Pose | `models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz` | `yolo26-pose` |
-| 3 | Detection | `models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz` | `yolo26` |
+- Stream 0: `../../../../../models/yolo11s/w8a8/yolo11s_w8a8_mpk.tar.gz`
+- Stream 1: `../../../../../models/yolo26s_seg/w8a16/yolo26s_seg_w8a16_mpk.tar.gz`
+- Stream 2: `../../../../../models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz`
+- Stream 3: `../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz`
 
-These four packages are the tested set. Each entry's `id` names its package's task and head layout. The package does not name its decoder. YOLO11 packages carry the YOLOv8 heads, so they take `yolov8`, `yolov8-seg`, or `yolov8-pose`. YOLO26 packages take `yolo26`, `yolo26-seg`, or `yolo26-pose`.
+If the streams fall below the source rate, the MLA (machine learning accelerator) is oversubscribed. Use lighter models or fewer streams.
 
-## Prepare Insight
+## Prepare the Input
 
-In the Insight Web UI, install or pick up to four videos and start one stream per video. Copy their RTSP URLs into `input.source`. Use a host and port the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install one catalog video per stream, each chosen for the model of its stream. Start each at 30 FPS in its own source slot, and copy the RTSP URLs into `input.source` in this order:
+
+1. `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`: a city intersection, for the `yolo11s` detector
+2. `catalog/sj_almaden_street/sj_almaden_street_1080p30_30fps_h264.mp4`: a street corner, for the `yolo26s_seg` segmenter
+3. `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4`: one person exercising, for the `yolo26m_pose` pose model
+4. `catalog/sj_train_cars/sj_train_cars_1080p30_30fps_h264.mp4`: a light-rail crossing from above, for the `yolo26m` detector
+
+For fewer streams, use the first videos of the list. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+
+Every stream uses the same codec, H.264 or H.265. For H.265, use the files of the same names that end in `_hevc.mp4`.
+
+The decoder admits four 1920x1080 streams at 30 FPS. Four 1920x1080 H.265 streams at 60 FPS exceed what it admits. For such streams, lower the rate at the source or use fewer streams.
+
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
+
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
+- If the run stops with `results_<i> output closed unexpectedly`, stream `<i>` ended or dropped. In C++ the message can also name `frames_<i>`. The message names the cause after it when the run reports one. Check that each source slot still plays and that the DevKit reaches its URL, then run again.
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml` and set:
 
-- `input.source`: one RTSP URL per stream. Stream i runs `model` entry i and goes to Insight channel i.
-- `input.codec`: `h264` or `h265`, the same for every stream.
-- `model`: one entry per stream, in `input.source` order. Each entry sets `id` and `path`. A detection or segmentation model also sets `labels`, the class-label file, which the shipped entries take from `support/labels/coco80.txt`. A relative `labels` path starts at the working directory. To run fewer streams, remove the same entries from `input.source` and `model`.
-- `output.insight.host`: the Insight host. Stream i sends video to `video_port_base` + i and results to `metadata_port_base` + i.
-
-`inference.frames` at 0 or less runs until you stop the application.
+- `input.source` holds four placeholders, from `<rtsp-url-1>` to `<rtsp-url-4>`. Set one to four RTSP URLs, one per line, from `Prepare the Input`. Stream `i`, counted from 0, runs `model` entry `i`.
+- `model` holds one entry per stream, in `input.source` order. Each entry sets `id` and `path`, as the table in `Prepare the Model` gives them. A detection or segmentation entry also sets `labels`, the class-label file, which the shipped entries take from `support/labels/coco80.txt`. A pose entry needs none. A relative `labels` path starts at the working directory. To run fewer streams, delete the same entries from `input.source` and `model`.
+- `id` names the task and the head layout of the entry's package, because the package does not name its decoder. YOLO11 packages carry the YOLOv8 heads, so they take `yolov8`, `yolov8-seg`, or `yolov8-pose`. YOLO26 packages take `yolo26`, `yolo26-seg`, or `yolo26-pose`.
+- If boxes appear in about the right places but at the wrong sizes, the entry's `id` does not match its package's heads. Check it against the table in `Prepare the Model`.
+- If the run stops with `stream <i>: model <path> returned no result for 10 s while its decoder sent frames`, the model of stream `<i>` stopped. Check its package and its `id`, then run again. The same message with `30 s` means the model never returned its first result.
+- `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
+- `input.width`, `input.height`, and `input.fps` hold 0, which reads each value from the stream. Set a value only for a stream that does not report it.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i`, counted from 0, sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If a channel shows no video or no results, check `output.insight.host` and the stream's two ports against the ports that Insight listens on. Make sure that no other application sends to the same ports.
+- If the run ends with `[stream <i>] <count> metadata messages dropped`, the network buffer was full and those results did not reach Insight. The run went on without them.
+- If the run ends with a positive `left_out` for a stream, some frames had more results than fit one metadata message, and the application left out the lowest-confidence ones. Lower `inference.max_detections` or raise `inference.min_score`.
+- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl-C. Set a positive number for a run that ends once each stream sent that many results.
 
 ## Run
 
@@ -109,57 +135,6 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Stop the application with `Ctrl-C`.
-
 ## Expected Result
 
-The application prints one line per stream with its model, source, frame size, and Insight ports:
-
-```text
-[stream 0] yolov8 model=../../../../../models/yolo11s/w8a8/yolo11s_w8a8_mpk.tar.gz rtsp=rtsp://<insight-host-ip>:8554/src1 stream=1920x1080@30 insight=<insight-host-ip> video=9000 metadata=9100
-[stream 1] yolo26-seg model=../../../../../models/yolo26s_seg/w8a16/yolo26s_seg_w8a16_mpk.tar.gz rtsp=rtsp://<insight-host-ip>:8554/src2 stream=1920x1080@30 insight=<insight-host-ip> video=9001 metadata=9101
-[stream 2] yolo26-pose model=../../../../../models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz rtsp=rtsp://<insight-host-ip>:8554/src3 stream=1920x1080@30 insight=<insight-host-ip> video=9002 metadata=9102
-[stream 3] yolo26 model=../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz rtsp=rtsp://<insight-host-ip>:8554/src4 stream=1920x1080@30 insight=<insight-host-ip> video=9003 metadata=9103
-```
-
-Open a viewer tab in Insight for each channel. Detection channels show boxes, the segmentation channel shows mask outlines, and the pose channel shows skeletons.
-
-When it stops, the application prints how many results each stream sent. A positive `inference.frames` stops it after that many results per stream. With `inference.frames: 300`:
-
-```text
-[stream 0] processed=300 left_out=0
-[stream 1] processed=300 left_out=0
-[stream 2] processed=300 left_out=0
-[stream 3] processed=300 left_out=0
-```
-
-`left_out` counts the objects, segments, or poses that did not fit their metadata message. The lowest-confidence ones are left out first.
-
-The metadata sender does not wait for a full network buffer. It drops the message instead, and the application then prints the count, such as `[stream 0] 3 metadata messages dropped`.
-
-## Troubleshooting
-
-- `<config> is missing <key>` or `<key> must be <type>` names a key the config lacks or sets to the wrong type. Compare it with the packaged config.
-- `model has 3 entries and input.source has 4`: give `model` one entry per stream.
-- `model[1].id: unknown value` lists the values the application takes. Pick the one for the package's task and family.
-- `<config> is missing model[0].labels`: a detection or segmentation model needs its class-label file.
-- `failed to probe RTSP frame size: <url>` or `failed to probe RTSP frame rate: <url>`: a value left at 0 could not be read. Check that the URL is reachable from the DevKit. For a reachable stream, set the value the message names.
-- `stream <i>: model <path> returned no result for 10 s while its decoder sent frames`: that stream's model stopped. Check its package and its `id`, then start the application again. The same message with `30 s` means the model never returned its first result.
-- Streams fall below the source rate: the MLA is oversubscribed. Use lighter packages or fewer streams.
-- Boxes appear in about the right places but at the wrong sizes: the entry's `id` does not match the package's heads. Check it against the table above.
-- A positive `left_out` at exit: a frame's results did not fit one message. Lower `inference.max_detections` or raise `inference.min_score`.
-- No video or results in Insight: check the Insight host and the UDP ports. Make sure no other application sends to the same ports.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`, with the object metadata in `src/cpp/utils/insight_metadata.cpp` and the result deadline in `src/cpp/utils/pending_results.cpp`
-- Python source: `src/python/main.py`, with the object metadata in `src/python/utils/insight_metadata.py` and the result deadline in `src/python/utils/pending_results.py`
-- Shared config: `src/common/config.yaml`
-- Class labels: `support/labels/coco80.txt` in `prebuilt-apps/`, shared with the other examples that score the same classes
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle. `main.py` finds it in a folder above itself. Their C++ reference source is in `support/cpp/sima_examples/`.
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`. The installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video, with boxes on a detection channel, mask outlines on the segmentation channel, and skeletons on the pose channel. When it stops, the application prints `[stream <i>] processed=<count> left_out=<count>` for each stream.
