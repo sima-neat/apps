@@ -74,12 +74,12 @@
 <text x="164.2" y="521.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Y plane as gray frame</text>
 <rect x="28" y="610" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
 <text x="164.2" y="637.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="164.2" y="653.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">SuperPoint</text>
+<text x="164.2" y="653.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">SuperPoint Open</text>
 <rect x="28" y="734" width="272.5" height="60" rx="8" fill="#D1CEE6"/>
 <text x="164.2" y="769.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Pair live with reference</text>
 <rect x="28" y="858" width="272.5" height="60" rx="8" fill="#A4CC2D"/>
 <text x="164.2" y="885.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Model</text>
-<text x="164.2" y="901.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">LightGlue or SuperGlue</text>
+<text x="164.2" y="901.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#0b1220">LightGlue (SiMa)</text>
 <rect x="28" y="982" width="272.5" height="60" rx="8" fill="#D1CEE6"/>
 <text x="164.2" y="1017.2" text-anchor="middle" font-family="Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#0b1220">Keep mutual best matches</text>
 <rect x="388.5" y="982" width="272.5" height="60" rx="8" fill="#D1CEE6"/>

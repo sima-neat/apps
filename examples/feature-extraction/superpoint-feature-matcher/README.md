@@ -6,15 +6,15 @@
 | --- | --- |
 | Category | feature-extraction |
 | Difficulty | Advanced |
-| Tags | superpoint, lightglue, superglue, feature-matching, rtsp, usb-camera, mipi-camera |
+| Tags | superpoint-open, lightglue, feature-matching, rtsp, http, usb-camera, mipi-camera, insight |
 | Languages | C++, Python |
 | Status | experimental |
 | Binary Name | superpoint-feature-matcher |
-| Model | superpoint, lightglue_superpoint, superglue_outdoor |
+| Model | superpoint_open (w8a8), lightglue_sima (w8a8) |
 
 ## Concept
 
-Matches each live frame's SuperPoint keypoints to a reference frame with LightGlue or SuperGlue and sends both frames, joined by colored match lines, to Insight.
+Matches SuperPoint Open keypoints of a live video to a reference frame with LightGlue (SiMa) and shows both frames in Insight, joined by one line per match.
 
 ![superpoint-feature-matcher graph topology (RTSP)](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology.svg)
 
@@ -24,32 +24,26 @@ Matches each live frame's SuperPoint keypoints to a reference frame with LightGl
 
 ![superpoint-feature-matcher graph topology (MIPI)](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/topology-mipi.svg)
 
-The first frame with 512 keypoints becomes the reference, on the left. Every later frame runs SuperPoint, then the selected matcher compares its keypoints with the reference's. Insight receives the reference beside the live frame, with one line per match, a dot at each end, colored from red (weak) to green (strong). Frames where SuperPoint finds fewer than 512 keypoints are shown without lines, because both matchers take exactly 512.
+For every input, the first frame with 512 keypoints becomes the reference. SuperPoint Open finds the keypoints of each later frame, and LightGlue (SiMa) matches them to the reference. LightGlue (SiMa) takes exactly 512 keypoints per image, so a frame with fewer is shown without match lines and counts as `skipped` in the summary line. SiMa.ai fine-tuned LightGlue (SiMa) for drone images of an airfield, so it may match less accurately on other scenes.
 
-The application runs two Neat graphs and two models:
+`RtspDecodedInput` receives and decodes an RTSP stream. `HttpMjpegDecodedInput` does the same for an HTTP or HTTPS MJPEG stream. For a USB camera, `UsbCameraInput` captures JPEG frames and `SimaDecode` decodes them. For a MIPI camera, `CameraInput` delivers frames that need no decoding.
 
-1. The source graph decodes RTSP, HTTP MJPEG, USB, or MIPI video into frames.
-2. SuperPoint reads each frame's luma plane and returns 512 keypoints with descriptors. It keeps keypoints that score above 0.005, not the 0.0005 LightGlue's extractor uses, so the CPU decode takes about 14 ms per frame instead of about 70 ms. The best 512 keypoints are the same; a frame with too little texture to reach 512 above 0.005 is skipped.
-3. LightGlue or SuperGlue scores every pair of reference and live keypoints.
-4. The CPU keeps mutual best pairs above the match threshold. SuperGlue first runs its Sinkhorn iterations on the CPU.
-5. The CPU joins the two frames and draws the matches in NV12, the encoder's own format, so the output graph only encodes it to H.264 for Insight.
+The application draws the matches directly on the NV12 frames and pushes the joined frame through `Input` to a `VideoSender` that takes raw frames and encodes them as H.264. This saves a conversion to BGR and back. For SuperPoint Open, the application sets `preprocess.kind = Image` and `ResizeMode::Stretch`, so the `Model` accepts frames of any size up to the stream's resolution and the application needs no resize code. With `BoxDecodeType::SuperPoint` and `SuperPointProfile::MagicLeapDemoV1`, the `Model` returns keypoints and descriptors instead of raw output tensors.
 
 ## Preview
 
-![Desk keypoints matched between a reference frame and a live frame](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/image.png)
+![Aerial keypoints matched between a reference frame and a live frame](../../../portal/assets/examples/feature-extraction/superpoint-feature-matcher/image.png)
 
 ## Prerequisites
 
-- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix
-  DevKit, or in a Neat SDK container paired with it.
-- Neat Library with SuperPoint BoxDecode support.
-- Insight serving an RTSP or HTTP MJPEG source, or a USB or MIPI camera on the DevKit, and Insight
-  receiving the output stream.
-- The three model packages installed below.
+- `sima-cli` 2.1.20 or newer ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
+- The Neat Library on the DevKit. `Install Apps` offers to install it.
+- An input: an RTSP stream in H.264, H.265, or MJPEG, or an HTTP or HTTPS MJPEG stream. A USB (UVC) camera with MJPEG modes or a MIPI camera, connected to the DevKit, works too.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It shows the output and can stream the RTSP or HTTP input. `Configure` names its host and port.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -63,42 +57,68 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-| Model | Role | Source |
+The example needs two models from the [model browser](https://developer.sima.ai/models/): `superpoint_open` finds the keypoints, and `lightglue_sima` matches them. The default variant of both is `w8a8`, which stores the weights and the activations as 8-bit integers. Download and unpack both with `sima-cli` 2.1.20 or newer:
+
+```bash
+sima-cli models download --id superpoint_open --variant w8a8
+unzip -o models/superpoint_open/w8a8/superpoint_open_w8a8_default.zip -d models/superpoint_open/w8a8
+sima-cli models download --id lightglue_sima --variant w8a8
+unzip -o models/lightglue_sima/w8a8/lightglue_sima_w8a8_default.zip -d models/lightglue_sima/w8a8
+```
+
+Each download is a ZIP file with the model package and its license. SuperPoint Open is under the MIT license and LightGlue (SiMa) is under Apache-2.0. `unzip` puts each model package next to its ZIP file.
+
+| ID | Variants | Role |
 | --- | --- | --- |
-| `superpoint_w8a8_mpk.tar.gz` | Keypoints and descriptors | Model registry `superpoint`, variant `w8a8` |
-| `lightglue_superpoint_w8a8_mpk.tar.gz` | Default matcher | Model registry `lightglue_superpoint`, variant `w8a8` |
-| `superglue_outdoor_w16a16_mpk.tar.gz` | Alternative matcher | Model registry `superglue_outdoor`, variant `w16a16` |
+| `superpoint_open` | `w8a8`, `w8a16`, `w16a16` | Default (`w8a8`), keypoints and descriptors |
+| `lightglue_sima` | `w8a8`, `w8a8_mixed` | Default (`w8a8`), matcher |
 
-```bash
-sima-cli models download --id superpoint --variant w8a8 -o models
-sima-cli models download --id lightglue_superpoint --variant w8a8 -o models
-sima-cli models download --id superglue_outdoor --variant w16a16 -o models
-```
+`w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. `w8a8_mixed` is `w8a8` with parts of the model in BF16.
 
-Each download is a ZIP in `models/<model>/<variant>/`. Unpack the package inside it there, at the path `config.yaml` already names:
+The shipped `path` of each `model` entry already names the package that the commands above unpack:
 
-```bash
-unzip -o models/superpoint/w8a8/superpoint_w8a8_default.zip -d models/superpoint/w8a8
-unzip -o models/lightglue_superpoint/w8a8/lightglue_superpoint_w8a8_default.zip -d models/lightglue_superpoint/w8a8
-unzip -o models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_default.zip -d models/superglue_outdoor/w16a16
-```
+- `superpoint_open`: `../../../../../models/superpoint_open/w8a8/superpoint_open_w8a8_mpk.tar.gz`
+- `lightglue_sima`: `../../../../../models/lightglue_sima/w8a8/lightglue_sima_w8a8_mpk.tar.gz`
 
-Only the matcher that the second `model` entry names must be present.
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages in this README leave out. If the run prints `model[<index>].path does not exist: <path>`, run the download and `unzip` commands of that model again. Index 0 is `superpoint_open` and index 1 is `lightglue_sima`. Check that its `path` names the `_mpk.tar.gz` file, not the ZIP file.
+
+## Prepare the Input
+
+[Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream. No catalog video fits, because LightGlue (SiMa) was tuned for aerial footage of the ground. Use an H.264, H.265, or MJPEG aerial video of a textured scene, up to 1080p, in which the camera moves and part of the first view stays visible. In the Insight Web UI, add the video under **Media Sources**, assign it under **Streaming Sources**, and start it at its own frame rate. Copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. For the HTTP MJPEG input, start an MJPEG stream and copy its HTTP URL instead. For a USB or MIPI camera, `Configure` says how to find the camera and its modes.
+
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report its size or rate, set the keys that the message names.
+- If an HTTP run prints `could not read the frame rate of <url>; set input.fps`, check the URL from the DevKit. If the stream plays, set `input.fps` to its rate.
+- If the run stops with `no frame arrived from input.source: none for 20000 ms`, check that the stream still plays or that the camera is connected, then run again. When the source closes or fails and reports a cause, Python prints that cause in place of `none for 20000 ms`. C++ prints `frame output closed unexpectedly: <cause>` or `failed to pull frame: <cause>` instead.
+- If the run starts but prints nothing and Insight shows no video, no frame with 512 keypoints has arrived yet. Point the camera at a scene with more texture, or use another video.
 
 ## Configure
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input stream and show the joined frames. Install a video from the Insight catalog under **Media Sources**, such as San Jose Highway 4, or upload a clip of your own. Then assign it under **Streaming Sources** and start the source. Matches follow the view best on a textured scene filmed by a moving camera, such as a handheld clip of a desk.
+Open `${APP_DIR}/src/common/config.yaml`. The shipped `input.type: rtsp` reads one RTSP stream. Set:
 
-Open `${APP_DIR}/src/common/config.yaml`. Set `input.type`, `input.source`, and `output.insight.host`. The comments at `input.type` list the keys each input type reads.
+- `input.source` holds `rtsp://<rtsp-source-ip>:<port>/<stream-name>`. Set it to the RTSP URL from `Prepare the Input`.
+- `input.codec` holds `h264`. Set it to the codec of the stream: `h264`, `h265`, or `mjpeg`.
+- `input.width`, `input.height`, and `input.fps` hold `0`, so the application reads each value from the stream. Set a value only for a stream that does not report it.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`. Set it to the video port of Insight channel 0, the start of the `videoUDP` range that `neat --json` reports. To show the video on another channel, add the channel's number to the port.
+- If the run prints a line that starts with `source=` but Insight shows no video, check `output.insight.host` and `output.insight.video_port_base`.
+- If the video in Insight looks blocky, raise `output.insight.bitrate_kbps`.
+- If the run stops with `<width>x<height> at <fps> fps and <bitrate> kbit/s exceeds H.264 level 5.2`, the joined frame is too large to encode. It is twice as wide as the source, for every input type. Use a source of 1080p or smaller, a lower frame rate, or a lower `output.insight.bitrate_kbps`.
+- If too few match lines appear, lower `app.match_threshold`. If lines join points that do not belong together, raise it.
+- `inference.frames` holds `0`, so the run goes on until you stop it with Ctrl+C. Set a positive number of frames for a run that ends by itself.
+- To save joined frames as JPEG files, set `output.dir` to a folder and `output.save_every` to `<n>` to save every `<n>`th frame.
+- For an HTTP or HTTPS MJPEG stream, set `input.type: http` and `input.source` to its URL. Add `ssl_strict: true` under `app:`, or `ssl_strict: false` only for a server with a self-signed certificate.
 
-- The second `model` entry selects the matcher: `id: lightglue`, or `id: superglue` with its path and `app.match_threshold: 0.2`. A relative model path starts at the config file.
-- An RTSP source takes H.264, H.265, or MJPEG. Set `input.fps` for an MJPEG stream that does not report a frame rate.
-- A USB camera needs its stable ID in `input.source` and one of its MJPEG modes in `input.width`, `input.height`, and `input.fps`. List them on the DevKit with `python3 -c "import pyneat; print(pyneat.usb_camera_ids())"` and `v4l2-ctl -d /dev/video<N> --list-formats-ext`.
-- A MIPI camera takes a libcamera name from `cam -l` in `input.source`, or `""` for the default camera, and a mode the sensor supports.
-- `inference.frames: 0` runs until Ctrl-C. Set `output.dir` and `output.save_every` to also save every Nth joined frame as a JPEG.
+To find a USB or MIPI camera, run these commands on the DevKit. They list the USB camera IDs, the modes of each USB camera, and the MIPI cameras:
 
-The output frame is twice the source width. Sources up to 1080p are supported, and their joined
-frame is encoded at H.264 level 5.1 when it exceeds level 4.0.
+```bash
+source ~/pyneat/bin/activate
+python3 -c "import pyneat; print(pyneat.usb_camera_ids())"
+for dev in /dev/video*; do v4l2-ctl -d "$dev" --list-formats-ext; done
+cam -l
+```
+
+- For a USB camera, set `input.type: usb` and `input.source` to the camera's ID. Set `input.width`, `input.height`, and `input.fps` to one of the camera's MJPEG modes.
+- For a MIPI camera, set `input.type: mipi` and `input.source` to a camera name from `cam -l`, or to `""` for the default camera. Set `input.width`, `input.height`, and `input.fps` to a mode the sensor supports.
 
 ## Run
 
@@ -118,42 +138,6 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-Both implementations print the source, the stream size, the matcher, and the Insight endpoint at
-start, then stream the joined frames to Insight.
-
 ## Expected Result
 
-When the run ends, the application prints one summary line:
-
-```text
-frames=300 matched=297 skipped=3 average_matches=48.6 inlier_ratio=0.50 output_fps=31.9 video_sender=<insight-host>:9000
-```
-
-- `matched` counts frames with 512 keypoints, and `skipped` the rest.
-- `average_matches` is the mean number of lines per matched frame. It falls as the live view moves away from the reference.
-- `inlier_ratio` is the share of matches consistent with one camera motion, sampled every tenth frame. A static scene gives values near 1.
-- `output_fps` is the rate of frames sent to Insight.
-
-On a DevKit, both implementations keep up with 30 FPS streams up to 1080p and with 60 FPS H.264 and H.265 streams at 720p when matching with LightGlue. A 1080p MJPEG stream at 60 FPS reaches about 36 to 40 frames per second in Python and 45 to 56 in C++. SuperGlue sends 24 to 32 frames per second from a 720p stream.
-
-## Troubleshooting
-
-- The run waits until a frame with 512 keypoints arrives. Point the camera at a textured scene.
-- `could not read the frame rate` means the stream does not report one. Set `input.fps`.
-- Confirm the selected matcher's package exists at its configured path.
-- Confirm Insight is reachable at the configured host and UDP video port.
-- Set `inference.frames: 30` for a short smoke run.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
-- Shared config: `src/common/config.yaml`
-
-The packaged C++ source is an implementation reference. Run the executable under
-`src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the
-[Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+The Insight channel that `output.insight.video_port_base` selects shows the reference frame on the left and the live frame on the right, with one line per match, from red for a low score to green for a high score. When the run stops, it prints `frames=<frames> matched=<matched> skipped=<skipped> average_matches=<matches> inlier_ratio=<ratio> output_fps=<fps> video_sender=<host>:<port>`, where `<matches>` is the average number of lines per matched frame and `<ratio>` is the share of matches that fit one camera motion. When saving is on, `output.dir` holds one `frame_<nnnnnn>.jpg` per saved frame.
