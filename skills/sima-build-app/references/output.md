@@ -91,10 +91,11 @@ Choose the sender by what the video is. Then open
 - **Frames the application draws on:** keep the decoder's NV12 and draw on it, on the luma
   rows and at half the coordinates on the interleaved chroma rows. Push the frame to the
   `FromRaw` sender as an NV12 tensor in the encoder's layout: row pitch rounded up to 64 bytes
-  and plane rows rounded up to 8. `Tensor.from_numpy` and `Tensor::from_cv_mat` do not
-  describe NV12 planes, so set `planes` (Y, then UV at `pitch * rows`), `shape`, and
-  `strides_bytes` before `.cvu()`, as `encoder_tensor` in the `superpoint-feature-matcher`
-  example does. A BGR frame needs a `ColorConvert` to NV12 with
+  and plane rows rounded up to 8. Set `planes` (Y, then UV at `pitch * rows`), `shape`, and
+  `strides_bytes` before `.cvu()` whenever padding is added, and for any NV12 frame on Neat Core
+  0.6.2 (where `Tensor.from_numpy` and `Tensor::from_cv_mat` do not describe NV12 planes), as
+  `encoder_tensor` in the `superpoint-feature-matcher` example does. A BGR frame needs a
+  `ColorConvert` to NV12 with
   `ImageSurfaceLayout::EncoderNv12` instead, which runs on the EV74 beside the model's
   preprocessing: at 3840x1080 the sender ran at 50 frames per second with it and 62 with NV12
   pushed directly.

@@ -129,8 +129,8 @@ that meets the application's throughput and input drop requirements.
 `decoder_input_buffers`, and `decoder_tuning`.
 
 A model runner fed from its own thread overlaps its stages when `RunOptions::queue_depth` lets it
-hold more than one frame. In the `superpoint-feature-matcher` example, SuperPoint took 11.6 ms per
-frame with one frame in flight and 7.4 ms with two.
+hold more than one frame, so preprocessing, inference, and postprocessing do not wait on each
+other.
 
 ## CPU threads in Python
 
@@ -141,12 +141,14 @@ When per-thread CPU use shows OpenCV or BLAS worker threads competing with the p
 
 When a keypoint model such as SuperPoint feeds a matcher that takes a fixed number of keypoints,
 and per-stage timing shows the CPU keypoint decode as the slowest stage, raise the score
-threshold the decode keeps candidates above. On a DevKit with 640x480 camera frames, SuperPoint's
-reference threshold of 0.0005 kept over 16,000 candidates and took about 70 ms per frame on one
-thread. At 0.005 the decode took about 14 ms and returned the same best 512 keypoints. A higher
-threshold leaves fewer candidates on a frame with little texture, so check how many frames fall
-short of the keypoint count the matcher needs, and skip or report those frames. The
-`superpoint-feature-matcher` example sets `SCORE_THRESHOLD` this way.
+threshold the decode keeps candidates above. On a DevKit with `superpoint_open`
+(`MagicLeapDemoV1`), raising the threshold from 0.0005 to 0.005 lowered extraction from about
+19 ms to 13 ms per frame on 1280x720 aerial video (and from about 17 ms to 12 ms on 640x480
+indoor video), while returning the same best 512 keypoints whenever both thresholds found 512.
+On low-texture frames of the aerial video, 0.005 left fewer than 512 candidates and skipped frames
+that 0.0005 kept. Other weights give other scores, so compare the best keypoints and skipped-frame
+count at both thresholds on your own frames before you raise it for another model, and skip or
+report frames that fall short of the keypoint count the matcher needs.
 
 ## Draw many lines
 
