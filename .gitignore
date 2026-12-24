@@ -23,5 +23,6 @@ portal/public/catalog.json
 portal/public/example-assets/
 neat-apps-runtime/
 prebuilt-apps/
+staged-apps/
 docs/*
 .vscode/*

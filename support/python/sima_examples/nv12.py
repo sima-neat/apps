@@ -1,7 +1,7 @@
 """Read the planes of a decoded NV12 frame on the host, and convert the frame to RGB.
 
 C++ reads the same planes with no copy through `Tensor::map_nv12_read()`, as
-support/cpp/sima_examples/example_utils.h `nv12_to_bgr` and `nv12_to_rgb` do.
+support/cpp/sima_examples/example_utils.h `nv12_to_bgr` does.
 """
 
 from __future__ import annotations

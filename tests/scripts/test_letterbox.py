@@ -1,4 +1,4 @@
-"""Contract tests for support/python/sima_examples/letterbox.py; the face recognizer's C++ unit
+"""Contract tests for support/python/sima_examples/letterbox.py; the face detector's C++ unit
 test checks letterbox.h. The cases skip without numpy, as in the contract job."""
 
 from __future__ import annotations

@@ -18,25 +18,15 @@ Runs one YOLO26 detector across 20, 30, or 60 RTSP streams and sends synchronize
 
 ![high-density-multi-stream-object-detector graph topology](../../../portal/assets/examples/object-detection/high-density-multi-stream-object-detector/topology.svg)
 
-Unlike the general multi-stream detector, this application tunes the pipeline for high stream counts.
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared YOLO26 `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`, which keeps only the newest frame of each stream. The application pulls the model's results from its `Output`, makes boxes from the tensor, and the stream's `MetadataSender` sends them to that stream's Insight channel.
 
-Each RTSP source is depacketized once, then Core fuses two branches into the same source pipeline: the encoded video to `VideoSender`, and the decode to the shared YOLO26 detector, whose timestamped metadata goes to the stream's channel.
+The three profiles run the same application and model:
 
-The application expresses this fan-out with ordinary `Graph::connect()` and starts it with ordinary `Graph::build()`. Core fuses the eligible topology internally. `VideoSender` consumes the read-only encoded access unit before the decoder, so the application does not open a second RTSP session, copy a decoded EV buffer, run an encoder, or shuttle encoded frames through appsink/appsrc. The UDP sender uses `async=false` so its sink cannot hold the shared live pipeline in `PAUSED` while waiting for preroll from every stream. The encoded edge is a plain link. Core drops no frame before the sender, so each metadata message has its frame in Insight unless the network loses the RTP packets. A slow Insight channel can hold back that stream's source and decoder.
-
-`inference.max_inflight_per_stream` and `inference.max_inflight_total` bound raw decoder-backed frames admitted to the shared detector. The 20- and 60-stream profiles use a total limit of eight; the 30-stream profile uses 30 so one aggregate frame interval can be admitted without an unbounded queue. The realtime mux retains only the latest pending frame for each stream.
-
-Detection metadata is sent with nonblocking UDP. Its `timestamp`, the frame's presentation time in milliseconds, is what Insight matches to the video frame before WebRTC forwarding. Keep one active viewer while validating metadata, as described below.
-
-The three checked-in profiles use the same application and model:
-
-| Config | Streams | Source resolution and FPS | Target FPS per channel |
-| --- | ---: | --- | ---: |
-| `config.yaml` | 20 | 1280×720 at 30 or 29.97 FPS, detected from the source | Source rate |
-| `config-30x720p20fps.yaml` | 30 | 1280×720 at 20 FPS | 20 FPS |
-| `config-60x720p10fps.yaml` | 60 | 1280×720 at 10 FPS | 10 FPS |
-
-The target rate applies to both Insight video and detection metadata after startup. Each profile needs about 600 aggregate FPS, and none is yet validated to sustain its target: a C++ run of the 30-stream profile measured 18.6 to 20.2 FPS per channel.
+| Config | Streams | Source FPS |
+| --- | ---: | --- |
+| `config.yaml` | 20 | Read from the stream, such as 30 or 29.97 |
+| `config-30x720p20fps.yaml` | 30 | 20 |
+| `config-60x720p10fps.yaml` | 60 | 10 |
 
 ## Preview
 
@@ -44,19 +34,14 @@ The target rate applies to both Insight video and detection metadata after start
 
 ## Prerequisites
 
+- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
 - A Modalix DevKit compatible with the selected Apps release, with the decoder service running.
-- An [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the DevKit.
-- 20, 30, or 60 H.264 or H.265 RTSP sources matching `input.codec` and the selected profile.
-- For H.265, the computer running the Insight viewer must support hardware HEVC decoding; Chromium does not provide a software decoder fallback for WebRTC H.265.
-- H.265 playback in Chrome on macOS renders, but is not stable. Chrome's WebRTC HEVC decoder can stop producing frames mid-stream and fall back to a null decoder that discards what follows, at which point the tile stalls until the viewer reconnects it.
-- Constant source frame rate, 1280×720 resolution, no B-frames in the selected codec, and a short, regular IDR interval. The validated sources use one IDR per second.
-- The `yolo26n` model, variant `w8a8`, from the [model browser](https://developer.sima.ai/models/), and `sima-cli` 2.1.20 or newer to download it.
-
-The application starts all source graphs together. Start every RTSP publisher before starting the application.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input videos and shows the output. `Configure` names its host and ports.
+- For H.265, the computer that shows Insight needs hardware HEVC decoding.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -70,39 +55,36 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The application uses the YOLO26 nano detection model, `yolo26n`, with the `w8a8` variant, which stores weights and activations as 8-bit integers. Download it and unpack it:
+The application uses the YOLO26 nano detection model, `yolo26n`, with the `w8a8` variant, which stores weights and activations as 8-bit integers. Find it in the [model browser](https://developer.sima.ai/models/). Download it with `sima-cli` 2.1.20 or newer, and unpack it:
 
 ```bash
 sima-cli models download --id yolo26n --variant w8a8
 unzip -o models/yolo26n/w8a8/yolo26n_w8a8_default.zip -d models/yolo26n/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, next to the ZIP file. The application reads only the `.tar.gz` file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, next to the ZIP file. `model.path` in each profile's config under `${APP_DIR}/src/common/` holds `<model-path>`. Set it to `../../../../../models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz`, because a relative `model.path` starts at the config file.
 
-Set `model.path` in the selected config to that `.tar.gz` file, not to the ZIP file.
+If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
-A relative `model.path` resolves from the config file, not from `prebuilt-apps/`.
-A bare `models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz` therefore points at
-`${APP_DIR}/src/common/models/yolo26n/w8a8/` and fails with
-`ModelPack: invalid_archive: archive path does not exist`. Use an absolute path
-to the file downloaded above.
+## Prepare the Input
 
-Print it from `prebuilt-apps/`:
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. Use a video with:
 
-```bash
-echo "$(pwd)/models/yolo26n/w8a8/yolo26n_w8a8_mpk.tar.gz"
-```
+- 1280×720 frames
+- H.264, or H.265 when `input.codec` is `h265`
+- a constant frame rate
+- no B-frames
+- a short, regular IDR interval
 
-Then set that value as `model.path` in the selected config. Change only that
-line. `model.labels` resolves from `prebuilt-apps/`, so its packaged value needs no change.
+In the Insight Web UI, install the profile's video from the catalog:
 
-## Prepare Insight
+- `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4` at 30 FPS for `config.yaml`
+- `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`
+- `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render each output channel. Install videos directly from the Insight catalog or through YouTube support. In the Insight Web UI, start the required streams and copy their RTSP URLs into `input.source`. One stream URL may repeat in every entry, so a single Insight stream can feed all 20, 30, or 60 channels. Use the host and UDP port ranges reported by `neat` for the output settings. Use a host and published port that the target can reach, not `localhost` and not an address only Insight's own machine can resolve. Verify the URL from the target before running.
+For H.265, use the file of the same name that ends in `_hevc.mp4`. Start the video, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. The application starts all streams together, so start every stream before you run it. If channels do not start, check that every stream was reachable before the start, and restart the application after you restart a stream.
 
-Verify each source before starting the application. A Modalix DevKit does not
-ship `ffprobe`, so run this from the machine hosting the sources or from any
-workstation with FFmpeg installed:
+Check each stream before the run. A Modalix DevKit does not ship `ffprobe`, so run this from the machine that hosts the streams or from any computer with FFmpeg:
 
 ```bash
 ffprobe -v error \
@@ -112,98 +94,62 @@ ffprobe -v error \
   <rtsp-url>
 ```
 
-The result must report the codec selected by `input.codec`, `1280x720`, the selected profile FPS, and no B-frames. Using a different source FPS changes the output rate and is not the documented profile.
+The result must report the codec that `input.codec` names, `1280x720`, the profile's FPS, and `has_b_frames=0`.
+
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
+
+- If the run prints `every input.source stream needs the same frame size, because the streams share one model: <url> is <width>x<height>, <url> is <width>x<height>`, use streams of one size.
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
 
 ## Configure
 
-Choose one config under `${APP_DIR}/src/common/` and edit:
+Open the profile's config under `${APP_DIR}/src/common/` and set:
 
-- `model.path`
-- every entry under `input.source`
-- `output.insight.host`
-- `input.codec`: `h264`, the validated default, or `h265`
-- `input.width`, `input.height`, and `input.fps`: leave each at 0 to read it from every source, so sources of another size need no config change. Every source must have the same frame size, because the streams share one model. The 30- and 60-stream configs set `input.fps` to their profile's rate. Set a size only for a source that does not report one.
-
-Insight channel and port mapping is deterministic:
-
-```text
-channel index: 0 .. stream_count - 1
-video port:    9000 + channel index
-metadata port: 9100 + channel index
-```
+- `input.source` holds one placeholder per stream, from `<rtsp-url-1>` to `<rtsp-url-20>`, `<rtsp-url-30>`, or `<rtsp-url-60>`. Set each entry to an RTSP URL from `Prepare the Input`.
+- `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
+- `input.width` and `input.height` hold 0, which reads each value from the stream. `input.fps` holds 0 in `config.yaml`, 20 in `config-30x720p20fps.yaml`, and 10 in `config-60x720p10fps.yaml`.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i`, counted from 0, sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If a channel shows no video or no boxes, check `output.insight.host` and the stream's two ports against the ports that Insight listens on.
+- If boxes come and go while the video plays, keep one Insight viewer open, because Insight shows the metadata to one viewer at a time.
+- If a stream's last line reads `stream <i>: <count> metadata messages dropped`, the socket buffer was full and those boxes did not reach Insight. The run went on without them.
 
 ## Run
 
-Set the example and selected profile from the `prebuilt-apps/` root:
+Pick the profile's config. The 20-stream profile uses `config.yaml`:
 
 ```bash
-APP_DIR=examples/object-detection/high-density-multi-stream-object-detector
-APP=./${APP_DIR}/src/cpp/pre-built/high-density-multi-stream-object-detector
 CONFIG="$APP_DIR/src/common/config.yaml"
 ```
 
-Use one of the named configs for the larger profiles:
+For 30 streams, use this config instead:
 
 ```bash
 CONFIG="$APP_DIR/src/common/config-30x720p20fps.yaml"
+```
+
+For 60 streams, use this config instead:
+
+```bash
 CONFIG="$APP_DIR/src/common/config-60x720p10fps.yaml"
 ```
 
-Run the C++ application:
+### C++
 
 ```bash
-"$APP" --config "$CONFIG"
+./${APP_DIR}/src/cpp/pre-built/high-density-multi-stream-object-detector --config "$CONFIG"
 ```
 
-Run the Python implementation with the same config:
+### Python
 
 ```bash
 source ~/pyneat/bin/activate
-python3 -m pip install -r "$APP_DIR/src/python/requirements.txt"
-python3 "$APP_DIR/src/python/main.py" --config "$CONFIG"
+pip install -r ${APP_DIR}/src/python/requirements.txt
+python3 ${APP_DIR}/src/python/main.py --config "$CONFIG"
 ```
 
-Stop the application with `Ctrl-C`.
-
-Use one active Insight viewer while validating metadata. Insight currently has a single-viewer metadata rendering limitation; multiple simultaneous viewers can make box delivery appear intermittent even when the application is advancing normally.
+The run goes on until you stop it with Ctrl-C.
 
 ## Expected Result
 
-- Every configured Insight channel receives live video.
-- Detection boxes appear on the matching channel.
-- Video and metadata approach the source cadence for 20 streams, 20 FPS for 30 streams, or 10 FPS for 60 streams. See the profile table for the measured rate.
-- Metadata messages the nonblocking sender drops are counted per stream and reported when the application stops.
-- `Ctrl-C` closes the graph and exits cleanly.
-
-If channels do not start, confirm that every publisher was already reachable and that the configured source caps match the selected profile. Restart the application after restarting the publishers.
-
-## Troubleshooting
-
-- `ModelPack: invalid_archive: archive path does not exist` at run time means
-  `model.path` resolved from the config file rather than from `prebuilt-apps/`.
-  Use the absolute path printed in Prepare the Model.
-- `<config> is missing <key>` or `<key> must be <type>` names a key the config
-  lacks or sets to the wrong type. Compare it with the packaged config.
-- `failed to probe RTSP frame size: <url>` or `failed to probe RTSP frame rate: <url>`
-  appears when a value left at 0 cannot be read: the source is unreachable from the
-  board, or it does not report that value. Verify the URL from the board itself; the
-  URL Insight displays is not always reachable from the target. For a reachable source,
-  set the value the message names.
-- `every input.source stream needs the same frame size` names two sources whose
-  sizes differ. Use sources of one size, because the streams share one model.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- Python implementation: `src/python/main.py`
-- Default 20-stream profile: `src/common/config.yaml`
-- 30-stream profile: `src/common/config-30x720p20fps.yaml`
-- 60-stream profile: `src/common/config-60x720p10fps.yaml`
-- Class labels: `support/labels/coco80.txt` in `prebuilt-apps/`, shared with the other examples that score the same classes
-- Helpers shared with other examples, with no Neat API calls: `support/python/sima_examples/` in `prebuilt-apps/`, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md). The 20-, 30-, and 60-stream profiles still require Modalix, live RTSP publishers, and Insight for runtime validation.
+Insight shows one channel per `input.source` entry. The first channel is the one that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video with a box and a class label on each detected object.

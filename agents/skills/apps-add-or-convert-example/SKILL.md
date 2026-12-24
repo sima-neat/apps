@@ -34,7 +34,7 @@ finish the independent checks and record what remains unverified.
    the config struct, config checks, and `--validate-config-only` from the application.
    Load every shipped config in the unit tests.
 4. Write `main` as `agents/coding-style.md` "Flow" and "Graph topology" describe. Check each
-   option against its page in `skills/sima-application-builder/references/core-api/` and the
+   option against its page in `skills/sima-build-app/references/core-api/` and the
    Core header, as `agents/rules.md` "Skills and Core API pages" says. Correct pages that
    disagree with the header and remove assignments that restate defaults.
 5. Place every other piece of code as `agents/rules.md` "Where code goes" decides. Use a public
@@ -45,10 +45,13 @@ finish the independent checks and record what remains unverified.
    config reader makes. Inline a helper that has one caller and hides nothing. Identify who
    needs each remaining function and option.
 7. Write the tests with `agents/skills/apps-write-example-tests/SKILL.md`.
-8. Update the README for every changed key, argument, and output, in the sections and order
+8. Write the README with `agents/skills/apps-write-readme/SKILL.md`, in the sections and order
    `CONTRIBUTING.md` "README Contract" sets, and draw or update the graph topology image in
-   `Concept` with `agents/skills/apps-draw-topology-image/SKILL.md`. Change only the lines the
-   change affects. Check the image against every part and link `main` connects.
+   `Concept` with `agents/skills/apps-draw-topology-image/SKILL.md`. For a new example or a
+   conversion, apply the skill to the whole README. For a later change to an example added or
+   converted earlier, change only the lines that each changed key, argument, and output
+   affects, and mark only the sentences in those lines. Check the image against every part
+   and link `main` connects.
 9. List what the work taught, and place each lesson as `agents/rules.md` "Skills and Core API
    pages" describes. Write each lesson, briefly and generally, in the one file that owns it.
    If there are none, record
@@ -56,11 +59,20 @@ finish the independent checks and record what remains unverified.
 
 ## Verify the result
 
-1. Build in the Palette SDK, run the unit and end-to-end tests in both languages on a Modalix
-   DevKit with the commands in `CONTRIBUTING.md` "Run one example's tests", install the
-   branch package with `sima-cli neat install apps@<branch>`, and follow the installed
-   README. Record each result in the pull request. Mark missing evidence `not verified`.
-2. Review the full diff against the pull request's target branch in a fresh session or
+Put steps 1 to 4 in the plan you show the user, with the DevKit, the models, and the input
+they need. Once the user approves the plan, carry them out without asking again.
+
+1. Build with `agents/skills/apps-build/SKILL.md`.
+2. Run the unit and end-to-end tests the change affects, in each language the example has, with
+   `agents/skills/apps-test/SKILL.md`.
+3. Run the staged example as its README says and verify its results, in each language, with
+   `agents/skills/apps-run-example/SKILL.md`.
+4. If a check fails, find the cause, fix the code or the test, and run the affected checks
+   again. If a check is blocked, continue with the others.
+5. When CI has published the branch package, install it with
+   `sima-cli neat install apps@<branch>` and follow the installed README. Record the result of
+   each check in the pull request, and mark missing evidence `not verified`.
+6. Review the full diff against the pull request's target branch in a fresh session or
    subagent that has not seen the implementation. Give it the issue, the target branch, and
    the path `agents/skills/apps-review-pr/SKILL.md`, and tell it to follow that file. Fix
    each applicable finding and rerun the checks it affects.

@@ -46,17 +46,13 @@ unit:
   cpp: false
 e2e:
   python:
-    enabled: false
-    reason: The DevKit runners ship sima-cli 2.1.24, whose download policy refuses these
-      CC-BY-4.0 and OpenMDW-1.1 packages; 2.1.25 downloads them. Set enabled to true once
-      the runner bundle carries 2.1.25. The suite passes under tests/test.sh --strict on a
-      DevKit with 2.1.25.
+    enabled: true
     requires_rtsp: false
     models:
     - parakeet_tdt_0_6b_v3
+    - nemotron_3_5_asr_streaming_0_6b_80ms
     variants:
     - nemotron_3_5_asr_streaming_0_6b_320ms
-    - nemotron_3_5_asr_streaming_0_6b_80ms
     - fluid_speech_pro_verbatim
     - fluid_speech_pro_clean
   cpp:

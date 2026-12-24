@@ -114,7 +114,7 @@ Place each piece of code by the first question it answers yes to:
 
 - The C++ and Python implementations match in models, thresholds, outputs, and metadata.
 - A change to topology, queue policy, copies, buffer counts, or worker counts starts from a
-  measurement, as `skills/sima-application-optimizer/SKILL.md` describes, and keeps the
+  measurement, as `skills/sima-optimize-app/SKILL.md` describes, and keeps the
   output correct.
 - Real-time visualization uses Insight, with video and metadata sent through the Neat APIs.
   Offline and batch examples may read files and save or display results.
@@ -137,24 +137,14 @@ Place each piece of code by the first question it answers yes to:
   Tests for `skills/*/scripts/` live in `tests/scripts/` and run on the source checkout too.
   `tests/README.md` "Two-Stage Vulcan CI" has the steps.
 - Outside CI, nothing installs the branch's Core on the DevKit. Before a DevKit run, such as a
-  validation for a pull request description, resolve the Core the branch uses. A detached
-  checkout resolves `develop`, so name the branch:
-
-  ```bash
-  NEAT_APPS_DEPENDENCY_BRANCH=<branch> ./build.sh --only-resolve-neat-core
-  ```
-
-  It prints `<ref>-<revision>`. Compare it with the board's Core in `neat --json`:
-  `components.core.provenance.vulcanRef` is the ref and `components.core.tag` the revision. On
-  a mismatch, stop, report both, and print the install command with the resolved values
-  filled in:
-
-  ```bash
-  sima-cli neat install core@<ref>:<revision>
-  ```
-
-  Run it on the board only after the user agrees, because binaries built against one Core can
+  validation for a pull request description, run
+  `agents/skills/apps-build/scripts/check_dependencies.sh`. It resolves the Core the branch uses
+  and compares it with the installed one. On a mismatch, stop and report both. Run the install
+  command it prints only after the user agrees, because binaries built against one Core can
   fail to load on another Core's `libsima_neat`.
+- After each change, run the tests it can break before you report it done, not the whole suite,
+  which CI runs. `agents/skills/apps-test/SKILL.md` names them for each kind of change. Report a
+  test that could not run, such as for lack of a DevKit, as `not verified`.
 - `agents/skills/apps-write-example-tests/SKILL.md` decides which tests an example has.
 - Each example's `tests/test-scope.yaml` decides which of its tests run and with which models.
   A test that needs a PCIe card sets the key `CONTRIBUTING.md` "Test Scope" names. Push runs
@@ -213,8 +203,8 @@ Place each piece of code by the first question it answers yes to:
 
 ## Skills and Core API pages
 
-`skills/sima-application-builder`, `skills/sima-application-optimizer`, and
-`skills/sima-application-containerizer` teach customers' agents the public Neat APIs for any
+`skills/sima-build-app`, `skills/sima-optimize-app`, and
+`skills/sima-containerize-app` teach customers' agents the public Neat APIs for any
 project: inputs, graph topologies, runs, options, tuning, and running the application in a
 container on a DevKit. `skills/sima-run-example` runs an installed example from its README,
 `config.yaml`, and Insight, so it depends on the
@@ -224,7 +214,7 @@ contract, and a change to the contract updates the skill's references in the sam
 request. sima-cli ships only `skills/`, so `skills/` links Core paths and public URLs, never
 `agents/` or other repository files.
 
-`skills/sima-application-builder/references/core-api/` holds one page per Core API, with
+`skills/sima-build-app/references/core-api/` holds one page per Core API, with
 its options, defaults, pitfalls, and C++ and Python differences. Customers' agents and this
 repository's agents read the same pages, and
 [references/core-api-pages.md](references/core-api-pages.md) says how a page is written. This
@@ -241,15 +231,15 @@ Every pull request feeds what its work taught back into these files:
 
   | The finding is about | It goes in |
   |---|---|
-  | An API option, default, error, or behavior | Its page in `skills/sima-application-builder/references/core-api/` |
-  | Which model to choose, compare, or download | `skills/sima-application-builder/references/choose-model.md` |
-  | Which input, node, link, or topology to choose | `skills/sima-application-builder/references/choose-topology.md` |
-  | A code pattern that spans several APIs | `skills/sima-application-builder/references/patterns.md` |
-  | Results on Insight, stdout, or a display | `skills/sima-application-builder/references/output.md` |
-  | Building, deploying, running, or checking an application | `skills/sima-application-builder/references/build-and-run.md` |
-  | A tuning choice, with its measurement | `skills/sima-application-optimizer/references/tuning.md` |
-  | How to measure a KPI on a DevKit | `skills/sima-application-optimizer/references/measurement.md` |
-  | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-application-containerizer/references/` |
+  | An API option, default, error, or behavior | Its page in `skills/sima-build-app/references/core-api/` |
+  | Which model to choose, compare, or download | `skills/sima-build-app/references/choose-model.md` |
+  | Which input, node, link, or topology to choose | `skills/sima-build-app/references/choose-topology.md` |
+  | A code pattern that spans several APIs | `skills/sima-build-app/references/patterns.md` |
+  | Results on Insight, stdout, or a display | `skills/sima-build-app/references/output.md` |
+  | Building, deploying, running, or checking an application | `skills/sima-build-app/references/build-and-run.md` |
+  | A tuning choice, with its measurement | `skills/sima-optimize-app/references/tuning.md` |
+  | How to measure a KPI on a DevKit | `skills/sima-optimize-app/references/measurement.md` |
+  | A container image, run setting, device, mount, or deployment step, with its reason | `skills/sima-containerize-app/references/` |
   | How this repository's examples are written, tested, or reviewed | `agents/` |
 
 - **Generalize:** write a lesson brief and to the point, as general as it holds, as a rule
