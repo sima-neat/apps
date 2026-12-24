@@ -54,12 +54,18 @@ Report discrepancies and stop. Leave the spec, SVG, README, and Git index unchan
    `python3 scripts/render_topology.py --check <spec>` fails when the SVG does not match its
    spec.
 
-The step is done when the image shows every part and link the example connects, the README
+The step is done when the image shows every part and link on the selected path, the README
 shows it, and `--check` and `tests/scripts/test_topology_images.py` pass.
 `scripts/validate_readmes.py` requires the spec, the image, and its `Concept` link for every
 example, and fails a `Concept` that draws a text flowgraph.
 
 ## Parts
+
+Draw one run. Trace the selected configuration through the code before drawing a fork.
+Show parallel branches only when the same run sends data down both. If the diagram
+covers one of several mutually exclusive model paths, name the operation in the title
+and show only that path. For a model-independent diagram, use the role, such as
+"Encoder on the MLA", in the `Model` detail.
 
 - **Neat API** (`kind: neat`): one box per Neat part the entrypoint, or a model's class under the
   exception to `agents/rules.md` "Where code goes" #1, creates or connects, named
@@ -80,7 +86,7 @@ example, and fails a `Concept` that draws a text flowgraph.
   per stream: `"count": "N"`.
 - **Builds:** Trace each call to the class that owns it, including calls inside model
   wrappers. Draw one outline around the parts the call starts. Use `graph.build()` for a
-  graph. When the example uses more than one model API, qualify calls by class so a
+  graph. When the diagram shows more than one model API, qualify calls by class so a
   shared variable name cannot hide the difference. For example, `ASRModel.stream()`
   returns text pieces for an audio request. `Model.build()` creates a runner. If the
   code calls `runner.run()`, name it in the note and say when the runner is built. A direct

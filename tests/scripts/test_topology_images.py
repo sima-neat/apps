@@ -141,7 +141,7 @@ def test_labels_follow_the_words_the_skill_sets(spec: Path) -> None:
         if build.call.endswith(".stream()") and any(topology.nodes[n].label == "ASRModel" for n in build.nodes):
             assert build.call == "ASRModel.stream()"
             request_nodes.update(build.nodes)
-        if build.call == "Model.build()" and "runner.run()" in topology.note:
+        if build.call in {"model.build()", "Model.build()"} and "runner.run()" in topology.note:
             request_nodes.update(build.nodes)
     for e in topology.edges:
         assert not POLICY_WORDS.search(e.label), f"edge {e.source}->{e.target}: policy in {e.label!r}"

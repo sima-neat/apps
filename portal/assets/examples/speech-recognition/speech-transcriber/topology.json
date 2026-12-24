@@ -1,28 +1,22 @@
 {
-  "title": "How does the selected model transcribe a WAV file?",
-  "note": "Both paths split at quiet points. Cohere calls Model.build() once and runner.run() per clip.",
+  "title": "Speech transcription with an MLA encoder",
+  "note": "Build once with model.build(). Call runner.run() for each clip.",
   "nodes": [
-    {"id": "source", "label": "16 kHz WAV file", "kind": "external", "row": 0, "col": 0},
-    {"id": "clips", "label": "Whisper · Clips up to 30 s", "kind": "app", "row": 1, "col": 0},
-    {"id": "asr", "label": "ASRModel", "kind": "neat", "row": 2, "col": 0},
-    {"id": "words", "label": "Join the text pieces", "kind": "app", "row": 3, "col": 0},
-    {"id": "terminal", "label": "Terminal", "kind": "external", "row": 4, "col": 0},
-    {"id": "features", "label": "Cohere · Clips up to 35 s", "kind": "app", "row": 1, "col": 1},
-    {"id": "encoder", "label": "Model", "kind": "neat", "detail": "Cohere encoder on the MLA", "row": 2, "col": 1},
-    {"id": "decode", "label": "CPU decoder · ONNX Runtime", "kind": "app", "row": 3, "col": 1}
+    {"id": "source", "label": "WAV file", "kind": "external", "row": 0, "col": 0},
+    {"id": "clips", "label": "Cut clips at quiet points", "kind": "app", "row": 1, "col": 0},
+    {"id": "features", "label": "Compute log-mel features", "kind": "app", "row": 2, "col": 0},
+    {"id": "encoder", "label": "Model", "detail": "Encoder on the MLA", "kind": "neat", "row": 3, "col": 0},
+    {"id": "decode", "label": "Decode text on the CPU", "kind": "app", "row": 4, "col": 0},
+    {"id": "terminal", "label": "Terminal", "kind": "external", "row": 5, "col": 0}
   ],
   "edges": [
-    {"from": "source", "to": "clips", "label": "audio"},
-    {"from": "clips", "to": "asr", "label": "audio request"},
-    {"from": "asr", "to": "words", "label": "text pieces"},
-    {"from": "words", "to": "terminal", "label": "new text"},
-    {"from": "source", "to": "features", "label": "audio"},
-    {"from": "features", "to": "encoder", "label": "log-mel features, masks and bias"},
+    {"from": "source", "to": "clips", "label": "16 kHz audio"},
+    {"from": "clips", "to": "features", "label": "audio clip"},
+    {"from": "features", "to": "encoder", "label": "features, masks and bias"},
     {"from": "encoder", "to": "decode", "label": "attention keys and values"},
     {"from": "decode", "to": "terminal", "label": "text per clip"}
   ],
   "builds": [
-    {"call": "ASRModel.stream()", "nodes": ["asr"]},
-    {"call": "Model.build()", "nodes": ["encoder"]}
+    {"call": "model.build()", "nodes": ["encoder"]}
   ]
 }
