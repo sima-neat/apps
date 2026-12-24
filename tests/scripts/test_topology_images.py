@@ -136,10 +136,19 @@ CODE_NAME = re.compile(r"[a-z0-9]_[a-z0-9]|\(|/|::")
 def test_labels_follow_the_words_the_skill_sets(spec: Path) -> None:
     """agents/skills/apps-draw-topology-image "Words": plain words, no policies, no code names."""
     topology = RENDER.load_spec(spec)
+    request_nodes = set()
+    for build in topology.builds:
+        if build.call.endswith(".stream()") and any(topology.nodes[n].label == "ASRModel" for n in build.nodes):
+            assert build.call == "ASRModel.stream()"
+            request_nodes.update(build.nodes)
+        if build.call == "Model.build()" and "runner.run()" in topology.note:
+            request_nodes.update(build.nodes)
     for e in topology.edges:
         assert not POLICY_WORDS.search(e.label), f"edge {e.source}->{e.target}: policy in {e.label!r}"
         assert not CODE_NAME.search(e.label), f"edge {e.source}->{e.target}: code name in {e.label!r}"
-        if (topology.nodes[e.source].kind, topology.nodes[e.target].kind) == ("app", "neat"):
+        if e.source in request_nodes or e.target in request_nodes:
+            assert not e.label.startswith(("push, ", "pull, ")), f"Name the request or result on {e.label!r}"
+        elif (topology.nodes[e.source].kind, topology.nodes[e.target].kind) == ("app", "neat"):
             assert e.label.startswith("push, "), f"edge {e.source}->{e.target}: application code pushes"
     for n in topology.nodes.values():
         if n.kind != "neat":
