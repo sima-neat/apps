@@ -77,7 +77,7 @@ The other profiles use a positive value for both limits.
 | 60 at 10 FPS | 1 | 8 | 1 | 1 | 2 | 4 |
 
 Start with the closest profile and measure what your DevKit can sustain. Use
-`sima-application-optimizer` to tune one setting at a time.
+`sima-optimize-app` to tune one setting at a time.
 
 ## Two models with host work between them
 

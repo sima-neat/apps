@@ -18,10 +18,9 @@ Classifies a folder of images with several ImageNet models and shows, for each i
 
 ![image-classification-explorer graph topology](../../../portal/assets/examples/classification/image-classification-explorer/topology.svg)
 
-- The models run one after another, in the order of the `model` entries, and only one is loaded at a time. Each classifies every image with `model.run`, which sends one image and waits for its scores.
-- The application sends each image as read, at any size up to 1920 x 1080. Neat prepares it as the model was evaluated: its `Crop` resize scales the shorter side to 256 pixels with antialiased bilinear sampling and cuts out the center 224 x 224.
-- Neat then normalizes the image with the ImageNet mean and standard deviation and runs the model on the MLA.
-- The application takes each model's highest score, its softmax probability, and its label from `model[i].labels`. The models agree on an image when they all choose the same class ID.
+The application runs the models one after another, in the order of the `model` entries, and loads only one at a time. Each `Model` classifies every image with `model.run()`, which sends one image and waits for its class scores. The application takes the top class, its softmax probability, and its label from the entry's `labels` file. The models agree on an image when they all choose the same class ID.
+
+The application sets `preprocess.kind = Image` with `ResizeMode::Crop` and `NormalizePreset::ImageNet`. It sends each image as OpenCV reads it, at its own size, and the `Model` prepares it with the ImageNet "resize 256, crop 224" recipe that these models were evaluated with. The application does no resizing or normalization of its own.
 
 ## Preview
 
@@ -33,7 +32,7 @@ Classifies a folder of images with several ImageNet models and shows, for each i
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -47,33 +46,44 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-| Model | Variant | Source |
-| --- | --- | --- |
-| `resnet_50` | `w16a16` | Model browser |
-| `resnet_18` | `w16a16` | Model browser |
-| `densenet_121` | `w16a16` | Model browser |
-| `resnext_101_64x4d` | `w16a16` | Model browser |
+The models come from the [model browser](https://developer.sima.ai/models/). The shipped config compares all four models below, each in the `w16a16` variant, which stores the weights and the activations in BF16, a 16-bit floating-point format.
 
-Download the packages from the model browser with `sima-cli` 2.1.20 or newer
-and extract each one in place:
+| ID | Variants | Role |
+| --- | --- | --- |
+| `resnet_50` | `w16a16` | Default |
+| `resnet_18` | `w16a16` | Default |
+| `densenet_121` | `w16a16` | Default |
+| `resnext_101_64x4d` | `w16a16` | Default |
+
+Download the models and unpack them with `sima-cli` 2.1.20 or newer. The loop downloads every model it lists. To compare fewer models, delete each ID that you do not use from the list, and delete its entry under `model`, as `Configure` says:
 
 ```bash
 for id in resnet_50 resnet_18 densenet_121 resnext_101_64x4d; do
-  sima-cli models download --id "$id" --variant w16a16
-  unzip -o "models/$id/w16a16/${id}_w16a16_default.zip" -d "models/$id/w16a16"
+  sima-cli models download --id ${id} --variant w16a16
+  unzip -o models/${id}/w16a16/${id}_w16a16_default.zip -d models/${id}/w16a16
 done
 ```
 
-Each package is then `models/<id>/w16a16/<id>_w16a16_mpk.tar.gz`, the path the
-shipped config names. Neat cannot load the ZIP itself.
+Each download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/<id>/w16a16/<id>_w16a16_mpk.tar.gz`, next to the ZIP file. The shipped `path` of each `model` entry already names that file. A relative `path` starts at the config file:
+
+- `resnet_50`: `../../../../../models/resnet_50/w16a16/resnet_50_w16a16_mpk.tar.gz`
+- `resnet_18`: `../../../../../models/resnet_18/w16a16/resnet_18_w16a16_mpk.tar.gz`
+- `densenet_121`: `../../../../../models/densenet_121/w16a16/densenet_121_w16a16_mpk.tar.gz`
+- `resnext_101_64x4d`: `../../../../../models/resnext_101_64x4d/w16a16/resnext_101_64x4d_w16a16_mpk.tar.gz`
+
+If a model fails to load, check that its `path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. It reads the four downloaded models from `models/`. Set:
+Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source`: the folder of images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
-- `output.dir`: the folder for `classifications.csv`. Keep it apart from `input.source`.
-- `model`: delete entries to compare fewer models, keeping at least two. Each entry's `id` is one of `resnet_50`, `resnet_18`, `densenet_121`, and `resnext_101_64x4d`, and names the model in the output. Another 224 x 224 ImageNet classifier needs its ID added to `MODEL_IDS` in `main.py` and `kModelIds` in `main.cpp`. Each entry's `path` is its package, relative to the config file, and `labels` is the ImageNet label file, relative to the working directory.
+- `input.source` holds `assets/datasets/scenes`, a folder of 16 images. Set it to your own folder to use your own images. The application classifies every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
+- If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Each side is checked on its own, so a portrait image 1920 pixels tall fails too. Resize the image to fit within 1920 x 1080 first. For the Python application, you can instead set `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in `model_options()` of `main.py` to your largest image.
+- `output.dir` holds `sandbox/image-classification-explorer`, the folder for `classifications.csv`. A relative `output.dir` starts at the working directory.
+- `model` holds one entry per model to compare, in the order they run. Delete entries to compare fewer models, and keep at least two. Each entry's `id` is one of `resnet_50`, `resnet_18`, `densenet_121`, and `resnext_101_64x4d`, and names the model in the output. Its `path` is the model package from `Prepare the Model`. Its `labels` holds `support/labels/imagenet1k.txt`, the 1000 ImageNet classes, and a relative `labels` path starts at the working directory, `prebuilt-apps/`.
+- To compare another 224 x 224 ImageNet classifier with the Python application, add its ID to `MODEL_IDS` in `${APP_DIR}/src/python/main.py`, then add its entry under `model`. The C++ application in the bundle is already built, so it compares only the four models above.
+- If the run prints `the model scores <n> classes, but its labels file has <m>`, the package is not a 1000-class ImageNet model, or the entry's `labels` names another file.
 
 ## Run
 
@@ -95,52 +105,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application names each model as it runs it, then prints one line per image
-with every model's class and probability and whether the models agree:
-
-```text
-Classifying 16 images with resnet_50
-Classifying 16 images with resnet_18
-Classifying 16 images with densenet_121
-Classifying 16 images with resnext_101_64x4d
-[1/16] 000000064084.jpg: resnet_50 French loaf (1.00), resnet_18 French loaf (0.59), densenet_121 French loaf (0.84), resnext_101_64x4d French loaf (0.25) -> agree
-[2/16] 000000065350.jpg: resnet_50 balance beam (0.34), resnet_18 stage (0.06), densenet_121 football helmet (0.33), resnext_101_64x4d knee pad (0.51) -> disagree
-...
-Done: 16 images, 4 models -> sandbox/image-classification-explorer/classifications.csv
-```
-
-`classifications.csv` holds one row per image and model, in the same order:
-
-```text
-image,model,class_id,label,probability
-assets/datasets/scenes/000000064084.jpg,resnet_50,930,French loaf,0.9996
-assets/datasets/scenes/000000064084.jpg,resnet_18,930,French loaf,0.5935
-assets/datasets/scenes/000000064084.jpg,densenet_121,930,French loaf,0.8376
-assets/datasets/scenes/000000064084.jpg,resnext_101_64x4d,930,French loaf,0.2457
-...
-```
-
-Classes and probabilities depend on the image and the model. Both
-implementations print the same lines and write the same file.
-
-## Troubleshooting
-
-- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
-- `[misconfig.input_capacity] Run::push: input width <w> exceeds configured capacity 1920`, or the same for the height and 1080: the image is larger than Neat accepts by default. Shrink it, or set `options.preprocess.input_max_width` and `input_max_height` in `model_options()` to your largest image.
-- `the model scores <n> classes, but its labels file has <m>`: the package is not a 1000-class ImageNet model, or `labels` names another file.
-- If a model fails to load, check that its `path` points to the extracted `_mpk.tar.gz` file, not the ZIP; a relative path starts at the config file.
-- `labels file does not exist: <path>`: run from `prebuilt-apps/`, where the shipped `labels` path starts.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/classify.h` for the top-1 class and `src/cpp/utils/report.h` for the printed lines and the CSV file
-- Python source: `src/python/main.py`, with the same helpers in `src/python/utils/`
-- Shared config: `src/common/config.yaml`
-- Class labels: `support/labels/imagenet1k.txt` at the root of the installed bundle, the 1000 ImageNet classes
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+The run prints `[<index>/<total>] <image file>: <model> <label> (<probability>), ... -> agree` for each image, with one `<model> <label> (<probability>)` per `model` entry, and `disagree` in place of `agree` when the models choose different classes. It ends with `Done: <images> images, <models> models -> <output.dir>/classifications.csv`. `classifications.csv` in `output.dir` starts with the header `image,model,class_id,label,probability` and holds one row per image and model, in the same order.

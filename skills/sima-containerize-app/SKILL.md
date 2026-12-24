@@ -1,9 +1,9 @@
 ---
-name: sima-application-containerizer
+name: sima-containerize-app
 description: Package a working Neat application, C++ or Python, as a Docker image and run it on a SiMa Modalix DevKit. Use when someone wants to containerize or dockerize an application, build an ARM64 image in the Palette SDK, push it to the SDK's container registry, start, stop, or read the logs of a container on the DevKit with `dk container` or plain `docker`, or when a container cannot load Neat, open the accelerator, or stop cleanly.
 ---
 
-# SiMa Application Containerizer
+# SiMa Containerize App
 
 Start from an application that runs on the DevKit and produces its output there. The image
 holds the application: its binary or Python files, its config, its model, and its label files.
@@ -11,7 +11,7 @@ It starts `FROM scratch` unless the user names a base image, as [image](referenc
 explains. The container takes Neat, the MLA runtime, GStreamer, and the system libraries from
 the DevKit, read-only, and opens the DevKit's accelerator and codec devices. It runs the same
 Neat as a native run, so the binary must be built against the Core the DevKit runs. Building or
-fixing the application belongs to the `sima-application-builder` skill.
+fixing the application belongs to the `sima-build-app` skill.
 
 Work in the Palette SDK shell. On a host with the Palette SDK installed, `sima-cli neat sdk`
 opens that shell, and `sima-cli neat sdk "<command>"` runs one command in it, with the registry
@@ -65,9 +65,9 @@ DevKit is paired.
    `docker buildx build --platform linux/arm64 --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .`
    from that folder. Done when the build log ends with
    `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. On the DevKit itself,
-   `docker build` from the same folder builds the image without a push, and
-   `--output type=docker,dest=<image>.tar` in place of `--push` writes it to a file the DevKit
-   loads, as [operate](references/operate.md) says.
+   `docker build` from the same folder builds the image without a push. For a DevKit that loads
+   the image from a file, build with `--load` in place of `--push` and write the file with
+   `docker save`, as [operate](references/operate.md) says.
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
    If the DevKit runs rootless Docker, include both [rootless options](references/run.md#rootless-docker).
@@ -105,8 +105,8 @@ Return the Dockerfile, the commands, and the output you observed.
 
 ## Related work
 
-- Building or changing the application belongs to the `sima-application-builder` skill.
-- Making it faster belongs to the `sima-application-optimizer` skill.
+- Building or changing the application belongs to the `sima-build-app` skill.
+- Making it faster belongs to the `sima-optimize-app` skill.
 - The Insight viewer belongs to the `sima-use-neat-insight` skill when it is installed,
   otherwise to the [Insight documentation](https://developer.sima.ai/software/tools/insight/).
 - `dk`, the SDK's container registry, and `sima-cli sdk setup` beyond this skill belong to the

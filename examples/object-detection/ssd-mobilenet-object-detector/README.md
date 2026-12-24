@@ -10,7 +10,7 @@
 | Languages | C++, Python |
 | Status | stable |
 | Binary Name | ssd-mobilenet-object-detector |
-| Model | SSD-MobileNet V1/V2 |
+| Model | SSD-MobileNet V2 |
 
 ## Concept
 
@@ -18,9 +18,9 @@ Detects objects in a folder of images with SSD-MobileNet and saves annotated PNG
 
 ![ssd-mobilenet-object-detector graph topology](../../../portal/assets/examples/object-detection/ssd-mobilenet-object-detector/topology.svg)
 
-The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. Neat stretches the image to the model's input size, normalizes it, runs the model, and decodes the boxes with `BoxDecodeType::Ssd`, which owns the SSD priors, class scoring, and non-maximum suppression. The application draws each image's boxes on a copy and saves it as a PNG under `output.dir`.
+The application reads the image files one at a time and sends each image to the SSD-MobileNet `Model`. `model.build()` builds the run once, from the first image, and every image goes through that run. The application takes the boxes from the tensor that the run returns, draws each box with its label from `model.labels` and its score, and saves the image as a PNG file in `output.dir`.
 
-The application supports TensorFlow's 300×300 SSD-MobileNet V1 and V2 models and normalizes each image as they were trained, to -1 to 1. A model trained with other statistics needs `normalize.mean` and `normalize.stddev` changed in `model_options`.
+The application sets `preprocess.kind = Image` with `ResizeMode::Stretch` and the normalization that SSD-MobileNet V2 was trained with. It therefore sends each image as OpenCV reads it, at its own size, and does no resizing or normalization of its own. It also sets `BoxDecodeType::Ssd`, which needs the `Stretch` resize, so the `Model` returns the boxes in the image's pixels, and the application only draws them.
 
 ## Preview
 
@@ -32,7 +32,7 @@ The application supports TensorFlow's 300×300 SSD-MobileNet V1 and V2 models an
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -46,26 +46,37 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The tested model is SSD-MobileNetV2 INT8 with tessellation inside the MLA. Download it:
+The model package comes from the Model Zoo release below, which can differ from the installed platform version. Model Zoo downloads need your SiMa Developer Portal login. Run `sima-cli login` once, or follow the device-login prompt that the first download prints.
+
+| Model file | Role |
+| --- | --- |
+| `ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz` | Default |
+
+The default package is SSD-MobileNet V2, compiled for INT8 and with tessellation inside the MLA. Download it:
 
 ```bash
 export MODELZOO_VERSION="3.0.0"
 mkdir -p models
 cd models
-sima-cli download \
-  "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz"
+sima-cli download "https://docs.sima.ai/pkg_downloads/SDK${MODELZOO_VERSION}/models/modalix/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz"
 cd ..
 ```
 
-The packaged config reads
-`models/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz`.
+The shipped `model.path` is `../../../../../models/ssd_mobilenet_v2_modalix_int8_tess_mla_mpk.tar.gz`, which points at this file. A relative `model.path` starts at the folder of the config file.
+
+If the model fails to load, check that `model.path` names the downloaded `_mpk.tar.gz` file.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded model from `models/`. Set:
+Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
-- `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
+- `input.source` holds `assets/datasets/scenes`, a folder of 16 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
+- If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Resize the image to fit within 1920x1080 first. Each side is checked on its own, so a portrait image 1920 pixels tall fails too.
+- `output.dir` holds `sandbox/ssd-mobilenet-object-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
+- If objects you expect have no box, lower `inference.min_score`.
+- If one object gets two boxes of the same class, lower `inference.nms_iou`.
+- If an image's detection count equals `inference.max_detections` and objects remain without a box, raise `inference.max_detections`.
 
 ## Run
 
@@ -87,38 +98,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application prints one line per image with the file it wrote and the number
-of objects found, then how many images it processed:
-
-```text
-[1/16] 000000064084.jpg -> 000000064084_jpg.png (7 detections)
-[2/16] 000000065350.jpg -> 000000065350_jpg.png (3 detections)
-[3/16] 000000132796.jpg -> 000000132796_jpg.png (7 detections)
-...
-Done: 16 images processed
-```
-
-`output.dir` then holds one annotated PNG per input image, 16 for the packaged
-`assets/datasets/scenes` folder. Both implementations print this format.
-
-## Troubleshooting
-
-- `image folder does not exist`: set `input.source` to an existing folder; a relative path starts at the working directory.
-- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
-- If boxes look vertically squished or shifted toward the image center, the resize mode is wrong. SSD models need a stretch resize, which the example sets.
-- If detections are missing but the application runs, lower `inference.min_score`: INT8 quantization can lower the scores of weak detections.
-- If the model fails to load, check that `model.path` points to the downloaded `_mpk.tar.gz` file; a relative path starts at the config file.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
-- Shared config: `src/common/config.yaml`
-- Class labels: `support/labels/coco91.txt`, shared with the DETR examples
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+`output.dir` holds one `<image>_<extension>.png` per image in `input.source`, such as `000000064084_jpg.png` for `000000064084.jpg`, 16 files for `assets/datasets/scenes`. Each file shows its boxes, labels, and scores. The run prints `[<index>/<total>] <image file> -> <image>_<extension>.png (<count> detections)` for each image and ends with `Done: <total> images processed`.

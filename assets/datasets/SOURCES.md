@@ -46,8 +46,8 @@ classification e2e test.
 
 ## `faces/`
 
-People whose faces are clearly visible, for face detection and face recognition. Like the
-scenes, they are unchanged COCO 2017 validation images under
+People whose faces are clearly visible, for face detection. Like the scenes, they
+are unchanged COCO 2017 validation images under
 [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
 
 | File | Title | Author | Source |

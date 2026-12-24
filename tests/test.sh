@@ -305,16 +305,6 @@ if [[ -n "${EXAMPLE}" ]]; then
     exit 1
   fi
   export SIMANEAT_APPS_TEST_SCOPE_FILE="${example_scopes[0]}"
-  # Without --cpp or --python, an example written in one language runs only that one, so
-  # --strict does not fail on a suite the example cannot have.
-  example_source="${example_scopes[0]%/tests/test-scope.yaml}/src"
-  if [[ "${LANGUAGE_CHOSEN}" -eq 0 ]]; then
-    if [[ -d "${example_source}/python" && ! -d "${example_source}/cpp" ]]; then
-      RUN_CPP=0
-    elif [[ -d "${example_source}/cpp" && ! -d "${example_source}/python" ]]; then
-      RUN_PYTHON=0
-    fi
-  fi
   # The harness self-tests check the shared test helpers, not the example.
   export SIMANEAT_APPS_TEST_RUN_HARNESS="${SIMANEAT_APPS_TEST_RUN_HARNESS:-0}"
 fi
@@ -697,9 +687,39 @@ resolve_pytest_python() {
   return 1
 }
 
+# The "<language>:<kind>" suites to run. Empty runs every suite the options select.
+EXAMPLE_SUITES=""
+
+suite_selected() {
+  [[ -z "${EXAMPLE_SUITES}" || " ${EXAMPLE_SUITES} " == *" $1:$2 "* ]]
+}
+
+# Without --cpp or --python, --example runs only the suites the example's test scope enables,
+# so --strict does not fail on a language the example has no tests in. When the scope enables
+# neither language, both stay selected and the run reports, or with --strict fails, as usual.
+select_example_suites() {
+  local kinds=() kind language examples enabled
+  [[ "${RUN_UNIT}" -eq 0 ]] || kinds+=(unit)
+  [[ "${RUN_E2E}" -eq 0 ]] || kinds+=(e2e)
+  for kind in "${kinds[@]}"; do
+    enabled=""
+    for language in cpp python; do
+      examples="$(scope_tool enabled-examples --kind "${kind}" --language "${language}")" || return 1
+      [[ -z "${examples}" ]] || enabled+=" ${language}:${kind}"
+    done
+    EXAMPLE_SUITES+="${enabled:- cpp:${kind} python:${kind}}"
+  done
+  [[ "${EXAMPLE_SUITES}" == *" cpp:"* ]] || RUN_CPP=0
+  [[ "${EXAMPLE_SUITES}" == *" python:"* ]] || RUN_PYTHON=0
+}
+
 if ! validate_test_scope; then
   echo "  [FAIL] test scope validation failed."
   exit 1
+fi
+
+if [[ -n "${EXAMPLE}" && "${LANGUAGE_CHOSEN}" -eq 0 ]]; then
+  select_example_suites || exit 1
 fi
 
 if [[ "${RUN_E2E}" -eq 1 ]]; then
@@ -857,10 +877,10 @@ run_ctest() {
 }
 
 if [[ "${RUN_CPP}" -eq 1 ]]; then
-  if [[ "${RUN_UNIT}" -eq 1 ]]; then
+  if [[ "${RUN_UNIT}" -eq 1 ]] && suite_selected cpp unit; then
     run_ctest "unit"
   fi
-  if [[ "${RUN_E2E}" -eq 1 ]]; then
+  if [[ "${RUN_E2E}" -eq 1 ]] && suite_selected cpp e2e; then
     run_ctest "e2e"
   fi
 fi
@@ -1038,9 +1058,11 @@ if [[ "${RUN_PYTHON}" -eq 1 && "${PYTHON_READY}" -eq 1 ]]; then
     if [[ "${SIMANEAT_APPS_TEST_RUN_HARNESS:-1}" == "1" ]]; then
       run_harness_pytest
     fi
-    run_pytest "unit"
+    if suite_selected python unit; then
+      run_pytest "unit"
+    fi
   fi
-  if [[ "${RUN_E2E}" -eq 1 ]]; then
+  if [[ "${RUN_E2E}" -eq 1 ]] && suite_selected python e2e; then
     run_pytest "e2e"
   fi
 fi

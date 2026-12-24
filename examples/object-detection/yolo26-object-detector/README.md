@@ -18,10 +18,9 @@ Detects objects in a folder of images with YOLO26 and saves copies annotated wit
 
 ![yolo26-object-detector graph topology](../../../portal/assets/examples/object-detection/yolo26-object-detector/topology.svg)
 
-- The application reads the images one at a time with OpenCV and sends each through `runner.run`, the run that `model.build` creates from the first image. The run accepts images up to Neat's default input limit of 1920x1080.
-- Neat letterboxes each image to the model's 640x640 input on the DSP (EV74) and scales the pixels to 0 to 1 (`COCO_YOLO`).
-- Neat's YOLO26 decoder turns the model's heads into boxes in the image's pixels, keeps those above `inference.min_score`, removes overlapping boxes of the same class above `inference.nms_iou`, and returns at most `inference.max_detections`.
-- The application draws each image's boxes with their labels from `model.labels` and saves the result under `output.dir`.
+The application reads the image files one at a time and sends each image to the YOLO26 `Model`. `model.build()` builds the run once, from the first image, and every image goes through that run. The application takes the boxes from the tensor that the run returns, draws each box with its label from `model.labels` and its score, and saves the image as a PNG file in `output.dir`.
+
+The application sets `preprocess.kind = Image` with `NormalizePreset::COCO_YOLO`. It therefore sends each image as OpenCV reads it, at its own size, and does no resizing or normalization of its own. It also sets `BoxDecodeType::YoloV26`, so the `Model` returns the boxes in the image's pixels, and the application only draws them.
 
 ## Preview
 
@@ -33,7 +32,7 @@ Detects objects in a folder of images with YOLO26 and saves copies annotated wit
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -47,14 +46,14 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The [model browser](https://developer.sima.ai/models/) has the YOLO26 detection models in five sizes, from n (nano) to x (extra large). The default is `yolo26m` with the `w16a16` variant, the BF16 build of the model. Download it and unpack it with `sima-cli` 2.1.20 or newer:
+The models come from the [model browser](https://developer.sima.ai/models/). The default model is `yolo26m` with the `w16a16` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
 
 ```bash
 sima-cli models download --id yolo26m --variant w16a16
 unzip -o models/yolo26m/w16a16/yolo26m_w16a16_default.zip -d models/yolo26m/w16a16
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz`, next to the ZIP file. The packaged config reads that `.tar.gz` file; Neat cannot load the ZIP itself.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m/w16a16/yolo26m_w16a16_mpk.tar.gz`, next to the ZIP file. The packaged `model.path` reads that `.tar.gz` file, so the default model needs no edit.
 
 | ID | Variants | Role |
 | --- | --- | --- |
@@ -64,16 +63,37 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l` | `w8a16`, `w16a16` | Supported |
 | `yolo26x` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use another model, replace `yolo26m` and `w16a16` in both commands and in `model.path`. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. See the model browser for the measured accuracy and performance of each size and variant.
+A variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. The model browser lists the accuracy and speed of each size and variant.
+
+To use another model, download it in the `w16a16` variant. The loop downloads every model it lists, so delete from the list each ID that you do not use:
+
+```bash
+for id in yolo26n yolo26s yolo26l yolo26x; do
+  sima-cli models download --id ${id} --variant w16a16
+  unzip -o models/${id}/w16a16/${id}_w16a16_default.zip -d models/${id}/w16a16
+done
+```
+
+Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of the model you use. A relative `model.path` starts at the config file:
+
+- `yolo26n`: `../../../../../models/yolo26n/w16a16/yolo26n_w16a16_mpk.tar.gz`
+- `yolo26s`: `../../../../../models/yolo26s/w16a16/yolo26s_w16a16_mpk.tar.gz`
+- `yolo26l`: `../../../../../models/yolo26l/w16a16/yolo26l_w16a16_mpk.tar.gz`
+- `yolo26x`: `../../../../../models/yolo26x/w16a16/yolo26x_w16a16_mpk.tar.gz`
+
+If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. It reads the downloaded default model from `models/`. Set:
+Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
-- `output.dir`: the folder for the annotated PNGs, one per input image. Keep it apart from `input.source`.
-- `model.path`: only for another model from the table above; a relative path starts at the config file.
-- `inference.min_score` and `inference.nms_iou`: only to show more or fewer detections.
+- `input.source` holds `assets/datasets/scenes`, a folder of 16 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
+- If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with Neat's input-size error. Resize the image to fit within 1920x1080 first. Each side is checked on its own, so a portrait image 1920 pixels tall fails too.
+- `output.dir` holds `sandbox/yolo26-object-detector`, the folder for the annotated PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the annotated PNG files as input.
+- If objects you expect have no box, lower `inference.min_score`. Keep it below 1, because the build fails at 1.0.
+- If one object gets two boxes of the same class, lower `inference.nms_iou`.
+- If an image's detection count equals `inference.max_detections` and objects remain without a box, raise `inference.max_detections`.
 
 ## Run
 
@@ -95,38 +115,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-The application prints one line per image with its detection count and output
-file, then the number of images it processed:
-
-```text
-[1/16] 000000064084.jpg: 9 detections -> 000000064084_yolo26.png
-...
-Done: 16 images processed
-```
-
-`output.dir` (default `sandbox/yolo26-object-detector`) then holds one annotated
-PNG per input image: 16 files for the packaged `assets/datasets/scenes` folder.
-Detection counts vary by image, model, and variant. Both implementations print
-this format. A run that writes every file with `0 detections` usually means
-`inference.min_score` is too high for the content.
-
-## Troubleshooting
-
-- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
-- If the model fails to load with `model archive must use .tar.gz`, `model.path` points to the downloaded ZIP file. Set it to the `_mpk.tar.gz` file unpacked from it; a relative path starts at the config file.
-- An image larger than 1920x1080 fails with Neat's input-size error. Resize it first.
-- Lower `inference.min_score` if expected objects are missing. Lower `inference.nms_iou` if one object gets two boxes.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
-- Shared config: `src/common/config.yaml`
-- Class labels: `support/labels/coco80.txt` in `prebuilt-apps/`, shared with the other examples that score the same classes
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+`output.dir` holds one `<image>_yolo26.png` per image in `input.source`, 16 files for `assets/datasets/scenes`. Each file shows its boxes, labels, and scores. The run prints `[<index>/<total>] <image file>: <count> detections -> <image>_yolo26.png` for each image and ends with `Done: <total> images processed`.

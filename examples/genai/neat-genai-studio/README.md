@@ -1,6 +1,7 @@
 # Neat GenAI Studio
 
 ## Metadata
+
 | Field | Value |
 | --- | --- |
 | Category | genai |
@@ -12,50 +13,32 @@
 | Model | Loaded on demand (e.g. Qwen3-VL-4B-Instruct-Autoround-a16w4) + whisper-small-a16w8 |
 
 ## Concept
+
 Runs language, vision-language, and speech models on a Modalix device as the board-side backend for the GenAI tab in Neat Insight, with an OpenAI-compatible API.
 
 ![neat-genai-studio graph topology](../../../portal/assets/examples/genai/neat-genai-studio/topology.svg)
 
-The Studio has no user interface of its own. Insight's **GenAI** tab is the UI:
-it relays every call to this backend, which listens on `https://<board-ip>:5000`.
-That address serves only the API: a browser shows a short JSON status there,
-not a page. Insight is a separate web application that
-`sima-cli neat install apps` installs on the DevKit next to the Studio; you
-start it on the board and open it from any browser on your PC. The PC needs
-nothing but that browser: not the Palette SDK, not Docker.
-Releases before 0.6.0 served the Studio's own web page on port `5000`; the
-GenAI tab replaces that page, and the pre-compiled models are still downloaded
-from Hugging Face on the board.
-The backend starts without a chat model loaded. Through Insight, or directly
-through the API, you can:
+The Studio has no user interface of its own. Insight's **GenAI** tab is its user interface and relays every call to the Studio backend API. Through the tab, or through the API directly, you find compatible models on the DevKit, download models from the supported Hugging Face accounts, and load language or vision-language models. You chat with text and pictures, transcribe or translate speech with Whisper, synthesize speech with the installed voices, and answer from local Markdown documents with RAG document search.
 
-- find compatible models already on the device, and download models from the supported Hugging Face accounts when the device is online
-- load one language or vision-language model at a time without restarting
-- chat with text and pictures, transcribe or translate speech with Whisper, and synthesize speech with the installed voices
-- answer from local Markdown documents with RAG
-
-Once set up, the Studio runs without internet access. The first `setup.sh` run and searching for or downloading a model from Hugging Face need it (see [Prerequisites](#prerequisites)).
+The backend starts with no chat model loaded. Its model server serves each model with `GenAIServer`, and adds or removes a model with `add_model()` and `remove_model()` while the server runs. A model therefore loads or unloads without a restart, and every loaded model answers on the same OpenAI-compatible routes.
 
 ## Preview
+
 ![Neat GenAI Studio preview](../../../portal/assets/examples/genai/neat-genai-studio/image.png)
 
 ## Prerequisites
-- A Modalix DevKit with `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) installed. `sima-cli neat install apps` installs the Neat Library and Neat Insight on the board; the Palette SDK is not required.
-- The Neat Library's Python environment at `~/pyneat/bin/python`. If it is somewhere else, set `PYNEAT_PYTHON=/path/to/python-with-pyneat` before running the commands below.
-- Neat Insight, the GenAI tab's web UI: on the board (installed with Apps), or on another machine that can reach the board, such as the Palette SDK.
-- A PC with a web browser on the board's network, to open Insight.
-- Internet access on the board for the first `setup.sh` run and for Hugging Face downloads. Behind a firewall or proxy, allow `pypi.org` and `files.pythonhosted.org` (Python packages), `download.pytorch.org` (PyTorch for document search), `huggingface.co` and its download hosts (models and voices), `raw.githubusercontent.com` (English text-to-speech data for Piper, fetched with NLTK), and `docs.sima.ai` (Supertonic's compiled models, through `sima-cli`).
 
-Run every command below in a shell on the board.
+- `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit. `sima-cli neat install apps` installs the Neat Library and Insight on the DevKit. The Palette SDK is not required.
+- The Neat Library's Python environment at `~/pyneat/bin/python`. If it is somewhere else, set `PYNEAT_PYTHON=/path/to/python-with-pyneat` before you run the commands below. If the model server does not start, check that `pyneat` imports in the environment at `PYNEAT_PYTHON`.
+- [Insight](https://developer.sima.ai/software/tools/insight/), whose GenAI tab is the Studio's user interface, on the DevKit, where the Apps install puts it, or on another machine that can reach the DevKit, such as the Palette SDK.
+- A PC with a web browser on the DevKit's network, to open Insight. The PC needs nothing else, neither the Palette SDK nor Docker.
+- Internet access on the DevKit for the first `setup.sh` run and for Hugging Face downloads. Behind a firewall or proxy, allow `pypi.org` and `files.pythonhosted.org` (Python packages), `download.pytorch.org` (PyTorch for document search), `huggingface.co` and its download hosts (models and voices), `raw.githubusercontent.com` (English text-to-speech data for Piper, fetched with NLTK), and `docs.sima.ai` (Supertonic's compiled models, through `sima-cli`). After setup, the Studio runs without internet access, except to search for or download a model from Hugging Face.
 
 ## Install Apps
-`sima-cli neat install apps` also offers to install the compatible Neat Library
-and Insight, and skips them when they are up to date. To keep the Neat
-Library and Insight you have without being asked, run the install as
-`NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See
-[Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
-Install the Apps bundle, enter it, and name the Studio's directory:
+Install on the Modalix DevKit, and run every command below in a shell on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+
+Install the latest Neat Apps runtime and enter the installed bundle:
 
 ```bash
 sima-cli neat install apps
@@ -63,32 +46,28 @@ cd prebuilt-apps
 APP_DIR=examples/genai/neat-genai-studio
 ```
 
-Run the remaining commands from `prebuilt-apps/`. In a new shell, run the `cd`
-and `APP_DIR=` lines again first.
+Run the remaining commands from `prebuilt-apps/`. In a new shell, run the `cd` and `APP_DIR=` lines again first.
 
 ## Prepare the Model
-Install the Studio's environments, models, and voices once:
+
+`setup.sh` installs the Studio's Python environments, models, and voices. It downloads Supertonic's two compiled models from the Model Zoo, which needs your SiMa Developer Portal login. Log in once, then run `setup.sh` once:
 
 ```bash
+sima-cli login
 ${APP_DIR}/setup.sh
 ```
 
-`setup.sh` downloads the default speech-to-text model
-(`simaai/whisper-small-a16w8`) from SiMa's [Speech & Audio collection](https://huggingface.co/collections/simaai/speech-and-audio-models), and the RAG embedding model
-(`thenlper/gte-small`) into `/media/nvme/llima/models`, installs the
-text-to-speech voices and the Supertonic engine, builds the default RAG
-database, and writes `config.local.yaml`. When asked, pick the voice languages
-to install. It finishes with `Install complete.`
+`setup.sh` downloads the default speech-to-text model, `simaai/whisper-small-a16w8`, from SiMa's [Speech & Audio collection](https://huggingface.co/collections/simaai/speech-and-audio-models), and the RAG embedding model, `thenlper/gte-small`, into `/media/nvme/llima/models`. It installs the text-to-speech voices and the Supertonic engine, builds the default RAG database, and writes `config.local.yaml`. When it asks, pick the voice languages to install. It finishes with `Install complete.`
 
-No chat or vision-language model is installed by default; you load one from
-Insight's GenAI tab (or the `/models` API) after startup. To download one during
-setup instead:
+The shipped `${APP_DIR}/src/common/config.yaml` holds placeholders, such as `<path-to-models-catalog-dir>` and `<path-to-asr-model-dir>`, where the model paths go. They are intentional. `setup.sh` writes `config.local.yaml` with the paths it downloaded the models to, and `run.sh` reads `config.local.yaml`, so leave the placeholders in `config.yaml` as they are.
+
+No chat or vision-language model is installed by default. You load one from Insight's GenAI tab, or with the `/models` API, after startup. To download one during setup instead:
 
 ```bash
 CATALOG_MODEL_REPOS="simaai/Qwen3-VL-4B-Instruct-Autoround-a16w4" ${APP_DIR}/setup.sh
 ```
 
-On a board without NVMe storage, choose another directory for the models:
+On a DevKit without NVMe storage, choose another directory for the models:
 
 ```bash
 LLIMA_MODELS_PATH=/path/to/models \
@@ -96,91 +75,71 @@ SUPERTONIC_MODELS_ROOT=/path/to/models/supertonic-tts/models \
 ${APP_DIR}/setup.sh
 ```
 
-Other `setup.sh` settings (environment variables; `${APP_DIR}/setup.sh --help`
-lists them all):
+`setup.sh` reads its other settings from environment variables, and `${APP_DIR}/setup.sh --help` lists them all. These change what it installs:
 
-- `CHAT_MODEL_REPO`: also download **and preload** one chat/VLM model at startup.
-- `ASR_MODEL_REPO`: the speech-to-text model installed and made active at
-  startup (set to `""` to install none). Setup checks the model loads and
-  leaves it out of the startup configuration if the runtime refuses it.
-- `ASR_CATALOG_MODEL_REPOS`: extra speech-to-text repos to switch between at runtime.
-- `ALLOW_HUB_DOWNLOAD`, `HUB_ORGS`: allow Hugging Face downloads through the API
-  (default `true`) and which accounts are searched (default
-  `simaai TDoSiMa florianvoss`); a repo from another account is refused.
-- `TTS_LANGUAGES`, `TTS_OPTIONAL_VOICES`: catalogued voice languages and optional
-  voices (for example `mera`). Non-interactive setup installs
-  `en,de,es,fr,it,ja,pt,vi,zh`.
-- `INSTALL_SUPERTONIC`, `SUPERTONIC_MODELS_ROOT`, `SUPERTONIC_VENV`: the
-  MLA-accelerated Supertonic 3 engine (default on), its model files (default
-  `/media/nvme/supertonic-tts/models`) and its runtime venv (default
-  `./.venv-supertonic`).
-- `WEB_HOST`, `WEB_PORT`, `WEB_HTTPS`, `WEB_CORS_ORIGINS`: the backend's address
-  and CORS allowlist written to `app.web`.
-- `SETUP_RAG`: install document search ([RAG](#rag)), default `1`. On a board
-  short on disk space or memory, `SETUP_RAG=0` skips CPU PyTorch, the RAG
-  packages, the embedding model and the default database, and writes
-  `app.rag.enabled: false`; everything else works as usual.
+- `CHAT_MODEL_REPO` also downloads one chat or vision-language model and loads it at startup.
+- `ASR_MODEL_REPO` names the speech-to-text model that setup installs and makes active at startup. Set it to `""` to install none. Setup checks that the model loads, and leaves it out of the startup configuration if the runtime refuses it.
+- `ASR_CATALOG_MODEL_REPOS` names extra speech-to-text repos to switch between at runtime.
+- `ALLOW_HUB_DOWNLOAD` allows Hugging Face downloads through the API, default `true`. `HUB_ORGS` names the accounts that are searched, default `simaai TDoSiMa florianvoss`. The Studio refuses a repo from any other account.
+- `TTS_LANGUAGES` names the catalogued voice languages, and `TTS_OPTIONAL_VOICES` names optional voices, such as `mera`. Non-interactive setup installs `en,de,es,fr,it,ja,pt,vi,zh`.
+- `INSTALL_SUPERTONIC` installs the MLA-accelerated Supertonic 3 engine, default on. `SUPERTONIC_MODELS_ROOT` sets where its model files go, default `/media/nvme/supertonic-tts/models`. `SUPERTONIC_VENV` sets its runtime venv, default `./.venv-supertonic`.
+- `WEB_HOST`, `WEB_PORT`, `WEB_HTTPS`, and `WEB_CORS_ORIGINS` set the backend's address and CORS allowlist that setup writes to `app.web`.
+- `SETUP_RAG` installs document search ([RAG](#rag)), default `1`. On a DevKit short on disk space or memory, `SETUP_RAG=0` skips CPU PyTorch, the RAG packages, the embedding model, and the default database, and writes `app.rag.enabled: false`. Everything else works as usual.
 
-Re-running `setup.sh` (for example to add a model or voice) regenerates
-`config.local.yaml` but keeps your `app.web` settings, the chat model limit
-(`server.models.max_resident_chat_models`), the Supertonic paths and whether RAG
-is installed (`app.rag.enabled`); the previous file is saved as
-`config.local.yaml.bak`.
+A re-run of `setup.sh`, for example to add a model or a voice, writes `config.local.yaml` again. It keeps your `app.web` settings, the chat model limit (`server.models.max_resident_chat_models`), the Supertonic paths, and whether RAG is installed (`app.rag.enabled`). It saves the previous file as `config.local.yaml.bak`.
+
+- If `setup.sh` ends with `Install complete, but Supertonic 3 (MLA text-to-speech) is not available: <reason>`, fix the cause that `<reason>` names, such as a failed Model Zoo download. Then run `${APP_DIR}/setup.sh` again. It keeps everything already installed. Until then, only the CPU voices speak.
+- If `setup.sh` prints `This runtime refuses <model>:`, check the runtime requirements on the model card. Then update Neat, or choose a compatible model from SiMa's Speech & Audio collection.
+- If `setup.sh` stops on a download with a refused connection, a timeout, or `429`, check that the DevKit reaches the hosts in [Prerequisites](#prerequisites), and behind a proxy export `HTTPS_PROXY`. Then run `${APP_DIR}/setup.sh` again, which keeps the files already downloaded.
 
 ## Configure
-Most users change nothing. `setup.sh` writes `config.local.yaml` from the
-packaged defaults in `src/common/config.yaml`, and any compatible model under
-the model directory can be loaded without a restart. Edit `config.local.yaml`
-only to change:
 
-- `server.models.catalog_dir`: the directory scanned for models (default `/media/nvme/llima/models`).
-- `server.models.chat`: chat or vision-language models to load at startup (none by default).
-- `server.models.max_resident_chat_models`: how many chat or vision-language models stay loaded at once (`1` to `4`, default `2`; see [Keep several models loaded](#keep-several-models-loaded)).
-- `server.models.asr`: the speech-to-text model active at startup (default `whisper-small-a16w8`).
-- `server.hub.allow_download`: whether models may be downloaded from Hugging Face.
-- `app.request.max_tokens`: the default response length for chat requests that do not set `max_tokens`.
-- `app.rag.enabled`: retrieval-augmented search. Turning it on after a
-  `SETUP_RAG=0` install needs the RAG packages: run
-  `SETUP_RAG=1 ${APP_DIR}/setup.sh` instead.
-- `app.web`: the backend's host, port (default `5000`), HTTPS setting, and
-  `cors_origins` (see [CORS](#cors-for-other-browser-front-ends)).
+Most users change nothing, because any compatible model under the model directory loads without a restart. To change a setting, edit `${APP_DIR}/config.local.yaml`, which `setup.sh` wrote. Restart the Studio after you edit the file.
 
-Restart the Studio after editing the file.
+- `server.models.catalog_dir`: the backend scans this directory for models. `setup.sh` sets it to `/media/nvme/llima/models`, or to `LLIMA_MODELS_PATH` when you set it.
+- `server.models.chat`: this list names the chat or vision-language models that load at startup. `setup.sh` writes none, unless `CHAT_MODEL_REPO` names one.
+- `server.models.max_resident_chat_models`: this sets how many chat or vision-language models stay loaded at once, from `1` to `4`, default `2`. [Keep several models loaded](#keep-several-models-loaded) says what happens at the limit.
+- `server.models.asr`: this names the speech-to-text model that is active at startup, `whisper-small-a16w8` unless `ASR_MODEL_REPO` names another.
+- `server.hub.allow_download`: this sets whether models may be downloaded from Hugging Face.
+- `app.request.max_tokens`: this sets the response length for a chat request that does not set `max_tokens`.
+- `app.rag.enabled`: this turns document search on or off. After a `SETUP_RAG=0` install, document search needs the RAG packages, so run `SETUP_RAG=1 ${APP_DIR}/setup.sh` instead of setting this key.
+- `app.web`: this holds the backend's host, its port (`5000`), its HTTPS setting, and `cors_origins`, which [CORS for other browser front ends](#cors-for-other-browser-front-ends) describes.
 
 ## Run
+
 Start the Studio:
 
 ```bash
 ${APP_DIR}/run.sh
 ```
 
-`run.sh` starts the model server (`${APP_DIR}/src/python/server/main.py`) and
-the Studio backend (`${APP_DIR}/src/python/api/main.py`) as your user, without
-sudo. The launcher restarts its workers after a model-load memory failure.
-When startup finishes
-it highlights **Open Neat Insight → GenAI**, prints the backend API address
-(`https://<board-ip>:5000`), and keeps running
-until you press `Ctrl+C`. If `setup.sh` has not been run yet, `run.sh` runs it
-first.
+`run.sh` starts the model server (`${APP_DIR}/src/python/server/main.py`) and the Studio backend (`${APP_DIR}/src/python/api/main.py`) as your user, without sudo. If `setup.sh` has not run yet, `run.sh` runs it first. When startup finishes, `run.sh` prints `OPEN NEAT INSIGHT ON YOUR HOST → GENAI` and the GenAI backend address, `https://<board-ip>:5000`. It keeps running until you press `Ctrl-C`.
 
 Open the GenAI tab in Insight:
 
-1. Start Insight on the board if it is not running yet. The Apps installer put
-   it under `~/.simaai/neat-insight`; in a second shell on the board run:
+1. Start Insight on the DevKit if it is not running yet. The Apps installer put it under `~/.simaai/neat-insight`. In a second shell on the DevKit, run:
 
    ```bash
    source ~/.simaai/neat-insight/venv/bin/activate
    neat-insight --port 9900
    ```
 
-2. On your PC, open `https://<board-ip>:9900` in any browser (accept the
-   certificate warning the first time) and select the **GenAI** tab. Insight
-   on the board finds the backend at `https://127.0.0.1:5000` by itself.
-   Insight running elsewhere works too: in the Palette SDK
-   it uses the paired DevKit, and any other Insight takes the board address
-   (`https://<board-ip>:5000`) in the tab's settings.
-3. Load a model from the tab's model settings, or download one from Hugging
-   Face there, then send a chat message.
+2. On your PC, open `https://<board-ip>:9900` in a browser, accept the certificate warning the first time, and select the **GenAI** tab. Insight on the DevKit finds the backend at `https://127.0.0.1:5000` by itself. In the Palette SDK, Insight uses the paired DevKit. Any other Insight takes the backend address, `https://<board-ip>:5000`, in the tab's settings.
+3. Load a model from the tab's model settings, or download one from Hugging Face there. Then send a chat message.
+
+`https://<board-ip>:5000` serves only the API, so a browser shows a short JSON status there, not a page.
+
+- If Insight cannot reach the backend, run `${APP_DIR}/run.sh status`. Then run `curl -sk https://<board-ip>:5000/health` from the machine that runs Insight.
+- The backend uses a self-signed certificate that it makes on its first start. To use your own, set `NEAT_TLS_CERT` and `NEAT_TLS_KEY` to the certificate and key files before you start `run.sh`.
+- If a model runs out of memory while it loads, `run.sh` restarts the Studio's workers to release the model memory. The surviving API reports the failure. If the API is killed too, Insight can report a lost connection instead. The Studio does not retry a load you started, so choose a smaller model once the Studio is ready again. The `run.sh` output has the details.
+
+To check the model server from a second shell on the DevKit, list its models:
+
+```bash
+curl -s http://127.0.0.1:9998/v1/models | python3 -m json.tool
+```
+
+The output lists the speech-to-text model and each chat model you loaded.
 
 Other commands:
 
@@ -190,38 +149,11 @@ ${APP_DIR}/run.sh stop     # stop it from another shell (POST /shutdown does the
 ${APP_DIR}/run.sh --clean  # remove generated venvs, config, RAG db, voices and logs
 ```
 
+To start over, run `${APP_DIR}/run.sh --clean`, then `${APP_DIR}/setup.sh`. The clean keeps the downloaded models. Set `CLEAN_SUPERTONIC=1` to also remove the Supertonic model files.
+
 ## Expected Result
-- Once the backend is ready, `run.sh` prints `Neat GenAI Studio is ready.` and
-  **Open Neat Insight → GenAI**, with the backend API address.
-- `curl -sk https://127.0.0.1:5000/health` answers JSON with `"ok": true` once
-  the model server is reachable, and lists the active speech-to-text model and
-  the loaded text-to-speech engines.
-- Insight's catalogue lists installed models, including one entry per DFlash
-  or Gemma MTP target/draft package.
-- After you load a model in Insight's GenAI tab, chat replies stream, Whisper
-  transcribes recorded speech, and the selected TTS engine can read replies aloud.
 
-To confirm the model server from a second shell on the board:
-
-```bash
-curl -s http://127.0.0.1:9998/v1/models | python3 -m json.tool
-```
-
-The output lists the speech-to-text model and any chat model you loaded.
-
-## Troubleshooting
-- **The model server does not start:** confirm `pyneat` imports in the environment at `PYNEAT_PYTHON` (default `~/pyneat/bin/python`).
-- **`https://<board-ip>:5000` shows no page:** that address is the Studio's API; a browser only gets a short JSON status there. The user interface is Insight's GenAI tab: open Insight (`https://<board-ip>:9900` when it runs on the board, see [Run](#run)).
-- **Insight cannot reach the backend:** check `${APP_DIR}/run.sh status`, then `curl -sk https://<board-ip>:5000/health` from the machine running Insight. The backend uses a self-signed certificate generated on first start; `NEAT_TLS_CERT` and `NEAT_TLS_KEY` select your own.
-- **`setup.sh` ends with `Install complete, but Supertonic 3 (MLA text-to-speech) is not available`:** the line names the cause, for example a failed model zoo download. Fix it and run `${APP_DIR}/setup.sh` again; everything already installed is kept. Until then only the CPU voices speak.
-- **`setup.sh` says the runtime refuses the speech-to-text model:** check the model card's runtime requirements and update Neat or choose a compatible model from SiMa's Speech & Audio collection.
-- **`setup.sh` stops on a download (connection refused, timeout, `429`):** `setup.sh` already retries Hugging Face rate limits, server errors and dropped connections a few times, so this is a lasting problem. Check that the board reaches the hosts listed in [Prerequisites](#prerequisites); behind a proxy, export `HTTPS_PROXY` first. Run `${APP_DIR}/setup.sh` again: files already downloaded and verified are kept.
-- **A model download fails:** the message says why. For a model that needs approval, request access on Hugging Face and set `HF_TOKEN`; for a model Hugging Face renamed, download the new id it names.
-- **A model runs out of memory while loading:** the launcher restarts Studio's workers to release model memory. The surviving API reports the failure; if it is killed too, Insight may report a lost connection instead. Choose a smaller model once Studio is ready; an on-demand load is not retried. Details are in the launcher output.
-- **The launcher itself is killed:** start Studio again. Automatic recovery of the launcher requires external supervision configured by your administrator.
-- **`/health` reports a voice engine with `"loaded": false`:** the engine failed to load (for example Supertonic while the accelerator was unavailable); the reason is `accelerator-unavailable` or `load-failed` and the details are in the Studio log. A speech request, or choosing the engine, retries it at most every 30 s.
-- **Another instance is running:** `run.sh` refuses to start a second one; `${APP_DIR}/run.sh stop` stops it.
-- **Start over:** `${APP_DIR}/run.sh --clean`, then `${APP_DIR}/setup.sh`. Downloaded models are kept; add `CLEAN_SUPERTONIC=1` to also remove the Supertonic model files.
+Once the backend is ready, `run.sh` prints `Neat GenAI Studio is ready.` and the GenAI backend address. `curl -sk https://127.0.0.1:5000/health` answers JSON with `"ok": true`, the active speech-to-text model, and the loaded text-to-speech engines. After you load a model in Insight's GenAI tab, its chat replies stream into the tab.
 
 ## API
 Everything is served on the backend port (HTTPS by default; set
@@ -527,37 +459,3 @@ APP_DIR=examples/genai/neat-genai-studio
 The model server's control API (`http://127.0.0.1:9997/control/status`,
 `/control/load`, `/control/unload`, `/control/asr`) is local only; the backend's
 `/models/*` routes proxy it.
-
-## Source Files
-- Launcher and setup: `run.sh`, `setup.sh`
-- Model server and control API: `src/python/server/`
-- Backend API, speech, and voices: `src/python/api/`
-- Shared configuration and helpers: `src/common/`, `src/python/shared/`
-- RAG tools and default document: `src/python/rag/`, `src/common/rag/`
-- Manual API scripts: `src/python/api/apitest/`
-
-## Development From Source
-See the Apps repository [contributor guide](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md)
-for contribution requirements. The repository (not the installed bundle) also
-carries the host-runnable unit suites under `tests/python/`, collected by
-`tests/python/test_unit.py`; `./tests/test.sh --unit` runs them and they need
-only pytest and PyYAML.
-
-Without the whole bundle, the Studio can also be fetched on its own with
-`curl -fsSL https://raw.githubusercontent.com/sima-neat/apps/main/scripts/get-example.sh | bash -s -- neat-genai-studio`.
-It lands in `neat-genai-studio/examples/genai/neat-genai-studio/`. Run
-`cd neat-genai-studio` and `APP_DIR=examples/genai/neat-genai-studio`, then the
-commands above. To update it, run `${APP_DIR}/run.sh update` as Update and clean
-up describes. To reinstall it, run the same `curl` command with `--force` before
-`neat-genai-studio`, from the folder above `neat-genai-studio`. `--force` keeps
-`models/` and deletes everything else in the folder, including
-`config.local.yaml`, the venvs, the RAG database and the downloaded voices. A
-Studio that an older `get-example.sh` fetched has no `deps/`, so `--force`
-refuses it. Move that folder away and fetch the Studio again.
-
-The backend folder was called ui before it became `src/python/api/`. After
-`run.sh update` from such a version, the next `run.sh` start moves the
-installed voices, RAG database and uploads into `src/python/api/`.
-
-Do not commit the generated `config.local.yaml`, `src/python/api/milvus.db`, or
-`src/python/api/milvus.meta.json`.

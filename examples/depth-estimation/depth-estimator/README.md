@@ -18,10 +18,9 @@ Estimates the depth of every image in a folder with Depth Anything 3 Small, and 
 
 ![depth-estimator graph topology](../../../portal/assets/examples/depth-estimation/depth-estimator/topology.svg)
 
-- The application sends each image as read, at any size up to 1920 x 1080, with `model.run`, which sends one image and waits for its outputs.
-- Neat prepares the image as the model expects: its `Crop` resize scales the image with antialiased bilinear sampling until it covers the model input, 280 x 504 or 378 x 504 pixels (height x width), and cuts out the center. It then normalizes the image with the ImageNet mean and standard deviation and runs the model on the MLA.
-- The model returns two maps the size of its input: `depth`, and `depth_conf`, its confidence in each depth value.
-- The application saves three panels side by side: the part of the image the model saw, the depth in the Inferno colormap with nearer points brighter, and the confidence in gray with higher confidence brighter.
+The application reads the image files one at a time and sends each image to the Depth Anything 3 Small `Model` with `model.run()`, which waits for the image's outputs. The `Model` returns two maps the size of its input: `depth`, and `depth_conf`, the model's confidence in each depth value. The application draws three panels side by side and saves them as one PNG file in `output.dir`: the part of the image the model saw, the depth in the Inferno colormap with nearer points brighter, and the confidence in gray with higher confidence brighter. It scales both maps within each image, so a brightness compares only within one image.
+
+The application sets `preprocess.kind = Image` with `ResizeMode::Crop` and `NormalizePreset::ImageNet`, so it sends each image as OpenCV reads it, at its own size, and does no resizing or normalization of its own. `ResizeMode::Crop` scales each image until it covers the model input and cuts out the center, with no padding.
 
 ## Preview
 
@@ -33,7 +32,7 @@ Estimates the depth of every image in a folder with Depth Anything 3 Small, and 
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -47,31 +46,38 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-| Model | Variant | Input (height x width) | Role | Source |
-| --- | --- | --- | --- | --- |
-| `depth_anything_3_small_1view_280x504` | `w8a16` | 280 x 504 | Default | Model browser |
-| `depth_anything_3_small_1view_378x504` | `w8a16` | 378 x 504 | Alternative | Model browser |
+The models come from the [model browser](https://developer.sima.ai/models/). The default model is `depth_anything_3_small_1view_280x504` with the `w8a16` variant. The variant names the number format the model was compiled with: `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format.
 
-Download the packages from the model browser with `sima-cli` 2.1.20 or newer
-and extract each one in place:
+| ID | Variants | Role |
+| --- | --- | --- |
+| `depth_anything_3_small_1view_280x504` | `w8a16` | Default (`w8a16`) |
+| `depth_anything_3_small_1view_378x504` | `w8a16` | Supported |
+
+The two models differ in their input size, height x width: 280 x 504 or 378 x 504. The application crops each image to that shape, so the 378 x 504 model keeps more of the height of a 4:3 image, and the 280 x 504 model suits 16:9 images.
+
+Download the models and unpack them with `sima-cli` 2.1.20 or newer. The loop downloads every model it lists, so delete from the list each ID that you do not use:
 
 ```bash
 for id in depth_anything_3_small_1view_280x504 depth_anything_3_small_1view_378x504; do
-  sima-cli models download --id "$id" --variant w8a16
-  unzip -o "models/$id/w8a16/${id}_w8a16_default.zip" -d "models/$id/w8a16"
+  sima-cli models download --id ${id} --variant w8a16
+  unzip -o models/${id}/w8a16/${id}_w8a16_default.zip -d models/${id}/w8a16
 done
 ```
 
-Each package is then `models/<id>/w8a16/<id>_w8a16_mpk.tar.gz`. The shipped
-config names the 280 x 504 package. Neat cannot load the ZIP itself.
+`unzip` puts each model package next to its ZIP file, such as `models/depth_anything_3_small_1view_280x504/w8a16/depth_anything_3_small_1view_280x504_w8a16_mpk.tar.gz`. The packaged `model.path` reads that `.tar.gz` file, so the default model needs no edit.
+
+To use the 378 x 504 model, set `model.path` in `${APP_DIR}/src/common/config.yaml` to `../../../../../models/depth_anything_3_small_1view_378x504/w8a16/depth_anything_3_small_1view_378x504_w8a16_mpk.tar.gz`. A relative `model.path` starts at the config file.
+
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. If the model fails to load, check that `model.path` names the `_mpk.tar.gz` file that `unzip` made, not the ZIP file. If the run prints `expected depth and depth_conf outputs, got <n> tensors`, `model.path` names a model other than Depth Anything 3 Small. Set it to one of the packages in the table.
 
 ## Configure
 
-Open `${APP_DIR}/src/common/config.yaml`. It reads the 280 x 504 package from `models/`. Set:
+Open `${APP_DIR}/src/common/config.yaml`. Set:
 
-- `model.path`: the package, relative to the config file. For the 378 x 504 package, write `378x504` for `280x504` in both places of the path. The 378 x 504 input keeps more of the height of a 4:3 image, and the 280 x 504 input suits 16:9 images.
-- `input.source`: the folder of images. The application processes every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside it, in file-name order, and does not search subfolders. Each image may be up to 1920 x 1080 pixels. The packaged `assets/datasets/scenes` folder holds 16 images of everyday scenes.
-- `output.dir`: the folder for the depth PNGs. Keep it apart from `input.source`.
+- `input.source` holds `assets/datasets/scenes`, a folder of 16 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
+- If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with `input width <w> exceeds configured capacity 1920` or `input height <h> exceeds configured capacity 1080`. Each side is checked on its own, so a portrait image 1920 pixels tall fails too. Resize the image to fit within 1920 x 1080 first. For the Python application, you can instead set `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in `model_options()` of `${APP_DIR}/src/python/main.py` to the size of your largest image.
+- `output.dir` holds `sandbox/depth-estimator`, the folder for the depth PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the depth PNG files as input.
 
 ## Run
 
@@ -93,42 +99,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-At startup, both languages print `[WARN] Model preprocess planner produced N
-advisory messages`. Among them are Core's notes that it took the resize size
-from the model, which is expected. The application then prints one line per
-image and a final count:
-
-```text
-[1/16] 000000064084.jpg -> 000000064084.png
-...
-Done: 16 images -> sandbox/depth-estimator
-```
-
-`output.dir` then holds one PNG per input image, 16 for the packaged
-`assets/datasets/scenes` folder. Each is three panels side by side, each the size
-of the model input: 1512 x 280 pixels with the 280 x 504 package, 1512 x 378 with
-the 378 x 504 package. The panels are the center of the image that the model
-saw, its depth with nearer points brighter, and the model's confidence with
-higher confidence brighter. Both maps are scaled within each image, so a
-brightness is comparable only within one image. Both implementations print the
-same lines and write the same files.
-
-## Troubleshooting
-
-- `no .jpg, .jpeg, .png, or .bmp files in <folder>`: point `input.source` at a folder that holds images directly, not in subfolders.
-- An error that contains `input width <w> exceeds configured capacity 1920`, or the same for the height and 1080: the image is larger than Neat accepts by default. Shrink it, or set `options.preprocess.input_max_width` and `input_max_height` in `model_options()` to your largest image.
-- `expected depth and depth_conf outputs, got <n> tensors`: `model.path` names another model. Point it at a Depth Anything 3 Small package.
-- If the model fails to load, check that `model.path` points to the extracted `_mpk.tar.gz` file, not the ZIP. A relative path starts at the config file.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`, with `src/cpp/utils/visualize.h` for the saved panels
-- Python source: `src/python/main.py`, with the same helper in `src/python/utils/visualize.py`
-- Shared config: `src/common/config.yaml`
-- Helpers the examples share: `support/python/sima_examples/` at the root of the installed bundle, which `main.py` finds in a folder above itself, and their C++ reference source in `support/cpp/sima_examples/`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
+`output.dir` holds one `<image>.png` per image in `input.source`, 16 files for `assets/datasets/scenes`. Each file is 1512 x 280 pixels with the 280 x 504 model or 1512 x 378 pixels with the 378 x 504 model. The run prints `[<index>/<total>] <image file> -> <image>.png` for each image and ends with `Done: <total> images -> <output.dir>`.

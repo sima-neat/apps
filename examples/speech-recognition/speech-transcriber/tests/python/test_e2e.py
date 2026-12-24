@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
+from tests.utils.speech_sample import assert_transcript_follows_sample
+
 EXAMPLE_DIR = Path(__file__).resolve().parents[2]
 APPS_ROOT = EXAMPLE_DIR.parents[2]
 MAIN_PY = EXAMPLE_DIR / "src" / "python" / "main.py"
 # Whisper small's folder under the models folder, as the scope stages it; only it translates.
 WHISPER_SMALL = Path("whisper_small") / "w8a16"
-# Words every model gets right in the sample.
-EXPECTED_WORDS = ("severe weather", "thunderstorms", "philosopher", "copper")
 
 pytestmark = pytest.mark.e2e
 
@@ -37,8 +37,7 @@ def test_transcribes_the_sample(e2e_model_path, test_timeout_ms, e2e_config_writ
 
     transcript = read_transcript(run_main(config, test_timeout_ms))
 
-    missing = [word for word in EXPECTED_WORDS if word not in transcript]
-    assert not missing, f"missing {missing} in: {transcript}"
+    assert_transcript_follows_sample(transcript)
     # Each piece prints only the words it adds, so the opening words appear once.
     assert transcript.count("severe weather is") == 1, transcript
 
@@ -57,10 +56,7 @@ def test_whisper_small_translates_the_sample(
         }
     )
 
-    transcript = read_transcript(run_main(config, test_timeout_ms))
-
-    missing = [word for word in EXPECTED_WORDS if word not in transcript]
-    assert not missing, f"missing {missing} in: {transcript}"
+    assert_transcript_follows_sample(read_transcript(run_main(config, test_timeout_ms)))
 
 
 def run_main(config: Path, test_timeout_ms: int) -> subprocess.CompletedProcess[str]:

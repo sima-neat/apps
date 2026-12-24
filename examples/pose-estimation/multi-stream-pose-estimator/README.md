@@ -18,11 +18,9 @@ Estimates 17-point COCO poses in up to four RTSP streams with one shared YOLO26 
 
 ![multi-stream-pose-estimator graph topology](../../../portal/assets/examples/pose-estimation/multi-stream-pose-estimator/topology.svg)
 
-Each stream's encoded video goes to Insight as received, on its own channel, while its decoder feeds the shared model.
-The link to the model keeps the latest frames of each stream, so a stream the model falls behind on drops frames instead of slowing the others.
-The link to the video sender sends every encoded frame, so each pose message has its frame in Insight.
-A video sender that falls behind can hold back its stream's decoder and slow that stream's results.
-The application pulls each frame's poses, and each pose message carries the frame's timestamp, so Insight draws the skeletons on the frame they came from.
+The application pulls each frame's pose tensor from the `poses` output and turns it into poses. The result's stream ID picks the stream's `MetadataSender`, which sends the poses with the frame's timestamp, so Insight draws the skeletons on the frame they came from.
+
+For each stream, the application connects one `RtspEncodedInput` to both `SimaDecode` and `VideoSender` with `Graph::connect()`, and sets `VideoSenderOptions::Passthrough`. Each stream then needs one RTSP connection, and the DevKit encodes no video for Insight. The link from each `SimaDecode` to the shared `Model` uses `GraphLinkPolicy::RealtimeLatestByStream`. A stream that the model falls behind on then drops frames instead of slowing the other streams. The link to `VideoSender` sends every encoded frame, so each pose message has its frame in Insight. A `VideoSender` that falls behind can then hold back its stream's decoder and slow that stream's results.
 
 ## Preview
 
@@ -31,12 +29,12 @@ The application pulls each frame's poses, and each pose message carries the fram
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- H.264 or H.265 RTSP sources matching `input.codec`, and an [Insight](https://developer.sima.ai/software/tools/insight/) URL reachable from the target.
-- For H.265, the computer running the Insight viewer must support hardware HEVC decoding; Chromium does not provide a software decoder fallback for WebRTC H.265.
+- [Insight](https://developer.sima.ai/software/tools/insight/) running on a host the DevKit can reach. It streams the input videos and shows the output. `Configure` names its host and ports.
+- For H.265 streams, the computer that shows Insight needs hardware HEVC decoding.
 
 ## Install Apps
 
-Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
+Install on the Modalix DevKit, or under `/workspace` in a Neat SDK container paired with it. Only the example itself must run on the DevKit. `sima-cli neat install apps` also offers to install the compatible Neat Library and Insight, and skips them when they are up to date. To keep the Neat Library and Insight you have without being asked, run the install as `NEAT_APPS_SKIP_DEPENDENCIES=1 sima-cli neat install apps`. Use it only when the installed Neat Library already matches the bundle. See [Install Apps](https://github.com/sima-neat/apps/blob/main/README.md#install-apps).
 
 Install the latest Neat Apps runtime and enter the installed bundle:
 
@@ -50,14 +48,14 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-The [model browser](https://developer.sima.ai/models/) has the YOLO26 pose models in five sizes, from n (nano) to x (extra large). The default is `yolo26m_pose` with the `w8a8` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
+The [model browser](https://developer.sima.ai/models/) has the YOLO26 pose models in five sizes, from `yolo26n_pose` (nano) to `yolo26x_pose` (extra large). The default model is `yolo26m_pose` with the `w8a8` variant. Download it and unpack it with `sima-cli` 2.1.20 or newer:
 
 ```bash
 sima-cli models download --id yolo26m_pose --variant w8a8
 unzip -o models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_default.zip -d models/yolo26m_pose/w8a8
 ```
 
-The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz`, next to the ZIP file. The packaged config's `model.path` already names that `.tar.gz` file.
+The download is a ZIP file with the model package and its license. `unzip` puts the model package, `models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz`, next to the ZIP file. The shipped `model.path` already points to that file, `../../../../../models/yolo26m_pose/w8a8/yolo26m_pose_w8a8_mpk.tar.gz`, because a relative `model.path` starts at the config file.
 
 | ID | Variants | Role |
 | --- | --- | --- |
@@ -67,28 +65,54 @@ The download is a ZIP file with the model package and its license. `unzip` puts 
 | `yolo26l_pose` | `w8a8`, `w8a16`, `w16a16` | Supported |
 | `yolo26x_pose` | `w8a8`, `w8a16`, `w16a16` | Supported |
 
-To use another model, replace `yolo26m_pose` and `w8a8` in both commands and in `model.path`, which names the `.tar.gz` file, not the ZIP file. The variant is the number format the model was compiled with: `w8a8` stores weights and activations as 8-bit integers, `w8a16` keeps 8-bit integer weights and stores activations in BF16, a 16-bit float format, and `w16a16` uses BF16 for both. The model browser lists the measured accuracy and speed of each size and variant.
+A variant names the number format the model was compiled with. `w8a8` stores the weights and the activations as 8-bit integers. `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. `w16a16` stores both in BF16. The model browser lists the accuracy and speed of each size and variant.
 
-## Prepare Insight
+To use another model, download it in the `w8a8` variant. `yolo26n_pose` has no `w8a8`, so download it in `w8a16`. The loop downloads every model it lists, so delete from the list each ID that you do not use. Skip the `yolo26n_pose` commands if you do not use it:
 
-[Insight](https://developer.sima.ai/software/tools/insight/) can host the input streams and render the poses. In the Insight Web UI, add videos from the Insight catalog or through its YouTube support, start one stream per camera, and copy their RTSP URLs into `input.source`.
-Use a host and port that the target can reach, not `localhost`.
+```bash
+for id in yolo26s_pose yolo26l_pose yolo26x_pose; do
+  sima-cli models download --id ${id} --variant w8a8
+  unzip -o models/${id}/w8a8/${id}_w8a8_default.zip -d models/${id}/w8a8
+done
+sima-cli models download --id yolo26n_pose --variant w8a16
+unzip -o models/yolo26n_pose/w8a16/yolo26n_pose_w8a16_default.zip -d models/yolo26n_pose/w8a16
+```
 
-Insight draws each skeleton and hides a joint at or below `0.3` confidence. Every pose message carries all 17 keypoints.
+Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of the model you use, the `.tar.gz` file and not the ZIP file:
+
+- `yolo26n_pose`: `../../../../../models/yolo26n_pose/w8a16/yolo26n_pose_w8a16_mpk.tar.gz`
+- `yolo26s_pose`: `../../../../../models/yolo26s_pose/w8a8/yolo26s_pose_w8a8_mpk.tar.gz`
+- `yolo26l_pose`: `../../../../../models/yolo26l_pose/w8a8/yolo26l_pose_w8a8_mpk.tar.gz`
+- `yolo26x_pose`: `../../../../../models/yolo26x_pose/w8a8/yolo26x_pose_w8a8_mpk.tar.gz`
+
+## Prepare the Input
+
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and poses. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+
+Every stream needs the same frame size, because the streams share one model. For streams of different sizes, run one application per size. For H.265, use `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_hevc.mp4` instead.
+
+The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
+
+- If the run prints `every input.source stream needs the same frame size, because the streams share one model: <url> is <width>x<height>, <url> is <width>x<height>`, use streams of one size.
+- If the run prints `failed to probe RTSP frame size: <url>; set input.width and input.height` or `failed to probe RTSP frame rate: <url>; set input.fps`, check the URL from the DevKit. If the stream plays but does not report that value, set the keys that the message names.
+- If the run stops with `poses output closed unexpectedly`, a stream ended or dropped. The message names the cause after it when the run reports one. Check that each source slot still plays and that the DevKit reaches its URL, then run again.
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml` and set:
 
-- `input.source`: one to four RTSP URLs, one per line. Stream `i` goes to Insight channel `i`.
-- `input.codec`: `h264` or `h265`, for every stream.
-- `output.insight.host`, and the Insight ports of stream 0, `output.insight.video_port_base` and `output.insight.metadata_port_base`. Stream `i` uses each port plus `i`.
-
-Leave `input.width`, `input.height`, and `input.fps` at 0 to read them from each stream.
-Every stream needs the same frame size, because the streams share one model.
-Keep `inference.frames` at `0` to run until you stop the application.
-Lower `inference.min_score` only if people you expect are missing.
-Keep `inference.max_detections` at 50 or below, because 50 poses fill one metadata message.
+- `input.source` holds four placeholders, from `<rtsp-url-1>` to `<rtsp-url-4>`. Set one to four RTSP URLs, one per line, from `Prepare the Input`, and delete each line you do not use.
+- `input.codec` holds `h264`. Set it to `h265` for H.265 streams. Every stream uses this codec.
+- `input.width`, `input.height`, and `input.fps` hold 0, which reads each value from the stream. Set a value only for a stream that does not report it.
+- For a stream at a fractional rate, such as 30000/1001, keep `input.fps` at 0, because a whole-number rate fails the build.
+- `output.insight.host` holds `<insight-host-ip>`. Set it to the address of the Insight host as the DevKit reaches it.
+- `output.insight.video_port_base` holds `9000`, and `output.insight.metadata_port_base` holds `9100`. Set them to the video and metadata ports of Insight channel 0, from the `videoUDP` and `metadataUDP` ranges that `neat --json` reports. Stream `i`, counted from 0, sends to each port plus `i`, so it shows on channel `i`. To start at another channel, add the channel's number to both ports.
+- If a channel shows no video or no poses, check `output.insight.host` and the stream's two ports against the ports that Insight listens on.
+- If a stream's last line reads `stream <i>: <n> metadata messages dropped`, the socket buffer was full and those pose messages did not reach Insight. The run went on without them.
+- To send only the poses, set `output.video_enabled` to `false`.
+- If people you expect are missing, lower `inference.min_score`.
+- Keep `inference.max_detections` at 50 or below, because 50 poses fit one metadata message.
+- `inference.frames` holds 0, which runs until you press Ctrl-C. Set it to a positive number, such as 200, to stop after each stream sent that many frames.
 
 ## Run
 
@@ -107,6 +131,10 @@ pip install -r ${APP_DIR}/src/python/requirements.txt
 python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
+
+## Expected Result
+
+Insight shows one channel per `input.source` entry, from the channel that `output.insight.video_port_base` and `output.insight.metadata_port_base` select. Each channel shows that stream's video and a box and a skeleton on each person. When the run stops, it prints `stream <i>: frames=<frames> poses=<poses>` for each stream.
 
 ## Output Metadata
 
@@ -133,47 +161,3 @@ Each stream publishes `pose-estimation` metadata. Every pose carries the person 
 ```
 
 Keypoint coordinates are in source-frame pixels, like the box. A pose has no `id`, because the application does not follow a person across frames.
-
-## Expected Result
-
-The application prints the streams on startup, and each stream's frames and poses when it stops:
-
-```text
-streams=4 insight=<insight-host-ip> video_ports=9000+ metadata_ports=9100+
-stream 0: frames=<frames> poses=<poses>
-stream 1: frames=<frames> poses=<poses>
-stream 2: frames=<frames> poses=<poses>
-stream 3: frames=<frames> poses=<poses>
-```
-
-The packaged config runs until Ctrl-C, and the `frames=` lines print when you stop it.
-For a run that ends by itself, set `inference.frames` to a positive number, such as `200`.
-`poses=` counts the poses of all the stream's frames, and stays low on footage with few or distant people.
-A full network buffer drops pose messages, and a stream's line then counts them, such as `stream 0: 3 metadata messages dropped`.
-
-Insight shows each stream on its own channel, with a box and a skeleton on every person.
-
-## Troubleshooting
-
-- `[ERR] failed to probe RTSP frame size: <url>; set input.width and input.height` or `[ERR] failed to probe RTSP frame rate: <url>; set input.fps`: the board cannot read that value.
-  The stream is unreachable from the board, or it does not report the value.
-  Verify the URL from the board. For a reachable stream, set the keys the message names.
-- `[ERR] every input.source stream needs the same frame size, because the streams share one model: ...`: the streams differ in size.
-  Use streams of one size, or run one application per size.
-- `[ERR] poses output closed unexpectedly: <reason>`: the run stopped, for example because a stream ended or dropped.
-  The reason names the cause. Verify the streams from the board and run again.
-- `[ERR] <config> is missing <key>` or `[ERR] <key> must be <type>`: the config lacks a key or has a value of the wrong type. Compare it with the packaged config.
-- Skeletons miss joints: occluded joints come with low confidence, and Insight hides those at or below `0.3`.
-- No video or poses on a channel: verify `output.insight.host` and the ports of that stream.
-
-## Source Files
-
-- C++ reference source: `src/cpp/main.cpp`
-- Python source: `src/python/main.py`
-- Shared config: `src/common/config.yaml`
-
-The packaged C++ source is an implementation reference. Run the executable under `src/cpp/pre-built/`; the installed bundle does not include CMake files.
-
-## Development From Source
-
-To modify, compile, or test this example, use the [Apps contributor workflow](https://github.com/sima-neat/apps/blob/main/CONTRIBUTING.md).
