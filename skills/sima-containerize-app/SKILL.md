@@ -65,9 +65,9 @@ DevKit is paired.
    `docker buildx build --platform linux/arm64 --tag "$SIMA_CONTAINER_REGISTRY/<image>:<tag>" --push .`
    from that folder. Done when the build log ends with
    `pushing manifest for <registry>/<image>:<tag>@sha256:<digest> done`. On the DevKit itself,
-   `docker build` from the same folder builds the image without a push, and
-   `--output type=docker,dest=<image>.tar` in place of `--push` writes it to a file the DevKit
-   loads, as [operate](references/operate.md) says.
+   `docker build` from the same folder builds the image without a push. For a DevKit that loads
+   the image from a file, build with `--load` in place of `--push` and write the file with
+   `docker save`, as [operate](references/operate.md) says.
 
 4. **Deploy and start.** Read [run](references/run.md) for every setting and its reason.
    If the DevKit runs rootless Docker, include both [rootless options](references/run.md#rootless-docker).

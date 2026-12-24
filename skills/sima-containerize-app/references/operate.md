@@ -68,11 +68,17 @@ local name, `<image>:<tag>`, and the container is stopped and removed as above.
 ## Build in the SDK shell, load on the DevKit
 
 When the SDK shell is at hand but the DevKit cannot reach the registry, or the image is for a
-DevKit that is not paired, `buildx` writes the image to a file instead of pushing it:
+DevKit that is not paired, build the image into the host's Docker with `--load` instead of
+`--push`, and write it to a file with `docker save`:
 
 ```bash
-docker buildx build --platform linux/arm64 --tag <image>:<tag> --output type=docker,dest=<image>.tar .
+docker buildx build --platform linux/arm64 --tag <image>:<tag> --load .
+docker save --output <image>.tar <image>:<tag>
 ```
+
+Do not write the file with `--output type=docker,dest=<image>.tar`: with Docker's default
+builder and image store, that build stops with
+`Docker exporter is not supported for the docker driver`.
 
 Copy the file to the DevKit, and there:
 
