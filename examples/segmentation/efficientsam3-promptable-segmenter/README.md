@@ -69,7 +69,7 @@ The shipped `model.path`, `../../../../../models/efficientsam3_mpk.tar.gz`, name
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. For H.265, use `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_hevc.mp4` instead.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/person_gym_jumping/person_gym_jumping_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`. For H.265, use `catalog/person_gym_jumping/person_gym_jumping_1080p30_30fps_hevc.mp4` instead.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 

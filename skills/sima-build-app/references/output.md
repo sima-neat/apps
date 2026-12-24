@@ -56,6 +56,21 @@ the C++ names used here.
   `systemctl is-active`, which prints `inactive` for a unit that does not exist too.
   - It reads the port map DevKit Sync copied there. So its RTSP and viewer URLs can name the
     Palette SDK's ports, not 8554 and 8081.
+- **The viewer's delay:** Insight's viewer holds each video frame back by its video sync buffer,
+  so that the frame's metadata can arrive first. A delay that ends on the screen therefore
+  counts the buffer, and not the metadata's lag on top, because that lag runs inside the buffer.
+  - Before you plan such a delay, read the buffer's default length under "Late metadata" in
+    [Insight: the video viewer](https://github.com/sima-neat/insight/blob/main/docs/user-interface.md).
+    No open viewer is needed for it. The customer can have changed the length: while a viewer is
+    open, `video_sync_buffer_ms` in Insight's `/api/egress/stats` gives the one in effect.
+  - A limit at or below the buffer is missed until the customer lowers the buffer in the
+    viewer's settings. Recommend a smaller buffer only after the viewer showed overlays with it.
+- **Late metadata:** Insight drops each overlay whose metadata arrives after its frame was
+  shown, with a `Metadata late` badge on the channel. The badge shows how late the metadata is
+  and offers a larger buffer for that channel. An application that scores frames on the host
+  after the model can need the larger buffer. Before you raise it, check that the decoder uses
+  the low-latency profile, as [Decode and caps](core-api/inputs/decode-and-caps.md#pitfalls)
+  says, and count the added delay.
 - **What it draws:** the metadata types that the `sima-use-neat-insight` skill lists. None
   draws a free line or a text panel. To show a counting line, send it as a thin box whose
   label carries the counts.
@@ -134,16 +149,6 @@ Choose the sender by what the video is. Then open
 - `confidence`, of a box or a `segmentation` segment, is a score from 0 to 1, which Insight
   shows as a percentage after the label. A raw score, such as a feature distance of 30, shows as
   `3000%`: scale it to 0 to 1 before sending.
-- Insight holds the video back by a sync buffer and drops each overlay whose metadata arrives
-  after its frame was shown, with a `Metadata late` badge on the channel. The badge shows how
-  late the metadata is and offers a larger buffer for that channel. An application that scores
-  frames on the host after the model can need the larger buffer.
-  The buffer delays every displayed frame by its length, so count it in a delay KPI before
-  you raise it. The metadata's lag runs inside the buffer, so an estimate counts the buffer
-  and not the lag on top. Recommend a smaller buffer only after the viewer showed overlays
-  with it.
-  Before you raise it, check that the decoder uses the low-latency profile, as
-  [Decode and caps](core-api/inputs/decode-and-caps.md#pitfalls) says.
 
 ## Track overlay payload
 
