@@ -1,5 +1,5 @@
-id: sima-application-builder
-name: SiMa Application Builder
+id: sima-build-app
+name: SiMa Build App
 version: 0.2.2
 agents: [codex, claude]
 description: Plan a Neat application with the customer, pick a model by the customer's KPIs, and build it in the Palette SDK or on a DevKit.
