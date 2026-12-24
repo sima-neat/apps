@@ -6,7 +6,7 @@
 | --- | --- |
 | Category | speech-recognition |
 | Difficulty | Intermediate |
-| Tags | speech, asr, whisper, translation |
+| Tags | speech, asr, whisper, cohere-transcribe, translation, onnxruntime |
 | Languages | Python |
 | Status | stable |
 | Binary Name | speech-transcriber |
@@ -14,13 +14,15 @@
 
 ## Concept
 
-Transcribes a 16 kHz mono WAV file with Whisper, or translates its speech into English, and prints the text as Whisper writes it.
+Transcribes a 16 kHz mono WAV file with Whisper or Cohere Transcribe 2.0 Nano, or translates its speech into English with Whisper, and prints the transcript.
 
 ![speech-transcriber graph topology](../../../portal/assets/examples/speech-recognition/speech-transcriber/topology.svg)
 
-The application reads the WAV file, sends it to `ASRModel` in clips, and prints the new words of each text piece on the terminal, so the transcript grows on one line. The application cuts the recording into clips of at most 30 s at quiet moments, and sends no request for a clip without speech.
+With Whisper, the application reads the WAV file, sends it to `ASRModel` in clips, and prints the new words of each text piece on the terminal, so the transcript grows on one line. The application cuts the recording into clips of at most 30 s at quiet moments, and sends no request for a clip without speech.
 
 Each clip goes to `ASRModel.stream()` as the `audio` of a `GenerationRequest`, a `Tensor` held in memory, so the application writes no clip files. The request also carries `language` and `asr_task`, which selects `Transcribe` or `Translate`. `stream()` returns the text piece by piece, so the terminal shows each word as Whisper writes it instead of after the whole clip.
+
+Cohere splits the recording into clips of up to 35 s at the quietest 100 ms in the last 5 s. If the speaker never pauses there, a cut can split a word and the transcript can lose it. The encoder runs once per clip on the MLA. The INT8 decoder runs on the CPU with ONNX Runtime and returns one token at a time. The application prints the text once the clip is complete.
 
 ## Preview
 
@@ -29,7 +31,7 @@ Each clip goes to `ASRModel.stream()` as the `audio` of a `GenerationRequest`, a
 ## Prerequisites
 
 - `sima-cli` ([documentation](https://developer.sima.ai/software/tools/sima-cli/)) on the Modalix DevKit, or in a Neat SDK container paired with it.
-- Internet access, to download the model with `pip` and `hf`.
+- Internet access to download the model and install Python packages.
 
 ## Install Apps
 
@@ -61,23 +63,45 @@ To use Whisper large-v3-turbo, download it as well:
 hf download simaai/whisper-large-v3-turbo-a16w8 --local-dir models/whisper-large-v3-turbo-a16w8
 ```
 
+Cohere Transcribe 2.0 Nano comes from the [model browser](https://developer.sima.ai/models/) as a package. Download it and unpack it:
+
+```bash
+sima-cli models download --id cohere_transcribe_2_0_nano --variant w8a16
+```
+
+```bash
+unzip -o models/cohere_transcribe_2_0_nano/w8a16/cohere_transcribe_2_0_nano_w8a16_default.zip -d models/cohere_transcribe_2_0_nano/w8a16
+```
+
+The ZIP file holds the encoder package, `cohere_transcribe_2_0_nano_w8a16_mpk.tar.gz`, and beside it a `model/` folder with the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder step, `decoder_cpu_int8.onnx`. Keep them as the ZIP file unpacks them. The `licenses/` folder holds the model's license.
+
 `model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
 
-| Model | `model.path` | Role |
-| --- | --- | --- |
-| `simaai/whisper-small-a16w8` | `../../../../../models/whisper-small-a16w8` | Default |
-| `simaai/whisper-large-v3-turbo-a16w8` | `../../../../../models/whisper-large-v3-turbo-a16w8` | Supported |
+| `model.id` | Model | `model.path` | Role |
+| --- | --- | --- | --- |
+| `whisper` | `simaai/whisper-small-a16w8` | `../../../../../models/whisper-small-a16w8` | Default |
+| `whisper` | `simaai/whisper-large-v3-turbo-a16w8` | `../../../../../models/whisper-large-v3-turbo-a16w8` | Supported |
+| `cohere` | `cohere_transcribe_2_0_nano` (`w8a16`) | `../../../../../models/cohere_transcribe_2_0_nano/w8a16/cohere_transcribe_2_0_nano_w8a16_mpk.tar.gz` | Supported |
 
 ## Configure
 
 Open `${APP_DIR}/src/common/config.yaml`. The application prints each error with the prefix `[ERR] `, which the messages below leave out.
 
-- If you use Whisper large-v3-turbo, set `model.path` to its value in the table above.
+- Set `model.id` and `model.path` together using the table above. Older configurations without `model.id` use Whisper. If the run cannot find `runtime_config.json` or the decoder, keep the unpacked `model/` folder beside the Cohere encoder.
 - `input.source` holds `assets/datasets/speech/sample.wav`, 42 s of English speech. It joins four recordings of the [FLEURS](https://huggingface.co/datasets/google/fleurs) English (en_us) test split with 0.5 s of silence between them. Each is scaled to a peak of half full scale and converted to 16-bit PCM. FLEURS is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Set `input.source` to your own 16 kHz mono 16-bit PCM WAV file to use your own. The application reads only WAV files. A relative path starts at the working directory, `prebuilt-apps/`.
 - If the run prints `input.source: <file> must be a 16 kHz mono 16-bit PCM WAV file`, convert the file with `ffmpeg -i <input> -ar 16000 -ac 1 -c:a pcm_s16le <output>.wav` on a machine with ffmpeg.
-- `inference.language` holds `"auto"`, which lets Whisper detect the spoken language. If the text comes out in the wrong language, set it to a code from `support/labels/whisper_languages.txt`, such as `"en"` or `"de"`. Keep the code in quotes. YAML reads the bare Norwegian code `no` as false, and the run then prints `inference.language must be a string, got 'False'`.
-- `inference.task` holds `transcribe`, which writes the speech in its spoken language. Set it to `translate` to write English text for speech in another language.
-- If you set `inference.task` to `translate`, use Whisper small, because Whisper large-v3-turbo does not translate.
+- `inference.language`: the spoken language, a code from the model's file in `support/labels/`. For Whisper, a code from `whisper_languages.txt` such as `en`, `de`, or `cy`, or `auto` to let Whisper detect it. For Cohere, one of the 14 codes of `cohere_languages.txt`: `ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi`, or `zh`. The example does not detect the language for Cohere, so `auto` is an error. Keep the value quoted, as the packaged config does: YAML reads a bare Norwegian `no` as `false`, so write `language: "no"`.
+- `inference.task`: `transcribe`, or `translate` to write English text for speech in another language. Only Whisper small translates: Whisper large-v3-turbo ignores `translate` and writes the spoken language, and Cohere takes only `transcribe`.
+
+For Cohere on the shipped English sample, set these keys and leave the others:
+
+```yaml
+model:
+  id: cohere
+  path: ../../../../../models/cohere_transcribe_2_0_nano/w8a16/cohere_transcribe_2_0_nano_w8a16_mpk.tar.gz
+inference:
+  language: "en"
+```
 
 ## Run
 
@@ -88,8 +112,10 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-To stop a run early, press Ctrl-C or send `SIGTERM`. The application then stops after the current piece of text and prints `stopped after <seconds> s`.
+If a module is missing, install the requirements in the active `pyneat` environment. To stop early, press Ctrl-C or send `SIGTERM`. The application finishes the current piece of text (the current clip for Cohere) and prints `stopped after <seconds> s`.
 
 ## Expected Result
 
-Below the line `model=<model folder> source=<input.source>`, the application streams the transcript onto one line as Whisper writes each piece. With the shipped WAV file, the transcript starts with "Severe weather is" and holds the words "thunderstorms", "philosopher", and "copper". The run ends with `transcribed in <seconds> s`, a time that includes loading the model.
+The first line names the model and the input file. Whisper prints each piece as it arrives. Cohere prints the sample in two parts. Check for “Severe weather is” at the start, then “thunderstorms”, “philosopher”, “copper” and “primitive tools” in that order. The final line reports `transcribed in <seconds> s`, including model loading.
+
+On a Modalix DevKit, Whisper small took 5.1 s for the 42 s sample. Cohere took 25 s, including 19 s to load the package and prepare the encoder. Its first text appeared after about 24 s.
