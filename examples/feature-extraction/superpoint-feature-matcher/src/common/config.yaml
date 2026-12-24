@@ -1,14 +1,10 @@
-# SuperPoint keypoints of one RTSP, HTTP MJPEG, USB, or MIPI camera stream, matched to a
-# reference frame with LightGlue or SuperGlue, shown in Insight.
+# SuperPoint Open keypoints of one RTSP, HTTP MJPEG, USB, or MIPI camera stream, matched to a
+# reference frame with LightGlue (SiMa), shown in Insight.
 model:                       # One entry per stage; a relative path starts at this file.
-  - id: superpoint           # Keypoints and descriptors of every frame.
-    path: ../../../../../models/superpoint/w8a8/superpoint_w8a8_mpk.tar.gz
-  # The matcher, lightglue or superglue. For SuperGlue, set id to superglue, path to
-  # ../../../../../models/superglue_outdoor/w16a16/superglue_outdoor_w16a16_mpk.tar.gz,
-  # app.match_threshold to 0.2, and add "sinkhorn_iterations: 20" under "app:", the Sinkhorn
-  # iterations SuperGlue runs on the CPU.
-  - id: lightglue
-    path: ../../../../../models/lightglue_superpoint/w8a8/lightglue_superpoint_w8a8_mpk.tar.gz
+  - id: superpoint_open      # Keypoints and descriptors of every frame.
+    path: ../../../../../models/superpoint_open/w8a8/superpoint_open_w8a8_mpk.tar.gz
+  - id: lightglue_sima       # Matches each live frame's keypoints to the reference frame's.
+    path: ../../../../../models/lightglue_sima/w8a8/lightglue_sima_w8a8_mpk.tar.gz
 
 input:
   # rtsp, http, usb, or mipi. For http, delete codec and rtsp, set source to the http:// or
@@ -39,4 +35,4 @@ output:
     bitrate_kbps: 8000       # H.264 bitrate of the joined frame, twice the source width.
 
 app:
-  match_threshold: 0.1       # Lowest match score: 0.1 for LightGlue, 0.2 for SuperGlue.
+  match_threshold: 0.1       # Lowest match probability a drawn match needs, from 0 to below 1.

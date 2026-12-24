@@ -9,10 +9,19 @@ if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../../../../cmake/ExampleModule.cmake")
-sima_neat_apps_module("superpoint-feature-matcher" UNIT_TEST E2E_TEST
-  OUTPUT_TARGET_VAR matcher_target)
 
-# The inlier ratio fits a fundamental matrix, and the stages and render workers run on their
-# own threads.
+sima_neat_apps_module(
+  "superpoint-feature-matcher"
+  UNIT_TEST
+  E2E_TEST
+  OUTPUT_TARGET_VAR matcher_target
+)
+
+# utils/lightglue.h fits a fundamental matrix with calib3d. The stages and the render workers run
+# on their own threads.
 find_package(Threads REQUIRED)
 target_link_libraries(${matcher_target} PRIVATE opencv_calib3d Threads::Threads)
+if (TARGET superpoint-feature-matcher_unit_test)
+  target_link_libraries(superpoint-feature-matcher_unit_test
+    PRIVATE opencv_calib3d Threads::Threads)
+endif()
