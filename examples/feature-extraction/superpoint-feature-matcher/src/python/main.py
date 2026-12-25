@@ -576,6 +576,9 @@ def main(argv: list[str] | None = None) -> int:
                 superpoint_runner.close_input()
                 lightglue_runner.close_input()
 
+        # Read before the worker threads start: a config error raised after it would leave them
+        # waiting on queues that no stage closes.
+        frames = config.integer("inference.frames")
         match = (match_frames, superpoint_runner, lightglue_runner, reference_inputs, links)
         publish = (publish_frames, config, lightglue_runner, insight_run, reference, point_scale)
         threads = [
@@ -584,7 +587,6 @@ def main(argv: list[str] | None = None) -> int:
         ]
         for thread in threads:
             thread.start()
-        frames = config.integer("inference.frames")
         run_stage(capture_frames, source_run, superpoint_runner, frames, stop, links)
         for thread in threads:
             thread.join()
