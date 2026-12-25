@@ -18,6 +18,8 @@ built, and its `patterns.md` reference gives the high-density example's starting
 - [Pace GenAI generation against inference](#pace-genai-generation-against-inference)
 - [Queues, buffers, and placement](#queues-buffers-and-placement)
 - [CPU threads in Python](#cpu-threads-in-python)
+- [Keypoint score threshold](#keypoint-score-threshold)
+- [Draw many lines](#draw-many-lines)
 
 ## Latency or throughput
 
@@ -126,7 +128,32 @@ that meets the application's throughput and input drop requirements.
 `RtspDecodedInputOptions` carries the same decoder controls as `num_buffers`,
 `decoder_input_buffers`, and `decoder_tuning`.
 
+A model runner fed from its own thread overlaps its stages when `RunOptions::queue_depth` lets it
+hold more than one frame, so preprocessing, inference, and postprocessing do not wait on each
+other.
+
 ## CPU threads in Python
 
 When per-thread CPU use shows OpenCV or BLAS worker threads competing with the pipeline, set
 `OPENBLAS_NUM_THREADS=1` before `import cv2` and call `cv2.setNumThreads(1)`.
+
+## Keypoint score threshold
+
+When a keypoint model such as SuperPoint feeds a matcher that takes a fixed number of keypoints,
+and per-stage timing shows the CPU keypoint decode as the slowest stage, raise the score
+threshold the decode keeps candidates above. On a DevKit with `superpoint_open`
+(`MagicLeapDemoV1`), raising the threshold from 0.0005 to 0.005 lowered extraction from about
+19 ms to 13 ms per frame on 1280x720 aerial video (and from about 17 ms to 12 ms on 640x480
+indoor video), while returning the same best 512 keypoints whenever both thresholds found 512.
+On low-texture frames of the aerial video, 0.005 left fewer than 512 candidates and skipped frames
+that 0.0005 kept. Other weights give other scores, so compare the best keypoints and skipped-frame
+count at both thresholds on your own frames before you raise it for another model, and skip or
+report frames that fall short of the keypoint count the matcher needs.
+
+## Draw many lines
+
+When drawing match lines or other many-part overlays is the slowest stage, group the lines by
+color and draw each group in one `cv::polylines` call without anti-aliasing. In the
+`superpoint-feature-matcher` example, 320 lines on a 2560x720 frame took about 2.5 ms this way and
+17 to 21 ms with one anti-aliased call per line. In Python, set many small marks, such as dots, in
+one NumPy assignment: an OpenCV call per mark holds the GIL and slows the other worker threads.
