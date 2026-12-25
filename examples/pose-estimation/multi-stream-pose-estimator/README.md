@@ -87,9 +87,16 @@ Then set `model.path` in `${APP_DIR}/src/common/config.yaml` to the package of t
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and poses. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and poses. In the Insight Web UI, install one catalog video per stream. Start each at 30 FPS in its own source slot, and copy the RTSP URLs into `input.source` in this order:
 
-Every stream needs the same frame size, because the streams share one model. For streams of different sizes, run one application per size. For H.265, use `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_hevc.mp4` instead.
+1. `catalog/person_gym_bike/person_gym_bike_1080p30_30fps_h264.mp4`: one person on an exercise bike
+2. `catalog/person_gym_jumping/person_gym_jumping_1080p30_30fps_h264.mp4`: one person jumping
+3. `catalog/person_gym_threadmill/person_gym_threadmill_1080p30_30fps_h264.mp4`: one person on a treadmill
+4. `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4`: one person lifting weights
+
+For fewer streams, use the first videos of the list. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+
+Every stream needs the same frame size, because the streams share one model. For streams of different sizes, run one application per size. For H.265, use the files of the same names that end in `_hevc.mp4`.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 

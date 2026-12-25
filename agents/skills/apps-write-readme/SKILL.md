@@ -65,9 +65,9 @@ findings. Leave the README unchanged.
    saved file name only from a live Insight catalog or from a catalog list the user gives,
    and choose it as
    [Choose a catalog video](../../../skills/sima-run-example/references/insight.md#choose-a-catalog-video)
-   says. When you have neither, name no video. Write what the video needs instead, such as its
-   codec, frame size, rate, and content, and say in the pull request or the handover message
-   that no name was confirmed. For any other input kind, the README gives what the table of
+   says. When you have neither, name no video. Write "No catalog video is
+   confirmed" and what the video needs instead, such as its codec, frame size, rate, and
+   content, and say in the pull request or the handover message that no name was confirmed. For any other input kind, the README gives what the table of
    requirements asks for.
 5. **Check the language.** Read every sentence against the
    [language rules](../../references/writing.md#language). The step is done when prose and

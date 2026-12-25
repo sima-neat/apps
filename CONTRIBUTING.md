@@ -108,10 +108,13 @@ the README states every input the run needs:
 - An RTSP example names, in `Prepare the Input`, the Insight catalog asset it was
   made for by the file name that Insight saves it under, such as
   `catalog/parking_garage_cars/parking_garage_cars_1080p30_30fps_h264.mp4`, and the
-  FPS to stream it at.
-  When no catalog video fits, it says so and says what video to use. When no
-  catalog name is confirmed, it names none and says what the video needs, such
-  as its codec, frame size, and rate.
+  FPS to stream it at. An example whose streams need different videos lists one
+  file name per stream, in `input.source` order.
+  When no catalog video fits, it says "No catalog video fits" or what the catalog
+  has no video of, and says what video to use. When no catalog name is confirmed,
+  it says "No catalog video is confirmed" and says what the video needs, such
+  as its codec, frame size, and rate. For every example whose config reads RTSP,
+  `scripts/validate_readmes.py` checks that `Prepare the Input` holds one of these.
 - An image example names its folder under `assets/datasets/`, and the config's
   `input.source` holds the same folder.
 - `Expected Result` says in one to three sentences what success looks like: what
@@ -190,6 +193,9 @@ Config files use the key names in `examples/config-keys.yaml`. A new setting is
 named for its category and added there, and only the example's own logic goes
 under `app.`, as `agents/rules.md` "Config keys" says. Every key the
 application reads is required, and it ignores keys it does not read.
+The only exception is `model.id` in the offline `speech-transcriber` example.
+Older configurations omit this key and select Whisper. An explicit invalid
+ID still raises an error.
 
 Bundle instructions run from `prebuilt-apps/`. Define
 `APP_DIR=examples/<category>/<example>` once and reuse it so commands remain

@@ -70,7 +70,7 @@ If the model fails to load, check that `model.path` names the downloaded `_mpk.t
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. The Insight catalog has no thermal video, and no catalog video is described as showing faces. Upload an H.264 video of your own with faces in view, thermal or visible-light. In the Insight Web UI, upload the video, start it in a source slot, and copy its RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input stream and shows the video and metadata. In the Insight Web UI, install `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` from the catalog, start it at 30 FPS, and copy its RTSP URL into `input.source`. It is a visible-light video of one person, because the catalog has no thermal video. To see the model on the images it was trained for, upload an H.264 thermal video of your own with faces in view. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 When Insight runs in a Neat SDK container, the RTSP URL that the Web UI shows carries the container's own port, `8554`. Replace its host with the address of the SDK host and its port with the published RTSP port that `neat --json` reports under `exposedPorts`.
 
