@@ -15,9 +15,11 @@ import numpy as np
 # Line colors, from red at the match threshold to green at score 1. Each color's lines are drawn
 # in one call, without anti-aliasing.
 COLOR_STEPS = 16
-# Each match also gets a dot at both ends, a disc of this radius in luma pixels. All dots are set
+# Line thickness in luma pixels (chroma is half resolution, so its lines use thickness 1).
+LINE_THICKNESS = 2
+# Each match also gets a dot at both ends, a square of this radius in luma pixels. All dots are set
 # in one numpy assignment, because an OpenCV call per dot holds the GIL too long.
-DOT_RADIUS = 2
+DOT_RADIUS = 3
 # The summary's inlier ratio samples every tenth frame, as RANSAC is too slow for every frame.
 INLIER_SAMPLE_INTERVAL = 10
 # Frames the displayed rate is measured over.
@@ -205,8 +207,8 @@ def compose_frame(
     for step in np.unique(steps):
         segments = lines[steps == step].reshape(-1, 2, 2).astype(np.int32)
         y, uv = nv12_color(step_color(int(step)))
-        cv2.polylines(luma, list(segments), False, y, 1, cv2.LINE_8)
-        cv2.polylines(chroma, list(segments // 2), False, uv, 1, cv2.LINE_8)
+        cv2.polylines(luma, list(segments), False, y, LINE_THICKNESS, cv2.LINE_8)
+        cv2.polylines(chroma, list(segments // 2), False, uv, LINE_THICKNESS // 2, cv2.LINE_8)
     points = lines.reshape(-1, 2)
     point_steps = np.repeat(steps, 2)
     luma_colors, chroma_colors = step_palette()

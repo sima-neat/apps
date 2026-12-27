@@ -303,8 +303,12 @@ def test_compose_frame_draws_each_line_in_its_step_color():
     )
 
     view = bgr(canvas)
-    assert np.abs(view[50, 100] - (0, 0, 255)).max() <= 6
-    assert np.abs(view[80, 100] - (0, 255, 0)).max() <= 6
+    for row in (50, 51):
+        assert np.abs(view[row, 100] - (0, 0, 255)).max() <= 6
+    for row in (80, 81):
+        assert np.abs(view[row, 100] - (0, 255, 0)).max() <= 6
+    red_y, _ = nv12_compose.nv12_color((0, 0, 255))
+    assert canvas[49, 100] == red_y
 
 
 def test_compose_frame_marks_both_ends_of_each_line_with_a_dot():
@@ -315,16 +319,20 @@ def test_compose_frame_marks_both_ends_of_each_line_with_a_dot():
     green, _ = nv12_compose.nv12_color((0, 255, 0))
     # Two pixels above the line, only the dots have its color.
     assert np.flatnonzero(canvas[58] == green).tolist() == [
+        37,
         38,
         39,
         40,
         41,
         42,
+        43,
+        197,
         198,
         199,
         200,
         201,
         202,
+        203,
     ]
 
 

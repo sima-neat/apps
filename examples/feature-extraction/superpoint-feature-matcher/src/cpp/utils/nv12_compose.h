@@ -26,8 +26,10 @@ namespace matcher {
 // Line colors, from red at the match threshold to green at score 1. Each color's lines are drawn
 // in one call, without anti-aliasing.
 inline constexpr int kColorSteps = 16;
+// Line thickness in luma pixels (chroma is half resolution, so its lines use half thickness).
+inline constexpr int kLineThickness = 2;
 // Each match also gets a dot at both ends, drawn the same way.
-inline constexpr int kDotDiameter = 5;
+inline constexpr int kDotDiameter = 7;
 // The summary's inlier ratio samples every tenth frame, as RANSAC is too slow for every frame.
 inline constexpr int kInlierSampleInterval = 10;
 // The encoder reads NV12 with a row pitch that is a multiple of 64 bytes and a row count that is a
@@ -214,14 +216,15 @@ using Polylines = std::vector<std::vector<cv::Point>>;
 
 // One color's lines, and a dot at both ends of each: a zero-length line drawn with a thick pen.
 inline void draw_segments(cv::Mat& plane, const Polylines& segments, const cv::Scalar& color,
-                          int dot_diameter) {
+                          int line_thickness, int dot_diameter) {
   Polylines dots;
+  dots.reserve(segments.size() * 2);
   for (const auto& segment : segments) {
     for (const cv::Point& point : segment) {
       dots.push_back({point, point});
     }
   }
-  cv::polylines(plane, segments, false, color, 1, cv::LINE_8);
+  cv::polylines(plane, segments, false, color, line_thickness, cv::LINE_8);
   cv::polylines(plane, dots, false, color, dot_diameter, cv::LINE_8);
 }
 
@@ -247,8 +250,8 @@ inline cv::Mat compose_frame(const cv::Mat& reference_nv12, const cv::Mat& live_
   for (int step = 0; step < kColorSteps; ++step) {
     if (!luma_segments[step].empty()) {
       const Nv12Color& color = step_colors()[step];
-      draw_segments(luma, luma_segments[step], cv::Scalar(color.y), kDotDiameter);
-      draw_segments(chroma, chroma_segments[step], color.uv, kDotDiameter / 2 + 1);
+      draw_segments(luma, luma_segments[step], cv::Scalar(color.y), kLineThickness, kDotDiameter);
+      draw_segments(chroma, chroma_segments[step], color.uv, kLineThickness / 2, kDotDiameter / 2);
     }
   }
   const double scale = height / 1200.0;

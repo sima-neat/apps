@@ -370,9 +370,15 @@ bool test_compose_frame_puts_the_reference_left_and_the_live_frame_right() {
 bool test_compose_frame_draws_each_line_in_its_step_color() {
   const matcher::MatchLines lines{{{10, 50, 170, 50}, {10, 80, 170, 80}}, {0.1F, 1.0F}};
   const cv::Mat canvas = matcher::compose_frame(gray_nv12(128), gray_nv12(128), lines, {0, 15}, "");
-  return expect_true(has_color(canvas, 100, 50, {0, 0, 255}, 6) &&
-                         has_color(canvas, 100, 80, {0, 255, 0}, 6),
-                     "compose_frame draws each line in its step's color");
+  bool ok = true;
+  for (const int row : {50, 51}) {
+    ok &= has_color(canvas, 100, row, {0, 0, 255}, 6);
+  }
+  for (const int row : {80, 81}) {
+    ok &= has_color(canvas, 100, row, {0, 255, 0}, 6);
+  }
+  ok &= canvas.at<std::uint8_t>(49, 100) == matcher::nv12_color({0, 0, 255}).y;
+  return expect_true(ok, "compose_frame draws each line in its step's color");
 }
 
 bool test_compose_frame_marks_both_ends_of_each_line_with_a_dot() {
@@ -386,8 +392,9 @@ bool test_compose_frame_marks_both_ends_of_each_line_with_a_dot() {
       colored.push_back(x);
     }
   }
-  return expect_true(colored == std::vector<int>{38, 39, 40, 41, 42, 198, 199, 200, 201, 202},
-                     "compose_frame marks both ends of a line with a dot");
+  return expect_true(
+      colored == std::vector<int>{37, 38, 39, 40, 41, 42, 43, 197, 198, 199, 200, 201, 202, 203},
+      "compose_frame marks both ends of a line with a dot");
 }
 
 bool test_compose_frame_labels_the_live_frame_with_the_status() {
