@@ -95,10 +95,11 @@ encoder's `*_mpk.tar.gz`. `speech-transcriber` and `live-speech-transcriber` run
 `tests/test-scope.yaml`, and leave it out of every suite's `models` list. The end-to-end test
 that needs the model skips, with `skip_unless_e2e_ready`, unless the model directory the shipped
 config names, such as in `genai.model_dir`, exists. With `--strict`, which CI uses, that skip is a
-failure, so the scope file sets `enabled: false` with that reason for the suite that holds the
-test. The pull request records its run by hand on a DevKit with the model downloaded. The other
-end-to-end tests run the example with the model switched off, as `app.describe: false` does, and
-assert what the README promises without it.
+failure, so the scope file sets `enabled: false` with that reason for the language's end-to-end
+suite. The switch covers the whole suite, so CI also skips its tests that need no model. Those
+tests run the example with the model switched off, as `app.describe: false` does, and assert what
+the README promises without it. The pull request records a run of the whole suite by hand on a
+DevKit with the model downloaded.
 `tracked-object-describer` runs this way: it loads its vision-language model in its own process.
 
 When a test transcribes the shipped speech sample, assert with `assert_transcript_follows_sample`
