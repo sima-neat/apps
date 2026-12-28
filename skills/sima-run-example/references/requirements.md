@@ -49,7 +49,9 @@ Read `Prerequisites` and each `Prepare` section for the input the example was ma
 - For RTSP, the README names a catalog asset by the file name that Insight saves it under,
   such as `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`, and the FPS to
   stream it at. Use both exactly. The import takes the asset's catalog `path` instead, as
-  [Start the input stream](insight.md#start-the-input-stream) says.
+  [Start the input stream](insight.md#start-the-input-stream) says. When the README lists
+  several videos, entry `i` of its list feeds entry `i` of `input.source`, because each stream
+  can run another model. Keep that order, and repeat a video only where the README says so.
 - For images, the README names the folder under `assets/datasets/`, and the config's
   `input.source` or `io.input_dir` holds the same folder.
 - For speech, the README names the shipped recording, `assets/datasets/speech/sample.wav`,

@@ -86,8 +86,9 @@ example loads the model in its own process or calls a server that loads it.
 model. Name it in `tests/test-scope.yaml` with `source: model-registry`, its `variant`, and
 `package: true`, and set `file` to a file inside the package, such as `manifest.json` for a LLiMa
 model folder. The script stages the whole package under `models/<name>/<variant>/`, as the
-README's unzip command lays it out, so the example's suites list the model like any other.
-`speech-transcriber` and `live-speech-transcriber` run this way.
+README's unzip command lays it out, so the example's suites list the model like any other. For a
+package with an encoder beside a `model/` folder, such as Cohere Transcribe, set `file` to the
+encoder's `*_mpk.tar.gz`. `speech-transcriber` and `live-speech-transcriber` run this way.
 
 **A person downloads the model by hand**, such as from Hugging Face. The script fails on a
 `source: huggingface` entry. Name the model with that source and its `repo` under `models` in

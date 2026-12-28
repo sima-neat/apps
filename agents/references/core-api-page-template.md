@@ -1,7 +1,7 @@
 # <API name>
 
 <!--
-Copy this file to skills/sima-application-builder/references/core-api/<area>/<api-name>.md
+Copy this file to skills/sima-build-app/references/core-api/<area>/<api-name>.md
 and replace every placeholder. Keep the section order and the two lines under the title.
 Delete these comments before you open the pull request.
 Use the C++ name in the title, for example "GraphLinkOptions".

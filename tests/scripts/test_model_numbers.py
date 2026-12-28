@@ -19,7 +19,7 @@ import pytest
 
 APPS_ROOT = Path(__file__).resolve().parents[2]
 SAVED = json.loads((Path(__file__).parent / "data/model_numbers.json").read_text("utf-8"))
-SCRIPT = APPS_ROOT / "skills/sima-application-builder/scripts/model_numbers.py"
+SCRIPT = APPS_ROOT / "skills/sima-build-app/scripts/model_numbers.py"
 SPEC = importlib.util.spec_from_file_location("model_numbers", SCRIPT)
 model_numbers = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(model_numbers)

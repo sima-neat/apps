@@ -106,8 +106,8 @@ and person, pose, and segmentation models find almost nothing in it. `sj_interse
 vehicles and pedestrians on most frames, and `person_gym_workout` shows one person close up,
 for poses, faces, and person masks.
 
-An example with several streams can use one video on every stream, unless its README asks
-for different videos.
+An example with several streams can use one video on every stream only when its README lists
+no videos. A README's list names one video per stream, in `input.source` order, and wins.
 
 ## Start the input stream
 
@@ -139,13 +139,16 @@ for different videos.
    is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
    slots, numbered from 1, with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
    its own slot with no `file` and the `stopped` state, even when the streams play the same
-   file. If the README or the config says that one URL may repeat in every `input.source`
-   entry, such as a high-density example with 20 or more streams, start one slot and put its
-   URL in every entry. A stopped slot that you set up earlier, for this or another example,
-   counts as free. When too few slots have no `file`, the plan may name `stopped` slots that
-   already hold one and ask the user for them. Write down their `file` and `fps` first, and
-   assign both again after the run. Never use such a slot without the user's yes, and never one
-   that is `playing`, `external`, or `pulled`.
+   file. When the README lists videos for the streams, give each stream the video the list
+   names for it, in `input.source` order. Share a slot between entries only when the README or
+   the config says that one URL may repeat: start one slot per different video, or one slot
+   when the README lists none, and repeat its URL in the entries that play that video. With
+   fewer free slots than videos, start as many of the list's videos as there are slots, repeat
+   their URLs in list order, and tell the user which videos you left out. A stopped slot that
+   you set up earlier, for this or another example, counts as free. When too few slots have no
+   `file`, the plan may name `stopped` slots that already hold one and ask the user for them.
+   Write down their `file` and `fps` first, and assign both again after the run. Never use such
+   a slot without the user's yes, and never one that is `playing`, `external`, or `pulled`.
 4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
    none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
    `Rendition ready:`, `Reusing rendition:`, `Source frame rate matches`, or `Error:`:

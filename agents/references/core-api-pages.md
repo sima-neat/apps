@@ -1,6 +1,6 @@
 # Core API pages
 
-`skills/sima-application-builder/references/core-api/` holds one page per Neat Core API that
+`skills/sima-build-app/references/core-api/` holds one page per Neat Core API that
 applications use. A page covers C++ and Python: what the API does, each option with its
 default, why you would change it, and the pitfalls. The pages ship to customers inside the
 builder skill, and this repository's agents read the same pages.
@@ -18,7 +18,7 @@ the page needs a fix.
 | `inputs/` | The `Input` node, RTSP and HTTP inputs, cameras, decoding, caps, PCIe, color conversion |
 | `outputs/` | The `Output` node, `VideoSender`, `MetadataSender`, GenAI, measuring |
 
-The table "Open this file when" in `skills/sima-application-builder/SKILL.md` names every
+The table "Open this file when" in `skills/sima-build-app/SKILL.md` names every
 page with the situation that calls for it. A new page gets a row there, and
 `tests/scripts/test_customer_skills.py` fails without it.
 

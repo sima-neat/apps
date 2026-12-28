@@ -89,7 +89,14 @@ All streams share one model, so a slower model gives each stream fewer results p
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4` from the catalog. For H.265, use `catalog/sj_intersection/sj_intersection_1080p30_30fps_hevc.mp4` instead. Start it at 30 FPS in four source slots, one for each `input.source` entry, and copy each slot's RTSP URL into `input.source`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install these four videos from the catalog. Start each at 30 FPS in its own source slot, and copy the RTSP URLs into `input.source` in this order:
+
+1. `catalog/sj_almaden_street/sj_almaden_street_1080p30_30fps_h264.mp4`: a street corner
+2. `catalog/sj_highway/sj_highway_1080p30_30fps_h264.mp4`: highway traffic
+3. `catalog/sj_highway2/sj_highway2_1080p30_30fps_h264.mp4`: highway traffic from above
+4. `catalog/sj_train_cars/sj_train_cars_1080p30_30fps_h264.mp4`: a light-rail crossing from above
+
+For H.265, use the files of the same names that end in `_hevc.mp4`. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out.
 

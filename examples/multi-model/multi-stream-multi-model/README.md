@@ -81,9 +81,16 @@ If the streams fall below the source rate, the MLA (machine learning accelerator
 
 ## Prepare the Input
 
-[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_h264.mp4` from the catalog. Start it at 30 FPS in one source slot per stream, one to four slots, and copy each slot's RTSP URL into `input.source`. Every stream can play the same video, and each one still gets its own decoder and model. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+[Insight](https://developer.sima.ai/software/tools/insight/) hosts the input streams and shows the video and metadata. In the Insight Web UI, install one catalog video per stream, each chosen for the model of its stream. Start each at 30 FPS in its own source slot, and copy the RTSP URLs into `input.source` in this order:
 
-Every stream uses the same codec, H.264 or H.265. For H.265, use `catalog/sj_walking_street/sj_walking_street_1080p30_30fps_hevc.mp4` instead.
+1. `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`: a city intersection, for the `yolo11s` detector
+2. `catalog/sj_almaden_street/sj_almaden_street_1080p30_30fps_h264.mp4`: a street corner, for the `yolo26s_seg` segmenter
+3. `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4`: one person exercising, for the `yolo26m_pose` pose model
+4. `catalog/sj_train_cars/sj_train_cars_1080p30_30fps_h264.mp4`: a light-rail crossing from above, for the `yolo26m` detector
+
+For fewer streams, use the first videos of the list. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+
+Every stream uses the same codec, H.264 or H.265. For H.265, use the files of the same names that end in `_hevc.mp4`.
 
 The decoder admits four 1920x1080 streams at 30 FPS. Four 1920x1080 H.265 streams at 60 FPS exceed what it admits. For such streams, lower the rate at the source or use fewer streams.
 

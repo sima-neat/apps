@@ -34,7 +34,7 @@ finish the independent checks and record what remains unverified.
    the config struct, config checks, and `--validate-config-only` from the application.
    Load every shipped config in the unit tests.
 4. Write `main` as `agents/coding-style.md` "Flow" and "Graph topology" describe. Check each
-   option against its page in `skills/sima-application-builder/references/core-api/` and the
+   option against its page in `skills/sima-build-app/references/core-api/` and the
    Core header, as `agents/rules.md` "Skills and Core API pages" says. Correct pages that
    disagree with the header and remove assignments that restate defaults.
 5. Place every other piece of code as `agents/rules.md` "Where code goes" decides. Use a public

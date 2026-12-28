@@ -90,4 +90,4 @@ Stop the example before you start it again.
 Follow the README for `neat-genai-studio`, which has its own launcher,
 `pcie-high-density-multi-stream-object-detector`, which also runs a host program,
 `parallel-apps`, which runs containers, and `speech-transcriber` and `live-speech-transcriber`,
-whose models are whole folders and whose result is text in the log.
+whose models are whole folders or packages and whose result is text in the log.

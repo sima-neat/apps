@@ -102,13 +102,28 @@ cmake --build build-host-pcie --parallel
 - the whole-number frame rate that `input.fps` sets, such as 30, not 29.97
 - no B-frames
 
-In the Insight Web UI, install the profile's video from the catalog:
+In the Insight Web UI, install these ten videos from the catalog. The names are for `config.yaml`, which runs at 30 FPS:
 
-- `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4` at 30 FPS for `config.yaml`
-- `catalog/sj_intersection/sj_intersection_720p20_20fps_h264.mp4` at 20 FPS for `config-30x720p20fps.yaml`
-- `catalog/sj_intersection/sj_intersection_720p10_10fps_h264.mp4` at 10 FPS for `config-60x720p10fps.yaml`
+1. `catalog/sj_highway/sj_highway_720p30_30fps_h264.mp4`: highway traffic
+2. `catalog/sj_highway2/sj_highway2_720p30_30fps_h264.mp4`: highway traffic from above
+3. `catalog/sj_highway3/sj_highway3_720p30_30fps_h264.mp4`: a wide highway
+4. `catalog/sj_highway4/sj_highway4_720p30_30fps_h264.mp4`: an interchange
+5. `catalog/sj_intersection/sj_intersection_720p30_30fps_h264.mp4`: a city intersection
+6. `catalog/sj_intersection_san_carlos/sj_intersection_san_carlos_720p30_30fps_h264.mp4`: an intersection by a hotel
+7. `catalog/sj_intersection_san_carlos2/sj_intersection_san_carlos2_720p30_30fps_h264.mp4`: a wide intersection
+8. `catalog/sj_almaden_street/sj_almaden_street_720p30_30fps_h264.mp4`: a street corner
+9. `catalog/sj_train_cars/sj_train_cars_720p30_30fps_h264.mp4`: a light-rail crossing from above
+10. `catalog/parking_garage_cars/parking_garage_cars_720p30_30fps_h264.mp4`: a parking garage
 
-Start the video, and copy its RTSP URL into `input.source`. One URL can repeat in every entry, so one Insight stream can feed all 20, 30, or 60 channels. When Insight runs on another machine, use a host and port that the host can reach, not `localhost`. Check each stream from the host, or from any computer with FFmpeg:
+Start each video at the profile's FPS, and copy the RTSP URLs into `input.source` in the order of the list. Then repeat the whole list until `input.source` has one entry per stream:
+
+| Config | Streams | Files to install | FPS to start each at | Times the list repeats |
+| --- | ---: | --- | ---: | ---: |
+| `config.yaml` | 20 | the ten files above | 30 | 2 |
+| `config-30x720p20fps.yaml` | 30 | the same names with `720p20_20fps` for `720p30_30fps` | 20 | 3 |
+| `config-60x720p10fps.yaml` | 60 | the same names with `720p10_10fps` for `720p30_30fps` | 10 | 6 |
+
+One URL can repeat in several entries, so ten source slots feed every channel. With fewer free slots, start fewer of the videos and repeat their URLs. When Insight runs on another machine, use a host and port that the host can reach, not `localhost`. Check each stream from the host, or from any computer with FFmpeg:
 
 ```bash
 ffprobe -v error \

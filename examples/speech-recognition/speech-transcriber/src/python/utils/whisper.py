@@ -1,11 +1,14 @@
-"""Whisper's clips: the audio in clips of at most 30 s, each cut at a quiet moment, without the
-clips that hold no speech."""
+"""Whisper: `pyneat.genai.ASRModel` hears at most 30 s per request, so the audio goes to it in clips
+of at most 30 s, each cut at a quiet moment, without the clips that hold no speech. Each request
+carries the language and the task, and streams the clip's text in pieces."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import numpy as np
+import pyneat
 from sima_examples.wav import SAMPLE_RATE
 
 CLIP_SAMPLES = 30 * SAMPLE_RATE
@@ -15,6 +18,54 @@ CUT_SEARCH_SAMPLES = 5 * SAMPLE_RATE
 STEP_SAMPLES = SAMPLE_RATE // 10
 # The RMS level below which a step counts as quiet.
 QUIET_LEVEL = 0.005
+
+
+class Whisper:
+    """Transcribes a recording clip by clip, or translates it into English."""
+
+    # Whisper's language-label file: the codes of its tokenizer, which a request takes as they are.
+    LANGUAGES = "whisper_languages.txt"
+    # The ASR task of each inference.task value.
+    TASKS = {
+        "transcribe": pyneat.ASRTask.Transcribe,
+        "translate": pyneat.ASRTask.Translate,
+    }
+
+    def __init__(self, model_path: Path, language: str, task: pyneat.ASRTask) -> None:
+        self.language, self.task = language, task
+        self.model = pyneat.genai.ASRModel(str(model_path))
+
+    def transcribe(self, audio: np.ndarray) -> Iterator[str]:
+        """Yield the text so far after each piece Whisper writes."""
+        text = ""
+        for clip in speech_clips(audio):
+            earlier, clip_text = text, ""
+            # Leaving this loop drops the stream, which cancels the request.
+            for piece in self.model.stream(generation_request(clip, self.language, self.task)):
+                clip_text += piece.text
+                text = f"{earlier} {clip_text.strip()}".strip()
+                yield text
+
+
+def generation_request(
+    clip: np.ndarray, language: str, task: pyneat.ASRTask
+) -> pyneat.GenerationRequest:
+    request = pyneat.GenerationRequest()
+    request.audio = audio_tensor(clip)
+    request.language = language
+    request.asr_task = task
+    return request
+
+
+def audio_tensor(clip: np.ndarray) -> pyneat.Tensor:
+    tensor = pyneat.Tensor.from_numpy(clip)
+    # Core gap: a new AudioSpec has a sample rate and channel count of 0.
+    spec = pyneat.AudioSpec()
+    spec.sample_rate = SAMPLE_RATE
+    spec.channels = 1
+    spec.interleaved = True
+    tensor.semantic.audio = spec
+    return tensor
 
 
 def step_levels(audio: np.ndarray) -> np.ndarray:

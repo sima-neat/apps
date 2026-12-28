@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -1065,6 +1066,19 @@ def test_one_examples_scope_file_selects_only_its_tests():
     assert result.stdout.strip() == r"^(multi\-stream\-tracker\.unit|multi\-stream\-tracker\.requires_rtsp)$"
 
 
+def _write_executable(path: Path, body: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _write_fake_pytest_python(root: Path) -> Path:
+    """A Python that passes every pytest run and runs anything else, such as the scope tool."""
+    body = f'if [ "$1 $2" = "-m pytest" ]; then exit 0; fi\nexec "{sys.executable}" "$@"'
+    return _write_executable(root / "python", body)
+
+
 @pytest.mark.parametrize(
     ("arguments", "cpp", "python"),
     [
@@ -1072,18 +1086,12 @@ def test_one_examples_scope_file_selects_only_its_tests():
         (["speech-transcriber", "--cpp"], True, False),
         (["pcie-high-density-multi-stream-object-detector"], True, False),  # C++ only
         (["multi-stream-tracker"], True, True),
+        (["parallel-apps"], False, True),  # only src/common, with Python tests
     ],
 )
 def test_one_example_runs_only_the_languages_it_has(tmp_path, arguments, cpp, python):
-    # The fake interpreter passes every test, and without a build no C++ test runs.
-    interpreter = tmp_path / "python"
-    interpreter.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    interpreter.chmod(0o755)
-    environment = {
-        **os.environ,
-        "PYTHON_TEST_BIN": str(interpreter),
-        "TEST_SCOPE_PYTHON_BIN": sys.executable,
-    }
+    # Without a build no C++ test runs.
+    environment = {**os.environ, "PYTHON_TEST_BIN": str(_write_fake_pytest_python(tmp_path))}
     environment.pop("SIMANEAT_APPS_TEST_SCOPE_FILE", None)
     command = ["bash", str(APPS_ROOT / "tests/test.sh"), "--unit", "--build-dir", str(tmp_path / "no")]
     result = subprocess.run(
@@ -1095,6 +1103,79 @@ def test_one_example_runs_only_the_languages_it_has(tmp_path, arguments, cpp, py
     )
     assert ("packaged C++ unit tests" in result.stdout) is cpp, result.stdout + result.stderr
     assert ("Python UNIT tests" in result.stdout) is python, result.stdout + result.stderr
+
+
+def _run_demo_example(root: Path, enabled: set[str], *arguments: str):
+    """Runs test.sh for an example with only src/common, whose scope enables these suites."""
+    example = root / "examples" / _write_example(root)
+    (example / "src/common").mkdir(parents=True)
+    for script in ("tests/test.sh", "tests/utils/test_scope.py"):
+        (root / script).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(APPS_ROOT / script, root / script)
+    model = {"source": "modelzoo", "name": "demo", "file": "demo.tar.gz"}
+    entry = {"models": {"demo": model}, "unit": {}, "e2e": {}}
+    for language in ("cpp", "python"):
+        entry["unit"][language] = f"{language}:unit" in enabled
+        entry["e2e"][language] = {
+            "enabled": f"{language}:e2e" in enabled, "requires_rtsp": False, "models": ["demo"]
+        }
+    (example / "tests/python").mkdir(parents=True)
+    for kind in ("unit", "e2e"):
+        (example / f"tests/python/test_{kind}.py").touch()
+        _write_executable(example / f"tests/cpp/demo-example_{kind}_test", f"echo ran cpp {kind}")
+    _write_executable(example / "src/cpp/pre-built/demo-example", "exit 0")
+    if not any(suite.startswith("cpp") for suite in enabled):
+        shutil.rmtree(example / "src/cpp")
+    (example / "tests/test-scope.yaml").write_text(yaml.safe_dump(entry), encoding="utf-8")
+
+    (root / "models").mkdir()
+    (root / "models/demo.tar.gz").touch()
+    (root / "image.jpeg").touch()
+    environment = {
+        key: value for key, value in os.environ.items() if not key.startswith("SIMANEAT_")
+    }
+    environment.update(
+        APPS_ROOT=str(root),
+        PYTHON_TEST_BIN=str(_write_fake_pytest_python(root)),
+        SIMANEAT_APPS_TEST_INPUT_DIR=str(root),
+        SIMANEAT_APPS_TEST_CLASSIFICATION_IMAGE=str(root / "image.jpeg"),
+    )
+    result = subprocess.run(
+        ["bash", str(root / "tests/test.sh"), "--example", "demo-example", *arguments],
+        env=environment, capture_output=True, text=True, check=False,
+    )
+    ran = {f"cpp:{kind}" for kind in ("unit", "e2e") if f"ran cpp {kind}" in result.stdout}
+    ran |= {
+        f"python:{kind}" for kind in ("unit", "e2e") if f"tests/python/test_{kind}.py" in result.stdout
+    }
+    return result, ran
+
+
+@pytest.mark.parametrize(
+    ("enabled", "arguments", "ran", "passes"),
+    [
+        # Only src/common, with Python tests: C++ is not selected, so --strict passes.
+        ({"python:unit", "python:e2e"}, ["--e2e"], {"python:e2e"}, True),
+        # A disabled end-to-end suite leaves the language's unit tests selected.
+        (
+            {"cpp:unit", "python:unit", "python:e2e"},
+            [],
+            {"cpp:unit", "python:unit", "python:e2e"},
+            True,
+        ),
+        # An explicit language overrides the selection, and --strict fails on its empty suite.
+        ({"python:unit", "python:e2e"}, ["--e2e", "--cpp"], set(), False),
+        # With no end-to-end suite in either language, --strict still fails.
+        ({"python:unit"}, ["--e2e"], set(), False),
+    ],
+)
+def test_strict_runs_only_the_suites_an_examples_scope_enables(
+    tmp_path, enabled, arguments, ran, passes
+):
+    _require_modern_bash()
+    result, ran_suites = _run_demo_example(tmp_path, enabled, "--strict", *arguments)
+    assert ran_suites == ran, result.stdout + result.stderr
+    assert (result.returncode == 0) is passes, result.stdout + result.stderr
 
 
 def _package_scope(example_key: str, **fields) -> dict:

@@ -97,5 +97,5 @@ example, and for one without `src/common/config.yaml`, such as `parallel-apps`.
 
 ## Related skills
 
-`sima-application-builder` changes an example or writes a new application.
-`sima-application-optimizer` makes it faster.
+`sima-build-app` changes an example or writes a new application.
+`sima-optimize-app` makes it faster.

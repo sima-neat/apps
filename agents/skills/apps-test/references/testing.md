@@ -9,7 +9,7 @@
 |---|---|
 | `--example <name>` | the tests of one example. Without it, those of every example |
 | `--unit`, `--e2e` | one suite. Without either, both |
-| `--cpp`, `--python` | one language. Without either, both, or with `--example` each language the example has |
+| `--cpp`, `--python` | one language. Without either, both, or with `--example` each language whose suite the example's `tests/test-scope.yaml` enables |
 | `--strict` | the same tests, but a skipped end-to-end test fails the run |
 
 A suite runs only when the example's `tests/test-scope.yaml` enables it. An example whose
