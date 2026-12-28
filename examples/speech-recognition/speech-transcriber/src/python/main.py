@@ -1,5 +1,8 @@
-"""Transcribe a 16 kHz mono WAV file with Whisper, or translate it into English, and print the text
-as Whisper streams it."""
+"""Transcribe a 16 kHz mono WAV file with Whisper or Cohere Transcribe, and stream the text.
+
+Each model's class in utils/ holds its whole Neat flow, because each model splits the audio, runs,
+and decodes in its own way.
+"""
 
 from __future__ import annotations
 
@@ -9,9 +12,6 @@ import sys
 import time
 from pathlib import Path
 
-import numpy as np
-import pyneat
-
 # The helpers the examples share live in <apps root>/support/python.
 for apps_root in Path(__file__).resolve().parents:
     if (apps_root / "support" / "python" / "sima_examples").is_dir():
@@ -20,17 +20,18 @@ for apps_root in Path(__file__).resolve().parents:
 else:
     raise SystemExit("support/python not found above this example; reinstall the Apps package")
 
-from sima_examples.config import Config
+from sima_examples.config import Config, lookup
 from sima_examples.labels import load_labels
 from sima_examples.stop_signals import stop_on_signals
-from sima_examples.wav import SAMPLE_RATE, read_wav
-from utils.whisper import speech_clips
+from sima_examples.wav import read_wav
+from utils.cohere import CohereTranscribe_2_0_Nano
+from utils.whisper import Whisper
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "common" / "config.yaml"
-# The language codes of Whisper's tokenizer, which a request takes as they are.
-LANGUAGES = apps_root / "support" / "labels" / "whisper_languages.txt"
-# The ASR task of each inference.task value.
-TASKS = {"transcribe": pyneat.ASRTask.Transcribe, "translate": pyneat.ASRTask.Translate}
+# Each model's language-label file, which its class names.
+LABELS_DIR = apps_root / "support" / "labels"
+# The class of each model.id value.
+TRANSCRIBERS = {"whisper": Whisper, "cohere": CohereTranscribe_2_0_Nano}
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -39,36 +40,25 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def whisper_language(config: Config) -> str:
-    """inference.language, after checking that it is a label of Whisper's language-label file."""
+def model_id(config: Config) -> str:
+    """Configs written when Whisper was the only model have no model.id."""
+    try:
+        return config.string("model.id")
+    except ValueError as error:
+        if str(error) != f"{config.path} is missing model.id":
+            raise
+        return "whisper"
+
+
+def model_language(Transcriber: type, config: Config) -> str:  # noqa: N803 - a class
+    """inference.language, after checking that it is a label of the model's language-label file."""
     language = config.string("inference.language")
-    if language not in load_labels(LANGUAGES):
+    if language not in load_labels(LABELS_DIR / Transcriber.LANGUAGES):
         raise ValueError(
-            f"inference.language: unknown value '{language}' for whisper "
-            f"(expected a label from support/labels/{LANGUAGES.name})"
+            f"inference.language: unknown value '{language}' for {model_id(config)} "
+            f"(expected a label from support/labels/{Transcriber.LANGUAGES})"
         )
     return language
-
-
-def audio_tensor(clip: np.ndarray) -> pyneat.Tensor:
-    tensor = pyneat.Tensor.from_numpy(clip)
-    # Core gap: a new AudioSpec has a sample rate and channel count of 0.
-    spec = pyneat.AudioSpec()
-    spec.sample_rate = SAMPLE_RATE
-    spec.channels = 1
-    spec.interleaved = True
-    tensor.semantic.audio = spec
-    return tensor
-
-
-def generation_request(
-    clip: np.ndarray, language: str, task: pyneat.ASRTask
-) -> pyneat.GenerationRequest:
-    request = pyneat.GenerationRequest()
-    request.audio = audio_tensor(clip)
-    request.language = language
-    request.asr_task = task
-    return request
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -77,30 +67,28 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout = open(os.dup(sys.stdout.fileno()), "w", buffering=1)
     args = parse_args(argv)
     config = Config.load(args.config)
+    Transcriber = lookup("model.id", model_id(config), TRANSCRIBERS)  # noqa: N806
     model_path = args.config.absolute().parent / config.string("model.path")
     source = config.string("input.source")
-    language = whisper_language(config)
-    task = config.choice("inference.task", TASKS)
+    language = model_language(Transcriber, config)
+    task = config.choice("inference.task", Transcriber.TASKS)
     stop = stop_on_signals()
     print(f"model={model_path.name} source={source}")
     start = time.monotonic()
 
     audio = read_wav(Path(source))
-    model = pyneat.genai.ASRModel(str(model_path))
-    printed = ""
-    for clip in speech_clips(audio):
-        earlier, clip_text = printed, ""
-        # Leaving this loop drops the stream, which cancels the request.
-        for piece in model.stream(generation_request(clip, language, task)):
-            clip_text += piece.text
-            text = f"{earlier} {clip_text.strip()}".strip()
-            # Print only the words this piece adds, so the text streams onto one line.
+    transcriber = Transcriber(model_path, language, task)
+    steps = transcriber.transcribe(audio)
+    try:
+        printed = ""
+        for text in steps:
+            # Print only the words this step adds, so the text streams onto one line.
             print(text[len(printed) :], end="", flush=True)
             printed = text
             if stop.is_set():
                 break
-        if stop.is_set():
-            break
+    finally:
+        steps.close()  # Cancels Whisper's request, or closes Cohere's run.
     print()
     outcome = "stopped after" if stop.is_set() else "transcribed in"
     print(f"{outcome} {time.monotonic() - start:.1f} s", flush=True)

@@ -26,7 +26,7 @@ Report discrepancies and stop. Leave the spec, SVG, README, and Git index unchan
 
 1. Read the example's `main.py`, `main.cpp`, and `src/common/config.yaml`, and list the parts
    and links they connect, as [Parts](#parts) says. When the example already has a
-   `topology.json`, start from it and change only what the code changed.
+   `topology.json`, start from it. Correct any labels that misrepresent the calls.
 2. Write `portal/assets/examples/<category>/<example>/topology.json` as [Spec](#spec) says,
    with the labels [Words](#words) gives.
 3. Run `python3 scripts/render_topology.py portal/assets/examples/<category>/<example>/topology.json`.
@@ -54,12 +54,18 @@ Report discrepancies and stop. Leave the spec, SVG, README, and Git index unchan
    `python3 scripts/render_topology.py --check <spec>` fails when the SVG does not match its
    spec.
 
-The step is done when the image shows every part and link the example connects, the README
+The step is done when the image shows every part and link on the selected path, the README
 shows it, and `--check` and `tests/scripts/test_topology_images.py` pass.
 `scripts/validate_readmes.py` requires the spec, the image, and its `Concept` link for every
 example, and fails a `Concept` that draws a text flowgraph.
 
 ## Parts
+
+Draw one run. Trace the selected configuration through the code before drawing a fork.
+Show parallel branches only when the same run sends data down both. If the diagram
+covers one of several mutually exclusive model paths, name the operation in the title
+and show only that path. For a model-independent diagram, use the role, such as
+"Encoder on the MLA", in the `Model` detail.
 
 - **Neat API** (`kind: neat`): one box per Neat part the entrypoint, or a model's class under the
   exception to `agents/rules.md` "Where code goes" #1, creates or connects, named
@@ -78,12 +84,14 @@ example, and fails a `Concept` that draws a text flowgraph.
   folder the example reads, or the files it writes.
 - For many identical streams, draw one stream and put the count on every box that runs once
   per stream: `"count": "N"`.
-- **Builds:** one outline per call that starts a graph or a model, around the boxes it starts:
-  `graph.build()` around the graph's parts, `model.build()` around a `Model` the application
-  pushes into and pulls from, `model.run()` around a `Model` it runs one call at a time, and
-  `model.stream()` around an `ASRModel` whose text it streams.
-  Name the call this way whatever the variable is called. A `Model` added to a graph with
-  `model.graph()` sits inside `graph.build()`, and so does a node the application writes and
+- **Builds:** Trace each call to the class that owns it, including calls inside model
+  wrappers. Draw one outline around the parts the call starts. Use `graph.build()` for a
+  graph. When the diagram shows more than one model API, qualify calls by class so a
+  shared variable name cannot hide the difference. For example, `ASRModel.stream()`
+  returns text pieces for an audio request. `Model.build()` creates a runner. If the
+  code calls `runner.run()`, name it in the note and say when the runner is built. A direct
+  `model.run()` needs no separate build.
+  A `Model` added with `model.graph()` sits inside `graph.build()`, as does a node the app writes and
   adds to the graph, such as a custom result sink. A `MetadataSender` the code creates on its
   own, and application code that pulls from the graph, sit outside every outline.
 
@@ -108,13 +116,13 @@ Labels say what a reader needs to follow a frame, in the same words in every exa
 | `Model` `detail` | The model name as the README calls it, such as `YOLO26` or `SuperPoint`. Put `"count": "N"` on the `Model` when each stream has its own, and none when one model serves every stream |
 | `Output`, `Branch`, `Combine` `detail` | The name the code passes, such as `frames` or `detections`. The box shows it in quotes |
 | Edge between two Neat parts | What moves: "encoded frames", "NV12 frames", "box tensors", "video" |
-| Edge from Neat to application code | `pull, <what moves>`, where the code calls `pull` or a call that returns a result, such as `runner.run` |
-| Edge from application code to Neat | `push, <what moves>`, where the code calls `push`, `run`, or a sender |
+| Edge from Neat to application code | Use `pull, <what moves>` for an explicit `pull`. For a return value or an iterator, name the data alone, such as "text pieces" |
+| Edge from application code to Neat | Use `push, <what moves>` for an explicit `push`. For a request or a runner input, name the data alone, such as "audio request" |
 | Edge into Insight | "video", or what the metadata holds: "boxes as JSON" |
 
 - Name data in plain words. Pixel formats and codecs (`NV12`, `RGB`, `H.264`) are fine. Core
-  enum names (`BBOX`, `FEATURE_POINTS_V1`), function names, and config keys are not. The one
-  exception is the call on a build outline.
+  enum names (`BBOX`, `FEATURE_POINTS_V1`), function names, and config keys are not. Keep calls on build
+  outlines or in the note that distinguishes setup from execution.
 - Leave link policies, queue sizes, and frame-dropping behavior out of the image, such as
   "latest", "every frame", or "holds 8". The README `Concept` text explains each one that
   matters.
