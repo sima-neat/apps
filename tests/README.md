@@ -473,7 +473,7 @@ Streaming e2e tests require live reachable sources at test time:
 - `docker/parallel-apps` (Python): the tracker's container, on a DevKit with Docker
 
 Use [Insight](https://developer.sima.ai/software/tools/insight/) to install
-videos directly from its catalog or through YouTube support. Start the required
+videos from its catalog, or upload your own. Start the required
 streams and set their source URLs in the corresponding test environment
 variables. Strict single-stream coverage uses H.264 RTSP, MJPEG RTSP, and HTTP
 MJPEG URLs.

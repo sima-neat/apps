@@ -199,8 +199,8 @@ Sample data ships under `assets/datasets/`.
 ## Streaming Sources
 
 [Insight](https://developer.sima.ai/software/tools/insight/) hosts videos as
-streaming sources. Install videos from the Insight catalog or through its
-YouTube support, start the streams in the Insight Web UI, and copy their source
+streaming sources. Install videos from the Insight catalog or upload your own,
+start the streams in the Insight Web UI, and copy their source
 URLs into the example configuration. Each example README names the transport
 it needs, such as HTTP MJPEG. The DevKit must be able to reach each URL.
 

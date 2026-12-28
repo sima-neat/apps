@@ -104,7 +104,7 @@ To use another model anywhere, follow that example's README and place the file i
 | `neat-drone` | your drone video from `Prerequisites` |
 | `neat-blazepose` | `catalog/person_gym_workout/person_gym_workout_1080p30_30fps_h264.mp4` |
 
-The Insight catalog has no video that shows drones. For `neat-drone`, open Media Sources and upload your drone video, then start it under Streaming Sources. Copy each slot's RTSP URL into the `input.source` of its container's config. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
+The Insight catalog has no video that shows drones. For `neat-drone`, open Media and upload your drone video, then start it on the Streaming page. Copy each slot's RTSP URL into the `input.source` of its container's config. When Insight runs on another machine, use a host and port that the DevKit can reach, not `localhost`.
 
 ## Configure
 
