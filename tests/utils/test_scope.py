@@ -40,7 +40,10 @@ def examples_root_from_source(path: Path, apps_root: Path) -> Path:
         return path
     if (path / "examples").is_dir():
         return path / "examples"
-    return apps_root / "examples"
+    raise ValueError(
+        f"{path} is not a supported scope directory; use {apps_root / 'examples'} "
+        f"or an individual examples/<category>/<example>/{SCOPE_FILE_SUBPATH} file"
+    )
 
 
 def example_key_from_scope_file(path: Path, examples_root: Path) -> str:
@@ -492,7 +495,10 @@ def model_fields(model: dict[str, Any]) -> tuple[str, ...]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--scope-file", type=Path, default=APPS_ROOT / "examples")
+    parser.add_argument(
+        "--scope-file", type=Path, default=APPS_ROOT / "examples",
+        help="examples directory, Apps root, or scope YAML file",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     validate = sub.add_parser("validate")
@@ -532,7 +538,11 @@ def main() -> int:
     )
 
     args = parser.parse_args()
-    scope = load_scope(args.scope_file, APPS_ROOT)
+    try:
+        scope = load_scope(args.scope_file, APPS_ROOT)
+    except ValueError as error:
+        print(f"[scope] {error}", file=sys.stderr)
+        return 1
     complete = args.scope_file.name != SCOPE_FILE_NAME
     errors = validate_scope(scope, APPS_ROOT, complete)
     if errors:

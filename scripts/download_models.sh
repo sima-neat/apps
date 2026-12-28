@@ -73,7 +73,7 @@ Usage:
   scripts/download_models.sh <modelzoo-name> [...]
 
 Options:
-  --scope-file <path>   Test scope source file or directory (default: examples)
+  --scope-file <path>   Scope YAML file, examples directory, or Apps root (default: examples)
   --kind <kind>         Scope kind to resolve (default: e2e)
   --language <lang>     Scope language to include; repeatable (python, cpp)
   --model <key>         Download this key of the scope's models, whether or not a test

@@ -215,6 +215,36 @@ def test_load_scope_accepts_single_per_example_scope_file(tmp_path):
     assert validate_scope(scope, tmp_path) == []
 
 
+@pytest.mark.parametrize(
+    "directory",
+    [
+        "examples/object-detection",
+        "examples/object-detection/yolo26-object-detector",
+        "tests",
+    ],
+)
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["validate"],
+        ["enabled-examples", "--kind", "e2e", "--language", "python"],
+        ["models", "--language", "python", "--language", "cpp"],
+    ],
+)
+def test_scope_cli_rejects_unsupported_directories(directory, command):
+    result = subprocess.run(
+        [sys.executable, "tests/utils/test_scope.py", "--scope-file", directory, *command],
+        cwd=APPS_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert result.stdout == ""
+    assert directory in result.stderr
+    assert "test-scope.yaml" in result.stderr
+
+
 def test_validate_scope_accepts_cpp_packaged_test_binaries(tmp_path):
     example_key = _write_example(tmp_path)
     tests_dir = tmp_path / "examples" / example_key / "tests" / "cpp"
