@@ -3,7 +3,7 @@ model:                          # One entry per stage; a relative path starts at
   - id: detector                # YOLO26 person detector.
     path: ../../../../../models/yolo26m/w8a8/yolo26m_w8a8_mpk.tar.gz
   - id: pose                    # BlazePose Heavy 3D landmarks, run on each person's crop.
-    path: ../../../../../models/blazepose_ghum_heavy_w16a16_mpk.tar.gz
+    path: ../../../../../models/blazepose_ghum_heavy/w16a16/blazepose_ghum_heavy_w16a16_mpk.tar.gz
 
 input:
   source:                       # One RTSP URL per stream, one to four streams.

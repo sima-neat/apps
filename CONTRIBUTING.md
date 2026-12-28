@@ -193,6 +193,9 @@ Config files use the key names in `examples/config-keys.yaml`. A new setting is
 named for its category and added there, and only the example's own logic goes
 under `app.`, as `agents/rules.md` "Config keys" says. Every key the
 application reads is required, and it ignores keys it does not read.
+The only exception is `model.id` in the offline `speech-transcriber` example.
+Older configurations omit this key and select Whisper. An explicit invalid
+ID still raises an error.
 
 Bundle instructions run from `prebuilt-apps/`. Define
 `APP_DIR=examples/<category>/<example>` once and reuse it so commands remain

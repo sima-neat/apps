@@ -86,8 +86,9 @@ its `variant`, and `package: true`, and set `file` to a file inside the package,
 under `models/<name>/<variant>/`, so its suites list the model like any other. The README's unzip
 command lays a ZIP package out the same way. A LLiMa model folder has no ZIP file: for a customer,
 `sima-cli models download` names it after the model's display name, such as `models/Whisper Small`,
-so the README and the shipped `model.path` use that name. `speech-transcriber` and
-`live-speech-transcriber` run this way.
+so the README and the shipped `model.path` use that name. Both speech transcribers use this
+layout. For a package with an encoder beside a `model/` folder, such as Cohere Transcribe, set
+`file` to the encoder's `*_mpk.tar.gz`.
 
 When a test transcribes the shipped speech sample, assert with `assert_transcript_follows_sample`
 in `tests/utils/speech_sample.py`. Its phrases are words every scoped model writes. Before adding

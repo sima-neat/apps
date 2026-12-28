@@ -1,0 +1,14 @@
+ar
+de
+el
+en
+es
+fr
+it
+ja
+ko
+nl
+pl
+pt
+vi
+zh

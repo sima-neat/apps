@@ -50,8 +50,9 @@ flow, write each piece of code once: when a second example or test needs it, mov
 ## Configuration
 
 - `config.yaml` owns every value a customer may change, with its key name from
-  `agents/rules.md` "Config keys". The code reads every key as required, and a missing key is
-  an error that names it.
+  `agents/rules.md` "Config keys". Require every key the application reads, with one exception.
+  In `speech-transcriber`, older Whisper configurations omit `model.id`. Select Whisper
+  when that key is absent. Reject an explicitly invalid ID.
 - Each key carries a short comment saying what it does. Values are scalars, lists of scalars,
   or lists of mappings, which the C++ and Python readers parse the same way, except that C++
   `string()` reads any scalar as text: `id: 5` reads as `"5"` in C++ and fails in Python.
@@ -72,8 +73,8 @@ flow, write each piece of code once: when a second example or test needs it, mov
   unknown value fails with the key, the value, and the choices:
   `input.codec: unknown value 'vp8' (expected h264, h265, mjpeg)`.
 - Paths are used as written, with no `expanduser`, so both languages read them the same way.
-- The application reads only the keys it uses: a missing or mistyped key fails with its name,
-  and an extra key in a user's own config is ignored. Range and supported-value checks of the
+- The application reads only the keys it uses: a missing required key or invalid value
+  fails with the key name. Ignore extra keys. Range and supported-value checks of the
   shipped configs live in the unit tests, as `agents/rules.md` "Tests" describes.
 - `config.yaml` sets one configuration: one input type with only the keys it reads. When the
   example supports several input types, `input.type` names the one set, and comments under it
