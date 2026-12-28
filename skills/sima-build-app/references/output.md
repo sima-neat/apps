@@ -55,19 +55,21 @@ the C++ names used here.
   check, run `systemctl list-unit-files 'neat-insight*'` or `command -v neat-insight`. Do not use
   `systemctl is-active`, which prints `inactive` for a unit that does not exist too.
   - It reads the port map DevKit Sync copied there. So its RTSP and viewer URLs can name the
-    Palette SDK's ports, not 8554 and 8081.
+    Palette SDK's ports, not 8554 and 9900.
 - **The viewer's delay:** Insight's viewer holds each video frame back by its video sync buffer,
   so that the frame's metadata can arrive first. A delay that ends on the screen therefore
   counts the buffer, and not the metadata's lag on top, because that lag runs inside the buffer.
-  - Before you plan such a delay, read the buffer's default length under "Late metadata" in
-    [Insight: the video viewer](https://github.com/sima-neat/insight/blob/main/docs/user-interface.md).
-    No open viewer is needed for it. The customer can have changed the length: while a viewer is
-    open, `video_sync_buffer_ms` in Insight's `/api/egress/stats` gives the one in effect.
+  - Before you plan such a delay, read the buffer's default length under "General" in
+    [Insight: the video viewer](https://github.com/sima-neat/insight/blob/main/docs/user-interface.md):
+    300 ms. No open viewer is needed for it. The buffer is a viewer setting that the browser
+    keeps, globally or per channel, and no Insight route reports it. The customer can have
+    changed the length: the viewer's side panel shows the one in effect on a selected channel,
+    in its `Sync buffer` row.
   - A limit at or below the buffer is missed until the customer lowers the buffer in the
     viewer's settings. Recommend a smaller buffer only after the viewer showed overlays with it.
 - **Late metadata:** Insight drops each overlay whose metadata arrives after its frame was
-  shown, with a `Metadata late` badge on the channel. The badge shows how late the metadata is
-  and offers a larger buffer for that channel. An application that scores frames on the host
+  shown, with a `Metadata late` badge on the channel's tile. The side panel says how much of the
+  metadata is late and by how long, and offers a larger buffer for that channel. An application that scores frames on the host
   after the model can need the larger buffer. Before you raise it, check that the decoder uses
   the low-latency profile, as [Decode and caps](core-api/inputs/decode-and-caps.md#pitfalls)
   says, and count the added delay.

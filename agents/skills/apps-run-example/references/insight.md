@@ -13,9 +13,14 @@ which has a self-signed certificate:
 
 ```bash
 INSIGHT=https://127.0.0.1:9900
-post() { curl -k -sS -N -X POST -H 'Content-Type: application/json' -d "$2" "$INSIGHT$1"; }
-curl -k -sS "$INSIGHT/api/envinfo"
+post() { curl -k -sS -X POST -H 'Content-Type: application/json' -d "$2" "$INSIGHT$1"; }
+put() { curl -k -sS -X PUT -H 'Content-Type: application/json' -d "$2" "$INSIGHT$1"; }
+curl -k -sS "$INSIGHT/api/health"
 ```
+
+`/api/health` answers `"status": "ok"` when Insight runs. These pages describe Insight Next, the
+one Go server. `/api/system` tells where it runs (`insight.place`), its ports, and how many
+channels it publishes (`insight.ports.channels`).
 
 If Insight does not answer, report it. Installing or starting it needs the user's agreement.
 
@@ -39,57 +44,62 @@ scene, size, and codec fit what the README asks for, and put it in the plan. The
 them:
 
 ```bash
-curl -k -sS "$INSIGHT/api/media-catalog"
+curl -k -sS "$INSIGHT/api/catalog"
 ```
 
-`sources` describe the scenes. `assets` hold each video's `path`, `codec`, `width`, `height`, and
-`fps`. If no video fits, ask the user for one.
+`sources` describe the scenes. `assets` hold each video's `path`, `codec`, `width`, `height`, `fps`,
+and `profile`. If no video fits, ask the user for one.
 
 1. Find the file. Insight names an imported asset
-   `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<container>`:
+   `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<container>`. The library is a tree
+   of folders; a file's `path` is the name to use:
 
    ```bash
-   curl -k -sS "$INSIGHT/api/mediasrc/videos"
+   curl -k -sS "$INSIGHT/api/media"
    ```
 
-   If the list does not have it, import it by the asset's catalog `path`, not by the saved file
-   name. In `/api/media-catalog`, the asset's `source_id`, `profile`, `fps`, and `codec` are the
-   parts of the saved file name. The answer ends with `Saved catalog asset to <file>`:
+   If the tree does not have it, import it by the asset's catalog `path`, not by the saved file
+   name. In `/api/catalog`, the asset's `source_id`, `profile`, `fps`, and `codec` are the
+   parts of the saved file name. The import is a job: the answer holds its `id`, and
+   `/api/jobs/<id>/events` streams its state until it ends. The job is `done` with
+   `result.path` the saved file, or `failed` with an `error`:
 
    ```bash
-   post /api/import/media-catalog '{"path": "<catalog asset path>"}'
+   post /api/catalog/imports '{"path": "<catalog asset path>"}'
+   curl -k -sS -N "$INSIGHT/api/jobs/<id>/events"
    ```
 
 2. Choose a slot, one per stream:
 
    ```bash
-   curl -k -sS "$INSIGHT/api/mediasrc"
+   curl -k -sS "$INSIGHT/api/slots"
    ```
 
-   A slot is free when its `file` is empty and its `state` is `stopped`. Never take another one,
+   A slot is free when its `kind` is `none` and its `state` is `idle`. Never take another one,
    because someone else may use it.
 
-3. Start it. `fps` is the README's FPS, or `null` for the video's own:
+3. Assign it and start it. `fps` is the README's FPS; leave the key out for the video's own:
 
    ```bash
-   post /api/mediasrc/assign '{"index": <slot>, "file": "<file>", "transport": "rtsp", "fps": <fps>}'
-   post /api/mediasrc/prepare '{"index": <slot>}'
-   post /api/mediasrc/start '{"index": <slot>}'
+   put /api/slots/<slot> '{"kind": "file", "file": "<file>", "fps": <fps>}'
+   post /api/slots/<slot>/start ''
    ```
 
-   `prepare` can encode the video for minutes. It failed when its output holds `Error:`.
+   Starting answers at once. A video that needs another FPS is encoded first, which can take
+   minutes: the slot's `state` is `preparing`, with its `job`. Read `/api/slots` until `state`
+   is `live`. It is `failed` when its `error` says why.
 
-4. Read `/api/mediasrc` again. The slot's `state` must be `playing`. `urls.rtsp` is the RTSP URL,
-   with the host you called. Replace that host and the port as the table above says. `codec` is
-   the value for `input.codec`. The catalog spells `h265` as `hevc`.
+4. The slot's `urls.rtsp` is the RTSP URL, with the host you called. Replace that host and the
+   port as the table above says. `codec` is the value for `input.codec`. The catalog spells
+   `h265` as `hevc`.
 
-For HTTP MJPEG, assign an MJPEG video with `"transport": "http"`, and read `urls.http_mjpeg`.
+For HTTP MJPEG, assign an MJPEG video the same way, and read `urls.http_mjpeg`.
 
 When the run is over, stop and clear only the slots you started:
 
 ```bash
-post /api/mediasrc/stop '{"index": <slot>}'
-post /api/mediasrc/assign '{"index": <slot>, "file": ""}'
+post /api/slots/<slot>/stop ''
+curl -k -sS -X DELETE "$INSIGHT/api/slots/<slot>"
 ```
 
 ## Check that the output arrives
@@ -107,6 +117,7 @@ Take the entries of `channels` whose `channel` the example sends to:
 | `rtp.packets_received` | Video arrives when it rises between the readings. An example with `output.video_enabled: false` sends none. |
 | `metadata.messages_received` | Metadata arrives when it rises. It rises for empty results too. |
 | `metadata.invalid_json` | Messages that Insight could not read. It must not rise. |
+| `metadata.messages_forwarded` | Messages that Insight matched to a frame and sent on to a viewer. It rises only while a viewer shows the channel. |
 
 The counters add up over Insight's lifetime, so a high value alone proves nothing. An example
 loads its models before it sends, which can take a minute or more. If a counter does not rise,
@@ -146,8 +157,10 @@ curl -k -sS "$INSIGHT/api/viewer-url?src=<channel>,<channel>"
 `url` is the viewer link, with the host you called. Replace `127.0.0.1` with the address the
 user's browser reaches.
 
-If the user sees no video or no results while the counters above rise, read
-`$INSIGHT/api/egress/stats` with the viewer open. For the channel, `peer_count` is the number of
-viewers. In `peers`, `connection_state` must be `connected`,
-`browser.inbound_rtp.frames_decoded` rises when the browser shows video, and
-`metadata.messages_sent` rises when the results reach it.
+If the user sees no video or no results while the counters above rise, open the viewer and read
+its side panel, and the same entry of `/api/ingest/stats?all=1&verbose=1`. `webrtc.peer_count` is
+the number of viewers. `metadata.messages_received` that rise while `metadata.messages_forwarded`
+do not mean the messages match no frame: the `timestamp` of a message must be its frame's time in
+whole milliseconds on the video's RTP clock, as Insight's contracts page says. A tile that shows
+**Metadata late** gets its metadata after it showed the frame: the side panel offers a larger
+video sync buffer.

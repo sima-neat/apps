@@ -4,7 +4,8 @@ How to find Insight, stream an example's input from it, check that the example's
 reaches it, and build the link the user opens. Insight serves an HTTPS API on its main port,
 `9900` unless a port map says otherwise, with a self-signed certificate, so call it with
 `curl -k`. `INSIGHT` below is the API base URL the agent can reach, such as
-`https://127.0.0.1:9900`.
+`https://127.0.0.1:9900`. These steps are for Insight Next, the single Go server that replaced
+the Flask and viewer-server Insight.
 
 **Contents**
 
@@ -19,9 +20,9 @@ reaches it, and build the link the user opens. Insight serves an HTTPS API on it
 ## Find Insight
 
 Check these places in order, and use the first Insight that answers
-`curl -k -s "${INSIGHT}/api/envinfo"`:
+`curl -k -s "${INSIGHT}/api/health"`, which says `"status": "ok"`:
 
-1. **In the SDK.** When the agent runs in the SDK, call `https://127.0.0.1:9900/api/envinfo`.
+1. **In the SDK.** When the agent runs in the SDK, call `https://127.0.0.1:9900/api/health`.
    If it does not answer, Insight is stopped. After the user approved the plan, start it
    with `insight-admin restart`. Trust the answer, not
    `insight.serviceState` of `neat --json`, because that field can read `Stopped` while
@@ -31,7 +32,7 @@ Check these places in order, and use the first Insight that answers
    `~/.devkit-sync.rc`, which DevKit Sync writes each time it pairs. Use the container's
    `NFS_SERVER_HOST_IP` only when that file sets none, because the container keeps the value
    it was created with after a pairing with another DevKit.
-2. **On the DevKit.** Call `https://127.0.0.1:9900/api/envinfo` on the DevKit, through
+2. **On the DevKit.** Call `https://127.0.0.1:9900/api/health` on the DevKit, through
    `dk shell` from the SDK. Insight runs there when it answers. The example then reaches it
    at `127.0.0.1` and the default ports of the [ports table](#ports-the-devkit-uses), even
    when a port map is there: DevKit Sync copies the SDK's map to the DevKit, and Insight on the
@@ -40,11 +41,11 @@ Check these places in order, and use the first Insight that answers
    the user approved the plan, start it in the background with
    `cd ~ || exit 1; setsid nohup ~/.simaai/neat-insight/venv/bin/neat-insight --port 9900 > /tmp/neat-insight.log 2>&1 < /dev/null &`,
    or with `neat-insight` from `PATH` when that file is missing. It answers after about 20
-   seconds. Insight streams files with FFmpeg. If `start` or `prepare` fails with
-   `Unable to detect the media codec`, the Insight process finds no `ffprobe`. Ask the user to
-   run `sudo apt-get install -y ffmpeg` on the DevKit, restart Insight, and assign the slot
-   again, because the restart clears it. Do not check `ffprobe` in the agent's own shell,
-   because Insight's `PATH` can differ from it.
+   seconds. Insight installs nothing at start: it needs `mkcert` for its certificate and
+   `ffmpeg` with `ffprobe` for its sources, and its log (`/tmp/neat-insight.log` above) says
+   which one is missing. Ask the user to run `sudo apt-get install -y mkcert ffmpeg` on the
+   DevKit and restart Insight. Slot assignments survive a restart. Do not check `ffprobe` in the
+   agent's own shell, because Insight's `PATH` can differ from it.
 3. **In an SDK paired with the DevKit, seen from the DevKit.** When the agent runs on the
    DevKit, `~/.insight-config/neat-port-map.json` there means that an SDK copied its port map
    to it. Insight then runs in that SDK, and the user knows the SDK host's address.
@@ -60,8 +61,7 @@ DevKit, and ask before installing it.
 | `rtsp.tcp.host` | TCP `8554` | the RTSP URL of a source slot, `rtsp://<host>:<port>/src<N>` |
 | `videoUDP.hostStart` | UDP `9000` | `output.insight.video_port_base`. Channel `N` uses this port plus `N`. |
 | `metadataUDP.hostStart` | UDP `9100` | `output.insight.metadata_port_base`. Channel `N` uses this port plus `N`. |
-| `mainUI.host` | TCP `9900` | the API and the main page the user opens |
-| `videoUI.host` | TCP `8081` | the viewer page the user opens |
+| `mainUI.host` | TCP `9900` | the API, the main page and the viewer page (`/viewer`) the user opens |
 
 When Insight runs outside the SDK, the defaults apply. When it runs in the SDK, read the port
 the DevKit uses from the entry in `~/.insight-config/neat-port-map.json`, because the SDK
@@ -89,7 +89,7 @@ the host PC, not in the SDK. It removes the SDK container and creates it again, 
 The README names the catalog asset to use, by the file name that Insight saves it under. Use
 it, and skip this section.
 
-If the README names none, read the catalog with `curl -k -s "${INSIGHT}/api/media-catalog"`.
+If the README names none, read the catalog with `curl -k -s "${INSIGHT}/api/catalog"`.
 Its `sources` describe each scene, and its `assets` list each scene's encodings, with `path`,
 `codec` (`h264`, `hevc`, or `mjpeg`), `width`, `height`, `fps`, and `profile`, such as
 `1080p30`. Choose:
@@ -111,71 +111,78 @@ no videos. A README's list names one video per stream, in `input.source` order, 
 
 ## Start the input stream
 
-1. **Find the file.** `curl -k -s "${INSIGHT}/api/media-files"` lists the media library.
-   Insight saves a catalog asset as
+1. **Find the file.** `curl -k -s "${INSIGHT}/api/media"` lists the media library as a tree of
+   folders, each file with its `path` and its `probe`. Insight saves a catalog asset as
    `catalog/<source_id>/<source_id>_<profile>_<fps>fps_<codec>.<container>`, such as
    `catalog/sj_intersection/sj_intersection_1080p30_30fps_h264.mp4`. If that file exists, use it
    and skip the import.
 2. **Import the asset.** The import takes the asset's catalog `path`, not the saved file name.
-   Find the asset in `curl -k -s "${INSIGHT}/api/media-catalog"`: its `source_id`, `profile`,
-   `fps`, and `codec` are the parts of the saved file name. The call prints its progress and
-   ends with `Saved catalog asset to <file>`, or with a line that starts
-   `Catalog import failed:`:
+   Find the asset in `curl -k -s "${INSIGHT}/api/catalog"`: its `source_id`, `profile`,
+   `fps`, and `codec` are the parts of the saved file name. The import is a job. The call answers
+   with the job and its `id`, and `/api/jobs/<id>/events` streams the job's JSON on each change
+   until it ends, with `state` `done` and `result.path` the saved file, or `failed` and an
+   `error`:
 
    ```bash
-   curl -k -sN -X POST -H 'Content-Type: application/json' \
-     -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/import/media-catalog"
+   curl -k -s -X POST -H 'Content-Type: application/json' \
+     -d '{"path": "<catalog asset path>"}' "${INSIGHT}/api/catalog/imports"
+   curl -k -sN "${INSIGHT}/api/jobs/<id>/events"
    ```
 
    When the README asks for a video of your own instead, such as a drone video, upload
-   that file. It then shows in `/api/media-files` under its file name:
+   that file. A file the DevKit would stream badly is re-encoded first, as a job like the
+   import, and the job's `result.path` is what was saved. Otherwise the upload answers `201`
+   with the saved path:
 
    ```bash
-   curl -k -s -F "file=@<video file>" "${INSIGHT}/api/upload/media"
+   curl -k -s -F "file=@<video file>" "${INSIGHT}/api/media/uploads"
    ```
 
 3. **Choose a source slot per stream.** Read the slots again now, not only when you made the
    plan, because another program may have taken one since. If a slot or channel of the plan
-   is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/mediasrc"` lists the
-   slots, numbered from 1, with `index`, `file`, `state`, `fps`, and `urls.rtsp`. Give each stream of the example
-   its own slot with no `file` and the `stopped` state, even when the streams play the same
+   is taken, use the next free one and tell the user. `curl -k -s "${INSIGHT}/api/slots"` lists the
+   slots under `slots`, numbered from 1, with `n`, `kind`, `file`, `state`, `fps`, and `urls.rtsp`.
+   Give each stream of the example
+   its own slot with `kind` `none` and the `idle` state, even when the streams play the same
    file. When the README lists videos for the streams, give each stream the video the list
    names for it, in `input.source` order. Share a slot between entries only when the README or
    the config says that one URL may repeat: start one slot per different video, or one slot
    when the README lists none, and repeat its URL in the entries that play that video. With
    fewer free slots than videos, start as many of the list's videos as there are slots, repeat
    their URLs in list order, and tell the user which videos you left out. A stopped slot that
-   you set up earlier, for this or another example, counts as free. When too few slots have no
-   `file`, the plan may name `stopped` slots that already hold one and ask the user for them.
+   you set up earlier, for this or another example, counts as free. When too few slots have
+   `kind` `none`, the plan may name `idle` slots that already hold a file and ask the user for them.
    Write down their `file` and `fps` first, and assign both again after the run. Never use such
-   a slot without the user's yes, and never one that is `playing`, `external`, or `pulled`.
-4. **Assign, prepare, and start.** Set `fps` to the FPS the README names. If the README names
-   none, set `null`, which streams the file at its own rate. `prepare` creates the FPS rendition and prints progress that ends with
-   `Rendition ready:`, `Reusing rendition:`, `Source frame rate matches`, or `Error:`:
+   a slot without the user's yes, and never one that is `live`, `starting`, `preparing`, or
+   `external`, or that pulls a camera (`kind` `pull`).
+4. **Assign and start.** Set `fps` to the FPS the README names. If the README names
+   none, leave the key out, which streams the file at its own rate. Starting answers at once.
+   When the FPS differs from the file's, the slot first encodes a rendition: its `state` is
+   `preparing`, with a `job` whose progress is at `/api/jobs/<job>/events`. Read `/api/slots`
+   until `state` is `live`, or `failed` with an `error`:
 
    ```bash
-   curl -k -s -X POST -H 'Content-Type: application/json' \
-     -d '{"index": <N>, "file": "<file>", "transport": "rtsp", "fps": <fps>}' "${INSIGHT}/api/mediasrc/assign"
-   curl -k -sN -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/prepare"
-   curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/start"
+   curl -k -s -X PUT -H 'Content-Type: application/json' \
+     -d '{"kind": "file", "file": "<file>", "fps": <fps>}' "${INSIGHT}/api/slots/<N>"
+   curl -k -s -X POST "${INSIGHT}/api/slots/<N>/start"
    ```
 
-5. **Read the URL.** Read the slot's `urls.rtsp` from `/api/mediasrc`. It names the host the
+5. **Read the URL.** Read the slot's `urls.rtsp` from `/api/slots`. It names the host the
    API was called on, and the port Insight listens on. Replace that host with the Insight host
    the DevKit reaches. Check the port against the [ports table](#ports-the-devkit-uses): in
    the SDK, it must be `rtsp.tcp.host` from the port map, and for Insight on the DevKit,
    `8554`. Replace it when it differs.
 
-The slot's `state` must be `playing`. For an example with several streams, repeat steps 4 and
+The slot's `state` must be `live`. For an example with several streams, repeat steps 4 and
 5 once per slot. Keep the list of slots you started, because the report prints how
 to stop them:
 
 ```bash
-curl -k -s -X POST -H 'Content-Type: application/json' -d '{"index": <N>}' "${INSIGHT}/api/mediasrc/stop"
+curl -k -s -X POST "${INSIGHT}/api/slots/<N>/stop"
 ```
 
-A stopped slot keeps its file. If nobody will use it again, empty it: assign it once more with
-`"file": ""`.
+A stopped slot keeps its file. If nobody will use it again, empty it with
+`curl -k -s -X DELETE "${INSIGHT}/api/slots/<N>"`.
 
 ## Check the output
 
@@ -186,8 +193,12 @@ so judge each one by its rise between the two readings. For each channel the exa
 - `rtp.packets_received` rises. If it does not, the video does not reach Insight. Check
   `output.insight.host` and the video port against this page.
 - `metadata.messages_received` rises, for an example that sends metadata.
-- For H.264, `media.seen_sps` and `media.seen_pps` are true. For H.265, `media.seen_vps` is
-  true too.
+- `media.codec` names the codec the channel carries (`H264`, `H265`, or `JPEG`). For H.264 and
+  H.265, `media.seen_sps` is true and `media.idr_count` rises.
+- `metadata.invalid_json` does not rise. `metadata.messages_forwarded` rises while a viewer shows
+  the channel: when `messages_received` rises and `messages_forwarded` does not, the messages match
+  no frame, which means their `timestamp` is not their frame's time in whole milliseconds on the
+  video's RTP clock.
 
 ## Read the metadata
 
@@ -225,8 +236,8 @@ curl -k -s "${INSIGHT}/api/viewer-url?src=<first>,<first+1>,...,<first+n-1>"
 List every channel the example sends to, one per stream: `n` is the number of
 `input.source` entries, or 1 for a single USB or MIPI camera.
 
-The `url` field holds the link, on the `videoUI` port. It names the host the API was called
-on. Replace that host with one the user's browser reaches: in the SDK, the host of
+The `url` field holds the link to the viewer, `/viewer` on the main port. It names the host the
+API was called on. Replace that host with one the user's browser reaches: in the SDK, the host of
 `insight.webUiUrl` from `neat --json`. For Insight on the DevKit, use the address the user or
 `dk status` gave for the DevKit, because the user's computer reached the DevKit there. For
 Insight in an SDK that the agent reaches from the DevKit, use the SDK host's address the user

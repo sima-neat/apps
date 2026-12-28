@@ -46,11 +46,15 @@ stream with its own target. An average can hide a silent stream.
   synchronized clocks, or film a running timer and compare it with the same timer on the live
   display. Filming takes a person at the camera and the screen. Frame spacing and stage timings
   cannot establish this delay. If either endpoint is missing, report the measured interval and
-  its endpoints. Insight reports two such intervals:
-  - `video_first_lag_recent_median_ms` in `/api/ingest/stats`: from a frame's arrival at Insight
-    to its metadata's arrival.
-  - `average_jitter_buffer_delay_ms` in `/api/egress/stats`: how long H.264 or H.265 video waits
-    in the browser's buffer, averaged since the viewer connected.
+  its endpoints. Insight's API reports neither interval below, and its viewer measures them in the
+  browser:
+  - How late the metadata arrives after its frame: the `Late metadata` row of the viewer's side
+    panel, for a selected channel that has a tile on screen. It gives the share of late
+    metadata and how long after its frame it arrives.
+  - How long H.264 or H.265 video waits in the browser's buffer: the `Sync buffer` row of the
+    side panel is the buffer's length, 300 ms by default. A script in the page reads the
+    delay itself from the video's WebRTC `inbound-rtp` statistics, as `jitterBufferDelay`
+    divided by `jitterBufferEmittedCount`, in seconds.
 - **Power and accuracy:** the SoM power as an average over the window, and the plan's metric
   on labeled inputs through the application's route.
 
