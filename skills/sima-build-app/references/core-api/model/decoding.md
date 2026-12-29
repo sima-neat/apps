@@ -325,11 +325,13 @@ payload stores whole pixels, so the floats have no fractional part.
   returned 10 boxes. `YoloV26` at `0` skipped NMS and returned 17 boxes, some
   of them duplicates. There is no error in either case. Fix: set 0.45 to 0.6.
 - **A low score threshold costs decode time.** The decoder runs on the CPU, and
-  its work grows with the candidates the threshold lets through. On a DevKit,
-  `SuperPoint` decoding took about 90 ms per frame at `score_threshold`
-  0.0005 and about 22 ms at 0.005. Fix: when a model's page asks for a
-  threshold far below the decoder's default, time the decode at both values
-  on the DevKit before you plan the rate.
+  its work grows with the candidates the threshold lets through. On a DevKit
+  with `superpoint_open` (`MagicLeapDemoV1`), extraction took about 19 ms per
+  frame at `score_threshold` 0.0005 and about 13 ms at 0.005 on 1280 × 720
+  aerial video, while 0.005 skipped more low-texture frames. Fix: when a
+  model's page asks for a threshold far below the decoder's default, time the
+  decode and compare skipped frames at both values on the DevKit before you
+  plan the rate.
 - **NMS keeps boxes of different classes.** Box decoding
   has no class filter and no class-agnostic option: neither `Model::Options`
   nor `BoxDecodeOptions` has one. With `YoloX` on a DevKit with Neat Core
@@ -427,7 +429,8 @@ payload stores whole pixels, so the floats have no fractional part.
 - `Ssd`: `ssd-mobilenet-object-detector` in the installed examples
 - `Detr`: `detr-object-detector` in the installed examples
 - `SuperPoint` with `decode_superpoint`:
-  `superpoint-feature-extractor` in the installed examples
+  `superpoint-feature-extractor` in the installed examples,
+  `superpoint-feature-matcher` in the installed examples
 - Raw heads decoded in the application:
   `face-detector` in the installed examples (RetinaFace),
   `single-stream-thermal-face-detector` in the installed examples (yolov5s-face)

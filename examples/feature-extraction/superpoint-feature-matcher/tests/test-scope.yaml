@@ -1,0 +1,27 @@
+models:
+  superpoint_open:
+    source: model-registry
+    name: superpoint_open
+    ref: main
+    variant: w8a8
+    spec: latest
+    file: superpoint_open_w8a8_mpk.tar.gz
+  lightglue_sima:
+    source: model-registry
+    name: lightglue_sima
+    ref: main
+    variant: w8a8
+    spec: latest
+    file: lightglue_sima_w8a8_mpk.tar.gz
+unit:
+  python: true
+  cpp: true
+e2e:
+  python:
+    enabled: true
+    requires_rtsp: true
+    models: [superpoint_open, lightglue_sima]
+  cpp:
+    enabled: true
+    requires_rtsp: true
+    models: [superpoint_open, lightglue_sima]
