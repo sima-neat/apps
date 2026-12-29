@@ -112,7 +112,7 @@ python3 ${APP_DIR}/src/python/main.py \
   --config ${APP_DIR}/src/common/config.yaml
 ```
 
-If a module is missing, install the requirements in the active `pyneat` environment. To stop early, press Ctrl-C or send `SIGTERM`. The application finishes the current piece of text (the current clip for Cohere) and prints `stopped after <seconds> s`.
+If a module is missing, install the requirements in the active `pyneat` environment. If the run prints `'tokenizers.Tokenizer' object has no attribute 'token_to_id'`, the environment has tokenizers 1.0 or newer, so run the `pip install` command again, which installs a tokenizers release below 1.0. To stop early, press Ctrl-C or send `SIGTERM`. The application finishes the current piece of text (the current clip for Cohere) and prints `stopped after <seconds> s`.
 
 ## Expected Result
 

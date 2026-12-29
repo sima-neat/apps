@@ -294,6 +294,9 @@ void score_images(const sima_examples::Config& config, const fs::path& model_pat
   fs::create_directories(output_dir);
   sima_examples::require(!fs::equivalent(output_dir, input_dir),
                          "output.dir must differ from input.source");
+  const fs::path nominal_dir = config.string("app.nominal_images_dir");
+  sima_examples::require(!fs::exists(nominal_dir) || !fs::equivalent(output_dir, nominal_dir),
+                         "output.dir must differ from app.nominal_images_dir");
   const double threshold = calibrated.meta.threshold_value;
   neat::Model model(model_path.string(), image_model_options());
   int flagged = 0;

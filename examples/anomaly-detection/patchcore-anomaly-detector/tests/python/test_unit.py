@@ -140,6 +140,25 @@ def test_image_output_cannot_overwrite_the_input_through_a_symlink(tmp_path):
         main_module.score_images(config, tmp_path / "model", None, {})
 
 
+def test_image_output_cannot_overwrite_the_nominal_images_through_a_symlink(tmp_path):
+    input_dir = tmp_path / "input"
+    nominal_dir = tmp_path / "nominal"
+    input_dir.mkdir()
+    nominal_dir.mkdir()
+    output = tmp_path / "output"
+    output.symlink_to(nominal_dir, target_is_directory=True)
+    config = main_module.Config(
+        tmp_path / "config.yaml",
+        {
+            "input.source": str(input_dir),
+            "app.nominal_images_dir": str(nominal_dir),
+            "output.dir": str(output),
+        },
+    )
+    with pytest.raises(ValueError, match="output.dir must differ from app.nominal_images_dir"):
+        main_module.score_images(config, tmp_path / "model", None, {})
+
+
 def test_bank_without_preprocessing_version_requires_recalibration(tmp_path):
     path = tmp_path / "bank_meta.json"
     path.write_text('{"patch_threshold": {"value": 8.25}}')

@@ -225,6 +225,9 @@ def score_images(config: Config, model_path: Path, bank: memory_bank.MemoryBank,
     output_dir.mkdir(parents=True, exist_ok=True)
     if output_dir.samefile(input_dir):
         raise ValueError("output.dir must differ from input.source")
+    nominal_dir = Path(config.string("app.nominal_images_dir"))
+    if nominal_dir.exists() and output_dir.samefile(nominal_dir):
+        raise ValueError("output.dir must differ from app.nominal_images_dir")
     threshold = float(meta["threshold"]["value"])
     model = pyneat.Model(str(model_path), image_model_options())
     flagged = 0
