@@ -5,7 +5,7 @@ model:
   path: ../../../../../models/depth_anything_3_small_1view_280x504/w8a16/depth_anything_3_small_1view_280x504_w8a16_mpk.tar.gz
 
 input:
-  source: assets/datasets/coco  # Folder of .jpg, .jpeg, .png, and .bmp images.
+  source: assets/datasets/scenes  # Folder of .jpg, .jpeg, .png, and .bmp images.
 
 output:
   dir: sandbox/depth-estimator  # Folder for one depth PNG per image.

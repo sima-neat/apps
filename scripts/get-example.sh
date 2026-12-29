@@ -141,6 +141,11 @@ main() {
   while IFS= read -r d; do
     grep -rqE "assets/datasets/${d}([^A-Za-z0-9_-]|\$)" "${TMP}/x" && members+=("${root}/assets/datasets/${d}")
   done < <(sed -n "s#^${root}/assets/datasets/\([^/]*\)/.*#\1#p" "${TMP}/list" | sort -u)
+  # The images' licenses require their attribution, which SOURCES.md holds, to travel with them.
+  if [[ " ${members[*]} " == *" ${root}/assets/datasets/"* ]] \
+    && grep -qxF "${root}/assets/datasets/SOURCES.md" "${TMP}/list"; then
+    members+=("${root}/assets/datasets/SOURCES.md")
+  fi
   [[ ${#members[@]} -eq 0 ]] || tar -xzf "${TMP}/bundle.tar.gz" -C "${TMP}/x" "${members[@]}"
 
   # Build the folder next to the destination, so the swap is a rename on one file system.

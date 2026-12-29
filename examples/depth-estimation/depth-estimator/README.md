@@ -74,7 +74,7 @@ The C++ and the Python application print each error with the prefix `[ERR] `, wh
 
 Open `${APP_DIR}/src/common/config.yaml`. Set:
 
-- `input.source` holds `assets/datasets/coco`, a folder of 21 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/scenes`, a folder of 16 images. Set it to your own folder to use your own images. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If an image is wider than 1920 pixels or taller than 1080 pixels, the run fails on that image with `input width <w> exceeds configured capacity 1920` or `input height <h> exceeds configured capacity 1080`. Each side is checked on its own, so a portrait image 1920 pixels tall fails too. Resize the image to fit within 1920 x 1080 first. For the Python application, you can instead set `options.preprocess.input_max_width` and `options.preprocess.input_max_height` in `model_options()` of `${APP_DIR}/src/python/main.py` to the size of your largest image.
 - `output.dir` holds `sandbox/depth-estimator`, the folder for the depth PNG files. A relative `output.dir` starts at the working directory. Keep it apart from `input.source`, because the next run would read the depth PNG files as input.
@@ -99,4 +99,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>.png` per image in `input.source`, 21 files for `assets/datasets/coco`. Each file is 1512 x 280 pixels with the 280 x 504 model or 1512 x 378 pixels with the 378 x 504 model. The run prints `[<index>/<total>] <image file> -> <image>.png` for each image and ends with `Done: <total> images -> <output.dir>`.
+`output.dir` holds one `<image>.png` per image in `input.source`, 16 files for `assets/datasets/scenes`. Each file is 1512 x 280 pixels with the 280 x 504 model or 1512 x 378 pixels with the 378 x 504 model. The run prints `[<index>/<total>] <image file> -> <image>.png` for each image and ends with `Done: <total> images -> <output.dir>`.

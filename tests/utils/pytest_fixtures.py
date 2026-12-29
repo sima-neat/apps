@@ -530,7 +530,7 @@ def run_until_output_files(request):
 def test_images_dir() -> Path:
     """Return the path to bundled test images."""
     raw = os.environ.get("SIMANEAT_APPS_TEST_INPUT_DIR", "").strip()
-    return Path(raw) if raw else APPS_ROOT / "assets/datasets-test/coco"
+    return Path(raw) if raw else APPS_ROOT / "assets/datasets/scenes"
 
 
 @pytest.fixture

@@ -29,6 +29,7 @@ FILES = {
     "deps/neat-apps.json": "{}",
     "assets/datasets/coco/a.jpg": "jpg",
     "assets/datasets/coco2017/b.jpg": "jpg",
+    "assets/datasets/SOURCES.md": "sources",
 }
 SAMPLE_FILES = {
     "examples/demo/sample/README.md",
@@ -37,6 +38,7 @@ SAMPLE_FILES = {
     "scripts/get-example.sh",
     "deps/neat-apps.json",
     "assets/datasets/coco/a.jpg",
+    "assets/datasets/SOURCES.md",
 }
 
 
@@ -84,6 +86,13 @@ def test_fetches_the_example_with_support_deps_and_its_datasets(tmp_path: Path) 
 
     assert result.returncode == 0, result.stderr
     assert files_under(tmp_path / "sample") == SAMPLE_FILES
+
+
+def test_an_example_without_datasets_gets_no_image_sources(tmp_path: Path) -> None:
+    result = get_example(tmp_path, make_index(tmp_path), "--ref", "team/demo", "other")
+
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "other" / "assets").exists()
 
 
 class QuietHandler(SimpleHTTPRequestHandler):

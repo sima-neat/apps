@@ -24,14 +24,12 @@ install(DIRECTORY support/labels support/python DESTINATION support COMPONENT ru
 install(DIRECTORY support/cpp/sima_examples DESTINATION support/cpp COMPONENT runtime
   USE_SOURCE_PERMISSIONS PATTERN "testing" EXCLUDE)
 # A local run may leave private images beside the samples. Install only the listed files.
+# The e2e tests read the same image sets the examples ship with.
 file(STRINGS assets/datasets.txt dataset_files)
 foreach(path IN LISTS dataset_files)
   get_filename_component(folder "${path}" DIRECTORY)
-  if(path MATCHES "^assets/datasets-test/")
-    install(FILES "${path}" DESTINATION "${folder}" COMPONENT tests)
-  else()
-    install(FILES "${path}" DESTINATION "${folder}" COMPONENT runtime)
-  endif()
+  install(FILES "${path}" DESTINATION "${folder}" COMPONENT runtime)
+  install(FILES "${path}" DESTINATION "${folder}" COMPONENT tests)
 endforeach()
 
 # neat-genai-studio's run.sh update runs this copy, so it fetches with the script of its own

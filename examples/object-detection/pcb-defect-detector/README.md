@@ -71,7 +71,7 @@ The model finds six defect classes. `model.labels` holds `support/labels/pcb6.tx
 
 Open `${APP_DIR}/src/common/config.yaml`. The C++ and the Python application print each error with the prefix `[ERR] `, which the messages below leave out. Set:
 
-- `input.source` holds `assets/datasets/pcb`, a folder of five sample boards, each named after the defect it shows. Set it to your own folder to inspect your own boards. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
+- `input.source` holds `assets/datasets/pcb`, a folder of six drawn sample boards, one for each defect class and named after it. Set it to your own folder to inspect your own boards. The application reads every `.jpg`, `.jpeg`, `.png`, and `.bmp` file directly inside the folder, in any letter case, in file-name order. It skips subfolders. A relative `input.source` starts at the working directory, `prebuilt-apps/`, not at the config file.
 - If the run prints `no .jpg, .jpeg, .png, or .bmp files in <folder>`, move the images directly into the folder that `input.source` names, not into its subfolders.
 - If the run prints `<image>: not a readable image`, the file has an image extension but OpenCV cannot decode it. Replace or remove the file. The run goes on with the next image and exits with 1.
 - `inference.input_max_width` and `inference.input_max_height` set the largest image the model accepts. Raise both for larger scans.
@@ -102,4 +102,4 @@ python3 ${APP_DIR}/src/python/main.py \
 
 ## Expected Result
 
-`output.dir` holds one `<image>_pcb.<extension>` per image in `input.source`, five files for `assets/datasets/pcb`. Each file keeps the extension of its source image and shows its defect boxes, labels, and scores. The run ends with `Done: <saved>/<total> images in <seconds> s | images_with_defects=<count> total_defects=<count> failed=0` and `Per-class totals: {<class>: <count>, ...}`.
+`output.dir` holds one `<image>_pcb.<extension>` per image in `input.source`, six files for `assets/datasets/pcb`. Each file keeps the extension of its source image and shows its defect boxes, labels, and scores. The run ends with `Done: <saved>/<total> images in <seconds> s | images_with_defects=<count> total_defects=<count> failed=0` and `Per-class totals: {<class>: <count>, ...}`.
