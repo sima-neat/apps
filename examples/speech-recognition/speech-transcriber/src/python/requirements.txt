@@ -2,4 +2,5 @@ numpy
 onnxruntime
 PyYAML
 scipy
-tokenizers
+# Cohere calls Tokenizer.token_to_id and Tokenizer.decode, which tokenizers 1.0 removed from that class.
+tokenizers<1
