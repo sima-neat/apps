@@ -10,7 +10,7 @@
 | Languages | Python |
 | Status | stable |
 | Binary Name | speech-transcriber |
-| Model | simaai/whisper-small-a16w8 |
+| Model | whisper_small (w8a16) |
 
 ## Concept
 
@@ -49,21 +49,21 @@ Run the remaining commands from `prebuilt-apps/`.
 
 ## Prepare the Model
 
-Whisper comes as a model folder from SiMa.ai's [Speech & Audio collection](https://huggingface.co/collections/simaai/speech-and-audio-models) on Hugging Face. The default model is Whisper small. Download it:
+The [model browser](https://developer.sima.ai/models/) has the models below in the `w8a16` variant. A variant names the number format the model was compiled with: `w8a16` stores the weights as 8-bit integers and the activations in BF16, a 16-bit floating-point format. The default model is Whisper small, `whisper_small`. Download it with `sima-cli` 2.1.19 or newer:
 
 ```bash
-source ~/pyneat/bin/activate
-pip install huggingface_hub
-hf download simaai/whisper-small-a16w8 --local-dir models/whisper-small-a16w8
+sima-cli models download --id whisper_small --variant w8a16
 ```
 
 To use Whisper large-v3-turbo, download it as well:
 
 ```bash
-hf download simaai/whisper-large-v3-turbo-a16w8 --local-dir models/whisper-large-v3-turbo-a16w8
+sima-cli models download --id whisper_large_v3_turbo --variant w8a16
 ```
 
-Cohere Transcribe 2.0 Nano comes from the [model browser](https://developer.sima.ai/models/) as a package. Download it and unpack it:
+Whisper comes as a model folder, so there is no ZIP file to unpack. `sima-cli` names the folder after the model's display name, with spaces, such as `models/Whisper Small`.
+
+Cohere Transcribe 2.0 Nano comes as a ZIP file. Download it and unpack it:
 
 ```bash
 sima-cli models download --id cohere_transcribe_2_0_nano --variant w8a16
@@ -75,12 +75,12 @@ unzip -o models/cohere_transcribe_2_0_nano/w8a16/cohere_transcribe_2_0_nano_w8a1
 
 The ZIP file holds the encoder package, `cohere_transcribe_2_0_nano_w8a16_mpk.tar.gz`, and beside it a `model/` folder with the runtime files the application reads: `runtime_config.json`, `processor_config.json`, `frontend.npz`, `tokenizer.json`, and the CPU decoder step, `decoder_cpu_int8.onnx`. Keep them as the ZIP file unpacks them. The `licenses/` folder holds the model's license.
 
-`model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
+The shipped `model.path` already names the default model. A relative `model.path` starts at the config file, so each value reaches `prebuilt-apps/models/` with `../../../../../models/`:
 
 | `model.id` | Model | `model.path` | Role |
 | --- | --- | --- | --- |
-| `whisper` | `simaai/whisper-small-a16w8` | `../../../../../models/whisper-small-a16w8` | Default |
-| `whisper` | `simaai/whisper-large-v3-turbo-a16w8` | `../../../../../models/whisper-large-v3-turbo-a16w8` | Supported |
+| `whisper` | `whisper_small` (`w8a16`) | `../../../../../models/Whisper Small` | Default |
+| `whisper` | `whisper_large_v3_turbo` (`w8a16`) | `../../../../../models/Whisper Large v3 Turbo` | Supported |
 | `cohere` | `cohere_transcribe_2_0_nano` (`w8a16`) | `../../../../../models/cohere_transcribe_2_0_nano/w8a16/cohere_transcribe_2_0_nano_w8a16_mpk.tar.gz` | Supported |
 
 ## Configure

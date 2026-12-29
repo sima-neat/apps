@@ -1,9 +1,9 @@
 # Speech transcription of a WAV file with Whisper or Cohere Transcribe, or translation with Whisper.
 model:
   id: whisper                   # whisper or cohere.
-  # Whisper's model folder, or Cohere's encoder package, with the runtime files in the model/
-  # folder beside it. A relative path starts at this file.
-  path: ../../../../../models/whisper-small-a16w8
+  # Whisper's model folder, as sima-cli names it, or Cohere's encoder package, with the runtime
+  # files in the model/ folder beside it. A relative path starts at this file.
+  path: ../../../../../models/Whisper Small
 
 input:
   # 16 kHz mono 16-bit PCM WAV file; a relative path starts at the working directory.

@@ -127,7 +127,7 @@ def test_shipped_config_names_whisper_and_a_readable_wav():
     config = main_module.Config.load(COMMON_DIR / "config.yaml")
     assert config.choice("model.id", main_module.TRANSCRIBERS) is whisper.Whisper
     model_path = COMMON_DIR / config.string("model.path")
-    assert model_path.name == "whisper-small-a16w8"
+    assert model_path.name == "Whisper Small"
     # The packaged path reaches prebuilt-apps/models from the config file.
     # normpath keeps a models folder that is a symbolic link.
     assert Path(os.path.normpath(model_path)).is_relative_to(APPS_ROOT / "models")
