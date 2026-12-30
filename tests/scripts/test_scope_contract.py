@@ -203,6 +203,26 @@ def test_load_scope_discovers_per_example_scope_files(tmp_path):
     assert validate_scope(scope, tmp_path) == []
 
 
+def test_example_scaffold_writes_a_valid_scope_file(tmp_path):
+    (tmp_path / "scripts").mkdir()
+    script = shutil.copy(APPS_ROOT / "scripts" / "create_example_scaffold.sh", tmp_path / "scripts")
+    category_dir = tmp_path / "examples" / "classification"
+    category_dir.mkdir(parents=True)
+    (category_dir / "CMakeLists.txt").write_text("", encoding="utf-8")
+
+    result = subprocess.run(
+        ["bash", script],
+        input="1\ndemo-example\n",
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+    scope = load_scope(tmp_path / "examples", tmp_path)
+    assert validate_scope(scope, tmp_path) == []
+
+
 def test_load_scope_accepts_single_per_example_scope_file(tmp_path):
     example_key = _write_example(tmp_path)
     _write_cpp_tests(tmp_path, example_key)

@@ -186,11 +186,11 @@ unit:
 e2e:
   python:
     enabled: false
-    reason: TODO: select an e2e model and implement runtime coverage.
+    reason: "TODO: select an e2e model and implement runtime coverage."
     models: []
   cpp:
     enabled: false
-    reason: TODO: select an e2e model and implement runtime coverage.
+    reason: "TODO: select an e2e model and implement runtime coverage."
     models: []
 EOF_YAML
 }
